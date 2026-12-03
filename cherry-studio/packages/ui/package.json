@@ -169,7 +169,7 @@
     "date-fns": "^4.1.0",
     "katex": "0.16.22",
     "lucide-react": "^0.545.0",
-    "react-day-picker": "^9.14.0",
+    "react-day-picker": "^10.0.2",
     "react-dropzone": "^14.3.8",
     "react-resizable-panels": "^4.11.0",
     "remark-definition-list": "^2.0.0",
