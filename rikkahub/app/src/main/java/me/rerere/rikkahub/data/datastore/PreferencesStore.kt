@@ -122,8 +122,6 @@ class SettingsStore internal constructor(
         val ENABLE_AUTO_TITLE = booleanPreferencesKey("enable_auto_title")
         val TITLE_PROMPT = stringPreferencesKey("title_prompt")
         val SUGGESTION_PROMPT = stringPreferencesKey("suggestion_prompt")
-        val OCR_MODEL = stringPreferencesKey("ocr_model")
-        val OCR_PROMPT = stringPreferencesKey("ocr_prompt")
 
         // 自动压缩
         val ENABLE_AUTO_COMPRESS = booleanPreferencesKey("enable_auto_compress")

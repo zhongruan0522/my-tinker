@@ -840,11 +840,7 @@
   <string name="setting_model_page_enable_auto_title">إنشاء عناوين المحادثات تلقائيًا</string>
   <string name="setting_model_page_fast_model">النموذج السريع</string>
   <string name="setting_model_page_fast_model_desc">النموذج المستخدم للعناوين واقتراحات الدردشة والمهام السريعة أو الخلفية الأخرى</string>
-  <string name="setting_model_page_ocr_model">نموذج OCR</string>
-  <string name="setting_model_page_ocr_model_desc">النموذج المستخدم للتعرّف الضوئي على الحروف في الصور</string>
-  <string name="setting_model_page_ocr_prompt_vars">المتغيرات: بيانات الصورة: {images}</string>
   <string name="setting_model_page_prompt">المطالبة</string>
-  <string name="setting_model_page_prompt_ocr">التعرف الضوئي على الحروف</string>
   <string name="setting_model_page_prompt_suggestion">اقتراحات ردود الدردشة</string>
   <string name="setting_model_page_prompt_title">توليد العنوان</string>
   <string name="setting_model_page_reset_to_default">إعادة التعيين إلى الافتراضي</string>
@@ -1518,7 +1514,6 @@
   <string name="stats_page_source_title">العناوين</string>
   <string name="stats_page_source_suggestion">اقتراحات</string>
   <string name="stats_page_source_memory">ذاكرة</string>
-  <string name="stats_page_source_ocr">OCR</string>
   <string name="assistant_page_memory_empty">لا توجد ذكريات بعد</string>
   <string name="assistant_page_memory_empty_hint">سيتذكر المساعد ما تخبره به أثناء الدردشة. يمكنك أيضًا الضغط على + لإضافة ذكرى</string>
   <string name="assistant_page_memory_empty_disabled_hint">الذاكرة معطّلة لهذا المساعد. فعّلها ليتمكن من تذكر ما تخبره به</string>

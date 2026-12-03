@@ -683,9 +683,6 @@
   <string name="setting_mcp_page_url_label">URL</string>
   <string name="setting_model_page_chat_model">Модель чата</string>
   <string name="setting_model_page_chat_model_desc">Глобальная модель чата по умолчанию</string>
-  <string name="setting_model_page_ocr_model">Модель OCR</string>
-  <string name="setting_model_page_ocr_model_desc">Модель, используемая для оптического распознавания текста на изображениях</string>
-  <string name="setting_model_page_ocr_prompt_vars">Переменные: Данные изображения: {images}</string>
   <string name="setting_model_page_prompt">Промпт</string>
   <string name="setting_model_page_reset_to_default">Сбросить до значения по умолчанию</string>
   <string name="setting_model_page_suggestion_model">Модель предложений чата</string>
@@ -982,7 +979,6 @@
   <string name="setting_model_page_tab_prompt">Промпты</string>
   <string name="setting_model_page_prompt_title">Генерация заголовка</string>
   <string name="setting_model_page_prompt_suggestion">Подсказки ответов в чате</string>
-  <string name="setting_model_page_prompt_ocr">OCR распознавание</string>
   <string name="setting_display_page_bubble_opacity_title">Прозрачность пузырьков</string>
   <string name="setting_provider_page_include_history_reasoning">Отправлять историю рассуждений</string>
   <string name="setting_model_page_fast_model">Быстрая модель</string>
@@ -1520,7 +1516,6 @@
   <string name="stats_page_source_title">Заголовки</string>
   <string name="stats_page_source_suggestion">Подсказки</string>
   <string name="stats_page_source_memory">Память</string>
-  <string name="stats_page_source_ocr">OCR</string>
   <string name="assistant_page_memory_empty">Пока нет воспоминаний</string>
   <string name="assistant_page_memory_empty_hint">Ассистент будет запоминать то, что вы ему сообщаете, во время общения. Вы также можете нажать +, чтобы добавить воспоминание</string>
   <string name="assistant_page_memory_empty_disabled_hint">Память для этого ассистента отключена. Включите её, чтобы он запоминал то, что вы ему сообщаете</string>

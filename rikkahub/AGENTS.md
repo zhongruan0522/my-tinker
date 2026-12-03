@@ -83,14 +83,13 @@ The app has a `distribution` product flavor dimension: `github` (default) and `p
 
 - **Message Transformer**: A pipeline mechanism for transforming messages before sending to AI providers (
   InputMessageTransformer) or after receiving responses (OutputMessageTransformer). Transformers can modify message
-  content, add metadata, apply templates, handle special tags, convert formats, and perform OCR. Common transformers
+  content, add metadata, apply templates, handle special tags, convert formats. Common transformers
   include:
   - TemplateTransformer: Apply Pebble templates to user messages with variables like time/date
   - ThinkTagTransformer: Extract `<think>` tags and convert to reasoning parts
   - RegexOutputTransformer: Apply regex replacements to assistant responses
   - DocumentAsPromptTransformer: Convert document attachments to text prompts
   - Base64ImageToLocalFileTransformer: Convert base64 images to local file references
-  - OcrTransformer: Perform OCR on images to extract text
 
   Output transformers support `visualTransform()` for UI display during streaming and `onGenerationFinish()` for final
   processing after generation completes.

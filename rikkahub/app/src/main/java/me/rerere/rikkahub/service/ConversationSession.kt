@@ -219,7 +219,7 @@ class ConversationSession(
     // 原子引用计数
     private val refCount = AtomicInteger(0)
 
-    // 处理状态（如 OCR 识别中）
+    // 处理状态（如压缩中、重试中）
     val processingStatus = MutableStateFlow<String?>(null)
 
     // 最近一轮正在写的助手消息，这一轮还没有输出时为空。重新生成较早的消息时它不在会话末尾，

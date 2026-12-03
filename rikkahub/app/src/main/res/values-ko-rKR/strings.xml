@@ -683,9 +683,6 @@
   <string name="setting_mcp_page_url_label">URL</string>
   <string name="setting_model_page_chat_model">채팅 모델</string>
   <string name="setting_model_page_chat_model_desc">전역 기본 채팅 모델</string>
-  <string name="setting_model_page_ocr_model">OCR 모델</string>
-  <string name="setting_model_page_ocr_model_desc">이미지에서 광학 문자 인식에 사용되는 모델</string>
-  <string name="setting_model_page_ocr_prompt_vars">변수: 이미지 데이터: {images}</string>
   <string name="setting_model_page_prompt">프롬프트</string>
   <string name="setting_model_page_reset_to_default">기본값으로 재설정</string>
   <string name="setting_model_page_suggestion_model">채팅 제안 모델</string>
@@ -982,7 +979,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_model_page_tab_prompt">프롬프트</string>
   <string name="setting_model_page_prompt_title">제목 생성</string>
   <string name="setting_model_page_prompt_suggestion">채팅 답변 제안</string>
-  <string name="setting_model_page_prompt_ocr">OCR 인식</string>
   <string name="setting_display_page_bubble_opacity_title">버블 불투명도</string>
   <string name="setting_provider_page_include_history_reasoning">이전 추론 내용 전송</string>
   <string name="setting_model_page_fast_model">빠른 모델</string>
@@ -1520,7 +1516,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="stats_page_source_title">제목</string>
   <string name="stats_page_source_suggestion">제안</string>
   <string name="stats_page_source_memory">기억</string>
-  <string name="stats_page_source_ocr">OCR</string>
   <string name="assistant_page_memory_empty">아직 기억이 없습니다</string>
   <string name="assistant_page_memory_empty_hint">채팅하면서 알려 주신 내용을 어시스턴트가 기억합니다. +를 눌러 직접 추가할 수도 있습니다</string>
   <string name="assistant_page_memory_empty_disabled_hint">이 어시스턴트의 기억 기능이 꺼져 있습니다. 켜면 말씀하신 내용을 기억합니다</string>

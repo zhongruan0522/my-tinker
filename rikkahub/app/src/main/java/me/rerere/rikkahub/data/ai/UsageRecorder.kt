@@ -26,7 +26,6 @@ enum class UsageSource {
     TITLE,
     SUGGESTION,
     MEMORY,
-    OCR,
 }
 
 /** 记录用量时附带的归属信息 */

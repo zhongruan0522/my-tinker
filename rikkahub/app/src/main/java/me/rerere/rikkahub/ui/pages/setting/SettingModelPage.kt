@@ -30,7 +30,6 @@ import me.rerere.hugeicons.stroke.AiBrain01
 import me.rerere.hugeicons.stroke.AiEditing
 import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.BubbleChat
-import me.rerere.hugeicons.stroke.ScanText
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
@@ -139,11 +138,6 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         providers = settings.providers,
         type = ModelType.CHAT,
     )
-    val ocrModel = rememberModelListState(
-        modelId = settings.ocrModelId,
-        providers = settings.providers,
-        type = ModelType.CHAT,
-    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -236,20 +230,6 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
                 }
             }
         }
-        item {
-            val containerColor = MaterialTheme.colorScheme.secondaryContainer
-            val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-            CardGroup {
-                modelItem(
-                    icon = HugeIcons.ScanText,
-                    title = R.string.setting_model_page_ocr_model,
-                    description = R.string.setting_model_page_ocr_model_desc,
-                    state = ocrModel,
-                    iconContainerColor = containerColor,
-                    iconContentColor = contentColor,
-                )
-            }
-        }
     }
 
     ModelListSheet(state = chatModel) {
@@ -260,9 +240,6 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
     }
     ModelListSheet(state = memoryModel) {
         vm.updateSettings { latest -> latest.copy(memoryModelId = it.id) }
-    }
-    ModelListSheet(state = ocrModel) {
-        vm.updateSettings { latest -> latest.copy(ocrModelId = it.id) }
     }
 }
 

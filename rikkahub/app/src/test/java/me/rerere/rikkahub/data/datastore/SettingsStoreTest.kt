@@ -138,13 +138,13 @@ class SettingsStoreTest {
         val store = opened.store
         store.update { it.copy(titlePrompt = "first") }
         // 绕过 store 直接改盘上的值：之后的写入如果把没变的字段也重写一遍，它就会被内存里的值盖回去
-        opened.disk.edit { it[SettingsStore.OCR_PROMPT] = "on disk" }
+        opened.disk.edit { it[SettingsStore.WEB_SERVER_ACCESS_PASSWORD] = "on disk" }
 
         store.update { it.copy(titlePrompt = "second") }
 
         val stored = opened.disk.data.first()
         assertEquals("second", stored[SettingsStore.TITLE_PROMPT])
-        assertEquals("on disk", stored[SettingsStore.OCR_PROMPT])
+        assertEquals("on disk", stored[SettingsStore.WEB_SERVER_ACCESS_PASSWORD])
     }
 
     @Test

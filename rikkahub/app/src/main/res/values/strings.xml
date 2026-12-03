@@ -738,9 +738,6 @@
   <string name="setting_model_page_chat_model_desc">Global default chat model</string>
   <string name="setting_model_page_fast_model">Fast Model</string>
   <string name="setting_model_page_fast_model_desc">Model used for titles, chat suggestions, and other fast or background tasks</string>
-  <string name="setting_model_page_ocr_model">OCR Model</string>
-  <string name="setting_model_page_ocr_model_desc">Model used for optical character recognition on images</string>
-  <string name="setting_model_page_ocr_prompt_vars">Variables: Image data: {images}</string>
   <string name="setting_model_page_prompt">Prompt</string>
   <string name="setting_model_page_reset_to_default">Reset to default</string>
   <string name="setting_model_page_enable_suggestion">Enable Chat Suggestions</string>
@@ -1045,7 +1042,6 @@
   <string name="setting_model_page_tab_prompt">Prompts</string>
   <string name="setting_model_page_prompt_title">Title Generation</string>
   <string name="setting_model_page_prompt_suggestion">Chat Reply Suggestions</string>
-  <string name="setting_model_page_prompt_ocr">OCR Recognition</string>
   <string name="setting_display_page_bubble_opacity_title">Bubble Opacity</string>
   <string name="setting_provider_page_include_history_reasoning">Include History Reasoning</string>
   <string name="assistant_page_gradient_background">Gradient Background</string>
@@ -1526,7 +1522,6 @@
   <string name="stats_page_source_title">Titles</string>
   <string name="stats_page_source_suggestion">Suggestions</string>
   <string name="stats_page_source_memory">Memory</string>
-  <string name="stats_page_source_ocr">OCR</string>
   <string name="image_preview_saving">Saving…</string>
   <string name="image_preview_saved">Image saved</string>
   <string name="setting_provider_page_quota_variables">Variables: %1$s. The API key is sent to this URL with the headers above.</string>
