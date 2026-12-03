@@ -45,10 +45,10 @@
     "json-canonicalize": "3.0.1"
   },
   "devDependencies": {
-    "tsdown": "^0.22.14",
+    "tsdown": "^0.23.7",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vitest": "^5.0.1",
-    "zod": "4.6.6"
+    "vitest": "^5.1.2",
+    "zod": "4.6.7"
   },
   "peerDependencies": {
     "zod": "^4.3.4"

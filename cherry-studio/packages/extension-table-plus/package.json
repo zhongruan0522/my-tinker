@@ -77,10 +77,10 @@
     "prepublishOnly": "pnpm build"
   },
   "devDependencies": {
-    "@tiptap/core": "3.26.1",
-    "@tiptap/pm": "3.26.1",
+    "@tiptap/core": "3.35.1",
+    "@tiptap/pm": "3.35.1",
     "eslint": "^9.22.0",
-    "tsdown": "^0.22.14",
+    "tsdown": "^0.23.7",
     "typescript": "5.9.3"
   },
   "peerDependencies": {
