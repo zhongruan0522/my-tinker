@@ -8,13 +8,9 @@
 
 > 若用户未说明任务归属哪一个板块，请结合下列的介绍和实际阅读代码寻找工作区间，也有概论是双项目均涉及到了
 
-### rikkahub
-
-一个原生Android LLM 聊天客户端，支持切换不同的供应商进行聊天
-
-### cherry-studio
-
-Cherry Studio is an AI workstation for Windows, macOS, and Linux. Chat with multiple models, work with agents, build knowledge bases, create images, and automate everyday tasks in one place.
+1. rikkahub:一个原生Android LLM 聊天客户端，支持切换不同的供应商进行聊天
+2. cherry-studio:Cherry Studio is an AI workstation for Windows, macOS, and Linux. Chat with multiple models, work with agents, build knowledge bases, create images, and automate everyday tasks in one place.
+3. claude-desktop:针对ClaudeDesktop的汉化脚本，针对ClaudeDesktop、ClaudeCode第三方供应商启动CodeMode的脚本
 
 ## 开发注意事项
 
