@@ -98,6 +98,77 @@ jobs:
           path: cherry-studio/release-assets/*
           if-no-files-found: error
 
+  # macOS 构建作业，暂不启用：通过 electron-builder 的 zip 目标打包 x64 / arm64，zip 内为可直接运行的 .app
+  # 启用时取消下方注释，并把 cherry-studio-macos 加入 publish 的 needs
+#   cherry-studio-macos:
+#     name: Cherry Studio macOS (.app zip)
+#     needs: [gate]
+#     runs-on: macos-latest
+#     timeout-minutes: 120
+#     steps:
+#       - uses: actions/checkout@v7
+#         with:
+#           ref: ${{ env.BUILD_SHA }}
+#       # pnpm 版本由 cherry-studio/package.json 的 packageManager 字段约束
+#       - uses: pnpm/action-setup@v5
+#         with:
+#           package_json_file: cherry-studio/package.json
+#       - uses: actions/setup-node@v7
+#         with:
+#           node-version-file: cherry-studio/.node-version
+#           cache: pnpm
+#           cache-dependency-path: cherry-studio/pnpm-lock.yaml
+#       - name: Install macOS build dependency
+#         run: brew install python-setuptools
+#       - name: Install dependencies
+#         working-directory: cherry-studio
+#         run: pnpm install --frozen-lockfile
+#       # 直接调用 electron-builder 指定 zip 目标：与 build:mac 一样打包 x64 / arm64，zip 内为可直接运行的 .app
+#       - name: Build zip
+#         working-directory: cherry-studio
+#         shell: bash
+#         run: pnpm exec dotenv pnpm run build && pnpm exec electron-builder --mac zip --arm64 --x64
+#         env:
+#           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+#           NODE_OPTIONS: --max-old-space-size=8192
+#           CSC_LINK: ${{ secrets.CSC_LINK }}
+#           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+#           APPLE_ID: ${{ secrets.APPLE_ID }}
+#           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+#           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+#           MAIN_VITE_CHERRYAI_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRYAI_CLIENT_SECRET }}
+#           MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET }}
+#           MAIN_VITE_MINERU_API_KEY: ${{ secrets.MAIN_VITE_MINERU_API_KEY }}
+#           RENDERER_VITE_AIHUBMIX_SECRET: ${{ secrets.RENDERER_VITE_AIHUBMIX_SECRET }}
+#           RENDERER_VITE_PPPO_APP_SECRET: ${{ secrets.RENDERER_VITE_PPIO_APP_SECRET }}
+#       # 左侧为 dist/ 下的文件名模式，右侧为发布到 Release 的文件名
+#       - name: Name zip for the release
+#         working-directory: cherry-studio
+#         shell: bash
+#         env:
+#           ASSETS: |
+#             *-mac-x64.zip=cherry-studio-latest-mac-x64.zip
+#             *-mac-arm64.zip=cherry-studio-latest-mac-arm64.zip
+#         run: |
+#           mkdir release-assets
+#           while IFS='=' read -r pattern name; do
+#             [ -n "$pattern" ] || continue
+#             mapfile -t matches < <(find dist -type f -name "$pattern")
+#             if [ "${#matches[@]}" -ne 1 ]; then
+#               echo "::error::expected exactly one $pattern under dist/, found ${#matches[@]}"
+#               exit 1
+#             fi
+#             cp "${matches[0]}" "release-assets/$name"
+#             echo "$name <- ${matches[0]}"
+#           done <<< "$ASSETS"
+#           ls -la release-assets
+#       - name: Upload zip
+#         uses: actions/upload-artifact@v7
+#         with:
+#           name: cherry-studio-macos
+#           path: cherry-studio/release-assets/*
+#           if-no-files-found: error
+
   # 覆盖发布 Last-Cherry-studio 预发行版，正文包含构建时间与相对上次构建的 Cherry Studio 差异
   publish:
     name: Publish Last-Cherry-studio prerelease
