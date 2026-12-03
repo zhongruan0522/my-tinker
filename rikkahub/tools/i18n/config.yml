@@ -98,7 +98,6 @@ languages:
       workspace: "مساحة عمل"
       extension: "إضافة"
       memory: "ذاكرة"
-      quick message: "رسالة سريعة"
 
 # AI 翻译配置
 translation:

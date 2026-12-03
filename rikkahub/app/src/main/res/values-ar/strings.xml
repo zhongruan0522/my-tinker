@@ -10,7 +10,7 @@
   <string name="asr_button_content_description">التعرف على الكلام</string>
   <string name="asr_button_stop">إيقاف</string>
   <string name="assistant_detail_basic_desc">ضبط الاسم والصورة الرمزية والنموذج والمعلمات</string>
-  <string name="assistant_detail_extensions_desc">إدارة الرسائل السريعة وحقن المطالبات وكتب المعرفة</string>
+  <string name="assistant_detail_extensions_desc">إدارة حقن المطالبات وكتب المعرفة</string>
   <string name="assistant_detail_local_tools_desc">تمكين الأدوات المحلية مثل محرك JavaScript</string>
   <string name="assistant_detail_mcp_desc">ضبط أدوات خادم MCP للمساعد</string>
   <string name="assistant_detail_memory_desc">إدارة ذاكرة المساعد ومراجع الدردشة الحديثة</string>
@@ -18,8 +18,6 @@
   <string name="assistant_detail_request_desc">ضبط رؤوس الطلب المخصصة ومعلمات الجسم</string>
   <string name="assistant_extensions_page_empty_lorebooks">لا توجد كتب معرفة متاحة، أنشئ واحدًا في المطالبات</string>
   <string name="assistant_extensions_page_empty_mode_injections">لا توجد حقن أوضاع متاحة، أنشئ واحدًا في المطالبات</string>
-  <string name="assistant_extensions_page_empty_quick_messages">لا توجد رسائل سريعة متاحة، أنشئ واحدة في الإضافات</string>
-  <string name="assistant_extensions_page_goto_extensions">انتقل إلى الإضافات</string>
   <string name="assistant_extensions_page_goto_prompts">انتقل إلى المطالبات</string>
   <string name="assistant_extensions_page_title">الإضافات</string>
   <string name="assistant_importer_import_failed">فشل الاستيراد</string>
@@ -109,9 +107,6 @@
   <string name="assistant_page_name">اسم المساعد</string>
   <string name="assistant_page_preset_messages">رسائل الدردشة المعدّة مسبقًا</string>
   <string name="assistant_page_preset_messages_desc">تعيين رسائل المحادثة الأولية</string>
-  <string name="assistant_page_quick_message_content">المحتوى</string>
-  <string name="assistant_page_quick_message_title">العنوان</string>
-  <string name="assistant_page_quick_messages">رسائل سريعة</string>
   <string name="assistant_page_recent_chats">الرجوع إلى المحادثات الأخيرة</string>
   <string name="assistant_page_recent_chats_desc">عند التمكين، يتيح للمساعد البحث في المحادثات السابقة عن معلومات ذات صلة</string>
   <string name="assistant_page_regex_affecting_scopes">النطاقات المتأثرة:</string>
@@ -413,13 +408,10 @@
   <string name="extension_content_unnamed_lorebook">كتاب معرفة بلا اسم</string>
   <string name="extension_selector_lorebooks_empty">لا توجد كتب معرفة متاحة</string>
   <string name="extension_selector_mode_injections_empty">لا توجد حقن أوضاع متاحة</string>
-  <string name="extension_selector_quick_messages_empty">لا توجد رسائل سريعة متاحة</string>
   <string name="extension_selector_tab_lorebooks">كتب المعرفة</string>
   <string name="extension_selector_tab_mode_injections">حقن الأوضاع</string>
-  <string name="extension_selector_tab_quick_messages">الرسائل السريعة</string>
   <string name="extensions_page_prompts">المطالبات</string>
   <string name="extensions_page_prompts_desc">إدارة المطالبات المخصصة واستخدامها</string>
-  <string name="extensions_page_quick_messages_desc">إدارة قوالب الرسائل السريعة المشتركة</string>
   <string name="extensions_page_section_extensions">الإضافات</string>
   <string name="extensions_page_title">الإضافات</string>
   <string name="extensions_page_workspace">مساحة العمل</string>
@@ -580,14 +572,6 @@
   <string name="prompt_page_unnamed_entry">مدخل بدون اسم</string>
   <string name="prompt_page_unnamed_lorebook">كتاب معرفة بلا اسم</string>
   <string name="prompt_page_use_regex">استخدام التعبير النمطي</string>
-  <string name="quick_messages_page_add_title">إضافة رسالة سريعة</string>
-  <string name="quick_messages_page_delete_message">هل أنت متأكد من أنك تريد حذف \"%s\"؟ لا يمكن التراجع عن هذا الإجراء.</string>
-  <string name="quick_messages_page_delete_title">حذف رسالة سريعة</string>
-  <string name="quick_messages_page_edit_title">تعديل رسالة سريعة</string>
-  <string name="quick_messages_page_empty_content">لا يوجد محتوى</string>
-  <string name="quick_messages_page_empty_hint">اضغط على زر + في أسفل اليمين لإضافة رسالة سريعة</string>
-  <string name="quick_messages_page_empty_title">لا توجد رسائل سريعة</string>
-  <string name="quick_messages_page_untitled">بدون عنوان</string>
   <string name="reasoning_auto">تلقائي</string>
   <string name="reasoning_auto_desc">دع النموذج يحدد مستوى الاستدلال تلقائيًا.</string>
   <string name="reasoning_custom">ميزانية استدلال مخصصة</string>

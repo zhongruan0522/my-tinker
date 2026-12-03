@@ -36,7 +36,6 @@ import me.rerere.ai.core.ReasoningLevel
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV1Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV2Migration
-import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV3Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV4Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV5Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV6Migration
@@ -77,7 +76,6 @@ private fun createSettingsDataStore(context: Context): DataStore<Preferences> {
         migrations = listOf(
             PreferenceStoreV1Migration(),
             PreferenceStoreV2Migration(),
-            PreferenceStoreV3Migration(),
             PreferenceStoreV4Migration(),
             PreferenceStoreV5Migration(),
             PreferenceStoreV6Migration(),
@@ -176,7 +174,6 @@ class SettingsStore internal constructor(
         // 提示词注入
         val MODE_INJECTIONS = stringPreferencesKey("mode_injections")
         val LOREBOOKS = stringPreferencesKey("lorebooks")
-        val QUICK_MESSAGES = stringPreferencesKey("quick_messages")
 
         // 备份提醒
         val BACKUP_REMINDER_CONFIG = stringPreferencesKey("backup_reminder_config")
@@ -352,13 +349,11 @@ class SettingsStore internal constructor(
         assistantId: Uuid,
         modeInjectionIds: Set<Uuid>,
         lorebookIds: Set<Uuid>,
-        quickMessageIds: Set<Uuid> = emptySet(),
     ) {
         updateAssistant(assistantId) {
             it.copy(
                 modeInjectionIds = modeInjectionIds,
                 lorebookIds = lorebookIds,
-                quickMessageIds = quickMessageIds,
             )
         }
     }

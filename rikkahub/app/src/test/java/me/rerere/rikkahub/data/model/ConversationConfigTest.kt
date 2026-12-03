@@ -171,7 +171,7 @@ class ConversationConfigTest {
         val updated = settings().getAssistantOf(bound).copy(
             reasoningLevel = ReasoningLevel.LOW,
             modeInjectionIds = setOf(newInjection),
-            quickMessageIds = setOf(Uuid.random()),
+            systemPrompt = "changed",
         )
 
         val conversation = bound.withAssistantUpdate(updated, settings())
@@ -180,7 +180,7 @@ class ConversationConfigTest {
         assertEquals(ReasoningLevel.LOW, conversation.config?.reasoningLevel)
         assertEquals(setOf(newInjection), conversation.modeInjectionIds)
         // 不随会话固定的字段仍然写回助手
-        assertEquals(assistant.copy(quickMessageIds = updated.quickMessageIds), stored)
+        assertEquals(assistant.copy(systemPrompt = "changed"), stored)
     }
 
     @Test

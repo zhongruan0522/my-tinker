@@ -288,11 +288,9 @@ internal fun FilesPicker(
                         )
                     }
 
-                    // Extensions (Quick Messages + Prompt Injections)
+                    // Extensions (Prompt Injections)
                     val activeCount =
-                        assistant.quickMessageIds.size +
-                            assistant.modeInjectionIds.size +
-                            assistant.lorebookIds.size
+                        assistant.modeInjectionIds.size + assistant.lorebookIds.size
                     SegmentedListItem(
                         onClick = { page = FilesPickerPage.EXTENSIONS },
                         shapes = ListItemDefaults.segmentedShapes(index = itemIndex++, count = itemCount),
@@ -490,10 +488,6 @@ private fun ExtensionPickerPage(
             settings = settings,
             onUpdate = onUpdateAssistant,
             modifier = Modifier.weight(1f),
-            onNavigateToQuickMessages = {
-                onDismissAll()
-                navController.navigate(Screen.QuickMessages)
-            },
             onNavigateToPrompts = {
                 onDismissAll()
                 navController.navigate(Screen.Prompts)

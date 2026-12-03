@@ -94,7 +94,6 @@ import me.rerere.rikkahub.ui.pages.chat.ChatPage
 import me.rerere.rikkahub.ui.pages.debug.DebugPage
 import me.rerere.rikkahub.ui.pages.extensions.ExtensionsPage
 import me.rerere.rikkahub.ui.pages.extensions.PromptPage
-import me.rerere.rikkahub.ui.pages.extensions.QuickMessagesPage
 import me.rerere.rikkahub.ui.pages.memory.MemoryFilePage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailPage
@@ -530,10 +529,6 @@ class RouteActivity : ComponentActivity() {
                                 ExtensionsPage()
                             }
 
-                            entry<Screen.QuickMessages> {
-                                QuickMessagesPage()
-                            }
-
                             entry<Screen.Prompts> {
                                 PromptPage()
                             }
@@ -755,9 +750,6 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object Extensions : Screen
-
-    @Serializable
-    data object QuickMessages : Screen
 
     @Serializable
     data object Prompts : Screen

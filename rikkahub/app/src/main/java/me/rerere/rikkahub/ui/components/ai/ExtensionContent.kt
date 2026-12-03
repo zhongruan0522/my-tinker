@@ -41,7 +41,6 @@ import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
-import me.rerere.rikkahub.data.model.QuickMessage
 
 @Composable
 fun ModeInjectionsContent(
@@ -96,35 +95,6 @@ fun LorebooksContent(
     }
 }
 
-@Composable
-fun QuickMessagesContent(
-    quickMessages: List<QuickMessage>,
-    selectedIds: Set<Uuid>,
-    onToggle: (Uuid, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp),
-    colors: ListItemColors = ListItemDefaults.segmentedColors(),
-    onManage: (() -> Unit)? = null,
-) {
-    ExtensionList(
-        items = quickMessages,
-        modifier = modifier,
-        contentPadding = contentPadding,
-        onManage = onManage,
-        key = { it.id },
-    ) { quickMessage, shapes ->
-        ExtensionListItem(
-            title = quickMessage.title.ifBlank { stringResource(R.string.extension_content_unnamed) },
-            description = quickMessage.content,
-            descriptionMaxLines = 2,
-            checked = selectedIds.contains(quickMessage.id),
-            onCheckedChange = { checked -> onToggle(quickMessage.id, checked) },
-            shapes = shapes,
-            colors = colors,
-        )
-    }
-}
-
 // 扩展项的分段列表，末尾可带一个跳转到管理页的按钮
 @Composable
 private fun <T> ExtensionList(
@@ -160,8 +130,6 @@ private fun ExtensionListItem(
     shapes: ListItemShapes,
     colors: ListItemColors,
     description: String = "",
-    // 描述可能很长，完整内容在管理页看
-    descriptionMaxLines: Int = 3,
 ) {
     SegmentedListItem(
         checked = checked,
@@ -172,7 +140,7 @@ private fun ExtensionListItem(
             {
                 Text(
                     text = description,
-                    maxLines = descriptionMaxLines,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

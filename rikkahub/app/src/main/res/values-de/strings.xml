@@ -1,6 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="assistant_extensions_page_goto_extensions">Zu den Erweiterungen</string>
   <string name="assistant_extensions_page_goto_prompts">Zu den Prompts</string>
   <string name="assistant_extensions_page_title">Erweiterungen</string>
   <string name="assistant_importer_import_failed">Import fehlgeschlagen</string>
@@ -65,9 +64,6 @@
   <string name="assistant_page_name">Name des Assistenten</string>
   <string name="assistant_page_preset_messages">Voreingestellte Chat-Nachrichten</string>
   <string name="assistant_page_preset_messages_desc">Anfängliche Unterhaltungsnachrichten festlegen</string>
-  <string name="assistant_page_quick_message_content">Inhalt</string>
-  <string name="assistant_page_quick_message_title">Titel</string>
-  <string name="assistant_page_quick_messages">Schnellnachrichten</string>
   <string name="assistant_page_local_tools_tts_desc">Lass dir Text von der KI mit deinem ausgewählten TTS-Dienst vorlesen</string>
   <string name="assistant_page_local_tools_tts_title">Text-to-Speech</string>
   <string name="assistant_page_manage_memory_title">Erinnerungen verwalten</string>
@@ -89,7 +85,7 @@
   <string name="assistant_page_system_prompt">Systemprompt</string>
   <string name="assistant_page_tab_basic">Grundeinstellungen</string>
   <string name="assistant_detail_basic_desc">Name, Avatar, Modell und Parameter konfigurieren</string>
-  <string name="assistant_detail_extensions_desc">Schnellnachrichten, Prompt-Injektionen und Lorebooks verwalten</string>
+  <string name="assistant_detail_extensions_desc">Prompt-Injektionen und Lorebooks verwalten</string>
   <string name="assistant_detail_local_tools_desc">Lokale Tools wie die JavaScript-Engine aktivieren</string>
   <string name="assistant_detail_mcp_desc">MCP-Server-Tools für den Assistenten konfigurieren</string>
   <string name="assistant_detail_memory_desc">Erinnerungen des Assistenten und aktuelle Chat-Referenzen verwalten</string>
@@ -97,7 +93,6 @@
   <string name="assistant_detail_request_desc">Benutzerdefinierte Anfrage-Header und Body-Parameter konfigurieren</string>
   <string name="assistant_extensions_page_empty_lorebooks">Keine Lorebooks verfügbar, erstelle eines unter Prompts</string>
   <string name="assistant_extensions_page_empty_mode_injections">Keine Modus-Injektionen verfügbar, erstelle eine unter Prompts</string>
-  <string name="assistant_extensions_page_empty_quick_messages">Keine Schnellnachrichten verfügbar, erstelle eine unter Extensions</string>
   <string name="backup_page_connection_failed">Verbindung fehlgeschlagen: %s</string>
   <string name="backup_page_connection_success">Verbindung erfolgreich</string>
   <string name="backup_page_delete">Löschen</string>
@@ -302,10 +297,8 @@
   <string name="delete">Löschen</string>
   <string name="extension_selector_lorebooks_empty">Keine Lorebooks verfügbar</string>
   <string name="extension_selector_mode_injections_empty">Keine Modus-Injektionen verfügbar</string>
-  <string name="extension_selector_quick_messages_empty">Keine Schnellnachrichten verfügbar</string>
   <string name="extension_selector_tab_lorebooks">Lorebooks</string>
   <string name="extension_selector_tab_mode_injections">Modus-Injektionen</string>
-  <string name="extension_selector_tab_quick_messages">Schnellnachrichten</string>
   <string name="history_page_delete">Löschen</string>
   <string name="history_page_delete_all">Alle löschen</string>
   <string name="history_page_delete_all_confirmation">Bist du sicher, dass du alle Unterhaltungen löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.</string>
@@ -367,7 +360,6 @@
   <string name="menu_page_morning_greeting">Guten Morgen👋</string>
   <string name="extensions_page_prompts">Prompts</string>
   <string name="extensions_page_prompts_desc">Benutzerdefinierte Prompts verwalten und verwenden</string>
-  <string name="extensions_page_quick_messages_desc">Gemeinsam genutzte Schnellnachrichten-Vorlagen verwalten</string>
   <string name="extensions_page_section_extensions">Erweiterungen</string>
   <string name="extensions_page_title">Erweiterungen</string>
   <string name="favorite_page_no_favorites">Noch keine Favoriten</string>
@@ -485,14 +477,6 @@
   <string name="prompt_page_keywords_format">Schlüsselwörter: %s</string>
   <string name="prompt_page_unnamed_lorebook">Unbenanntes Lorebook</string>
   <string name="prompt_page_use_regex">Regulären Ausdruck verwenden</string>
-  <string name="quick_messages_page_add_title">Schnellnachricht hinzufügen</string>
-  <string name="quick_messages_page_delete_message">Bist du sicher, dass du \"%s\" löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.</string>
-  <string name="quick_messages_page_delete_title">Schnellnachricht löschen</string>
-  <string name="quick_messages_page_edit_title">Schnellnachricht bearbeiten</string>
-  <string name="quick_messages_page_empty_content">Kein Inhalt</string>
-  <string name="quick_messages_page_empty_hint">Tippe unten rechts auf die +-Schaltfläche, um eine Schnellnachricht hinzuzufügen</string>
-  <string name="quick_messages_page_empty_title">Keine Schnellnachrichten</string>
-  <string name="quick_messages_page_untitled">Unbenannt</string>
   <string name="reasoning_auto">Auto</string>
   <string name="reasoning_auto_desc">Lass das Modell die Reasoning-Stufe automatisch bestimmen.</string>
   <string name="reasoning_custom">Benutzerdefiniertes Reasoning-Budget</string>
