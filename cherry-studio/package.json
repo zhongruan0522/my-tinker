@@ -417,7 +417,7 @@
     "docx": "^9.0.2",
     "dompurify": "^3.2.6",
     "dotenv": "16.6.1",
-    "dotenv-cli": "^7.4.2",
+    "dotenv-cli": "^11.1.0",
     "drizzle-kit": "^0.31.4",
     "drizzle-orm": "^0.44.5",
     "echarts": "^6.1.0",
