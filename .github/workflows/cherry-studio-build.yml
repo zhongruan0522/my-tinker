@@ -32,34 +32,12 @@ jobs:
     steps:
       - run: echo "CI passed, start building"
 
-  # 三平台矩阵构建安装包
+  # 构建 Windows 便携版（x64 / arm64），免安装、双击即用
   cherry-studio:
-    name: Cherry Studio ${{ matrix.name }}
+    name: Cherry Studio portable
     needs: [gate]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-2022
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: windows
-            os: windows-2022
-            script: build:win
-            assets: |
-              *-win-x64-setup.exe=cherry-studio-latest-win-x64-setup.exe
-              *-win-arm64-setup.exe=cherry-studio-latest-win-arm64-setup.exe
-          - name: macos
-            os: macos-latest
-            script: build:mac
-            assets: |
-              *-mac-arm64.dmg=cherry-studio-latest-mac-arm64.dmg
-              *-mac-x64.dmg=cherry-studio-latest-mac-x64.dmg
-          - name: linux
-            os: ubuntu-latest
-            script: build:linux
-            assets: |
-              *-linux-x64.AppImage=cherry-studio-latest-linux-x64.AppImage
-              *-linux-arm64.AppImage=cherry-studio-latest-linux-arm64.AppImage
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,43 +51,33 @@ jobs:
           node-version-file: cherry-studio/.node-version
           cache: pnpm
           cache-dependency-path: cherry-studio/pnpm-lock.yaml
-      - name: Install macOS build dependency
-        if: matrix.os == 'macos-latest'
-        run: brew install python-setuptools
-      - name: Install Linux build dependencies
-        if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get install -y rpm libglib2.0-dev libgdk-pixbuf-2.0-dev libevdev-dev libxtst-dev libx11-dev libxfixes-dev libwayland-dev
       - name: Install dependencies
         working-directory: cherry-studio
         run: pnpm install --frozen-lockfile
-      - name: Enable Linux ARM64 addon builds
-        if: matrix.os == 'ubuntu-latest'
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
-      # macOS 之外的平台上签名/公证变量不生效，可统一注入
-      - name: Build installers
+      # 直接调用 electron-builder 指定 portable 目标：与 build:win 一样打包 x64 / arm64，但不产出安装包
+      - name: Build portable
         working-directory: cherry-studio
-        run: pnpm run ${{ matrix.script }}
+        shell: bash
+        run: pnpm exec dotenv pnpm run build && pnpm exec electron-builder --win portable --x64 --arm64
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_OPTIONS: --max-old-space-size=8192
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ELECTRON_BUILDER_7Z_FILTER: BCJ
           MAIN_VITE_CHERRYAI_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRYAI_CLIENT_SECRET }}
           MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET }}
           MAIN_VITE_MINERU_API_KEY: ${{ secrets.MAIN_VITE_MINERU_API_KEY }}
           RENDERER_VITE_AIHUBMIX_SECRET: ${{ secrets.RENDERER_VITE_AIHUBMIX_SECRET }}
           RENDERER_VITE_PPPO_APP_SECRET: ${{ secrets.RENDERER_VITE_PPIO_APP_SECRET }}
-      - name: Name installers for the release
+      # 左侧为 dist/ 下的文件名模式，右侧为发布到 Release 的文件名
+      - name: Name portable for the release
         working-directory: cherry-studio
         shell: bash
         env:
-          ASSETS: ${{ matrix.assets }}
+          ASSETS: |
+            *-win-x64-portable.exe=cherry-studio-latest-win-x64-portable.exe
+            *-win-arm64-portable.exe=cherry-studio-latest-win-arm64-portable.exe
         run: |
           mkdir release-assets
           while IFS='=' read -r pattern name; do
@@ -123,10 +91,10 @@ jobs:
             echo "$name <- ${matches[0]}"
           done <<< "$ASSETS"
           ls -la release-assets
-      - name: Upload installers
+      - name: Upload portable
         uses: actions/upload-artifact@v7
         with:
-          name: cherry-studio-${{ matrix.name }}
+          name: cherry-studio-portable
           path: cherry-studio/release-assets/*
           if-no-files-found: error
 
