@@ -4,6 +4,7 @@ permissions:
   contents: read
 
 on:
+  # 仅 rikkahub 下的代码及本组工作流文件的改动触发；md/mdx/docs 等纯文档与元数据不触发。
   # 负面模式必须位于正面模式之后，路径过滤才会按"排除"生效
   push:
     branches: [main, master]
@@ -12,7 +13,13 @@ on:
       - '.github/workflows/rikkahub-ci.yml'
       - '.github/workflows/rikkahub-build.yml'
       - '!rikkahub/**/*.md'
+      - '!rikkahub/**/*.mdx'
       - '!rikkahub/docs/**'
+      - '!rikkahub/LICENSE'
+      - '!rikkahub/.gitignore'
+      - '!rikkahub/.gitattributes'
+      - '!rikkahub/.agents/**'
+      - '!rikkahub/.claude/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -20,7 +27,13 @@ on:
       - '.github/workflows/rikkahub-ci.yml'
       - '.github/workflows/rikkahub-build.yml'
       - '!rikkahub/**/*.md'
+      - '!rikkahub/**/*.mdx'
       - '!rikkahub/docs/**'
+      - '!rikkahub/LICENSE'
+      - '!rikkahub/.gitignore'
+      - '!rikkahub/.gitattributes'
+      - '!rikkahub/.agents/**'
+      - '!rikkahub/.claude/**'
   workflow_dispatch:
 
 concurrency:

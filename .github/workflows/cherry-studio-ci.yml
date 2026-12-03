@@ -4,6 +4,7 @@ permissions:
   contents: read
 
 on:
+  # 仅 cherry-studio 下的代码及本组工作流文件的改动触发；md/docs 等纯文档与元数据不触发。
   # 负面模式必须位于正面模式之后，路径过滤才会按"排除"生效
   push:
     branches: [main, master]
@@ -13,6 +14,11 @@ on:
       - '.github/workflows/cherry-studio-build.yml'
       - '!cherry-studio/**/*.md'
       - '!cherry-studio/docs/**'
+      - '!cherry-studio/LICENSE'
+      - '!cherry-studio/.gitignore'
+      - '!cherry-studio/.gitattributes'
+      - '!cherry-studio/.agents/**'
+      - '!cherry-studio/.claude/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -21,6 +27,11 @@ on:
       - '.github/workflows/cherry-studio-build.yml'
       - '!cherry-studio/**/*.md'
       - '!cherry-studio/docs/**'
+      - '!cherry-studio/LICENSE'
+      - '!cherry-studio/.gitignore'
+      - '!cherry-studio/.gitattributes'
+      - '!cherry-studio/.agents/**'
+      - '!cherry-studio/.claude/**'
   workflow_dispatch:
 
 concurrency:
