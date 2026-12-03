@@ -61,6 +61,8 @@ cherry-studio/native/external-app/build/
 **/.claude/*
 !**/.claude/skills/
 !**/.claude/skills/**
+!**/.claude/.claude-plugin/
+!**/.claude/.claude-plugin/**
 **/.gemini/*
 **/.qwen/*
 **/.trae/*
