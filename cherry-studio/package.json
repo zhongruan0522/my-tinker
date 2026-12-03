@@ -169,7 +169,7 @@
     "ppu-paddle-ocr": "6.0.0",
     "quickjs-wasi": "3.6.2",
     "range-parser": "1.2.1",
-    "read-cmd-shim": "^6.0.0",
+    "read-cmd-shim": "^7.0.1",
     "registry-js": "1.16.1",
     "selection-hook": "2.1.2",
     "sharp": "0.35.5",
