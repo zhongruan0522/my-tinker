@@ -28,7 +28,7 @@ Cherry Studio is an AI workstation for Windows, macOS, and Linux. Chat with mult
 
 ### 提交规范
 
-使用Conventional Commits（`feat:` / `fix:` / `docs:` …），描述用中文；变更同步记录到 CHANGELOG.md（Keep a Changelog）。
+使用Conventional Commits（`feat:` / `fix:` / `docs:` …），描述用中文，并需要标注处理的项目。
 
 凡使用了 AI 辅助生成或修改的代码，必须在 **commit 信息结尾**（以及对应 **PR 描述**中）按以下格式注明所使用的工具环境和模型：
 
@@ -42,7 +42,7 @@ assisted-by：{agent_name}：{model}
 示例：
 
 ```bash
-git commit -m "feat(channel): support batch model pulling
+git commit -m "feat(channel)[rikkahub]: support batch model pulling
 
 assisted-by：opencode：Zhipu/GLM-5.3[Max]"
 ```
