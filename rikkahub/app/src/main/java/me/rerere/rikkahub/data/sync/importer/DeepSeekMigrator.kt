@@ -13,7 +13,7 @@ import me.rerere.rikkahub.data.model.bindConfig
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import java.io.File
 
-/** 把 DeepSeek 导出的 ZIP 导入到当前助手，备份页和快速入门页共用。 */
+/** 把 DeepSeek 导出的 ZIP 导入到当前助手。 */
 class DeepSeekMigrator(
     private val context: Context,
     private val settingsStore: SettingsStore,
