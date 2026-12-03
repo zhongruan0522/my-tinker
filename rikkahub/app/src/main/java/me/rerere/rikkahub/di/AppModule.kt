@@ -103,7 +103,6 @@ val appModule = module {
             conversationRepository = get(),
             localTools = get(),
             mcpManager = get(),
-            skillManager = get(),
             workspaceRepository = get(),
             backgroundShellManager = get(),
         )

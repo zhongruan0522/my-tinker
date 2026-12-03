@@ -149,7 +149,7 @@ class WorkspaceManager(
     /**
      * 把 Rootfs 内的绝对路径映射到宿主机上的真实文件。
      *
-     * bind mount 的 source 本身就是 Android 侧的普通目录, 因此 /skills 这类挂载路径
+     * bind mount 的 source 本身就是 Android 侧的普通目录, 因此 /upload 这类挂载路径
      * 可以直接用文件 IO 访问, 无需经过 PRoot; 只是 Rootfs 目录里对应位置是个空挂载点,
      * 按 [WorkspaceStorageArea.LINUX] 解析必然落空。
      */

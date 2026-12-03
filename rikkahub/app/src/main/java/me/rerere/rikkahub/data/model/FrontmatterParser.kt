@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.data.skills
+package me.rerere.rikkahub.data.model
 
 import org.yaml.snakeyaml.DumperOptions
 import org.yaml.snakeyaml.LoaderOptions
@@ -8,24 +8,24 @@ import org.yaml.snakeyaml.nodes.Node
 import org.yaml.snakeyaml.nodes.Tag
 import org.yaml.snakeyaml.representer.Representer
 
-object SkillFrontmatterParser {
+object FrontmatterParser {
     private val frontmatterEndRegex = Regex("""\r?\n---(?:\r?\n|$)""")
 
-    fun parse(content: String): SkillFrontmatter {
-        if (!content.startsWith("---")) return SkillFrontmatter.Empty
-        val endRange = findFrontmatterEndRange(content) ?: return SkillFrontmatter.Empty
+    fun parse(content: String): Frontmatter {
+        if (!content.startsWith("---")) return Frontmatter.Empty
+        val endRange = findFrontmatterEndRange(content) ?: return Frontmatter.Empty
         val yamlContent = content.substring(3, endRange.first).trim()
-        if (yamlContent.isEmpty()) return SkillFrontmatter.Empty
+        if (yamlContent.isEmpty()) return Frontmatter.Empty
 
         return runCatching {
             val values = createYaml().load<Any?>(yamlContent) as? Map<*, *>
-                ?: return SkillFrontmatter.Empty
-            SkillFrontmatter(
+                ?: return Frontmatter.Empty
+            Frontmatter(
                 values.entries.mapNotNull { (key, value) ->
                     (key as? String)?.let { it to value }
                 }.toMap()
             )
-        }.getOrDefault(SkillFrontmatter.Empty)
+        }.getOrDefault(Frontmatter.Empty)
     }
 
     fun extractBody(content: String): String {
@@ -80,7 +80,7 @@ object SkillFrontmatterParser {
     }
 }
 
-class SkillFrontmatter internal constructor(
+class Frontmatter internal constructor(
     private val values: Map<String, Any?>,
 ) {
     operator fun get(key: String): String? = values[key] as? String
@@ -91,6 +91,6 @@ class SkillFrontmatter internal constructor(
         (values[key] as? List<*>).orEmpty().mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotEmpty) }
 
     companion object {
-        internal val Empty = SkillFrontmatter(emptyMap())
+        internal val Empty = Frontmatter(emptyMap())
     }
 }

@@ -16,7 +16,9 @@ class PendingRestoreTest {
     @get:Rule val temporary = TemporaryFolder()
 
     private fun restore() = PendingRestore(
-        File(temporary.root, "restore"), database(), File(temporary.root, "files")
+        File(temporary.root, "restore"),
+        database(),
+        File(temporary.root, "files")
     )
 
     private fun database() = File(temporary.root, "databases/rikka_hub")
@@ -166,7 +168,12 @@ class PendingRestoreTest {
     }
 
     @Test fun rejectsArchiveTraversalPaths() {
-        for (path in listOf("../database", "/absolute", "skills/../../database", "skills/..\\database")) {
+        for (path in listOf(
+            "../database",
+            "/absolute",
+            "media_creation/../../database",
+            "media_creation/..\\database"
+        )) {
             assertThrows(IllegalArgumentException::class.java) {
                 PendingRestore.resolveInside(temporary.root, path)
             }

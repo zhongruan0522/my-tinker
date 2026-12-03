@@ -13,18 +13,18 @@ class RootfsPathResolutionTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private lateinit var skillsDir: File
+    private lateinit var docsDir: File
     private lateinit var manager: WorkspaceManager
 
     private val root = "test-workspace"
 
     private fun createManager(): WorkspaceManager {
-        skillsDir = tempFolder.newFolder("skills")
+        docsDir = tempFolder.newFolder("docs")
         val uploadDir = tempFolder.newFolder("upload")
         return WorkspaceManager(
             baseDir = tempFolder.newFolder("workspaces"),
             bindMounts = listOf(
-                WorkspaceBindMount(source = skillsDir, target = "/skills"),
+                WorkspaceBindMount(source = docsDir, target = "/docs"),
                 WorkspaceBindMount(source = uploadDir, target = "/upload"),
             ),
         ).also { it.ensureWorkspace(root) }
@@ -33,30 +33,30 @@ class RootfsPathResolutionTest {
     @Test
     fun readsFileWrittenThroughBindMountPath() {
         manager = createManager()
-        File(skillsDir, "issue-1561").mkdirs()
-        File(skillsDir, "issue-1561/SKILL.md").writeText("---\nversion: before\n---\n")
+        File(docsDir, "issue-1561").mkdirs()
+        File(docsDir, "issue-1561/README.md").writeText("---\nversion: before\n---\n")
 
-        val size = manager.rootfsFileSize(root, "/skills/issue-1561/SKILL.md")
+        val size = manager.rootfsFileSize(root, "/docs/issue-1561/README.md")
         val buffer = ByteArrayOutputStream(size.toInt())
-        manager.exportRootfsFile(root, "/skills/issue-1561/SKILL.md", buffer)
+        manager.exportRootfsFile(root, "/docs/issue-1561/README.md", buffer)
 
         assertEquals("---\nversion: before\n---\n", buffer.toString(Charsets.UTF_8.name()))
     }
 
     @Test
     fun bindMountTargetDoesNotMatchLongerSiblingPrefix() {
-        val skills = tempFolder.newFolder("skills-src")
-        val skillsets = tempFolder.newFolder("skillsets-src")
+        val notes = tempFolder.newFolder("notes-src")
+        val notebooks = tempFolder.newFolder("notebooks-src")
         val manager = WorkspaceManager(
             baseDir = tempFolder.newFolder("workspaces"),
             bindMounts = listOf(
-                WorkspaceBindMount(source = skills, target = "/skills"),
-                WorkspaceBindMount(source = skillsets, target = "/skillsets"),
+                WorkspaceBindMount(source = notes, target = "/notes"),
+                WorkspaceBindMount(source = notebooks, target = "/notebooks"),
             ),
         ).also { it.ensureWorkspace(root) }
 
-        assertEquals(skills, manager.resolveRootfsPath(root, "/skills/a.md").rootDir)
-        assertEquals(skillsets, manager.resolveRootfsPath(root, "/skillsets/a.md").rootDir)
+        assertEquals(notes, manager.resolveRootfsPath(root, "/notes/a.md").rootDir)
+        assertEquals(notebooks, manager.resolveRootfsPath(root, "/notebooks/a.md").rootDir)
     }
 
     @Test
@@ -113,7 +113,7 @@ class RootfsPathResolutionTest {
         tempFolder.newFile("secret.txt").writeText("secret")
 
         val error = assertThrows(IllegalArgumentException::class.java) {
-            manager.rootfsFileSize(root, "/skills/../secret.txt")
+            manager.rootfsFileSize(root, "/docs/../secret.txt")
         }
         assertTrue(error.message!!.contains("escapes workspace root"))
     }
@@ -133,19 +133,19 @@ class RootfsPathResolutionTest {
         manager = createManager()
 
         val error = assertThrows(IllegalArgumentException::class.java) {
-            manager.rootfsFileSize(root, "/skills/missing/SKILL.md")
+            manager.rootfsFileSize(root, "/docs/missing/README.md")
         }
-        assertEquals("File does not exist: /skills/missing/SKILL.md", error.message)
+        assertEquals("File does not exist: /docs/missing/README.md", error.message)
     }
 
     @Test
     fun directoryPathIsNotReadableAsFile() {
         manager = createManager()
-        File(skillsDir, "issue-1561").mkdirs()
+        File(docsDir, "issue-1561").mkdirs()
 
         val error = assertThrows(IllegalArgumentException::class.java) {
-            manager.rootfsFileSize(root, "/skills/issue-1561")
+            manager.rootfsFileSize(root, "/docs/issue-1561")
         }
-        assertEquals("Path is not a file: /skills/issue-1561", error.message)
+        assertEquals("Path is not a file: /docs/issue-1561", error.message)
     }
 }

@@ -39,7 +39,6 @@ import me.rerere.hugeicons.stroke.Link01
 import me.rerere.hugeicons.stroke.Package
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.skills.SkillMetadata
 import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
@@ -91,34 +90,6 @@ fun LorebooksContent(
             description = lorebook.description,
             checked = selectedIds.contains(lorebook.id),
             onCheckedChange = { checked -> onToggle(lorebook.id, checked) },
-            shapes = shapes,
-            colors = colors,
-        )
-    }
-}
-
-@Composable
-fun SkillsContent(
-    skills: List<SkillMetadata>,
-    enabledSkills: Set<String>,
-    onToggle: (String, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp),
-    colors: ListItemColors = ListItemDefaults.segmentedColors(),
-    onManage: (() -> Unit)? = null,
-) {
-    ExtensionList(
-        items = skills,
-        modifier = modifier,
-        contentPadding = contentPadding,
-        onManage = onManage,
-        key = { it.skillDir.absolutePath },
-    ) { skill, shapes ->
-        ExtensionListItem(
-            title = skill.name,
-            description = skill.description,
-            checked = enabledSkills.contains(skill.name),
-            onCheckedChange = { checked -> onToggle(skill.name, checked) },
             shapes = shapes,
             colors = colors,
         )
@@ -189,7 +160,7 @@ private fun ExtensionListItem(
     shapes: ListItemShapes,
     colors: ListItemColors,
     description: String = "",
-    // 技能等的描述可能很长，完整内容在管理页看
+    // 描述可能很长，完整内容在管理页看
     descriptionMaxLines: Int = 3,
 ) {
     SegmentedListItem(

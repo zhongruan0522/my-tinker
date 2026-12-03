@@ -25,7 +25,6 @@ data class ConversationConfig(
     val builtInSearch: Boolean = false, // 模型内置搜索，覆盖模型自身的开关
     val mcpServers: Set<Uuid> = emptySet(),
     val workspaceId: Uuid? = null,
-    val enabledSkills: Set<String> = emptySet(),
 )
 
 // 内置搜索是模型的开关，不在助手上，由调用方另行填入
@@ -35,7 +34,6 @@ private fun Assistant.toConversationConfig() = ConversationConfig(
     enableWebSearch = enableWebSearch,
     mcpServers = mcpServers,
     workspaceId = workspaceId,
-    enabledSkills = enabledSkills,
 )
 
 private fun Assistant.withConversationConfig(config: ConversationConfig) = copy(
@@ -44,7 +42,6 @@ private fun Assistant.withConversationConfig(config: ConversationConfig) = copy(
     enableWebSearch = config.enableWebSearch,
     mcpServers = config.mcpServers,
     workspaceId = config.workspaceId,
-    enabledSkills = config.enabledSkills,
 )
 
 /** 会话视角下的助手：会话开始后，会话持有的字段覆盖助手自身的值。 */

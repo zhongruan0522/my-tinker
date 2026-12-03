@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.data.model
 
-import me.rerere.rikkahub.data.skills.SkillFrontmatterParser
 import java.security.MessageDigest
 
 /**
@@ -15,7 +14,7 @@ data class MemoryFile(
 ) {
     val version: String by lazy { memoryVersionOf(content) }
 
-    private val frontmatter by lazy { SkillFrontmatterParser.parse(content) }
+    private val frontmatter by lazy { FrontmatterParser.parse(content) }
 
     /** frontmatter 里的一句话描述，用于清单 */
     val description: String get() = frontmatter["description"]?.trim().orEmpty()
@@ -23,7 +22,7 @@ data class MemoryFile(
     val aliases: List<String> get() = frontmatter.getList("aliases")
 
     /** 去掉 frontmatter 后的正文 */
-    val body: String get() = SkillFrontmatterParser.extractBody(content)
+    val body: String get() = FrontmatterParser.extractBody(content)
 
     /** 给用户看的正文：`[stated]` 是写给模型的标记，界面上不显示 */
     val displayBody: String get() = body.replace(statedMarkerRegex, "$1")
@@ -54,7 +53,7 @@ data class MemoryFile(
         description.toSingleLine().takeIf { it.isNotEmpty() }?.let { values["description"] = it }
         aliases.takeIf { it.isNotEmpty() }?.let { values["aliases"] = it }
         frontmatter.toMap().forEach { (key, value) -> if (key !in editableKeys) values[key] = value }
-        return SkillFrontmatterParser.compose(values, body)
+        return FrontmatterParser.compose(values, body)
     }
 
     companion object {

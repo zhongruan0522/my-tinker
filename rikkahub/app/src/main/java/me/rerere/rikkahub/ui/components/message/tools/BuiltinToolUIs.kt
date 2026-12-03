@@ -57,7 +57,6 @@ import me.rerere.hugeicons.stroke.ChartScatter
 import me.rerere.hugeicons.stroke.Clipboard
 import me.rerere.hugeicons.stroke.Eraser
 import me.rerere.hugeicons.stroke.GlobalSearch
-import me.rerere.hugeicons.stroke.MagicWand01
 import me.rerere.hugeicons.stroke.Message02
 import me.rerere.hugeicons.stroke.QuillWrite01
 import me.rerere.hugeicons.stroke.Refresh01
@@ -371,22 +370,6 @@ object TextToSpeechToolUI : ToolUIRenderer {
                 )
             }
         }
-    }
-}
-
-/**
- * 技能调用: 标题显示技能名与路径
- */
-object UseSkillToolUI : ToolUIRenderer {
-    override val toolName: String = "use_skill"
-
-    override fun icon(context: ToolUIContext): ImageVector = HugeIcons.MagicWand01
-
-    @Composable
-    override fun title(context: ToolUIContext): String {
-        val skillName = context.arguments.getStringContent("name") ?: ""
-        val path = context.arguments.getStringContent("path")
-        return if (path != null) "Skill: $skillName / $path" else "Skill: $skillName"
     }
 }
 

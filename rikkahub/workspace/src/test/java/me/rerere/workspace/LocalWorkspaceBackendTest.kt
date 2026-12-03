@@ -16,17 +16,17 @@ class LocalWorkspaceBackendTest {
     private val root = "test-workspace"
 
     private fun createManager(shellRunner: WorkspaceShellRunner = HostShellRunner()): Pair<WorkspaceManager, File> {
-        val skillsDir = tempFolder.newFolder("skills")
+        val docsDir = tempFolder.newFolder("docs")
         val uploadDir = tempFolder.newFolder("upload")
         val manager = WorkspaceManager(
             baseDir = tempFolder.newFolder("workspaces"),
             shellRunner = shellRunner,
             bindMounts = listOf(
-                WorkspaceBindMount(source = skillsDir, target = "/skills", writable = true),
+                WorkspaceBindMount(source = docsDir, target = "/docs", writable = true),
                 WorkspaceBindMount(source = uploadDir, target = "/upload"),
             ),
         )
-        return manager to skillsDir
+        return manager to docsDir
     }
 
     @Test
@@ -35,9 +35,9 @@ class LocalWorkspaceBackendTest {
         val layout = manager.layout()
 
         assertEquals("/workspace", layout.workspaceDir)
-        assertEquals(listOf("/workspace", "/tmp", "/skills"), layout.writableRoots)
+        assertEquals(listOf("/workspace", "/tmp", "/docs"), layout.writableRoots)
         assertTrue(layout.isWritable("/workspace"))
-        assertTrue(layout.isWritable("/skills/demo/SKILL.md"))
+        assertTrue(layout.isWritable("/docs/demo/README.md"))
         assertFalse(layout.isWritable("/upload/a.txt"))
         assertFalse(layout.isWritable("/workspace-other/a.txt"))
         assertFalse(layout.isWritable("/"))
@@ -58,20 +58,20 @@ class LocalWorkspaceBackendTest {
 
     @Test
     fun fileWrittenByAreaPathIsReadableByAbsolutePath() {
-        val (manager, skillsDir) = createManager()
+        val (manager, docsDir) = createManager()
         val backend = manager.backend(root)
 
         backend.writeText("notes/a.txt", "hello", overwrite = true)
-        File(skillsDir, "demo.md").writeText("skill")
+        File(docsDir, "demo.md").writeText("note")
 
         assertEquals(5L, backend.absoluteFileSize("/workspace/notes/a.txt"))
         val workspaceFile = ByteArrayOutputStream()
         backend.exportAbsoluteFile("/workspace/notes/a.txt", workspaceFile)
         assertEquals("hello", workspaceFile.toString(Charsets.UTF_8.name()))
 
-        val skillFile = ByteArrayOutputStream()
-        backend.exportAbsoluteFile("/skills/demo.md", skillFile)
-        assertEquals("skill", skillFile.toString(Charsets.UTF_8.name()))
+        val documentFile = ByteArrayOutputStream()
+        backend.exportAbsoluteFile("/docs/demo.md", documentFile)
+        assertEquals("note", documentFile.toString(Charsets.UTF_8.name()))
 
         assertEquals(
             File(manager.filesDir(root), "notes/a.txt").canonicalFile,
@@ -82,7 +82,7 @@ class LocalWorkspaceBackendTest {
     @Test
     fun terminalLaunchSharesMountTableWithCommandExecution() {
         val nativeLibraryDir = tempFolder.newFolder("native")
-        val (manager, skillsDir) = createManager(ProotShellRunner(nativeLibraryDir))
+        val (manager, docsDir) = createManager(ProotShellRunner(nativeLibraryDir))
         manager.ensureWorkspace(root)
 
         val launch = manager.terminalLaunch(root, shellCompatibilityMode = true)!!
@@ -95,7 +95,7 @@ class LocalWorkspaceBackendTest {
         )
         assertTrue(launch.args.containsAll(listOf("-w", "/workspace")))
         assertTrue("${manager.filesDir(root).absolutePath}:/workspace" in launch.args)
-        assertTrue("${skillsDir.absolutePath}:/skills" in launch.args)
+        assertTrue("${docsDir.absolutePath}:/docs" in launch.args)
         assertTrue(launch.args.any { it.endsWith(":/upload") })
         // 空 Rootfs 里没有 bash, 回退到 /bin/sh
         assertEquals(listOf("USER=root", "SHELL=/bin/sh", "/bin/sh"), launch.args.takeLast(3))

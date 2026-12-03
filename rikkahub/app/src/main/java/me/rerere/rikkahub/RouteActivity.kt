@@ -95,9 +95,7 @@ import me.rerere.rikkahub.ui.pages.debug.DebugPage
 import me.rerere.rikkahub.ui.pages.extensions.ExtensionsPage
 import me.rerere.rikkahub.ui.pages.extensions.PromptPage
 import me.rerere.rikkahub.ui.pages.extensions.QuickMessagesPage
-import me.rerere.rikkahub.ui.pages.extensions.skills.SkillDetailPage
 import me.rerere.rikkahub.ui.pages.memory.MemoryFilePage
-import me.rerere.rikkahub.ui.pages.extensions.skills.SkillsPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceFileEditorPage
@@ -540,10 +538,6 @@ class RouteActivity : ComponentActivity() {
                                 PromptPage()
                             }
 
-                            entry<Screen.Skills> {
-                                SkillsPage()
-                            }
-
                             entry<Screen.Workspaces> {
                                 WorkspacePage()
                             }
@@ -566,10 +560,6 @@ class RouteActivity : ComponentActivity() {
                                     area = WorkspaceStorageArea.valueOf(key.area),
                                     path = key.path,
                                 )
-                            }
-
-                            entry<Screen.SkillDetail> { key ->
-                                SkillDetailPage(skillName = key.skillName)
                             }
 
                             entry<Screen.MessageSearch> {
@@ -773,9 +763,6 @@ sealed interface Screen : NavKey {
     data object Prompts : Screen
 
     @Serializable
-    data object Skills : Screen
-
-    @Serializable
     data object Workspaces : Screen
 
     @Serializable
@@ -790,9 +777,6 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data class WorkspaceFileEditor(val id: String, val area: String, val path: String) : Screen
-
-    @Serializable
-    data class SkillDetail(val skillName: String) : Screen
 
     @Serializable
     data object MessageSearch : Screen

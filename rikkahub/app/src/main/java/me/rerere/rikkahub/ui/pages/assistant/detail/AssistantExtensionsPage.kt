@@ -26,7 +26,6 @@ import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.ai.LorebooksContent
 import me.rerere.rikkahub.ui.components.ai.ModeInjectionsContent
 import me.rerere.rikkahub.ui.components.ai.QuickMessagesContent
-import me.rerere.rikkahub.ui.components.ai.SkillsContent
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.ExtensionTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
@@ -40,7 +39,6 @@ fun AssistantExtensionsPage(id: String) {
     val vm: AssistantDetailVM = koinViewModel(parameters = { parametersOf(id) })
     val assistant by vm.assistant.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val skills by vm.skills.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pagerState = rememberPagerState { ExtensionTab.entries.size }
@@ -151,32 +149,7 @@ fun AssistantExtensionsPage(id: String) {
                                 onManage = { navController.navigate(Screen.Prompts) },
                             )
                         }
-                    }
-
-                    3 -> {
-                        if (skills.isEmpty()) {
-                            ExtensionEmptyState(
-                                message = stringResource(R.string.assistant_extensions_page_empty_skills),
-                                buttonText = stringResource(R.string.assistant_extensions_page_goto_extensions),
-                                onAction = { navController.navigate(Screen.Skills) },
-                                icon = ExtensionTab.SKILLS.icon,
-                            )
-                        } else {
-                            SkillsContent(
-                                contentPadding = listPadding,
-                                colors = listColors,
-                                skills = skills,
-                                enabledSkills = assistant.enabledSkills,
-                                onToggle = { name, checked ->
-                                    val newSkills = if (checked) assistant.enabledSkills + name
-                                    else assistant.enabledSkills - name
-                                    vm.update(assistant.copy(enabledSkills = newSkills))
-                                },
-                                onManage = { navController.navigate(Screen.Skills) },
-                            )
-                        }
-                    }
-                }
+                    }                }
             }
         }
     }

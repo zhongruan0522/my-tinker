@@ -102,7 +102,6 @@ object ToolUIRegistry {
         CalendarQueryToolUI,
         CalendarCreateToolUI,
         ChartDisplayToolUI,
-        UseSkillToolUI,
         RecentChatsToolUI,
         ConversationSearchToolUI,
         EditFileToolUI,

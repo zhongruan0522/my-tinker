@@ -453,7 +453,7 @@ private fun kotlinx.serialization.json.JsonObject.absolutePath(name: String): St
     return path
 }
 
-// 免强制审批的可写安全区由工作区后端给出, 本地为工作区文件目录、临时目录和技能目录
+// 免强制审批的可写安全区由工作区后端给出, 本地为工作区文件目录和临时目录
 private fun kotlinx.serialization.json.JsonElement.pathOutsideWritableRoots(
     layout: WorkspaceLayout,
     name: String,

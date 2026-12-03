@@ -31,7 +31,6 @@ import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.remote.ModelsDevUpdater
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
-import me.rerere.rikkahub.data.skills.SkillManager
 import me.rerere.rikkahub.data.sync.BackupManager
 import me.rerere.rikkahub.data.sync.RestoreFailedException
 import me.rerere.rikkahub.di.appModule
@@ -100,9 +99,6 @@ class RikkaHubApp : Application() {
 
         // sync upload files to DB
         syncManagedFiles()
-
-        // Seed bundled default skills into the skills directory on first launch
-        seedDefaultSkills()
 
         // Load models.dev data for model capability matching, then refresh it in background
         updateModelsDev()
@@ -194,12 +190,6 @@ class RikkaHubApp : Application() {
                     dir.deleteRecursively()
                 }
             }
-        }
-    }
-
-    private fun seedDefaultSkills() {
-        get<AppScope>().launch(Dispatchers.IO) {
-            get<SkillManager>().seedDefaultSkillsIfNeeded()
         }
     }
 

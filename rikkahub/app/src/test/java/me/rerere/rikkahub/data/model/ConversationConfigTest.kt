@@ -28,7 +28,6 @@ class ConversationConfigTest {
         enableWebSearch = true,
         mcpServers = setOf(mcpServer),
         workspaceId = workspace,
-        enabledSkills = setOf("skill"),
         modeInjectionIds = setOf(injection),
         lorebookIds = setOf(lorebook),
     )
@@ -68,7 +67,6 @@ class ConversationConfigTest {
                 builtInSearch = true,
                 mcpServers = setOf(mcpServer),
                 workspaceId = workspace,
-                enabledSkills = setOf("skill"),
             ),
             bound.config,
         )
@@ -96,7 +94,6 @@ class ConversationConfigTest {
             enableWebSearch = false,
             mcpServers = emptySet(),
             workspaceId = null,
-            enabledSkills = emptySet(),
             modeInjectionIds = emptySet(),
             lorebookIds = emptySet(),
             systemPrompt = "changed",
@@ -202,7 +199,10 @@ class ConversationConfigTest {
         val bound = conversation().bindConfig(settings()).copy(workspaceCwd = "/workspace/project")
         val assistantView = settings().getAssistantOf(bound)
 
-        val sameWorkspace = bound.withAssistantUpdate(assistantView.copy(reasoningLevel = ReasoningLevel.LOW), settings())
+        val sameWorkspace = bound.withAssistantUpdate(
+            assistantView.copy(reasoningLevel = ReasoningLevel.LOW),
+            settings()
+        )
         val otherWorkspace = bound.withAssistantUpdate(assistantView.copy(workspaceId = Uuid.random()), settings())
 
         assertEquals("/workspace/project", sameWorkspace.workspaceCwd)
