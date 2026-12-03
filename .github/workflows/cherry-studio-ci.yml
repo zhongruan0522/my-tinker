@@ -1,0 +1,57 @@
+name: Cherry Studio CI
+
+permissions:
+  contents: read
+
+on:
+  # 负面模式必须位于正面模式之后，路径过滤才会按"排除"生效
+  push:
+    branches: [main, master]
+    paths:
+      - 'cherry-studio/**'
+      - '.github/workflows/cherry-studio-ci.yml'
+      - '!cherry-studio/**/*.md'
+      - '!cherry-studio/docs/**'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'cherry-studio/**'
+      - '.github/workflows/cherry-studio-ci.yml'
+      - '!cherry-studio/**/*.md'
+      - '!cherry-studio/docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: cherry-studio-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+
+env:
+  CI: true
+
+jobs:
+  cherry-studio:
+    name: Cherry Studio checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: cherry-studio
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm 版本由 cherry-studio/package.json 的 packageManager 字段约束
+      - uses: pnpm/action-setup@v5
+        with:
+          package_json_file: cherry-studio/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: cherry-studio/.node-version
+          cache: pnpm
+          cache-dependency-path: cherry-studio/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm test:lint
+      - name: Type check
+        run: pnpm typecheck
+      - name: Test
+        run: pnpm test

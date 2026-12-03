@@ -1,128 +1,36 @@
-name: Latest Build
+name: Cherry Studio Latest Build
 
 on:
-  # 主分支每次 push 都构建并发布预发行版；纯文档等与构建无关的改动除外。
-  # paths-ignore 仅在 push 的所有改动文件都命中忽略规则时才跳过，
-  # 因此"业务代码 + 文档"混合提交仍会正常触发构建
+  # 主分支每次 push 都构建并发布 Cherry Studio 预发行版；纯文档等与构建无关的改动除外。
+  # 负面模式必须位于正面模式之后，路径过滤才会按"排除"生效
   push:
     branches: [main, master]
-    paths-ignore:
-      - '**.md'
-      - '**/docs/**'
-      - '**/LICENSE'
-      - '**/.gitignore'
-      - '**/.gitattributes'
-      - '**/.agents/**'
-      - '**/.claude/**'
-      - '.github/**'
+    paths:
+      - 'cherry-studio/**'
+      - '.github/workflows/cherry-studio-build.yml'
+      - '!cherry-studio/**/*.md'
+      - '!cherry-studio/docs/**'
+      - '!cherry-studio/LICENSE'
+      - '!cherry-studio/.gitignore'
+      - '!cherry-studio/.gitattributes'
+      - '!cherry-studio/.agents/**'
+      - '!cherry-studio/.claude/**'
   # 也支持手动触发
   workflow_dispatch:
 
 # 连续 push 时取消仍在运行的旧构建，只保留最新一次
 concurrency:
-  group: latest-build
+  group: latest-build-cherry-studio
   cancel-in-progress: true
 
 env:
-  RELEASE_TAG: Latest
+  RELEASE_TAG: Last-Cherry-studio
 
 permissions:
   contents: read
 
 jobs:
-  # RikkaHub（Android）：Debug 变体使用默认 debug 签名，无需 keystore
-  rikkahub-debug:
-    name: RikkaHub Debug APK
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      # 与 Android Studio 自带的 JetBrains Runtime 21 保持一致
-      - uses: actions/setup-java@v6
-        with:
-          distribution: 'jetbrains'
-          java-version: '21'
-        env:
-          # jetbrains 安装器通过 GitHub API 查询版本，带上 token 避免被限流
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # web 模块的 preBuild 会执行 `pnpm run build` 构建前端，必须备好 Node + pnpm
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: rikkahub/web-ui/pnpm-lock.yaml
-      # gradle 的 buildWebUi 任务只跑 build 不跑 install，需在此提前安装依赖
-      - name: Install web-ui dependencies
-        working-directory: rikkahub/web-ui
-        run: pnpm install --frozen-lockfile
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Gradle Build
-        working-directory: rikkahub
-        env:
-          # 构建对应的 commit 完整哈希，Gradle 侧截 7 位写入 BuildConfig.GIT_HASH
-          GIT_HASH: ${{ github.sha }}
-        run: ./gradlew --build-cache assembleGithubDebug
-      - name: Upload debug APKs
-        uses: actions/upload-artifact@v7
-        with:
-          name: rikkahub-apk-debug
-          path: rikkahub/app/build/outputs/apk/github/debug/*.apk
-          if-no-files-found: error
-
-  # RikkaHub（Android）：Release 变体使用 secrets 中的正式签名
-  rikkahub-release:
-    name: RikkaHub Release APK
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: 'jetbrains'
-          java-version: '21'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: rikkahub/web-ui/pnpm-lock.yaml
-      - name: Install web-ui dependencies
-        working-directory: rikkahub/web-ui
-        run: pnpm install --frozen-lockfile
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Prepare signing files
-        run: |
-          # 解码 base64 编码的 keystore 文件
-          echo "${{ secrets.KEY_BASE64 }}" | base64 -d > rikkahub/app/app.key
-          # 写入签名配置到 local.properties
-          echo "${{ secrets.SIGNING_CONFIG }}" > rikkahub/local.properties
-      - name: Gradle Build
-        working-directory: rikkahub
-        env:
-          GIT_HASH: ${{ github.sha }}
-        run: ./gradlew --build-cache assembleGithubRelease
-      - name: Upload release APKs
-        uses: actions/upload-artifact@v7
-        with:
-          name: rikkahub-apk-release
-          path: rikkahub/app/build/outputs/apk/github/release/*.apk
-          if-no-files-found: error
-      # mapping.txt 用于还原混淆后的崩溃堆栈，所有 ABI 的 APK 共用这一份
-      - name: Upload release mapping
-        uses: actions/upload-artifact@v7
-        with:
-          name: rikkahub-mapping-release
-          path: rikkahub/app/build/outputs/mapping/githubRelease/mapping.txt
-          if-no-files-found: error
-
-  # Cherry Studio（桌面端）：三平台矩阵构建安装包
+  # 三平台矩阵构建安装包
   cherry-studio:
     name: Cherry Studio ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -217,10 +125,10 @@ jobs:
           path: cherry-studio/release-assets/*
           if-no-files-found: error
 
-  # 汇总两个项目的产物，覆盖发布 Latest 预发行版，正文包含构建时间与相对上次构建的差异
+  # 覆盖发布 Last-Cherry-studio 预发行版，正文包含构建时间与相对上次构建的 Cherry Studio 差异
   publish:
-    name: Publish Latest prerelease
-    needs: [rikkahub-debug, rikkahub-release, cherry-studio]
+    name: Publish Last-Cherry-studio prerelease
+    needs: [cherry-studio]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -230,7 +138,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # 合并下载所有构建 job 的产物（APK + mapping.txt + 三平台安装包，均为平铺文件）
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
@@ -253,8 +160,8 @@ jobs:
           } > release-notes.md
 
           if old="$(git rev-parse -q --verify "refs/tags/${RELEASE_TAG}^{commit}")"; then
-            stat="$(git diff --shortstat "${old}" HEAD)"
-            total="$(git rev-list --count --no-merges "${old}..HEAD")"
+            stat="$(git diff --shortstat "${old}" HEAD -- cherry-studio)"
+            total="$(git rev-list --count --no-merges "${old}..HEAD" -- cherry-studio)"
             {
               echo
               echo "变更统计：\`${stat:-无文件变更}\`（共 ${total} 个提交）"
@@ -262,7 +169,7 @@ jobs:
               echo "提交列表："
               echo
               echo '```'
-              git log --oneline --no-merges "${old}..HEAD" | head -100
+              git log --oneline --no-merges "${old}..HEAD" -- cherry-studio | head -100
               if (( total > 100 )); then
                 echo "...（另有 $((total - 100)) 条提交未列出）"
               fi
@@ -285,19 +192,20 @@ jobs:
           } >> release-notes.md
 
           cat release-notes.md
-      # 删除上一次的 Latest Release 及其 tag，实现 Release 和产物的完全覆盖
+      # 删除上一次的 Last-Cherry-studio Release 及其 tag，实现 Release 和产物的完全覆盖
       - name: Delete previous release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release delete "$RELEASE_TAG" --yes --cleanup-tag || true
-      # 重新创建 Latest 预发行版，tag 指向本次 commit 并标记为最新
-      - name: Publish Latest prerelease
+      # 重新创建 Last-Cherry-studio 预发行版，tag 指向本次 commit；
+      # 两个项目的预发行版并存，不标记 Latest，避免发布时互相抢占 Latest 徽章
+      - name: Publish Last-Cherry-studio prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "Latest" \
-            --prerelease --latest \
+            --title "$RELEASE_TAG" \
+            --prerelease \
             --notes-file release-notes.md \
             dist/*
