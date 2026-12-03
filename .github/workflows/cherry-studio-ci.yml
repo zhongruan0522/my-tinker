@@ -10,6 +10,7 @@ on:
     paths:
       - 'cherry-studio/**'
       - '.github/workflows/cherry-studio-ci.yml'
+      - '.github/workflows/cherry-studio-build.yml'
       - '!cherry-studio/**/*.md'
       - '!cherry-studio/docs/**'
   pull_request:
@@ -17,6 +18,7 @@ on:
     paths:
       - 'cherry-studio/**'
       - '.github/workflows/cherry-studio-ci.yml'
+      - '.github/workflows/cherry-studio-build.yml'
       - '!cherry-studio/**/*.md'
       - '!cherry-studio/docs/**'
   workflow_dispatch:

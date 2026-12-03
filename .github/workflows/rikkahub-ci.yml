@@ -10,6 +10,7 @@ on:
     paths:
       - 'rikkahub/**'
       - '.github/workflows/rikkahub-ci.yml'
+      - '.github/workflows/rikkahub-build.yml'
       - '!rikkahub/**/*.md'
       - '!rikkahub/docs/**'
   pull_request:
@@ -17,6 +18,7 @@ on:
     paths:
       - 'rikkahub/**'
       - '.github/workflows/rikkahub-ci.yml'
+      - '.github/workflows/rikkahub-build.yml'
       - '!rikkahub/**/*.md'
       - '!rikkahub/docs/**'
   workflow_dispatch:

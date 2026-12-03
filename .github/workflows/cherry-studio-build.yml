@@ -1,21 +1,13 @@
 name: Cherry Studio Latest Build
 
 on:
-  # 主分支每次 push 都构建并发布 Cherry Studio 预发行版；纯文档等与构建无关的改动除外。
-  # 负面模式必须位于正面模式之后，路径过滤才会按"排除"生效
-  push:
+  # 由 Cherry Studio CI 成功完成后链式触发，CI 没过不会构建发布；
+  # branches 过滤触发 CI 的分支，仅主分支上的 CI 结果会带动预发行版发布
+  workflow_run:
+    workflows: [Cherry Studio CI]
+    types: [completed]
     branches: [main, master]
-    paths:
-      - 'cherry-studio/**'
-      - '.github/workflows/cherry-studio-build.yml'
-      - '!cherry-studio/**/*.md'
-      - '!cherry-studio/docs/**'
-      - '!cherry-studio/LICENSE'
-      - '!cherry-studio/.gitignore'
-      - '!cherry-studio/.gitattributes'
-      - '!cherry-studio/.agents/**'
-      - '!cherry-studio/.claude/**'
-  # 也支持手动触发
+  # 手动触发绕过 CI，直接构建发布
   workflow_dispatch:
 
 # 连续 push 时取消仍在运行的旧构建，只保留最新一次
@@ -25,14 +17,25 @@ concurrency:
 
 env:
   RELEASE_TAG: Last-Cherry-studio
+  # workflow_run 触发时为带动本次构建的 push 提交；手动触发时为分支头提交
+  BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 permissions:
   contents: read
 
 jobs:
+  # 手动触发直接放行；workflow_run 触发时要求上游 CI 成功结束
+  gate:
+    name: CI passed
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "CI passed, start building"
+
   # 三平台矩阵构建安装包
   cherry-studio:
     name: Cherry Studio ${{ matrix.name }}
+    needs: [gate]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -59,6 +62,8 @@ jobs:
               *-linux-arm64.AppImage=cherry-studio-latest-linux-arm64.AppImage
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
       # pnpm 版本由 cherry-studio/package.json 的 packageManager 字段约束
       - uses: pnpm/action-setup@v5
         with:
@@ -137,6 +142,7 @@ jobs:
       # 全量历史用于与上次构建（tag 指向的 commit）做差异对比
       - uses: actions/checkout@v7
         with:
+          ref: ${{ env.BUILD_SHA }}
           fetch-depth: 0
       - name: Download build artifacts
         uses: actions/download-artifact@v8
@@ -204,7 +210,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$RELEASE_TAG" \
-            --target "$GITHUB_SHA" \
+            --target "$BUILD_SHA" \
             --title "$RELEASE_TAG" \
             --prerelease \
             --notes-file release-notes.md \
