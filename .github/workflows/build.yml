@@ -1,0 +1,303 @@
+name: Latest Build
+
+on:
+  # 主分支每次 push 都构建并发布预发行版；纯文档等与构建无关的改动除外。
+  # paths-ignore 仅在 push 的所有改动文件都命中忽略规则时才跳过，
+  # 因此"业务代码 + 文档"混合提交仍会正常触发构建
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - '**.md'
+      - '**/docs/**'
+      - '**/LICENSE'
+      - '**/.gitignore'
+      - '**/.gitattributes'
+      - '**/.agents/**'
+      - '**/.claude/**'
+      - '.github/**'
+  # 也支持手动触发
+  workflow_dispatch:
+
+# 连续 push 时取消仍在运行的旧构建，只保留最新一次
+concurrency:
+  group: latest-build
+  cancel-in-progress: true
+
+env:
+  RELEASE_TAG: Latest
+
+permissions:
+  contents: read
+
+jobs:
+  # RikkaHub（Android）：Debug 变体使用默认 debug 签名，无需 keystore
+  rikkahub-debug:
+    name: RikkaHub Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # 与 Android Studio 自带的 JetBrains Runtime 21 保持一致
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'jetbrains'
+          java-version: '21'
+        env:
+          # jetbrains 安装器通过 GitHub API 查询版本，带上 token 避免被限流
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # web 模块的 preBuild 会执行 `pnpm run build` 构建前端，必须备好 Node + pnpm
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: rikkahub/web-ui/pnpm-lock.yaml
+      # gradle 的 buildWebUi 任务只跑 build 不跑 install，需在此提前安装依赖
+      - name: Install web-ui dependencies
+        working-directory: rikkahub/web-ui
+        run: pnpm install --frozen-lockfile
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Gradle Build
+        working-directory: rikkahub
+        env:
+          # 构建对应的 commit 完整哈希，Gradle 侧截 7 位写入 BuildConfig.GIT_HASH
+          GIT_HASH: ${{ github.sha }}
+        run: ./gradlew --build-cache assembleGithubDebug
+      - name: Upload debug APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: rikkahub-apk-debug
+          path: rikkahub/app/build/outputs/apk/github/debug/*.apk
+          if-no-files-found: error
+
+  # RikkaHub（Android）：Release 变体使用 secrets 中的正式签名
+  rikkahub-release:
+    name: RikkaHub Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'jetbrains'
+          java-version: '21'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: rikkahub/web-ui/pnpm-lock.yaml
+      - name: Install web-ui dependencies
+        working-directory: rikkahub/web-ui
+        run: pnpm install --frozen-lockfile
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare signing files
+        run: |
+          # 解码 base64 编码的 keystore 文件
+          echo "${{ secrets.KEY_BASE64 }}" | base64 -d > rikkahub/app/app.key
+          # 写入签名配置到 local.properties
+          echo "${{ secrets.SIGNING_CONFIG }}" > rikkahub/local.properties
+      - name: Gradle Build
+        working-directory: rikkahub
+        env:
+          GIT_HASH: ${{ github.sha }}
+        run: ./gradlew --build-cache assembleGithubRelease
+      - name: Upload release APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: rikkahub-apk-release
+          path: rikkahub/app/build/outputs/apk/github/release/*.apk
+          if-no-files-found: error
+      # mapping.txt 用于还原混淆后的崩溃堆栈，所有 ABI 的 APK 共用这一份
+      - name: Upload release mapping
+        uses: actions/upload-artifact@v7
+        with:
+          name: rikkahub-mapping-release
+          path: rikkahub/app/build/outputs/mapping/githubRelease/mapping.txt
+          if-no-files-found: error
+
+  # Cherry Studio（桌面端）：三平台矩阵构建安装包
+  cherry-studio:
+    name: Cherry Studio ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-2022
+            script: build:win
+            assets: |
+              *-win-x64-setup.exe=cherry-studio-latest-win-x64-setup.exe
+              *-win-arm64-setup.exe=cherry-studio-latest-win-arm64-setup.exe
+          - name: macos
+            os: macos-latest
+            script: build:mac
+            assets: |
+              *-mac-arm64.dmg=cherry-studio-latest-mac-arm64.dmg
+              *-mac-x64.dmg=cherry-studio-latest-mac-x64.dmg
+          - name: linux
+            os: ubuntu-latest
+            script: build:linux
+            assets: |
+              *-linux-x64.AppImage=cherry-studio-latest-linux-x64.AppImage
+              *-linux-arm64.AppImage=cherry-studio-latest-linux-arm64.AppImage
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm 版本由 cherry-studio/package.json 的 packageManager 字段约束
+      - uses: pnpm/action-setup@v5
+        with:
+          package_json_file: cherry-studio/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: cherry-studio/.node-version
+          cache: pnpm
+          cache-dependency-path: cherry-studio/pnpm-lock.yaml
+      - name: Install macOS build dependency
+        if: matrix.os == 'macos-latest'
+        run: brew install python-setuptools
+      - name: Install Linux build dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get install -y rpm libglib2.0-dev libgdk-pixbuf-2.0-dev libevdev-dev libxtst-dev libx11-dev libxfixes-dev libwayland-dev
+      - name: Install dependencies
+        working-directory: cherry-studio
+        run: pnpm install --frozen-lockfile
+      - name: Enable Linux ARM64 addon builds
+        if: matrix.os == 'ubuntu-latest'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      # macOS 之外的平台上签名/公证变量不生效，可统一注入
+      - name: Build installers
+        working-directory: cherry-studio
+        run: pnpm run ${{ matrix.script }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_OPTIONS: --max-old-space-size=8192
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ELECTRON_BUILDER_7Z_FILTER: BCJ
+          MAIN_VITE_CHERRYAI_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRYAI_CLIENT_SECRET }}
+          MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET }}
+          MAIN_VITE_MINERU_API_KEY: ${{ secrets.MAIN_VITE_MINERU_API_KEY }}
+          RENDERER_VITE_AIHUBMIX_SECRET: ${{ secrets.RENDERER_VITE_AIHUBMIX_SECRET }}
+          RENDERER_VITE_PPPO_APP_SECRET: ${{ secrets.RENDERER_VITE_PPIO_APP_SECRET }}
+      - name: Name installers for the release
+        working-directory: cherry-studio
+        shell: bash
+        env:
+          ASSETS: ${{ matrix.assets }}
+        run: |
+          mkdir release-assets
+          while IFS='=' read -r pattern name; do
+            [ -n "$pattern" ] || continue
+            mapfile -t matches < <(find dist -type f -name "$pattern")
+            if [ "${#matches[@]}" -ne 1 ]; then
+              echo "::error::expected exactly one $pattern under dist/, found ${#matches[@]}"
+              exit 1
+            fi
+            cp "${matches[0]}" "release-assets/$name"
+            echo "$name <- ${matches[0]}"
+          done <<< "$ASSETS"
+          ls -la release-assets
+      - name: Upload installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: cherry-studio-${{ matrix.name }}
+          path: cherry-studio/release-assets/*
+          if-no-files-found: error
+
+  # 汇总两个项目的产物，覆盖发布 Latest 预发行版，正文包含构建时间与相对上次构建的差异
+  publish:
+    name: Publish Latest prerelease
+    needs: [rikkahub-debug, rikkahub-release, cherry-studio]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      # 全量历史用于与上次构建（tag 指向的 commit）做差异对比
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # 合并下载所有构建 job 的产物（APK + mapping.txt + 三平台安装包，均为平铺文件）
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Compose release notes
+        run: |
+          git fetch --tags --force origin
+
+          build_time="$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S')"
+          sha_short="$(git rev-parse --short=7 HEAD)"
+
+          {
+            echo "## 构建信息"
+            echo
+            echo "- 构建时间：${build_time}（北京时间）"
+            echo "- 构建提交：\`${sha_short}\`"
+            echo
+            echo "## 与上次构建的差异"
+          } > release-notes.md
+
+          if old="$(git rev-parse -q --verify "refs/tags/${RELEASE_TAG}^{commit}")"; then
+            stat="$(git diff --shortstat "${old}" HEAD)"
+            total="$(git rev-list --count --no-merges "${old}..HEAD")"
+            {
+              echo
+              echo "变更统计：\`${stat:-无文件变更}\`（共 ${total} 个提交）"
+              echo
+              echo "提交列表："
+              echo
+              echo '```'
+              git log --oneline --no-merges "${old}..HEAD" | head -100
+              if (( total > 100 )); then
+                echo "...（另有 $((total - 100)) 条提交未列出）"
+              fi
+              echo '```'
+            } >> release-notes.md
+          else
+            {
+              echo
+              echo "首次构建，没有可对比的历史版本。"
+            } >> release-notes.md
+          fi
+
+          {
+            echo
+            echo "## 产物"
+            echo
+            find dist -type f -printf '- `%f`\n' | sort
+            echo
+            echo "> ⚠️ 开发版本（预发行），可能不稳定，仅供测试。"
+          } >> release-notes.md
+
+          cat release-notes.md
+      # 删除上一次的 Latest Release 及其 tag，实现 Release 和产物的完全覆盖
+      - name: Delete previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "$RELEASE_TAG" --yes --cleanup-tag || true
+      # 重新创建 Latest 预发行版，tag 指向本次 commit 并标记为最新
+      - name: Publish Latest prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" \
+            --title "Latest" \
+            --prerelease --latest \
+            --notes-file release-notes.md \
+            dist/*

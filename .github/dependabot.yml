@@ -1,0 +1,117 @@
+# Dependabot 依赖更新配置
+# - github-actions：根目录 .github/workflows 引用的 Action 版本
+# - npm：Cherry Studio pnpm 工作区（Electron 应用）与 RikkaHub web-ui 前端
+# - gradle：RikkaHub Android（gradle/libs.versions.toml 与各模块依赖声明）
+# 安全警报（Dependabot Alerts）与自动安全修复在仓库 Settings → Code security 中开启
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/cherry-studio"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      npm-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    # 以下依赖带本地补丁（cherry-studio/pnpm-workspace.yaml 的 patchedDependencies），
+    # 版本变动会导致补丁失配、install 失败，需随补丁一起手动升级
+    ignore:
+      - dependency-name: "ai"
+      - dependency-name: "ai-retry"
+      - dependency-name: "app-builder-lib"
+      - dependency-name: "bonjour-service"
+      - dependency-name: "dingtalk-stream"
+      - dependency-name: "docx-preview"
+      - dependency-name: "electron-updater"
+      - dependency-name: "emoji-picker-react"
+      - dependency-name: "file-stream-rotator"
+      - dependency-name: "motion-dom"
+      - dependency-name: "onnxruntime-node"
+      - dependency-name: "ollama-ai-provider-v2"
+      - dependency-name: "pi-acp"
+      - dependency-name: "ppu-paddle-ocr"
+      - dependency-name: "rtf.js"
+      - dependency-name: "sherpa-onnx-node"
+      - dependency-name: "streamdown"
+      - dependency-name: "tesseract.js"
+      - dependency-name: "vfile-location"
+      - dependency-name: "@ai-sdk/amazon-bedrock"
+      - dependency-name: "@ai-sdk/anthropic"
+      - dependency-name: "@ai-sdk/google"
+      - dependency-name: "@ai-sdk/mistral"
+      - dependency-name: "@ai-sdk/openai"
+      - dependency-name: "@ai-sdk/openai-compatible"
+      - dependency-name: "@ai-sdk/open-responses"
+      - dependency-name: "@aiden0z/pptx-renderer"
+      - dependency-name: "@anthropic-ai/claude-agent-sdk"
+      - dependency-name: "@earendil-works/pi-agent-core"
+      - dependency-name: "@earendil-works/pi-ai"
+      - dependency-name: "@earendil-works/pi-coding-agent"
+      - dependency-name: "@earendil-works/pi-durable"
+      - dependency-name: "@elysia/node"
+      - dependency-name: "@larksuiteoapi/node-sdk"
+      - dependency-name: "@napi-rs/system-ocr"
+      - dependency-name: "@openrouter/ai-sdk-provider"
+      - dependency-name: "@opeoginni/github-copilot-openai-compatible"
+      - dependency-name: "@pierre/diffs"
+      - dependency-name: "@plantuml/mcp-js"
+      - dependency-name: "@radix-ui/react-collapsible"
+      - dependency-name: "@radix-ui/react-presence"
+      - dependency-name: "@tiptap/extension-drag-handle"
+      - dependency-name: "@tiptap/extension-list"
+      - dependency-name: "@tiptap/markdown"
+
+  - package-ecosystem: "npm"
+    directory: "/rikkahub/web-ui"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      npm-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "gradle"
+    directory: "/rikkahub"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      gradle-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

@@ -1,0 +1,5 @@
+# Bilingual-pair consistency record.
+# After editing either side, update its counterpart and re-record with:
+#   pnpm docs:check-pairing --write CONTRIBUTING.md
+CONTRIBUTING.md: 187ee0e6b88bf073bcbaa5b1577dbb22f7450ec0
+CONTRIBUTING.zh.md: 7bf8021746dea9bceb1715e4b5f481b30bb0e137
