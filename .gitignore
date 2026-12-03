@@ -54,7 +54,7 @@ cherry-studio/native/external-app/build/
 !.env.example
 
 # Local
-local
+/local
 .aider*
 .cursorrules
 .cursor
