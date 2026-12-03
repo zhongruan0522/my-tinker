@@ -406,7 +406,7 @@
     "code-inspector-plugin": "^0.20.14",
     "codemirror-lang-mermaid": "0.5.0",
     "color": "^5.0.0",
-    "commander": "^14.0.2",
+    "commander": "^15.1.0",
     "concurrently": "^9.2.1",
     "croner": "^10.0.1",
     "cross-env": "^10.1.0",
