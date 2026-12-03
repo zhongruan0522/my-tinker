@@ -721,7 +721,6 @@ private fun sourceLabel(source: SourceUsage): String {
             UsageSource.CHAT -> R.string.stats_page_source_chat
             UsageSource.COMPRESSION -> R.string.stats_page_source_compression
             UsageSource.TITLE -> R.string.stats_page_source_title
-            UsageSource.SUGGESTION -> R.string.stats_page_source_suggestion
             UsageSource.MEMORY -> R.string.stats_page_source_memory
         }
     )

@@ -59,7 +59,7 @@ The app has a `distribution` product flavor dimension: `github` (default) and `p
 
 - **Conversation**: A persistent conversation thread between the user and an assistant. Each conversation maintains a
   list of MessageNodes in a tree structure to support message branching, along with metadata like title, creation time,
-  update time, pin status, chat suggestions, optional conversation-level system prompt, and prompt injection bindings.
+  update time, pin status, optional conversation-level system prompt, and prompt injection bindings.
   Once a conversation is persisted it also holds a `ConversationConfig` snapshot (chat model, reasoning level, search,
   MCP servers, workspace) taken from the assistant; from then on chat-page changes to those settings stay on
   the conversation, and code should read them through `Settings.getAssistantOf(conversation)` /

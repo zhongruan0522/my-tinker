@@ -397,7 +397,6 @@ class ConversationRepository(
             createAt = conversation.createAt.toEpochMilli(),
             updateAt = conversation.updateAt.toEpochMilli(),
             assistantId = conversation.assistantId.toString(),
-            chatSuggestions = JsonInstant.encodeToString(conversation.chatSuggestions),
             isPinned = conversation.isPinned,
             customSystemPrompt = conversation.customSystemPrompt ?: "",
             modeInjectionIds = JsonInstant.encodeToString(conversation.modeInjectionIds),
@@ -419,7 +418,6 @@ class ConversationRepository(
             createAt = Instant.ofEpochMilli(conversationEntity.createAt),
             updateAt = Instant.ofEpochMilli(conversationEntity.updateAt),
             assistantId = Uuid.parse(conversationEntity.assistantId),
-            chatSuggestions = JsonInstant.decodeFromString(conversationEntity.chatSuggestions),
             isPinned = conversationEntity.isPinned,
             customSystemPrompt = conversationEntity.customSystemPrompt.ifEmpty { null },
             modeInjectionIds = JsonInstant.decodeFromString(conversationEntity.modeInjectionIds),
@@ -470,13 +468,6 @@ class ConversationRepository(
 
     suspend fun updateCustomSystemPrompt(conversationId: Uuid, customSystemPrompt: String?) {
         conversationDAO.updateCustomSystemPrompt(conversationId.toString(), customSystemPrompt ?: "")
-    }
-
-    suspend fun updateChatSuggestions(conversationId: Uuid, chatSuggestions: List<String>) {
-        conversationDAO.updateChatSuggestions(
-            id = conversationId.toString(),
-            chatSuggestions = JsonInstant.encodeToString(chatSuggestions),
-        )
     }
 
     /**
@@ -561,7 +552,7 @@ class ConversationRepository(
 }
 
 /**
- * 轻量级的会话查询结果，不包含 nodes 和 suggestions 字段
+ * 轻量级的会话查询结果，不包含 nodes 字段
  */
 data class LightConversationEntity(
     val id: String,

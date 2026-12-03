@@ -96,7 +96,6 @@ export interface ConversationDto {
   assistantId: string;
   title: string;
   messages: MessageNodeDto[];
-  chatSuggestions: string[];
   isPinned: boolean;
   customSystemPrompt?: string | null;
   modeInjectionIds?: string[];

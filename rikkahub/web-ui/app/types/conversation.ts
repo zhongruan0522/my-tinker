@@ -33,7 +33,6 @@ export interface Conversation {
   assistantId: string;
   title: string;
   messageNodes: MessageNode[];
-  chatSuggestions: string[];
   isPinned: boolean;
   customSystemPrompt?: string | null;
   modeInjectionIds?: string[];

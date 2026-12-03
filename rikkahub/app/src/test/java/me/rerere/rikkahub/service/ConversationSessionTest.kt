@@ -283,10 +283,10 @@ class ConversationSessionTest {
         assertTrue(store.writes.isEmpty())
 
         // 有只改了内存的内容时，按列落库不能把它标记成已写入
-        session.update { it.copy(chatSuggestions = listOf("next")) }
+        session.update { it.copy(workspaceCwd = "/next") }
         session.updateMetadata(transform = { it.copy(isPinned = true) }, persist = {})
         session.flush()
-        assertEquals(listOf("next"), store.writes.single().second.chatSuggestions)
+        assertEquals("/next", store.writes.single().second.workspaceCwd)
     }
 
     @Test

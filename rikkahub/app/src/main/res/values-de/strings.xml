@@ -729,11 +729,8 @@
   <string name="setting_files_page_clean_older_than_days">Älter als %1$d Tage</string>
   <string name="setting_model_page_prompt">Prompt</string>
   <string name="setting_model_page_reset_to_default">Auf Standard zurücksetzen</string>
-  <string name="setting_model_page_enable_suggestion">Chat-Vorschläge aktivieren</string>
   <string name="setting_model_page_enable_auto_title">Gesprächstitel automatisch generieren</string>
-  <string name="setting_model_page_suggestion_model">Modell für Chat-Vorschläge</string>
-  <string name="setting_model_page_suggestion_model_desc">Modell, das zum Generieren von Gesprächsvorschlägen verwendet wird. Wenn nicht festgelegt, wird das schnelle Modell verwendet</string>
-  <string name="setting_model_page_suggestion_prompt_vars">Variablen: Gesprächsinhalt: {content}, Sprache: {locale}</string>
+  <string name="setting_model_page_prompt_vars">Variablen: Gesprächsinhalt: {content}, Sprache: {locale}</string>
   <string name="setting_model_page_title">Modell-Einstellungen</string>
   <string name="setting_model_page_title_model">Modell für Titelzusammenfassung</string>
   <string name="setting_model_page_title_model_desc">Modell zum Zusammenfassen von Gesprächsttiteln. Wenn nicht festgelegt, wird das schnelle Modell verwendet</string>
@@ -792,7 +789,7 @@
   <string name="setting_model_page_chat_model">Chat-Modell</string>
   <string name="setting_model_page_chat_model_desc">Globales Standard-Chat-Modell</string>
   <string name="setting_model_page_fast_model">Schnelles Modell</string>
-  <string name="setting_model_page_fast_model_desc">Modell für Titel, Chat-Vorschläge und andere schnelle oder Hintergrundaufgaben</string>
+  <string name="setting_model_page_fast_model_desc">Modell für Titel und andere schnelle oder Hintergrundaufgaben</string>
   <string name="setting_page_extensions_desc">Prompt-Injektionen und mehr verwalten</string>
   <string name="setting_page_general_settings">Allgemeine Einstellungen</string>
   <string name="setting_page_interaction_notification_settings">Interaktion &amp; Benachrichtigungen</string>
@@ -1089,7 +1086,6 @@
   <string name="common_export">Exportieren</string>
   <string name="setting_model_page_tab_prompt">Prompts</string>
   <string name="setting_model_page_prompt_title">Titelgenerierung</string>
-  <string name="setting_model_page_prompt_suggestion">Chat-Antwortvorschläge</string>
   <string name="setting_display_page_bubble_opacity_title">Blasendeckkraft</string>
   <string name="setting_provider_page_include_history_reasoning">Reasoning aus Verlauf einbeziehen</string>
   <string name="assistant_page_gradient_background">Farbverlaufshintergrund</string>
@@ -1478,7 +1474,6 @@
   <string name="stats_page_source_chat">Chat</string>
   <string name="stats_page_source_compression">Komprimierung</string>
   <string name="stats_page_source_title">Titel</string>
-  <string name="stats_page_source_suggestion">Vorschläge</string>
   <string name="stats_page_source_memory">Erinnerung</string>
   <string name="image_preview_saving">Wird gespeichert…</string>
   <string name="workspace_ssh_editor_title_edit">SSH-Verbindung bearbeiten</string>

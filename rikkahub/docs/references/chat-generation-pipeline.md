@@ -73,8 +73,7 @@ onCompletion（Flow 结束或取消）
     ▼
 onSuccess
     ├── saveConversation()
-    ├── generateTitle()    （异步，使用 titleModel）
-    └── generateSuggestion()（异步，使用 suggestionModel）
+    └── generateTitle()    （异步，使用 titleModel）
 ```
 
 ---

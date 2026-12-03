@@ -24,7 +24,6 @@ enum class UsageSource {
     CHAT,
     COMPRESSION,
     TITLE,
-    SUGGESTION,
     MEMORY,
 }
 

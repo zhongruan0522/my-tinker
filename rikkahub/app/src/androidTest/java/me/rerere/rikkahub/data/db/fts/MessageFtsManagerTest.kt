@@ -119,7 +119,6 @@ class MessageFtsManagerTest {
             nodes = "[]",
             createAt = conversation.createAt.toEpochMilli(),
             updateAt = conversation.updateAt.toEpochMilli(),
-            chatSuggestions = "[]",
             isPinned = false,
         )
         if (insert) database.conversationDao().insert(entity) else database.conversationDao().update(entity)

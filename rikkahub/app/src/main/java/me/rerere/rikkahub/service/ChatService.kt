@@ -704,14 +704,14 @@ class ChatService(
         var senderName = ""
         try {
             val settings = settingsStore.awaitLoaded()
-            // 清掉上一轮的建议；没法继续执行的工具调用发给模型会被拒绝，先去掉。
+            // 没法继续执行的工具调用发给模型会被拒绝，先去掉。
             // 重新生成时只清理要发给模型的节点，被重新生成的节点保持原样，旧回复留作分支
             val conversation = session.update { latest ->
                 val untilNode = regenerateNodeId
                     ?.let { nodeId -> latest.messageNodes.indexOfFirst { it.id == nodeId } }
                     ?.takeIf { it != -1 }
                     ?: latest.messageNodes.size
-                latest.copy(chatSuggestions = emptyList()).withoutUnresumableToolCalls(untilNode)
+                latest.withoutUnresumableToolCalls(untilNode)
             }
 
             var target = replyTargetOf(conversation, regenerateNodeId)
@@ -814,10 +814,9 @@ class ChatService(
             }
 
             val reason = checkNotNull(finishReason)
-            // 等待审批时这一轮还没结束，标题、建议和记忆整理等审批之后再做
+            // 等待审批时这一轮还没结束，标题和记忆整理等审批之后再做
             if (reason !is AgentFinishReason.AwaitingApproval) {
                 sessionManager.launchWithSession(conversationId) { generateTitle(conversationId) }
-                sessionManager.launchWithSession(conversationId) { generateSuggestion(conversationId) }
                 if (turn.assistant.enableMemory) memoryConsolidationScheduler.onTurnFinished(session.state.value)
             }
             return TurnResult.Finished(reason)
@@ -952,32 +951,6 @@ class ChatService(
         }
     }
 
-    // ---- 生成建议 ----
-
-    private suspend fun generateSuggestion(conversationId: Uuid): Unit = withContext(Dispatchers.IO) {
-        sessionManager.withSession<Unit>(conversationId) { session ->
-            runCatching {
-                val settings = settingsStore.awaitLoaded()
-                if (!settings.enableSuggestion) return@runCatching
-
-                // 上一轮的建议在这一轮开始时已经清掉了
-                ensureInitialized(session)
-                val incarnation = session.incarnation
-                val suggestions = metaGenerator.generateSuggestions(settings, session.state.value)
-                    ?: return@runCatching
-
-                // 只写建议这一列，理由同标题
-                session.updateMetadata(
-                    transform = { it.copy(chatSuggestions = suggestions) },
-                    persist = { conversationRepo.updateChatSuggestions(conversationId, suggestions) },
-                    expectedIncarnation = incarnation,
-                )
-            }.onFailure {
-                it.printStackTrace()
-            }
-        }
-    }
-
     // ---- 压缩对话历史 ----
 
     /**
@@ -1005,7 +978,6 @@ class ChatService(
                     additionalPrompt = additionalPrompt,
                     keepRecentMessages = keepRecentMessages,
                     summaryWords = summaryWords,
-                    clearSuggestions = true,
                 ) { result ->
                     // 停止生成取消的不算失败，addError 会忽略
                     result.onFailure { e ->
@@ -1037,8 +1009,6 @@ class ChatService(
                 session = session,
                 additionalPrompt = "",
                 keepRecentMessages = 0,
-                // 建议是这一轮刚生成的，自动压缩不清掉
-                clearSuggestions = false,
             ) { result ->
                 result.onFailure { e ->
                     Log.w(TAG, "Auto compression failed", e)
@@ -1061,7 +1031,6 @@ class ChatService(
         additionalPrompt: String,
         keepRecentMessages: Int,
         summaryWords: Int = DEFAULT_SUMMARY_WORDS,
-        clearSuggestions: Boolean,
         onResult: (Result<Unit>) -> Unit,
     ): Job {
         // 成功回调之后、任务结束之前被取消的话完成回调还会再报一次取消，只认第一次
@@ -1074,8 +1043,7 @@ class ChatService(
                     session,
                     additionalPrompt,
                     keepRecentMessages,
-                    summaryWords,
-                    clearSuggestions
+                    summaryWords
                 )
                 deliver(Result.success(Unit))
             } catch (e: Exception) {
@@ -1116,7 +1084,6 @@ class ChatService(
                 additionalPrompt = "",
                 keepRecentMessages = 0,
                 summaryWords = DEFAULT_SUMMARY_WORDS,
-                clearSuggestions = false,
                 midTurn = true,
             )
             true
@@ -1141,7 +1108,6 @@ class ChatService(
         additionalPrompt: String,
         keepRecentMessages: Int,
         summaryWords: Int,
-        clearSuggestions: Boolean,
         midTurn: Boolean = false,
     ) {
         val conversation = session.state.value
@@ -1198,7 +1164,7 @@ class ChatService(
             ) ?: throw IllegalStateException(
                 context.getString(R.string.chat_page_compress_conversation_changed)
             )
-            if (clearSuggestions) updated.copy(chatSuggestions = emptyList()) else updated
+            updated
         }
         session.flush()
     }

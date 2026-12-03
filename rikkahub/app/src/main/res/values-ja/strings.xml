@@ -685,9 +685,7 @@
   <string name="setting_model_page_chat_model_desc">グローバルデフォルトチャットモデル</string>
   <string name="setting_model_page_prompt">プロンプト</string>
   <string name="setting_model_page_reset_to_default">デフォルトにリセット</string>
-  <string name="setting_model_page_suggestion_model">チャット提案モデル</string>
-  <string name="setting_model_page_suggestion_model_desc">会話の提案を生成するモデル。設定されていない場合は高速モデルを使用します</string>
-  <string name="setting_model_page_suggestion_prompt_vars">変数: 会話内容: {content}, 言語: {locale}</string>
+  <string name="setting_model_page_prompt_vars">変数: 会話内容: {content}, 言語: {locale}</string>
   <string name="setting_model_page_title">モデル設定</string>
   <string name="setting_model_page_title_model">タイトル要約モデル</string>
   <string name="setting_model_page_title_model_desc">会話タイトルを要約するモデル。設定されていない場合は高速モデルを使用します</string>
@@ -978,12 +976,10 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_model_page_tab_model">モデル</string>
   <string name="setting_model_page_tab_prompt">プロンプト</string>
   <string name="setting_model_page_prompt_title">タイトル生成</string>
-  <string name="setting_model_page_prompt_suggestion">チャット返信の提案</string>
   <string name="setting_display_page_bubble_opacity_title">吹き出しの不透明度</string>
   <string name="setting_provider_page_include_history_reasoning">履歴の思考過程を送信</string>
   <string name="setting_model_page_fast_model">高速モデル</string>
-  <string name="setting_model_page_fast_model_desc">タイトル、チャット候補、その他の高速タスクやバックグラウンドタスクに使用するモデル</string>
-  <string name="setting_model_page_enable_suggestion">チャット提案を有効にする</string>
+  <string name="setting_model_page_fast_model_desc">タイトル、その他の高速タスクやバックグラウンドタスクに使用するモデル</string>
   <string name="setting_model_page_enable_auto_title">会話タイトルを自動生成する</string>
   <string name="assistant_page_gradient_background">グラデーション背景</string>
   <string name="assistant_page_gradient_background_desc">チャットページで動的なグラデーション背景を使用します</string>
@@ -1514,7 +1510,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="stats_page_source_chat">チャット</string>
   <string name="stats_page_source_compression">圧縮</string>
   <string name="stats_page_source_title">タイトル</string>
-  <string name="stats_page_source_suggestion">提案</string>
   <string name="stats_page_source_memory">記憶</string>
   <string name="assistant_page_memory_empty">まだ記憶がありません</string>
   <string name="assistant_page_memory_empty_hint">チャット中に伝えた内容をアシスタントが記憶します。+ をタップして追加することもできます</string>

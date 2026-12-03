@@ -70,7 +70,6 @@ type ConversationSummaryUpdater = (update: ReturnType<typeof toConversationSumma
 const EDIT_DRAFT_ATTACHMENT_MARK = "__from_message_attachment";
 const EDIT_DRAFT_SOURCE_INDEX = "__from_message_source_index";
 const EMPTY_INPUT_ATTACHMENTS: UIMessagePart[] = [];
-const EMPTY_SUGGESTIONS: string[] = [];
 
 interface EditDraft {
   text: string;
@@ -772,8 +771,6 @@ function ConversationsPageInner() {
   });
 
   const activeConversation = conversations.find((item) => item.id === activeId);
-  const chatSuggestions = detail?.chatSuggestions ?? EMPTY_SUGGESTIONS;
-
   React.useEffect(() => {
     const base = t("conversations.meta.title");
     document.title = activeConversation?.title ? `${activeConversation.title} - ${base}` : base;
@@ -782,10 +779,6 @@ function ConversationsPageInner() {
     };
   }, [activeConversation?.title, t]);
   const isNewChat = isHomeRoute && !activeId;
-  const showSuggestions =
-    Boolean(activeId) && !detailLoading && !detailError && chatSuggestions.length > 0;
-  const displaySuggestions = showSuggestions ? chatSuggestions : EMPTY_SUGGESTIONS;
-
   const handleSelect = React.useCallback(
     (id: string) => {
       setActiveId(id);
@@ -891,16 +884,6 @@ function ConversationsPageInner() {
     setEditingSession(null);
     clearCurrentDraft();
   }, [clearCurrentDraft]);
-
-  const handleClickSuggestion = React.useCallback(
-    (suggestion: string) => {
-      if (editingSession) {
-        setEditingSession(null);
-      }
-      handleInputTextChange(suggestion);
-    },
-    [editingSession, handleInputTextChange],
-  );
 
   const handleSend = React.useCallback(async () => {
     if (!editingSession) {
@@ -1096,8 +1079,6 @@ function ConversationsPageInner() {
           disabled={detailLoading || Boolean(detailError)}
           onValueChange={handleInputTextChange}
           onAddParts={handleAddInputParts}
-          suggestions={displaySuggestions}
-          onSuggestionClick={handleClickSuggestion}
           isEditing={Boolean(editingSession)}
           onCancelEdit={editingSession ? handleCancelEdit : undefined}
           shouldDeleteFileOnRemove={shouldDeleteAttachmentFileOnRemove}

@@ -685,9 +685,7 @@
   <string name="setting_model_page_chat_model_desc">Глобальная модель чата по умолчанию</string>
   <string name="setting_model_page_prompt">Промпт</string>
   <string name="setting_model_page_reset_to_default">Сбросить до значения по умолчанию</string>
-  <string name="setting_model_page_suggestion_model">Модель предложений чата</string>
-  <string name="setting_model_page_suggestion_model_desc">Модель для генерации предложений в чате. Если не задана, используется быстрая модель</string>
-  <string name="setting_model_page_suggestion_prompt_vars">Переменные: Содержание разговора: {content}, Язык: {locale}</string>
+  <string name="setting_model_page_prompt_vars">Переменные: Содержание разговора: {content}, Язык: {locale}</string>
   <string name="setting_model_page_title">Настройки модели</string>
   <string name="setting_model_page_title_model">Модель сводки заголовков</string>
   <string name="setting_model_page_title_model_desc">Модель для генерации заголовков бесед. Если не задана, используется быстрая модель</string>
@@ -978,12 +976,10 @@
   <string name="setting_model_page_tab_model">Модель</string>
   <string name="setting_model_page_tab_prompt">Промпты</string>
   <string name="setting_model_page_prompt_title">Генерация заголовка</string>
-  <string name="setting_model_page_prompt_suggestion">Подсказки ответов в чате</string>
   <string name="setting_display_page_bubble_opacity_title">Прозрачность пузырьков</string>
   <string name="setting_provider_page_include_history_reasoning">Отправлять историю рассуждений</string>
   <string name="setting_model_page_fast_model">Быстрая модель</string>
-  <string name="setting_model_page_fast_model_desc">Модель для заголовков, подсказок в чате и других быстрых или фоновых задач</string>
-  <string name="setting_model_page_enable_suggestion">Включить подсказки чата</string>
+  <string name="setting_model_page_fast_model_desc">Модель для заголовков и других быстрых или фоновых задач</string>
   <string name="setting_model_page_enable_auto_title">Автоматически создавать заголовки чатов</string>
   <string name="assistant_page_gradient_background">Градиентный фон</string>
   <string name="assistant_page_gradient_background_desc">Использовать динамический градиентный фон на странице чата</string>
@@ -1514,7 +1510,6 @@
   <string name="stats_page_source_chat">Чат</string>
   <string name="stats_page_source_compression">Сжатие</string>
   <string name="stats_page_source_title">Заголовки</string>
-  <string name="stats_page_source_suggestion">Подсказки</string>
   <string name="stats_page_source_memory">Память</string>
   <string name="assistant_page_memory_empty">Пока нет воспоминаний</string>
   <string name="assistant_page_memory_empty_hint">Ассистент будет запоминать то, что вы ему сообщаете, во время общения. Вы также можете нажать +, чтобы добавить воспоминание</string>

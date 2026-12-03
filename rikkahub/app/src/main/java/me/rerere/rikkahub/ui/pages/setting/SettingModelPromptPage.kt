@@ -34,9 +34,7 @@ import androidx.compose.ui.util.fastForEach
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Heading
-import me.rerere.hugeicons.stroke.Idea01
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.ai.prompts.DEFAULT_SUGGESTION_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_TITLE_PROMPT
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -95,18 +93,10 @@ private enum class PromptSlot(
     TITLE(
         icon = HugeIcons.Heading,
         title = R.string.setting_model_page_prompt_title,
-        variables = R.string.setting_model_page_suggestion_prompt_vars,
+        variables = R.string.setting_model_page_prompt_vars,
         default = DEFAULT_TITLE_PROMPT,
         get = { it.titlePrompt },
         set = { settings, value -> settings.copy(titlePrompt = value) },
-    ),
-    SUGGESTION(
-        icon = HugeIcons.Idea01,
-        title = R.string.setting_model_page_prompt_suggestion,
-        variables = R.string.setting_model_page_suggestion_prompt_vars,
-        default = DEFAULT_SUGGESTION_PROMPT,
-        get = { it.suggestionPrompt },
-        set = { settings, value -> settings.copy(suggestionPrompt = value) },
     ),
 }
 
