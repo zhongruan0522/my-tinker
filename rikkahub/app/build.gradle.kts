@@ -96,7 +96,7 @@ android {
         }
     }
     // 按分发渠道区分：github 是 GitHub Release / 每日构建的 APK，play 是上架 Google Play 的 AAB
-    // 两个渠道共用同一个 applicationId，Play 版不能自更新，相关入口通过 BuildConfig.IS_PLAY_STORE 关闭
+    // 两个渠道共用同一个 applicationId，Play 版不提供的入口通过 BuildConfig.IS_PLAY_STORE 关闭
     flavorDimensions += "distribution"
     productFlavors {
         create("github") {
