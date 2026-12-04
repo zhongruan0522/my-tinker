@@ -377,14 +377,14 @@
   },
   "dependencies": {
     "eventsource-parser": "3.1.1",
-    "js-base64": "3.7.7",
+    "js-base64": "3.9.8",
     "tokenx": "^1.1.0",
-    "zod": "4.6.6"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.10.2",
-    "tsdown": "^0.22.14",
+    "tsdown": "^0.23.7",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vitest": "^5.0.1"
+    "vitest": "^5.1.2"
   }
 }
