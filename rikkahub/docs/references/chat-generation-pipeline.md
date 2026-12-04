@@ -96,19 +96,31 @@ onSuccess
 | 顺序 | 变换器                            | 说明                                       |
 |----|--------------------------------|------------------------------------------|
 | 1  | `TimeReminderTransformer`      | 在系统消息中注入当前时间/日期                          |
-| 2  | `PromptInjectionTransformer`   | 注入 ModeInjection 和 Lorebook 触发的提示词       |
-| 3  | `PlaceholderTransformer`       | 替换消息中的 `{{placeholder}}` 占位符             |
-| 4  | `DocumentAsPromptTransformer`  | 将文档附件转换为文本内容注入消息                         |
-| 5  | `TemplateTransformer`          | 用 Pebble 模板引擎渲染消息（可访问 time/date/role 变量） |
-| 6  | `WorkspaceReminderTransformer` | 若对话关联 Workspace，注入工作区路径提示                |
+| 2  | `WorkspaceReminderTransformer` | 若对话关联 Workspace，注入工作区路径提示                |
+| 3  | `PromptInjectionTransformer`   | 注入 ModeInjection，并按 SillyTavern World Info 的规则放置关联的世界书条目       |
+| 4  | `PlaceholderTransformer`       | 替换消息中的 `{{placeholder}}` 占位符             |
+| 5  | `DocumentAsPromptTransformer`  | 将文档附件转换为文本内容注入消息                         |
+| 6  | `TemplateTransformer`          | 用 Pebble 模板引擎渲染消息（可访问 time/date/role 变量） |
 
-`PromptInjectionTransformer` 支持四种注入位置：
+`PromptInjectionTransformer` 做两件事：
 
-- `BEFORE_SYSTEM_PROMPT` / `AFTER_SYSTEM_PROMPT` — 插入到系统消息前后
+**模式注入（ModeInjection）**，支持五种注入位置：
+
+- `BEFORE_SYSTEM_PROMPT` / `AFTER_SYSTEM_PROMPT` — 合并到系统消息文本的前后
 - `TOP_OF_CHAT` — 插入到第一条用户消息前
 - `BOTTOM_OF_CHAT` — 插入到最后一条消息前
 - `AT_DEPTH` — 从最新消息往前数第 N 条处插入
 
+**世界书**：条目格式、扫描规则和落位都与 SillyTavern 的 World Info 一致（`data/ai/WorldInfo.kt`），导入导出只认 SillyTavern 导出的 JSON：
+
+- ↑Char / ↓Char：系统提示词前后的独立 system 消息（系统提示词对应酒馆的角色定义）
+- ↑AN / ↓AN：聊天内深度 4 的 system 消息，即酒馆作者注释的位置
+- @D：聊天内指定深度、指定角色的消息；深度 0 在最后一条消息之后，深度超过消息数时落在聊天最前面
+- ↑EM / ↓EM：聊天历史之前的对话示例，格式与酒馆相同
+- outlet：不直接插入，替换提示词里的 `{{outlet::名称}}`
+- 同一落位内按 `order` 从小到大排列
+
+扫描深度、递归扫描等全局设置在「提示词注入 → 世界书 → 世界书设置」里，默认值与酒馆一致。各提供商把开头的 system 消息作为系统提示词发送；聊天中间的 system 消息在 Claude 和 Gemini 接口里按 user 消息发送。
 ---
 
 ## 阶段三：OutputMessage 变换管道

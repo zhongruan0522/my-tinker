@@ -1,5 +1,7 @@
 package me.rerere.ai.provider.providers
 
+import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 
 /**
@@ -56,3 +58,16 @@ internal fun groupPartsByToolBoundary(parts: List<UIMessagePart>): List<PartGrou
     flushTools()
     return groups
 }
+
+/**
+ * 开头的连续 system 消息是系统提示词，其后的消息是聊天内容。
+ *
+ * 聊天中段的 system 消息（世界书的聊天内注入等）不属于系统提示词。Claude、Gemini 这类接口的 system 只能放在开头，
+ * 它们把这类消息当成 user 消息按原位置发送，和酒馆的转换一致。
+ */
+internal fun List<UIMessage>.chatAfterSystemPrompt(): List<UIMessage> = dropWhile { it.role == MessageRole.SYSTEM }
+
+internal fun List<UIMessage>.systemPromptTexts(): List<String> =
+    takeWhile {
+        it.role == MessageRole.SYSTEM
+    }.flatMap { message -> message.parts.filterIsInstance<UIMessagePart.Text>().map { it.text } }

@@ -40,6 +40,7 @@ import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV4Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV5Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV6Migration
 import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV7Migration
+import me.rerere.rikkahub.data.datastore.migration.PreferenceStoreV8Migration
 import me.rerere.rikkahub.data.model.Assistant
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
@@ -81,6 +82,7 @@ private fun createSettingsDataStore(context: Context): DataStore<Preferences> {
             PreferenceStoreV5Migration(),
             PreferenceStoreV6Migration(),
             PreferenceStoreV7Migration(),
+            PreferenceStoreV8Migration(),
         ),
         produceFile = { file },
     )
@@ -172,6 +174,7 @@ class SettingsStore internal constructor(
         // 提示词注入
         val MODE_INJECTIONS = stringPreferencesKey("mode_injections")
         val LOREBOOKS = stringPreferencesKey("lorebooks")
+        val WORLD_INFO_SETTING = stringPreferencesKey("world_info_setting")
 
         // 备份提醒
         val BACKUP_REMINDER_CONFIG = stringPreferencesKey("backup_reminder_config")

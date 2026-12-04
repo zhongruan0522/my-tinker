@@ -85,11 +85,11 @@ class ChatRequestFactory(
 ) {
     private val inputTransformers: List<InputMessageTransformer> = listOf(
         TimeReminderTransformer,
+        WorkspaceReminderTransformer(workspaceRepository),
         PromptInjectionTransformer,
         PlaceholderTransformer,
         DocumentAsPromptTransformer,
         templateTransformer,
-        WorkspaceReminderTransformer(workspaceRepository),
     )
 
     private val outputTransformers: List<OutputMessageTransformer> = listOf(
@@ -228,6 +228,8 @@ class ChatRequestFactory(
         processingStatus: MutableStateFlow<String?> = MutableStateFlow(null),
     ): StepRequest {
         val assistant = turn.assistant
+        // 会话的完整消息数，条目的 delay 按它计算
+        val chatLength = messages.size
         val requestMessages = buildList {
             val system = buildString {
                 val effectiveSystemPrompt =
@@ -263,6 +265,7 @@ class ChatRequestFactory(
             settings = turn.settings,
             processingStatus = processingStatus,
             workspaceCwd = turn.workspaceCwd,
+            chatLength = chatLength,
         ).expandNotices()
         val params = TextGenerationParams(
             model = turn.model,

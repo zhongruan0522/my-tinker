@@ -3,11 +3,15 @@ package me.rerere.rikkahub.data.ai.transformers
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.datastore.WorldInfoSetting
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.InjectionPosition
 import me.rerere.rikkahub.data.model.Lorebook
+import me.rerere.rikkahub.data.model.LorebookEntry
 import me.rerere.rikkahub.data.model.PromptInjection
+import me.rerere.rikkahub.data.model.WorldInfoPosition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.uuid.Uuid
@@ -43,47 +47,53 @@ class PromptInjectionTransformerTest {
         role = role
     )
 
-    private fun createRegexInjection(
-        id: Uuid = Uuid.random(),
-        name: String = "Test Regex",
-        enabled: Boolean = true,
-        priority: Int = 0,
-        position: InjectionPosition = InjectionPosition.AFTER_SYSTEM_PROMPT,
-        content: String = "Regex injected content",
-        injectDepth: Int = 4,
-        role: MessageRole = MessageRole.USER,
-        keywords: List<String> = listOf("trigger"),
-        useRegex: Boolean = false,
-        caseSensitive: Boolean = false,
-        scanDepth: Int = 5,
-        constantActive: Boolean = false
-    ) = PromptInjection.RegexInjection(
-        id = id,
-        name = name,
-        enabled = enabled,
-        priority = priority,
-        position = position,
+    private fun createEntry(
+        key: String = "trigger",
+        content: String = "World info content",
+        position: Int = WorldInfoPosition.BEFORE_CHAR,
+        order: Int = 100,
+        configure: LorebookEntry.() -> LorebookEntry = { this },
+    ) = LorebookEntry(
+        key = listOf(key),
         content = content,
-        injectDepth = injectDepth,
-        role = role,
-        keywords = keywords,
-        useRegex = useRegex,
-        caseSensitive = caseSensitive,
-        scanDepth = scanDepth,
-        constantActive = constantActive
+        position = position,
+        order = order,
+    ).configure()
+
+    /** 只带模式注入，不关联世界书 */
+    private fun transformModes(
+        messages: List<UIMessage>,
+        assistant: Assistant,
+        modeInjections: List<PromptInjection.ModeInjection>,
+    ) = transformMessages(
+        messages = messages,
+        assistant = assistant,
+        modeInjections = modeInjections,
+        lorebooks = emptyList(),
+        worldInfoSetting = WorldInfoSetting(),
+        userName = "user",
+        charName = "assistant",
+        chatLength = 0,
     )
 
-    private fun createLorebook(
-        id: Uuid = Uuid.random(),
-        name: String = "Test Lorebook",
-        enabled: Boolean = true,
-        entries: List<PromptInjection.RegexInjection> = emptyList()
-    ) = Lorebook(
-        id = id,
-        name = name,
-        enabled = enabled,
-        entries = entries
-    )
+    /** 传入的条目放进一本关联到助手的世界书 */
+    private fun transformWorldInfo(
+        messages: List<UIMessage>,
+        vararg entries: LorebookEntry,
+        setting: WorldInfoSetting = WorldInfoSetting(),
+    ): List<UIMessage> {
+        val lorebook = Lorebook(entries = entries.toList())
+        return transformMessages(
+            messages = messages,
+            assistant = Assistant(lorebookIds = setOf(lorebook.id)),
+            modeInjections = emptyList(),
+            lorebooks = listOf(lorebook),
+            worldInfoSetting = setting,
+            userName = "user",
+            charName = "assistant",
+            chatLength = messages.size,
+        )
+    }
 
     private fun getMessageText(message: UIMessage): String {
         return message.parts
@@ -129,11 +139,10 @@ class PromptInjectionTransformerTest {
             UIMessage.assistant("Hi there!")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(),
             modeInjections = emptyList(),
-            lorebooks = emptyList()
         )
 
         assertEquals(messages, result)
@@ -153,11 +162,10 @@ class PromptInjectionTransformerTest {
             UIMessage.user("Hello")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(messages, result)
@@ -172,11 +180,10 @@ class PromptInjectionTransformerTest {
             UIMessage.user("Hello")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(), // No linked injections
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(messages, result)
@@ -198,11 +205,10 @@ class PromptInjectionTransformerTest {
             UIMessage.user("Hello")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(2, result.size)
@@ -228,11 +234,10 @@ class PromptInjectionTransformerTest {
             UIMessage.user("Hello")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(2, result.size)
@@ -255,11 +260,10 @@ class PromptInjectionTransformerTest {
             UIMessage.assistant("Hi!")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(3, result.size)
@@ -285,11 +289,10 @@ class PromptInjectionTransformerTest {
             UIMessage.assistant("Hi!")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(4, result.size)
@@ -319,11 +322,10 @@ class PromptInjectionTransformerTest {
             UIMessage.user("How are you?")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(5, result.size)
@@ -353,11 +355,10 @@ class PromptInjectionTransformerTest {
             UIMessage.assistant("Response 2")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         // depth=2 means insert before the 2nd message from the end
@@ -386,11 +387,10 @@ class PromptInjectionTransformerTest {
             UIMessage.assistant("Hi!")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(4, result.size)
@@ -413,11 +413,10 @@ class PromptInjectionTransformerTest {
             UIMessage.user("Hello")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         // 溢出时应插到 system 之后 (index 1) 而非之前, 避免破坏消息序
@@ -455,11 +454,10 @@ class PromptInjectionTransformerTest {
             UIMessage.assistant("Response 2")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(id1, id2)),
             modeInjections = injections,
-            lorebooks = emptyList()
         )
 
         // Both should be inserted
@@ -496,11 +494,10 @@ class PromptInjectionTransformerTest {
             UIMessage.assistant("Hi!")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(id1, id2)),
             modeInjections = injections,
-            lorebooks = emptyList()
         )
 
         // Same depth injections should be merged into one message
@@ -531,11 +528,10 @@ class PromptInjectionTransformerTest {
             UIMessage.user("Hello")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(id1, id2, id3)),
             modeInjections = injections,
-            lorebooks = emptyList()
         )
 
         val systemText = getMessageText(result[0])
@@ -546,439 +542,271 @@ class PromptInjectionTransformerTest {
     }
     // endregion
 
-    // region Lorebook tests
-    @Test
-    fun `lorebook with keyword match should trigger injection`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = listOf("magic"),
-            content = "Magic system explanation"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
-        )
 
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("Tell me about magic")
-        )
+    // region World info placement
+    private val chatMessages = listOf(
+        UIMessage.user("u1"),
+        UIMessage.assistant("a1"),
+        UIMessage.user("u2"),
+        UIMessage.assistant("a2"),
+        UIMessage.user("trigger"),
+    )
 
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
-        )
-
-        val systemText = getMessageText(result[0])
-        assertTrue(systemText.contains("Magic system explanation"))
+    /** 把消息写成 "role[name]: text"，方便断言消息的顺序 */
+    private fun List<UIMessage>.describe() = map { message ->
+        buildString {
+            append(message.role.name.lowercase())
+            message.name?.let { append("[").append(it).append("]") }
+            append(": ").append(getMessageText(message))
+        }
     }
 
     @Test
-    fun `lorebook without keyword match should not trigger injection`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = listOf("magic"),
-            content = "Should not appear"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
+    fun `world info around the character definition wraps the system prompt`() {
+        val result = transformWorldInfo(
+            listOf(UIMessage.system("System prompt")) + chatMessages,
+            createEntry(content = "second", order = 20),
+            createEntry(content = "first", order = 10),
+            createEntry(content = "after", position = WorldInfoPosition.AFTER_CHAR),
         )
 
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("Tell me about science")
+        assertEquals(
+            listOf("system: first\nsecond", "system: System prompt", "system: after") + chatMessages.describe(),
+            result.describe(),
         )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
-        )
-
-        assertEquals(2, result.size)
-        val systemText = getMessageText(result[0])
-        assertEquals("System prompt", systemText)
+        assertTrue(result[0].isSynthetic)
+        assertFalse(result[1].isSynthetic)
+        assertTrue(result[2].isSynthetic)
     }
 
     @Test
-    fun `lorebook with constantActive should always trigger`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = emptyList(),
-            constantActive = true,
-            content = "Always active content"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
+    fun `entries at a depth are inserted into the chat`() {
+        val result = transformWorldInfo(
+            chatMessages,
+            createEntry(content = "depth 0", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 0) },
+            createEntry(content = "depth 1 user", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 1, role = MessageRole.USER) },
+            createEntry(content = "depth 4 assistant", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 4, role = MessageRole.ASSISTANT) },
+            createEntry(content = "beyond the chat", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 100) },
         )
 
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("Any message")
+        assertEquals(
+            listOf(
+                "system: beyond the chat",
+                "user: u1",
+                "assistant: depth 4 assistant",
+                "assistant: a1",
+                "user: u2",
+                "assistant: a2",
+                "user: depth 1 user",
+                "user: trigger",
+                "system: depth 0",
+            ),
+            result.describe(),
         )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
-        )
-
-        val systemText = getMessageText(result[0])
-        assertTrue(systemText.contains("Always active content"))
     }
 
     @Test
-    fun `lorebook with case insensitive match should trigger`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = listOf("MAGIC"),
-            caseSensitive = false,
-            content = "Case insensitive match"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
+    fun `entries at the same depth are ordered by role and then by order value`() {
+        val result = transformWorldInfo(
+            chatMessages,
+            createEntry(content = "assistant", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 1, role = MessageRole.ASSISTANT) },
+            createEntry(content = "user", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 1, role = MessageRole.USER) },
+            createEntry(content = "system 20", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 1, order = 20) },
+            createEntry(content = "system 10", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 1, order = 10) },
         )
 
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("tell me about magic")
+        assertEquals(
+            chatMessages.take(4).describe() + listOf("system: system 10\nsystem 20", "user: user", "assistant: assistant", "user: trigger"),
+            result.describe(),
         )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
-        )
-
-        val systemText = getMessageText(result[0])
-        assertTrue(systemText.contains("Case insensitive match"))
     }
 
     @Test
-    fun `lorebook with case sensitive match should not trigger on different case`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = listOf("MAGIC"),
-            caseSensitive = true,
-            content = "Should not appear"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
-        )
+    fun `author note entries join the system entry at depth 4`() {
+        val top = createEntry(content = "top", position = WorldInfoPosition.BEFORE_AUTHOR_NOTE)
+        val bottom = createEntry(content = "bottom", position = WorldInfoPosition.AFTER_AUTHOR_NOTE)
 
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("tell me about magic")
+        assertEquals(
+            listOf("user: u1", "system: top\n\nbottom") + chatMessages.drop(1).describe(),
+            transformWorldInfo(chatMessages, top, bottom).describe(),
         )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
+        assertEquals(
+            listOf("user: u1", "system: depth entry\ntop\n\nbottom") + chatMessages.drop(1).describe(),
+            transformWorldInfo(chatMessages, top, bottom, createEntry(content = "depth entry", position = WorldInfoPosition.AT_DEPTH)).describe(),
         )
-
-        assertEquals(2, result.size)
-        val systemText = getMessageText(result[0])
-        assertEquals("System prompt", systemText)
     }
 
     @Test
-    fun `lorebook with regex pattern should match`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = listOf("mag.*spell"),
-            useRegex = true,
-            content = "Regex match content"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
+    fun `example entries become example messages in front of the chat`() {
+        val result = transformWorldInfo(
+            chatMessages,
+            createEntry(
+                content = "{{user}}: Hello there\n{{char}}: Hi, welcome!\n*waves*\n<START>\nuser: How are you?\nassistant: Doing great.",
+                position = WorldInfoPosition.BEFORE_EXAMPLES,
+            ),
         )
 
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("Can you explain magic and spell casting?")
+        assertEquals(
+            listOf(
+                "system: [Example Chat]",
+                "system[example_user]: Hello there",
+                "system[example_assistant]: Hi, welcome!\n*waves*",
+                "system: [Example Chat]",
+                "system[example_user]: How are you?",
+                "system[example_assistant]: Doing great.",
+            ) + chatMessages.describe(),
+            result.describe(),
         )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
-        )
-
-        val systemText = getMessageText(result[0])
-        assertTrue(systemText.contains("Regex match content"))
     }
 
     @Test
-    fun `scanDepth should limit message scanning range`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = listOf("old keyword"),
-            scanDepth = 2, // 只扫描最近2条消息
-            content = "Should not appear"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
+    fun `example entries keep the order of the chat completion request`() {
+        val result = transformWorldInfo(
+            chatMessages,
+            createEntry(content = "{{user}}: before high", position = WorldInfoPosition.BEFORE_EXAMPLES, order = 100),
+            createEntry(content = "{{user}}: before low", position = WorldInfoPosition.BEFORE_EXAMPLES, order = 10),
+            createEntry(content = "{{char}}: after high", position = WorldInfoPosition.AFTER_EXAMPLES, order = 100),
+            createEntry(content = "{{char}}: after low", position = WorldInfoPosition.AFTER_EXAMPLES, order = 10),
         )
 
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("Message with old keyword"), // 第1条用户消息（超出扫描范围）
-            UIMessage.assistant("Response 1"),
-            UIMessage.user("Message 2"),
-            UIMessage.assistant("Response 2"),
-            UIMessage.user("Latest message") // 最近的消息，不包含关键词
+        // 对话示例之前的条目顺序号大的在前，之后的条目顺序号小的在前
+        assertEquals(
+            listOf(
+                "system: [Example Chat]",
+                "system[example_user]: before high",
+                "system: [Example Chat]",
+                "system[example_user]: before low",
+                "system: [Example Chat]",
+                "system[example_assistant]: after low",
+                "system: [Example Chat]",
+                "system[example_assistant]: after high",
+            ) + chatMessages.describe(),
+            result.describe(),
         )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
-        )
-
-        // 关键词在第1条用户消息中，但 scanDepth=2 只扫描最后2条
-        // 所以不应该触发注入
-        assertEquals(6, result.size)
-        val systemText = getMessageText(result[0])
-        assertEquals("System prompt", systemText)
     }
 
     @Test
-    fun `scanDepth should trigger when keyword is within range`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = listOf("latest"),
-            scanDepth = 2,
-            content = "Triggered content"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
-        )
+    fun `outlet entries fill the outlet macros in the system prompt`() {
+        val messages = listOf(UIMessage.system("Head\n{{outlet::lore}}\n{{OUTLET:: unused }}\nTail")) + chatMessages
+        val first = createEntry(content = "first", position = WorldInfoPosition.OUTLET) { copy(outletName = "lore") }
+        val second = createEntry(content = "second", position = WorldInfoPosition.OUTLET) { copy(outletName = "lore", order = 10) }
 
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("Old message"),
-            UIMessage.assistant("Response"),
-            UIMessage.user("This is the latest message") // 在扫描范围内
+        assertEquals(
+            // 没有内容的出口替换成空字符串
+            listOf("system: Head\nfirst\nsecond\n\nTail") + chatMessages.describe(),
+            transformWorldInfo(messages, first, second).describe(),
         )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
-        )
-
-        val systemText = getMessageText(result[0])
-        assertTrue(systemText.contains("Triggered content"))
+        assertEquals(messages, transformWorldInfo(messages, first.copy(outletName = "")))
     }
 
     @Test
-    fun `different entries should use their own scanDepth`() {
-        val lorebookId = Uuid.random()
-        val shallowEntry = createRegexInjection(
-            keywords = listOf("old keyword"),
-            scanDepth = 1, // 只扫描最后1条
-            content = "Shallow scan content"
-        )
-        val deepEntry = createRegexInjection(
-            keywords = listOf("old keyword"),
-            scanDepth = 10, // 扫描最后10条
-            content = "Deep scan content"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(shallowEntry, deepEntry)
-        )
-
+    fun `system prompts and temporary messages are not scanned`() {
         val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("Message with old keyword"), // 较早的消息
-            UIMessage.assistant("Response 1"),
-            UIMessage.user("Response 2"),
-            UIMessage.assistant("Response 3"),
-            UIMessage.user("Latest message without keyword")
+            UIMessage.system("trigger in the system prompt"),
+            UIMessage.user("trigger").copy(isSynthetic = true),
+            UIMessage.user("hello"),
         )
 
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
-        )
-
-        val systemText = getMessageText(result[0])
-        // shallowEntry (scanDepth=1) 不应触发，因为最后1条消息不含关键词
-        assertTrue(!systemText.contains("Shallow scan content"))
-        // deepEntry (scanDepth=10) 应该触发，因为早期消息包含关键词
-        assertTrue(systemText.contains("Deep scan content"))
+        assertEquals(messages, transformWorldInfo(messages, createEntry()))
+        // 关闭"包含名字"后，说话者的名字也不参与匹配
+        assertEquals(messages, transformWorldInfo(messages, createEntry(key = "user"), setting = WorldInfoSetting(includeNames = false)))
+        assertEquals(4, transformWorldInfo(messages, createEntry(key = "user")).size)
     }
 
     @Test
-    fun `disabled world book should not trigger`() {
-        val lorebookId = Uuid.random()
-        val regexInjection = createRegexInjection(
-            keywords = listOf("magic"),
-            content = "Should not appear"
+    fun `keywords are looked up in the latest messages only`() {
+        val messages = listOf(UIMessage.system("System prompt"), UIMessage.user("trigger"), UIMessage.assistant("ok"), UIMessage.user("hello"))
+
+        assertEquals(messages, transformWorldInfo(messages, createEntry()))
+        assertEquals(
+            listOf("system: World info content") + messages.describe(),
+            transformWorldInfo(messages, createEntry(), setting = WorldInfoSetting(scanDepth = 3)).describe(),
         )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            enabled = false,
-            entries = listOf(regexInjection)
+    }
+
+    @Test
+    fun `disabled and unlinked lorebooks are not applied`() {
+        val entry = createEntry()
+        val messages = listOf(UIMessage.system("System prompt"), UIMessage.user("trigger"))
+        val lorebooks = listOf(Lorebook(entries = listOf(entry), enabled = false), Lorebook(entries = listOf(entry)))
+
+        fun transform(lorebookIds: Set<Uuid>) = transformMessages(
+            messages = messages,
+            assistant = Assistant(lorebookIds = lorebookIds),
+            modeInjections = emptyList(),
+            lorebooks = lorebooks,
+            worldInfoSetting = WorldInfoSetting(),
+            userName = "user",
+            charName = "assistant",
+            chatLength = 2,
         )
 
+        assertEquals(messages, transform(setOf(lorebooks[0].id)))
+        assertEquals(messages, transform(emptySet()))
+        assertEquals(3, transform(setOf(lorebooks[1].id)).size)
+    }
+
+    @Test
+    fun `depth entries stay out of a user message and the assistant tool call after it`() {
         val messages = listOf(
             UIMessage.system("System prompt"),
-            UIMessage.user("Tell me about magic")
+            UIMessage.user("trigger"),
+            createAssistantWithUnexecutedTool("call_1", "tool"),
+            UIMessage.user("thanks"),
         )
+
+        // 深度 2 落在带工具调用的 ASSISTANT 之前
+        val result = transformWorldInfo(messages, createEntry(key = "thanks", position = WorldInfoPosition.AT_DEPTH) { copy(depth = 2) })
+
+        assertEquals(
+            listOf("system: System prompt", "system: World info content", "user: trigger", "assistant: ", "user: thanks"),
+            result.describe(),
+        )
+    }
+
+    @Test
+    fun `mode injections and world info entries are applied together`() {
+        val injection = createModeInjection(position = InjectionPosition.BEFORE_SYSTEM_PROMPT, content = "Mode content")
+        val lorebook = Lorebook(entries = listOf(createEntry()))
 
         val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(lorebookIds = setOf(lorebookId)),
-            modeInjections = emptyList(),
-            lorebooks = listOf(lorebook)
+            messages = listOf(UIMessage.system("System prompt")) + chatMessages,
+            assistant = Assistant(modeInjectionIds = setOf(injection.id), lorebookIds = setOf(lorebook.id)),
+            modeInjections = listOf(injection),
+            lorebooks = listOf(lorebook),
+            worldInfoSetting = WorldInfoSetting(),
+            userName = "user",
+            charName = "assistant",
+            chatLength = chatMessages.size,
         )
 
-        assertEquals(2, result.size)
-        val systemText = getMessageText(result[0])
-        assertEquals("System prompt", systemText)
+        assertEquals(listOf("system: World info content", "system: Mode content\nSystem prompt") + chatMessages.describe(), result.describe())
+    }
+
+    @Test
+    fun `temporary messages stay in front of the message they were added to`() {
+        val injection = createModeInjection(position = InjectionPosition.BOTTOM_OF_CHAT, content = "Mode content")
+        val lorebook = Lorebook(entries = listOf(createEntry(position = WorldInfoPosition.AT_DEPTH) { copy(depth = 1) }))
+
+        val result = transformMessages(
+            messages = chatMessages,
+            assistant = Assistant(modeInjectionIds = setOf(injection.id), lorebookIds = setOf(lorebook.id)),
+            modeInjections = listOf(injection),
+            lorebooks = listOf(lorebook),
+            worldInfoSetting = WorldInfoSetting(),
+            userName = "user",
+            charName = "assistant",
+            chatLength = chatMessages.size,
+        )
+
+        assertEquals(
+            chatMessages.take(4).describe() + listOf("system: World info content", "user: Mode content", "user: trigger"),
+            result.describe(),
+        )
     }
     // endregion
 
-    // region Multiple injections tests
-    @Test
-    fun `multiple injections at different positions should all apply`() {
-        val id1 = Uuid.random()
-        val id2 = Uuid.random()
-        val id3 = Uuid.random()
 
-        val injections = listOf(
-            createModeInjection(
-                id = id1,
-                position = InjectionPosition.BEFORE_SYSTEM_PROMPT,
-                content = "Before"
-            ),
-            createModeInjection(
-                id = id2,
-                position = InjectionPosition.AFTER_SYSTEM_PROMPT,
-                content = "After"
-            ),
-            createModeInjection(
-                id = id3,
-                position = InjectionPosition.TOP_OF_CHAT,
-                content = "Top"
-            )
-        )
-
-        val messages = listOf(
-            UIMessage.system("System"),
-            UIMessage.user("Hello")
-        )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(modeInjectionIds = setOf(id1, id2, id3)),
-            modeInjections = injections,
-            lorebooks = emptyList()
-        )
-
-        assertEquals(3, result.size)
-        val systemText = getMessageText(result[0])
-        assertTrue(systemText.startsWith("Before"))
-        assertTrue(systemText.contains("System"))
-        assertTrue(systemText.endsWith("After"))
-        assertEquals("Top", getMessageText(result[1]))
-    }
-
-    @Test
-    fun `combined mode injection and world book should both apply`() {
-        val modeId = Uuid.random()
-        val lorebookId = Uuid.random()
-
-        val modeInjection = createModeInjection(
-            id = modeId,
-            content = "Mode content"
-        )
-
-        val regexInjection = createRegexInjection(
-            keywords = listOf("hello"),
-            content = "WorldBook content"
-        )
-        val lorebook = createLorebook(
-            id = lorebookId,
-            entries = listOf(regexInjection)
-        )
-
-        val messages = listOf(
-            UIMessage.system("System prompt"),
-            UIMessage.user("hello world")
-        )
-
-        val result = transformMessages(
-            messages = messages,
-            assistant = createAssistant(
-                modeInjectionIds = setOf(modeId),
-                lorebookIds = setOf(lorebookId)
-            ),
-            modeInjections = listOf(modeInjection),
-            lorebooks = listOf(lorebook)
-        )
-
-        val systemText = getMessageText(result[0])
-        assertTrue(systemText.contains("Mode content"))
-        assertTrue(systemText.contains("WorldBook content"))
-    }
-    // endregion
-
-    // region collectInjections tests
-    @Test
-    fun `collectInjections should return empty for no matching conditions`() {
-        val result = collectInjections(
-            messages = listOf(UIMessage.user("Hello")),
-            assistant = createAssistant(),
-            modeInjections = listOf(createModeInjection()),
-            lorebooks = emptyList()
-        )
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun `collectInjections should collect linked and enabled mode injections`() {
-        val id1 = Uuid.random()
-        val id2 = Uuid.random()
-
-        val injections = listOf(
-            createModeInjection(id = id1, enabled = true),
-            createModeInjection(id = id2, enabled = false)
-        )
-
-        val result = collectInjections(
-            messages = listOf(UIMessage.user("Hello")),
-            assistant = createAssistant(modeInjectionIds = setOf(id1, id2)),
-            modeInjections = injections,
-            lorebooks = emptyList()
-        )
-
-        assertEquals(1, result.size)
-        assertEquals(id1, result[0].id)
-    }
-    // endregion
 
     // region applyInjections tests
     @Test
@@ -1073,11 +901,10 @@ class PromptInjectionTransformerTest {
             createAssistantWithUnexecutedTool("call_1", "tool")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(4, result.size)
@@ -1108,11 +935,10 @@ class PromptInjectionTransformerTest {
             createAssistantWithUnexecutedTool("call_1", "tool")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(4, result.size)
@@ -1143,11 +969,10 @@ class PromptInjectionTransformerTest {
             UIMessage.user("Thanks!")
         )
 
-        val result = transformMessages(
+        val result = transformModes(
             messages = messages,
             assistant = createAssistant(modeInjectionIds = setOf(injectionId)),
             modeInjections = listOf(injection),
-            lorebooks = emptyList()
         )
 
         assertEquals(6, result.size)

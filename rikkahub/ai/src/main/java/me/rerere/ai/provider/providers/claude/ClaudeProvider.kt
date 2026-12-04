@@ -45,7 +45,9 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.providers.PartGroup
+import me.rerere.ai.provider.providers.chatAfterSystemPrompt
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
+import me.rerere.ai.provider.providers.systemPromptTexts
 import me.rerere.ai.provider.runQuotaQuery
 import me.rerere.ai.provider.stream.SseEvent
 import me.rerere.ai.ui.ClaudeReasoningMetadata
@@ -517,15 +519,14 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
 
             put("stream", stream)
 
-            // system prompt
-            val systemMessage = messages.firstOrNull { it.role == MessageRole.SYSTEM }
-            val systemTextParts = systemMessage?.parts?.filterIsInstance<UIMessagePart.Text>().orEmpty()
+            // system prompt: 开头的每条 system 消息各占一个 block
+            val systemTextParts = messages.systemPromptTexts()
             if (systemTextParts.isNotEmpty()) {
                 put("system", buildJsonArray {
                     systemTextParts.forEachIndexed { index, part ->
                         add(buildJsonObject {
                             put("type", "text")
-                            put("text", part.text)
+                            put("text", part)
                             if (providerSetting.promptCaching && index == systemTextParts.lastIndex) {
                                 put("cache_control", cacheControlEphemeral(providerSetting.promptCacheTtl))
                             }
@@ -620,7 +621,8 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
         promptCacheTtl: ClaudePromptCacheTtl
     ) = buildJsonArray {
         messages
-            .filter { it.isValidToUpload() && it.role != MessageRole.SYSTEM }
+            .chatAfterSystemPrompt()
+            .filter { it.isValidToUpload() }
             .forEach { message ->
                 if (message.role == MessageRole.ASSISTANT) {
                     addAssistantMessage(message)
@@ -723,9 +725,10 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
         }
     }
 
+    // messages 里只有 user 和 assistant 两种角色，聊天内的 system 消息按 user 发送
     private fun JsonArrayBuilder.addUserMessage(message: UIMessage) {
         add(buildJsonObject {
-            put("role", message.role.name.lowercase())
+            put("role", "user")
             putJsonArray("content") {
                 message.parts.flatMap { it.toContentBlocks() }.forEach { add(it) }
             }

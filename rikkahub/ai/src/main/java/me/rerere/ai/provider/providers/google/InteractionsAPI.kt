@@ -32,7 +32,9 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.providers.PartGroup
+import me.rerere.ai.provider.providers.chatAfterSystemPrompt
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
+import me.rerere.ai.provider.providers.systemPromptTexts
 import me.rerere.ai.provider.stream.SseEvent
 import me.rerere.ai.registry.ModelRegistry
 import me.rerere.ai.ui.GoogleInteractionsMetadata
@@ -210,12 +212,9 @@ internal class InteractionsAPI(
 
         val outputsImage = params.model.outputModalities.contains(Modality.IMAGE)
 
-        val systemMessage = messages.firstOrNull { it.role == MessageRole.SYSTEM }
-        if (systemMessage != null && !outputsImage) {
-            put(
-                "system_instruction",
-                systemMessage.parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
-            )
+        val systemTexts = messages.systemPromptTexts()
+        if (systemTexts.isNotEmpty() && !outputsImage) {
+            put("system_instruction", systemTexts.joinToString("\n"))
         }
 
         put("input", buildInput(messages))
@@ -284,7 +283,8 @@ internal class InteractionsAPI(
 
     internal fun buildInput(messages: List<UIMessage>): JsonArray = buildJsonArray {
         messages
-            .filter { it.role != MessageRole.SYSTEM && it.isValidToUpload() }
+            .chatAfterSystemPrompt()
+            .filter { it.isValidToUpload() }
             .forEach { message ->
                 if (message.role == MessageRole.ASSISTANT) {
                     addModelSteps(message)

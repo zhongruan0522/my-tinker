@@ -63,6 +63,11 @@ class SettingsFieldsTest {
         assertEquals(true, stored["request_logging_detailed"])
         assertEquals("""[{"id":"00000000-0000-0000-0000-000000000007","name":"tag"}]""", stored["assistant_tags"])
         assertEquals("""{"resultSize":3}""", stored["search_common"])
+        assertEquals("""[{"id":"00000000-0000-0000-0000-000000000012","name":"lorebook"}]""", stored["lorebooks"])
+        assertEquals(
+            """{"scanDepth":3,"recursive":true,"maxRecursionSteps":2,"caseSensitive":true,"matchWholeWords":true,"includeNames":false,"useGroupScoring":true}""",
+            stored["world_info_setting"],
+        )
     }
 
     @Test
@@ -153,6 +158,15 @@ private val SAMPLE = Settings(
     selectedASRProviderId = id(11),
     modeInjections = listOf(PromptInjection.ModeInjection(id = id(14), name = "mode")),
     lorebooks = listOf(Lorebook(id = id(12), name = "lorebook")),
+    worldInfoSetting = WorldInfoSetting(
+        scanDepth = 3,
+        recursive = true,
+        maxRecursionSteps = 2,
+        caseSensitive = true,
+        matchWholeWords = true,
+        includeNames = false,
+        useGroupScoring = true,
+    ),
     webServerEnabled = true,
     webServerPort = 9090,
     webServerJwtEnabled = true,
@@ -207,5 +221,6 @@ private val STORED_KEYS = setOf(
     "web_server_localhost_only",
     "mode_injections",
     "lorebooks",
+    "world_info_setting",
     "backup_reminder_config",
 )

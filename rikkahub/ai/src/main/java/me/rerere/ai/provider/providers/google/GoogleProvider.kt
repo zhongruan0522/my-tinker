@@ -66,6 +66,8 @@ import me.rerere.ai.util.mergeCustomBody
 import me.rerere.ai.util.mergeCustomHeaders
 import me.rerere.ai.util.removeElements
 import me.rerere.ai.util.stringSafe
+import me.rerere.ai.provider.providers.chatAfterSystemPrompt
+import me.rerere.ai.provider.providers.systemPromptTexts
 import me.rerere.common.http.await
 import me.rerere.common.http.jsonPrimitiveOrNull
 import me.rerere.common.http.sse.newEventSource
@@ -356,17 +358,16 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
         messages: List<UIMessage>,
         params: TextGenerationParams
     ): JsonObject = buildJsonObject {
-        // System message if available
-        val systemMessage = messages.firstOrNull { it.role == MessageRole.SYSTEM }
-        if (systemMessage != null && !params.model.outputModalities.contains(Modality.IMAGE)) {
+        // 开头的每条 system 消息各占一个 part
+        val systemTexts = messages.systemPromptTexts()
+        if (systemTexts.isNotEmpty() && !params.model.outputModalities.contains(Modality.IMAGE)) {
             put("systemInstruction", buildJsonObject {
                 putJsonArray("parts") {
-                    add(buildJsonObject {
-                        put(
-                            "text",
-                            systemMessage.parts.filterIsInstance<UIMessagePart.Text>()
-                                .joinToString { it.text })
-                    })
+                    systemTexts.forEach { text ->
+                        add(buildJsonObject {
+                            put("text", text)
+                        })
+                    }
                 }
             })
         }
@@ -510,15 +511,6 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             })
         }
     }.mergeCustomBody(params.customBody)
-
-    private fun commonRoleToGoogleRole(role: MessageRole): String {
-        return when (role) {
-            MessageRole.USER -> "user"
-            MessageRole.SYSTEM -> "system"
-            MessageRole.ASSISTANT -> "model"
-            MessageRole.TOOL -> "user" // google api中, tool结果是用户role发送的
-        }
-    }
 
     private fun googleRoleToCommonRole(role: String): MessageRole {
         return when (role) {
@@ -707,7 +699,8 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
     private fun buildContents(messages: List<UIMessage>): JsonArray {
         return buildJsonArray {
             messages
-                .filter { it.role != MessageRole.SYSTEM && it.isValidToUpload() }
+                .chatAfterSystemPrompt()
+                .filter { it.isValidToUpload() }
                 .forEach { message ->
                     if (message.role == MessageRole.ASSISTANT) {
                         addModelMessage(message)
@@ -759,9 +752,10 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
         }
     }
 
+    // contents 里只有 user 和 model 两种角色，聊天内的 system 消息按 user 发送
     private fun JsonArrayBuilder.addUserMessage(message: UIMessage) {
         add(buildJsonObject {
-            put("role", commonRoleToGoogleRole(message.role))
+            put("role", "user")
             putJsonArray("parts") {
                 message.parts.flatMap { it.toGoogleParts() }.forEach { add(it) }
             }

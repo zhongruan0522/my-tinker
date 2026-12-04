@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -83,14 +84,20 @@ import me.rerere.hugeicons.stroke.Download01
 import me.rerere.hugeicons.stroke.FileDownload
 import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.hugeicons.stroke.MagicWand01
+import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Share03
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.export.LorebookSerializer
 import me.rerere.rikkahub.data.export.ModeInjectionSerializer
+import me.rerere.rikkahub.data.export.UnsupportedWorldInfoException
+import me.rerere.rikkahub.data.datastore.WorldInfoSetting
 import me.rerere.rikkahub.ui.hooks.rememberExporter
 import me.rerere.rikkahub.ui.hooks.rememberImporter
 import me.rerere.rikkahub.data.model.InjectionPosition
 import me.rerere.rikkahub.data.model.Lorebook
+import me.rerere.rikkahub.data.model.LorebookEntry
+import me.rerere.rikkahub.data.model.WorldInfoLogic
+import me.rerere.rikkahub.data.model.WorldInfoPosition
 import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -174,7 +181,11 @@ fun PromptPage(vm: PromptVM = koinViewModel()) {
 
                     PromptTab.LOREBOOKS -> LorebookTab(
                         lorebooks = settings.lorebooks,
-                        onUpdate = { vm.updateSettings { latest -> latest.copy(lorebooks = it) } }
+                        worldInfoSetting = settings.worldInfoSetting,
+                        onUpdate = { vm.updateSettings { latest -> latest.copy(lorebooks = it) } },
+                        onUpdateWorldInfoSetting = { setting ->
+                            vm.updateSettings { latest -> latest.copy(worldInfoSetting = setting) }
+                        },
                     )
                 }
             }
@@ -587,10 +598,11 @@ private fun getPositionLabel(position: InjectionPosition): String = when (positi
 private fun InjectionRoleSelector(
     role: MessageRole,
     onSelect: (MessageRole) -> Unit,
+    options: List<MessageRole> = listOf(MessageRole.USER, MessageRole.ASSISTANT),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     ConnectedChoiceButtons(
-        options = listOf(MessageRole.USER, MessageRole.ASSISTANT),
+        options = options,
         selected = role,
         onSelect = onSelect,
         containerColor = containerColor,
@@ -603,17 +615,21 @@ private fun InjectionRoleSelector(
 private fun getRoleLabel(role: MessageRole): String = when (role) {
     MessageRole.USER -> stringResource(R.string.prompt_page_role_user)
     MessageRole.ASSISTANT -> stringResource(R.string.prompt_page_role_assistant)
-    else -> role.name
+    else -> stringResource(R.string.prompt_page_role_system)
 }
+
 
 // ==================== Lorebook Tab ====================
 
 @Composable
 private fun LorebookTab(
     lorebooks: List<Lorebook>,
-    onUpdate: (List<Lorebook>) -> Unit
+    worldInfoSetting: WorldInfoSetting,
+    onUpdate: (List<Lorebook>) -> Unit,
+    onUpdateWorldInfoSetting: (WorldInfoSetting) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(true) }
+    var showWorldInfoSetting by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
     val toaster = LocalToaster.current
     val currentLorebooks by rememberUpdatedState(lorebooks)
@@ -633,12 +649,17 @@ private fun LorebookTab(
     }
     val importSuccessMsg = stringResource(R.string.export_import_success)
     val importFailedMsg = stringResource(R.string.export_import_failed)
+    val importUnsupportedMsg = stringResource(R.string.prompt_page_import_not_sillytavern)
     val importer = rememberImporter(LorebookSerializer) { result ->
         result.onSuccess { imported ->
             onUpdate(currentLorebooks + imported)
             toaster.show(importSuccessMsg)
         }.onFailure { error ->
-            toaster.show(importFailedMsg.format(error.message))
+            if (error is UnsupportedWorldInfoException) {
+                toaster.show(importUnsupportedMsg)
+            } else {
+                toaster.show(importFailedMsg.format(error.message))
+            }
         }
     }
 
@@ -685,6 +706,9 @@ private fun LorebookTab(
                 .align(Alignment.BottomCenter)
                 .offset(y = -ScreenOffset),
             leadingContent = {
+                IconButton(onClick = { showWorldInfoSetting = true }) {
+                    Icon(HugeIcons.Settings03, stringResource(R.string.prompt_page_world_info_setting))
+                }
                 IconButton(onClick = { importer.importFromFile() }) {
                     Icon(HugeIcons.FileImport, null)
                 }
@@ -715,6 +739,152 @@ private fun LorebookTab(
                 onConfirm = { editState.confirm() },
                 onEdit = { editState.currentState = it }
             )
+        }
+    }
+
+    if (showWorldInfoSetting) {
+        WorldInfoSettingSheet(
+            setting = worldInfoSetting,
+            onDismiss = { showWorldInfoSetting = false },
+            onConfirm = { showWorldInfoSetting = false },
+            onEdit = onUpdateWorldInfoSetting,
+        )
+    }
+}
+
+@Composable
+private fun WorldInfoSettingSheet(
+    setting: WorldInfoSetting,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    onEdit: (WorldInfoSetting) -> Unit,
+) {
+    var scanDepthInput by remember { mutableStateOf(setting.scanDepth.toString()) }
+    var maxRecursionStepsInput by remember { mutableStateOf(setting.maxRecursionSteps.toString()) }
+    val toaster = LocalToaster.current
+    val invalidScanDepth = stringResource(R.string.prompt_page_scan_depth_invalid)
+    val invalidRecursionSteps = stringResource(R.string.prompt_page_recursion_steps_invalid)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        sheetGesturesEnabled = false,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.9f)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.prompt_page_world_info_setting),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                OutlinedTextField(
+                    value = scanDepthInput,
+                    onValueChange = { scanDepthInput = it },
+                    label = { Text(stringResource(R.string.prompt_page_scan_depth)) },
+                    supportingText = { Text(stringResource(R.string.prompt_page_scan_depth_desc)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+
+                FormItem(
+                    label = { Text(stringResource(R.string.prompt_page_recursive)) },
+                    description = { Text(stringResource(R.string.prompt_page_recursive_desc)) },
+                    tail = {
+                        Switch(
+                            checked = setting.recursive,
+                            onCheckedChange = { onEdit(setting.copy(recursive = it)) }
+                        )
+                    }
+                )
+
+                OutlinedTextField(
+                    value = maxRecursionStepsInput,
+                    onValueChange = { maxRecursionStepsInput = it },
+                    label = { Text(stringResource(R.string.prompt_page_max_recursion_steps)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+
+                FormItem(
+                    label = { Text(stringResource(R.string.prompt_page_case_sensitive)) },
+                    tail = {
+                        Switch(
+                            checked = setting.caseSensitive,
+                            onCheckedChange = { onEdit(setting.copy(caseSensitive = it)) }
+                        )
+                    }
+                )
+
+                FormItem(
+                    label = { Text(stringResource(R.string.prompt_page_match_whole_words)) },
+                    tail = {
+                        Switch(
+                            checked = setting.matchWholeWords,
+                            onCheckedChange = { onEdit(setting.copy(matchWholeWords = it)) }
+                        )
+                    }
+                )
+
+                FormItem(
+                    label = { Text(stringResource(R.string.prompt_page_include_names)) },
+                    description = { Text(stringResource(R.string.prompt_page_include_names_desc)) },
+                    tail = {
+                        Switch(
+                            checked = setting.includeNames,
+                            onCheckedChange = { onEdit(setting.copy(includeNames = it)) }
+                        )
+                    }
+                )
+
+                FormItem(
+                    label = { Text(stringResource(R.string.prompt_page_use_group_scoring)) },
+                    tail = {
+                        Switch(
+                            checked = setting.useGroupScoring,
+                            onCheckedChange = { onEdit(setting.copy(useGroupScoring = it)) }
+                        )
+                    }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.prompt_page_cancel))
+                }
+                Button(onClick = {
+                    val scanDepth = scanDepthInput.toIntOrNull()
+                    val maxRecursionSteps = maxRecursionStepsInput.toIntOrNull()
+                    when {
+                        scanDepth == null || scanDepth < 0 ->
+                            toaster.show(invalidScanDepth, type = ToastType.Error)
+                        maxRecursionSteps == null || maxRecursionSteps < 0 ->
+                            toaster.show(invalidRecursionSteps, type = ToastType.Error)
+                        else -> {
+                            onEdit(setting.copy(scanDepth = scanDepth, maxRecursionSteps = maxRecursionSteps))
+                            onConfirm()
+                        }
+                    }
+                }) {
+                    Text(stringResource(R.string.prompt_page_confirm))
+                }
+            }
         }
     }
 }
@@ -845,7 +1015,7 @@ private fun LorebookEditSheet(
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
-    val entryEditState = useEditState<PromptInjection.RegexInjection> { edited ->
+    val entryEditState = useEditState<LorebookEntry> { edited ->
         val index = book.entries.indexOfFirst { it.id == edited.id }
         if (index >= 0) {
             onEdit(book.copy(entries = book.entries.toMutableList().apply { set(index, edited) }))
@@ -923,7 +1093,8 @@ private fun LorebookEditSheet(
                         style = MaterialTheme.typography.titleSmall
                     )
                     FilledTonalIconButton(onClick = {
-                        entryEditState.open(PromptInjection.RegexInjection())
+                        // uid 是条目在世界书里的编号，导出给酒馆时用它作键，新条目接着现有编号往后排
+                        entryEditState.open(LorebookEntry(uid = (book.entries.maxOfOrNull { it.uid } ?: -1) + 1))
                     }) {
                         Icon(HugeIcons.Add01, stringResource(R.string.prompt_page_add_entry))
                     }
@@ -941,7 +1112,7 @@ private fun LorebookEditSheet(
                 ) { index, entry, isDragging ->
                     key(entry.id) {
                         ReorderableItem {
-                            RegexInjectionEntryCard(
+                            LorebookEntryCard(
                                 entry = entry,
                                 shape = cardGroupItemShape(index, book.entries.size),
                                 modifier = longPressReorder(
@@ -974,7 +1145,7 @@ private fun LorebookEditSheet(
 
     if (entryEditState.isEditing) {
         entryEditState.currentState?.let { state ->
-            RegexInjectionEditDialog(
+            LorebookEntryEditDialog(
                 entry = state,
                 onDismiss = { entryEditState.dismiss() },
                 onConfirm = { entryEditState.confirm() },
@@ -985,8 +1156,8 @@ private fun LorebookEditSheet(
 }
 
 @Composable
-private fun RegexInjectionEntryCard(
-    entry: PromptInjection.RegexInjection,
+private fun LorebookEntryCard(
+    entry: LorebookEntry,
     shape: Shape,
     modifier: Modifier = Modifier,
     onEdit: () -> Unit,
@@ -1010,21 +1181,23 @@ private fun RegexInjectionEntryCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = entry.name.ifEmpty { stringResource(R.string.prompt_page_unnamed_entry) },
+                    // 和酒馆一样，没有备注时用第一个关键词当标题
+                    text = entry.comment.ifEmpty { entry.key.firstOrNull().orEmpty() }
+                        .ifEmpty { stringResource(R.string.prompt_page_unnamed_entry) },
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (entry.keywords.isNotEmpty()) {
+                if (entry.key.isNotEmpty()) {
                     Text(
-                        text = stringResource(R.string.prompt_page_keywords_format, entry.keywords.joinToString(", ")),
+                        text = stringResource(R.string.prompt_page_keywords_format, entry.key.joinToString(", ")),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (!entry.enabled) {
+                if (entry.disable) {
                     Tag(type = TagType.WARNING) {
                         Text(stringResource(R.string.prompt_page_disabled))
                     }
@@ -1044,25 +1217,190 @@ private fun RegexInjectionEntryCard(
     }
 }
 
+@Composable
+private fun WorldInfoPositionSelector(
+    position: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Select(
+        options = WORLD_INFO_POSITIONS,
+        selectedOption = position,
+        onOptionSelected = onSelect,
+        optionToString = { getPositionLabel(it) },
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+private val WORLD_INFO_POSITIONS = listOf(
+    WorldInfoPosition.BEFORE_CHAR,
+    WorldInfoPosition.AFTER_CHAR,
+    WorldInfoPosition.BEFORE_AUTHOR_NOTE,
+    WorldInfoPosition.AFTER_AUTHOR_NOTE,
+    WorldInfoPosition.AT_DEPTH,
+    WorldInfoPosition.BEFORE_EXAMPLES,
+    WorldInfoPosition.AFTER_EXAMPLES,
+    WorldInfoPosition.OUTLET,
+)
+
+@Composable
+private fun getPositionLabel(position: Int): String = when (position) {
+    WorldInfoPosition.BEFORE_CHAR -> stringResource(R.string.prompt_page_position_before_char)
+    WorldInfoPosition.AFTER_CHAR -> stringResource(R.string.prompt_page_position_after_char)
+    WorldInfoPosition.BEFORE_AUTHOR_NOTE -> stringResource(R.string.prompt_page_position_before_author_note)
+    WorldInfoPosition.AFTER_AUTHOR_NOTE -> stringResource(R.string.prompt_page_position_after_author_note)
+    WorldInfoPosition.AT_DEPTH -> stringResource(R.string.prompt_page_position_at_depth)
+    WorldInfoPosition.BEFORE_EXAMPLES -> stringResource(R.string.prompt_page_position_before_examples)
+    WorldInfoPosition.AFTER_EXAMPLES -> stringResource(R.string.prompt_page_position_after_examples)
+    else -> stringResource(R.string.prompt_page_position_outlet)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RegexInjectionEditDialog(
-    entry: PromptInjection.RegexInjection,
+private fun KeywordEditor(
+    label: String,
+    keywords: List<String>,
+    onAdd: (String) -> Unit,
+    onRemove: (Int) -> Unit,
+) {
+    var input by remember { mutableStateOf("") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            keywords.forEachIndexed { index, keyword ->
+                InputChip(
+                    selected = false,
+                    onClick = {},
+                    label = { Text(keyword) },
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { onRemove(index) },
+                            modifier = Modifier.size(16.dp)
+                        ) {
+                            Icon(HugeIcons.Cancel01, null, modifier = Modifier.size(12.dp))
+                        }
+                    }
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                label = { Text(stringResource(R.string.prompt_page_new_keyword)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true
+            )
+            IconButton(
+                onClick = {
+                    if (input.isNotBlank()) {
+                        onAdd(input.trim())
+                        input = ""
+                    }
+                }
+            ) {
+                Icon(HugeIcons.Add01, stringResource(R.string.prompt_page_add))
+            }
+        }
+    }
+}
+
+/** 三态开关：跟随全局设置、开启、关闭 */
+@Composable
+private fun TriStateFormItem(
+    label: String,
+    value: Boolean?,
+    onSelect: (Boolean?) -> Unit,
+) {
+    val followGlobal = stringResource(R.string.prompt_page_follow_global)
+    val on = stringResource(R.string.prompt_page_on)
+    val off = stringResource(R.string.prompt_page_off)
+    FormItem(
+        label = { Text(label) },
+        tail = {
+            Select(
+                options = listOf<Boolean?>(null, true, false),
+                selectedOption = value,
+                onOptionSelected = onSelect,
+                optionToString = {
+                    when (it) {
+                        null -> followGlobal
+                        true -> on
+                        false -> off
+                    }
+                },
+                modifier = Modifier.width(180.dp),
+            )
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LorebookEntryEditDialog(
+    entry: LorebookEntry,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
-    onEdit: (PromptInjection.RegexInjection) -> Unit
+    onEdit: (LorebookEntry) -> Unit
 ) {
-    var newKeyword by remember { mutableStateOf("") }
-    var priorityInput by remember(entry.id) {
-        mutableStateOf(entry.priority.toString())
-    }
-    var injectDepthInput by remember(entry.id) {
-        mutableStateOf(entry.injectDepth.toString())
-    }
-    var scanDepthInput by remember(entry.id) {
-        mutableStateOf(entry.scanDepth.toString())
-    }
+    var orderInput by remember(entry.id) { mutableStateOf(entry.order.toString()) }
+    var depthInput by remember(entry.id) { mutableStateOf(entry.depth.toString()) }
+    var probabilityInput by remember(entry.id) { mutableStateOf(entry.probability.toString()) }
+    var groupWeightInput by remember(entry.id) { mutableStateOf(entry.groupWeight.toString()) }
+    var scanDepthInput by remember(entry.id) { mutableStateOf(entry.scanDepth?.toString().orEmpty()) }
+    var delayInput by remember(entry.id) { mutableStateOf(entry.delay?.toString().orEmpty()) }
     val toaster = LocalToaster.current
+    val invalidOrder = stringResource(R.string.prompt_page_order_invalid)
+    val invalidDepth = stringResource(R.string.prompt_page_depth_invalid)
+    val invalidProbability = stringResource(R.string.prompt_page_probability_invalid)
+    val invalidScanDepth = stringResource(R.string.prompt_page_scan_depth_invalid)
+    val invalidGroupWeight = stringResource(R.string.prompt_page_group_weight_invalid)
+    val invalidDelay = stringResource(R.string.prompt_page_delay_invalid)
+
+    // 数字输入先留在输入框里，确认时再统一校验、写回条目
+    fun confirm() {
+        val order = orderInput.toIntOrNull()
+        val depth = depthInput.toIntOrNull()
+        val probability = probabilityInput.toIntOrNull()
+        val groupWeight = groupWeightInput.toIntOrNull()
+        // 扫描深度和延迟留空表示不单独设置
+        val scanDepth = scanDepthInput.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+        val delay = delayInput.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+        val hasScanDepth = scanDepthInput.isNotBlank()
+        val hasDelay = delayInput.isNotBlank()
+
+        when {
+            order == null -> toaster.show(invalidOrder, type = ToastType.Error)
+            entry.position == WorldInfoPosition.AT_DEPTH && (depth == null || depth < 0) ->
+                toaster.show(invalidDepth, type = ToastType.Error)
+            entry.useProbability && (probability == null || probability !in 0..100) ->
+                toaster.show(invalidProbability, type = ToastType.Error)
+            hasScanDepth && (scanDepth == null || scanDepth < 0) ->
+                toaster.show(invalidScanDepth, type = ToastType.Error)
+            hasDelay && (delay == null || delay < 0) -> toaster.show(invalidDelay, type = ToastType.Error)
+            groupWeight == null || groupWeight < 0 -> toaster.show(invalidGroupWeight, type = ToastType.Error)
+            else -> {
+                onEdit(
+                    entry.copy(
+                        order = order,
+                        depth = entry.depth.takeIf { entry.position != WorldInfoPosition.AT_DEPTH } ?: depth!!,
+                        probability = probability ?: entry.probability,
+                        groupWeight = groupWeight,
+                        scanDepth = if (hasScanDepth) scanDepth else null,
+                        delay = if (hasDelay) delay else null,
+                    )
+                )
+                onConfirm()
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1076,9 +1414,9 @@ private fun RegexInjectionEditDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
-                    value = entry.name,
-                    onValueChange = { onEdit(entry.copy(name = it)) },
-                    label = { Text(stringResource(R.string.prompt_page_name)) },
+                    value = entry.comment,
+                    onValueChange = { onEdit(entry.copy(comment = it)) },
+                    label = { Text(stringResource(R.string.prompt_page_entry_comment)) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1086,147 +1424,82 @@ private fun RegexInjectionEditDialog(
                     label = { Text(stringResource(R.string.prompt_page_enabled)) },
                     tail = {
                         Switch(
-                            checked = entry.enabled,
-                            onCheckedChange = { onEdit(entry.copy(enabled = it)) }
+                            checked = !entry.disable,
+                            onCheckedChange = { onEdit(entry.copy(disable = !it)) }
                         )
                     }
                 )
 
-                OutlinedTextField(
-                    value = priorityInput,
-                    onValueChange = { input ->
-                        priorityInput = input
-                        // 编辑期间允许清空/输入中间态，确认落库时再校验
-                        input.toIntOrNull()?.let { p -> onEdit(entry.copy(priority = p)) }
+                Text(stringResource(R.string.prompt_page_keywords_hint), style = MaterialTheme.typography.bodySmall)
+                KeywordEditor(
+                    label = stringResource(R.string.prompt_page_keywords_label),
+                    keywords = entry.key,
+                    onAdd = { onEdit(entry.copy(key = entry.key + it)) },
+                    onRemove = { index -> onEdit(entry.copy(key = entry.key.filterIndexed { i, _ -> i != index })) },
+                )
+                KeywordEditor(
+                    label = stringResource(R.string.prompt_page_secondary_keywords),
+                    keywords = entry.keysecondary,
+                    onAdd = { onEdit(entry.copy(keysecondary = entry.keysecondary + it)) },
+                    onRemove = { index -> onEdit(entry.copy(keysecondary = entry.keysecondary.filterIndexed { i, _ -> i != index })) },
+                )
+
+                val andAny = stringResource(R.string.prompt_page_logic_and_any)
+                val notAll = stringResource(R.string.prompt_page_logic_not_all)
+                val notAny = stringResource(R.string.prompt_page_logic_not_any)
+                val andAll = stringResource(R.string.prompt_page_logic_and_all)
+                Text(stringResource(R.string.prompt_page_secondary_logic), style = MaterialTheme.typography.titleSmall)
+                Select(
+                    options = listOf(
+                        WorldInfoLogic.AND_ANY,
+                        WorldInfoLogic.NOT_ALL,
+                        WorldInfoLogic.NOT_ANY,
+                        WorldInfoLogic.AND_ALL,
+                    ),
+                    selectedOption = entry.selectiveLogic,
+                    onOptionSelected = { onEdit(entry.copy(selectiveLogic = it)) },
+                    optionToString = {
+                        when (it) {
+                            WorldInfoLogic.NOT_ALL -> notAll
+                            WorldInfoLogic.NOT_ANY -> notAny
+                            WorldInfoLogic.AND_ALL -> andAll
+                            else -> andAny
+                        }
                     },
-                    label = { Text(stringResource(R.string.prompt_page_priority_label)) },
                     modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
-
-                Text(
-                    stringResource(R.string.prompt_page_injection_position),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                InjectionPositionSelector(
-                    position = entry.position,
-                    onSelect = { onEdit(entry.copy(position = it)) }
-                )
-
-                AnimatedVisibility(visible = entry.position == InjectionPosition.AT_DEPTH) {
-                    OutlinedTextField(
-                        value = injectDepthInput,
-                        onValueChange = { input ->
-                            injectDepthInput = input
-                            input.toIntOrNull()?.let { d ->
-                                onEdit(entry.copy(injectDepth = d.coerceAtLeast(1)))
-                            }
-                        },
-                        label = { Text(stringResource(R.string.prompt_page_inject_depth)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                }
-
-                // 常驻激活时触发条件全部失效（isTriggered 直接短路），隐藏避免误导
-                AnimatedVisibility(visible = !entry.constantActive) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // 关键词
-                        Text(stringResource(R.string.prompt_page_keywords_label), style = MaterialTheme.typography.titleSmall)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            entry.keywords.forEach { keyword ->
-                                InputChip(
-                                    selected = false,
-                                    onClick = {},
-                                    label = { Text(keyword) },
-                                    trailingIcon = {
-                                        IconButton(
-                                            onClick = {
-                                                onEdit(entry.copy(keywords = entry.keywords - keyword))
-                                            },
-                                            modifier = Modifier.size(16.dp)
-                                        ) {
-                                            Icon(HugeIcons.Cancel01, null, modifier = Modifier.size(12.dp))
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = newKeyword,
-                                onValueChange = { newKeyword = it },
-                                label = { Text(stringResource(R.string.prompt_page_new_keyword)) },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true
-                            )
-                            IconButton(
-                                onClick = {
-                                    if (newKeyword.isNotBlank()) {
-                                        onEdit(entry.copy(keywords = entry.keywords + newKeyword.trim()))
-                                        newKeyword = ""
-                                    }
-                                }
-                            ) {
-                                Icon(HugeIcons.Add01, stringResource(R.string.prompt_page_add))
-                            }
-                        }
-
-                        FormItem(
-                            label = { Text(stringResource(R.string.prompt_page_use_regex)) },
-                            tail = {
-                                Switch(
-                                    checked = entry.useRegex,
-                                    onCheckedChange = { onEdit(entry.copy(useRegex = it)) }
-                                )
-                            }
-                        )
-
-                        FormItem(
-                            label = { Text(stringResource(R.string.prompt_page_case_sensitive)) },
-                            tail = {
-                                Switch(
-                                    checked = entry.caseSensitive,
-                                    onCheckedChange = { onEdit(entry.copy(caseSensitive = it)) }
-                                )
-                            }
-                        )
-                    }
-                }
 
                 FormItem(
                     label = { Text(stringResource(R.string.prompt_page_constant_active)) },
                     description = { Text(stringResource(R.string.prompt_page_constant_active_desc)) },
                     tail = {
                         Switch(
-                            checked = entry.constantActive,
-                            onCheckedChange = { onEdit(entry.copy(constantActive = it)) }
+                            checked = entry.constant,
+                            onCheckedChange = { onEdit(entry.copy(constant = it)) }
                         )
                     }
                 )
 
-                AnimatedVisibility(visible = !entry.constantActive) {
-                    OutlinedTextField(
-                        value = scanDepthInput,
-                        onValueChange = { input ->
-                            scanDepthInput = input
-                            input.toIntOrNull()?.let { d -> onEdit(entry.copy(scanDepth = d)) }
-                        },
-                        label = { Text(stringResource(R.string.prompt_page_scan_depth)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                }
+                Text(
+                    stringResource(R.string.prompt_page_injection_position),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                WorldInfoPositionSelector(
+                    position = entry.position,
+                    onSelect = { onEdit(entry.copy(position = it)) },
+                )
 
-                AnimatedVisibility(visible = entry.position.usesStandaloneMessage()) {
+                AnimatedVisibility(visible = entry.position == WorldInfoPosition.AT_DEPTH) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = depthInput,
+                            onValueChange = { depthInput = it },
+                            label = { Text(stringResource(R.string.prompt_page_inject_depth)) },
+                            supportingText = { Text(stringResource(R.string.prompt_page_depth_desc)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                        )
                         Text(
                             stringResource(R.string.prompt_page_injection_role),
                             style = MaterialTheme.typography.titleSmall
@@ -1234,11 +1507,136 @@ private fun RegexInjectionEditDialog(
                         InjectionRoleSelector(
                             role = entry.role,
                             onSelect = { onEdit(entry.copy(role = it)) },
+                            options = listOf(MessageRole.SYSTEM, MessageRole.USER, MessageRole.ASSISTANT),
                             // 对话框底色和默认的按钮底色一样，换一个能分开的
                             containerColor = MaterialTheme.colorScheme.surfaceBright,
                         )
                     }
                 }
+
+                AnimatedVisibility(visible = entry.position == WorldInfoPosition.OUTLET) {
+                    OutlinedTextField(
+                        value = entry.outletName,
+                        onValueChange = { onEdit(entry.copy(outletName = it)) },
+                        label = { Text(stringResource(R.string.prompt_page_outlet_name)) },
+                        supportingText = { Text(stringResource(R.string.prompt_page_outlet_name_desc)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                }
+
+                OutlinedTextField(
+                    value = orderInput,
+                    onValueChange = { orderInput = it },
+                    label = { Text(stringResource(R.string.prompt_page_order)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+
+                FormItem(
+                    label = { Text(stringResource(R.string.prompt_page_use_probability)) },
+                    tail = {
+                        Switch(
+                            checked = entry.useProbability,
+                            onCheckedChange = { onEdit(entry.copy(useProbability = it)) }
+                        )
+                    }
+                )
+                AnimatedVisibility(visible = entry.useProbability) {
+                    OutlinedTextField(
+                        value = probabilityInput,
+                        onValueChange = { probabilityInput = it },
+                        label = { Text(stringResource(R.string.prompt_page_probability)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                    )
+                }
+
+                OutlinedTextField(
+                    value = scanDepthInput,
+                    onValueChange = { scanDepthInput = it },
+                    label = { Text(stringResource(R.string.prompt_page_scan_depth)) },
+                    supportingText = { Text(stringResource(R.string.prompt_page_scan_depth_global_desc)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+
+                TriStateFormItem(
+                    label = stringResource(R.string.prompt_page_case_sensitive),
+                    value = entry.caseSensitive,
+                    onSelect = { onEdit(entry.copy(caseSensitive = it)) },
+                )
+                TriStateFormItem(
+                    label = stringResource(R.string.prompt_page_match_whole_words),
+                    value = entry.matchWholeWords,
+                    onSelect = { onEdit(entry.copy(matchWholeWords = it)) },
+                )
+
+                OutlinedTextField(
+                    value = entry.group,
+                    onValueChange = { onEdit(entry.copy(group = it)) },
+                    label = { Text(stringResource(R.string.prompt_page_group)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                AnimatedVisibility(visible = entry.group.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = groupWeightInput,
+                            onValueChange = { groupWeightInput = it },
+                            label = { Text(stringResource(R.string.prompt_page_group_weight)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                        )
+                        FormItem(
+                            label = { Text(stringResource(R.string.prompt_page_group_override)) },
+                            tail = {
+                                Switch(
+                                    checked = entry.groupOverride,
+                                    onCheckedChange = { onEdit(entry.copy(groupOverride = it)) }
+                                )
+                            }
+                        )
+                        TriStateFormItem(
+                            label = stringResource(R.string.prompt_page_use_group_scoring),
+                            value = entry.useGroupScoring,
+                            onSelect = { onEdit(entry.copy(useGroupScoring = it)) },
+                        )
+                    }
+                }
+
+                FormItem(
+                    label = { Text(stringResource(R.string.prompt_page_exclude_recursion)) },
+                    tail = {
+                        Switch(
+                            checked = entry.excludeRecursion,
+                            onCheckedChange = { onEdit(entry.copy(excludeRecursion = it)) }
+                        )
+                    }
+                )
+                FormItem(
+                    label = { Text(stringResource(R.string.prompt_page_prevent_recursion)) },
+                    tail = {
+                        Switch(
+                            checked = entry.preventRecursion,
+                            onCheckedChange = { onEdit(entry.copy(preventRecursion = it)) }
+                        )
+                    }
+                )
+
+                OutlinedTextField(
+                    value = delayInput,
+                    onValueChange = { delayInput = it },
+                    label = { Text(stringResource(R.string.prompt_page_delay)) },
+                    supportingText = { Text(stringResource(R.string.prompt_page_delay_desc)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
 
                 OutlinedTextField(
                     value = entry.content,
@@ -1247,26 +1645,12 @@ private fun RegexInjectionEditDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(150.dp),
-                    minLines = 4
+                    minLines = 4,
                 )
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    when {
-                        priorityInput.toIntOrNull() == null ->
-                            toaster.show("优先级需要是整数", type = ToastType.Error)
-                        entry.position == InjectionPosition.AT_DEPTH &&
-                            (injectDepthInput.toIntOrNull() ?: 0) < 1 ->
-                            toaster.show("注入深度需要是大于 0 的整数", type = ToastType.Error)
-                        !entry.constantActive && (scanDepthInput.toIntOrNull() ?: -1) < 0 ->
-                            toaster.show("扫描深度需要是大于或等于 0 的整数", type = ToastType.Error)
-                        else -> onConfirm()
-                    }
-                },
-                enabled = entry.keywords.isNotEmpty() || entry.constantActive
-            ) {
+            TextButton(onClick = { confirm() }) {
                 Text(stringResource(R.string.prompt_page_confirm))
             }
         },

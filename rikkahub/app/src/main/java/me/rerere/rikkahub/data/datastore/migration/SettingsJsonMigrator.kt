@@ -61,6 +61,13 @@ object SettingsJsonMigrator {
                 root["assistants"] = JsonInstant.parseToJsonElement(migrated)
             }
 
+            // V8: 世界书条目改成酒馆的条目格式
+            (root["lorebooks"] as? JsonArray)?.let { lorebooks ->
+                root["lorebooks"] = JsonInstant.parseToJsonElement(
+                    migrateLorebookEntries(JsonInstant.encodeToString(lorebooks))
+                )
+            }
+
             JsonInstant.encodeToString(JsonObject(root))
         }.onFailure {
             Log.e(TAG, "migrate: Failed to migrate settings JSON, using original", it)

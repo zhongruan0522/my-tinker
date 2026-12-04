@@ -38,6 +38,9 @@ data class UIMessage(
     // 请求期间生成的内部消息；该标记仅在内存中使用
     @Transient
     val isSynthetic: Boolean = false,
+    // 请求期间给消息标的参与者名字，对话示例用它区分 example_user 和 example_assistant；仅在内存中使用
+    @Transient
+    val name: String? = null,
 ) {
     fun summaryAsText(maxLength: Int = Int.MAX_VALUE): String {
         val text = "[${role.name}]: " + parts.joinToString(separator = "\n") { part ->

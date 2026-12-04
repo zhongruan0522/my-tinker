@@ -468,7 +468,6 @@
   <string name="prompt_page_injection_role">Injektionsrolle</string>
   <string name="prompt_page_keywords_format">Schlüsselwörter: %s</string>
   <string name="prompt_page_unnamed_lorebook">Unbenanntes Lorebook</string>
-  <string name="prompt_page_use_regex">Regulären Ausdruck verwenden</string>
   <string name="reasoning_auto">Auto</string>
   <string name="reasoning_auto_desc">Lass das Modell die Reasoning-Stufe automatisch bestimmen.</string>
   <string name="reasoning_custom">Benutzerdefiniertes Reasoning-Budget</string>
@@ -1678,4 +1677,54 @@
   <string name="setting_page_preferences_notification_battery_optimization">Akkuoptimierung ignorieren</string>
   <string name="setting_page_preferences_notification_battery_optimization_on">Zugelassen. Die Hintergrundgenerierung wird vom System seltener beendet</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">Nicht erlaubt. Das System kann die Generierung im Hintergrund stoppen, um Akku zu sparen</string>
+  <string name="prompt_page_world_info_setting">Lorebook-Einstellungen</string>
+  <string name="prompt_page_import_not_sillytavern">Dies ist keine von SillyTavern exportierte Lorebook-Datei</string>
+  <string name="prompt_page_position_before_char">Vor Char-Definitionen (vor Systemprompt)</string>
+  <string name="prompt_page_position_after_char">Nach Char-Definitionen (nach Systemprompt)</string>
+  <string name="prompt_page_position_before_author_note">Vor Author\'s Note</string>
+  <string name="prompt_page_position_after_author_note">Nach Author\'s Note</string>
+  <string name="prompt_page_position_before_examples">Vor Beispielnachrichten</string>
+  <string name="prompt_page_position_after_examples">Nach Beispielnachrichten</string>
+  <string name="prompt_page_position_outlet">Outlet</string>
+  <string name="prompt_page_entry_comment">Kommentar</string>
+  <string name="prompt_page_secondary_keywords">Sekundäre Schlüsselwörter</string>
+  <string name="prompt_page_secondary_logic">Logik der sekundären Schlüsselwörter</string>
+  <string name="prompt_page_logic_and_any">UND EIN</string>
+  <string name="prompt_page_logic_not_all">NICHT ALLE</string>
+  <string name="prompt_page_logic_not_any">NICHT EINES</string>
+  <string name="prompt_page_logic_and_all">UND ALLE</string>
+  <string name="prompt_page_order">Reihenfolge</string>
+  <string name="prompt_page_use_probability">Triggerwahrscheinlichkeit verwenden</string>
+  <string name="prompt_page_probability">Triggerwahrscheinlichkeit (0–100)</string>
+  <string name="prompt_page_match_whole_words">Ganze Wörter abgleichen</string>
+  <string name="prompt_page_follow_global">Globale Einstellung</string>
+  <string name="prompt_page_on">An</string>
+  <string name="prompt_page_off">Aus</string>
+  <string name="prompt_page_recursive">Rekursiver Scan</string>
+  <string name="prompt_page_recursive_desc">Aktivierte Einträge können weitere Einträge auslösen</string>
+  <string name="prompt_page_max_recursion_steps">Max. Rekursionsschritte (0 = unbegrenzt)</string>
+  <string name="prompt_page_scan_depth_desc">Anzahl der zuletzt nach Schlüsselwörtern durchsuchten Nachrichten</string>
+  <string name="prompt_page_scan_depth_global_desc">Leer lassen, um die globale Scantiefe zu verwenden</string>
+  <string name="prompt_page_use_group_scoring">Gruppenbewertung</string>
+  <string name="prompt_page_group">Inclusion Group</string>
+  <string name="prompt_page_group_weight">Gruppengewicht</string>
+  <string name="prompt_page_group_override">Gruppen-Override</string>
+  <string name="prompt_page_exclude_recursion">Von Rekursion ausschließen</string>
+  <string name="prompt_page_prevent_recursion">Rekursion verhindern</string>
+  <string name="prompt_page_delay">Verzögerung (Nachrichten)</string>
+  <string name="prompt_page_delay_desc">Wird erst aktiv, wenn der Chat so viele Nachrichten hat; leer = keine Verzögerung</string>
+  <string name="prompt_page_outlet_name">Outlet-Name</string>
+  <string name="prompt_page_outlet_name_desc">Der Inhalt ersetzt {{outlet::name}} im Prompt, statt direkt eingefügt zu werden</string>
+  <string name="prompt_page_role_system">System</string>
+  <string name="prompt_page_keywords_hint">Ein Schlüsselwort der Form /pattern/flags wird als regulärer Ausdruck abgeglichen</string>
+  <string name="prompt_page_depth_desc">Nachrichten ab Ende des Chats; 0 = nach der neuesten Nachricht</string>
+  <string name="prompt_page_order_invalid">Die Reihenfolge muss eine ganze Zahl sein</string>
+  <string name="prompt_page_depth_invalid">Die Tiefe muss 0 oder größer sein</string>
+  <string name="prompt_page_probability_invalid">Die Wahrscheinlichkeit muss zwischen 0 und 100 liegen</string>
+  <string name="prompt_page_scan_depth_invalid">Die Scantiefe muss 0 oder größer sein</string>
+  <string name="prompt_page_recursion_steps_invalid">Max. Rekursionsschritte müssen 0 oder größer sein</string>
+  <string name="prompt_page_group_weight_invalid">Das Gruppengewicht muss 0 oder größer sein</string>
+  <string name="prompt_page_delay_invalid">Die Verzögerung muss 0 oder größer sein</string>
+  <string name="prompt_page_include_names">Namen einschließen</string>
+  <string name="prompt_page_include_names_desc">Neben dem Nachrichtentext werden auch die Sprechernamen durchsucht</string>
 </resources>

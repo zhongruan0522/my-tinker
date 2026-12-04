@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.datastore
 
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import kotlinx.serialization.json.Json
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.rikkahub.utils.JsonInstant
 import kotlin.reflect.KProperty1
@@ -43,6 +44,11 @@ private fun <T : Any> plain(
     property: KProperty1<Settings, T>,
     set: Settings.(T) -> Settings,
 ) = SettingsField(key, property, set, encode = { it }, decode = { it })
+
+private val CompactJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = false
+}
 
 /** 存成 JSON 字符串。 */
 private inline fun <reified T> json(
@@ -165,7 +171,15 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 提示词注入
         json(MODE_INJECTIONS, Settings::modeInjections) { copy(modeInjections = it) },
-        json(LOREBOOKS, Settings::lorebooks) { copy(lorebooks = it) },
+        // 条目的大部分字段都是默认值，世界书存盘时省略它们
+        SettingsField(
+            LOREBOOKS,
+            Settings::lorebooks,
+            { copy(lorebooks = it) },
+            encode = { CompactJson.encodeToString(it) },
+            decode = { CompactJson.decodeFromString(it) },
+        ),
+        json(WORLD_INFO_SETTING, Settings::worldInfoSetting) { copy(worldInfoSetting = it) },
 
         // 备份提醒
         json(BACKUP_REMINDER_CONFIG, Settings::backupReminderConfig) { copy(backupReminderConfig = it) },

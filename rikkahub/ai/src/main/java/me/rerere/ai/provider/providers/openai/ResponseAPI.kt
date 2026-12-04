@@ -36,7 +36,9 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.provider.providers.PartGroup
+import me.rerere.ai.provider.providers.chatAfterSystemPrompt
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
+import me.rerere.ai.provider.providers.systemPromptTexts
 import me.rerere.ai.provider.stream.SseEvent
 import me.rerere.ai.ui.OpenAIReasoningMetadata
 import me.rerere.ai.ui.ReasoningType
@@ -253,8 +255,7 @@ class ResponseAPI(
             params.maxTokens?.let { put("max_output_tokens", it.coerceAtLeast(MIN_MAX_OUTPUT_TOKENS)) }
 
             // system instructions
-            val systemPrompt = messages.firstOrNull { it.role == MessageRole.SYSTEM }
-                ?.parts?.filterIsInstance<UIMessagePart.Text>()?.joinToString("\n") { it.text }
+            val systemPrompt = messages.systemPromptTexts().takeIf { it.isNotEmpty() }?.joinToString("\n")
             val systemRole = capabilities.systemMessageRole
             if (systemPrompt != null && systemRole == null) put("instructions", systemPrompt)
 
@@ -330,13 +331,12 @@ class ResponseAPI(
 
     internal fun buildMessages(messages: List<UIMessage>) = buildJsonArray {
         messages
+            .chatAfterSystemPrompt()
             .filter { message ->
-                message.role != MessageRole.SYSTEM && (
-                    message.isValidToUpload() || message.parts.any { part ->
-                        part is UIMessagePart.Reasoning &&
-                            part.metadataAs<OpenAIReasoningMetadata>()?.encryptedContent != null
-                    }
-                    )
+                message.isValidToUpload() || message.parts.any { part ->
+                    part is UIMessagePart.Reasoning &&
+                        part.metadataAs<OpenAIReasoningMetadata>()?.encryptedContent != null
+                }
             }
             .forEach { message ->
                 if (message.role == MessageRole.ASSISTANT) {

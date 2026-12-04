@@ -65,6 +65,7 @@ data class Settings(
     val selectedASRProviderId: Uuid? = null,
     val modeInjections: List<PromptInjection.ModeInjection> = DEFAULT_MODE_INJECTIONS,
     val lorebooks: List<Lorebook> = emptyList(),
+    val worldInfoSetting: WorldInfoSetting = WorldInfoSetting(),
     val webServerEnabled: Boolean = false,
     val webServerPort: Int = 8080,
     val webServerJwtEnabled: Boolean = false,
@@ -80,6 +81,25 @@ data class Settings(
         fun dummy() = Settings(init = true)
     }
 }
+
+/**
+ * 世界书的全局设置，默认值与酒馆 World Info 的默认值一致
+ */
+@Serializable
+data class WorldInfoSetting(
+    // 条目没有单独设置扫描深度时，扫描最近多少条消息
+    val scanDepth: Int = 2,
+    // 激活的条目内容能否再触发其他条目
+    val recursive: Boolean = false,
+    // 递归扫描的最大轮数，0 表示不限制
+    val maxRecursionSteps: Int = 0,
+    val caseSensitive: Boolean = false,
+    val matchWholeWords: Boolean = false,
+    // 扫描关键词时连同消息的说话者名字一起扫描
+    val includeNames: Boolean = true,
+    // 分组内按命中的关键词数决定胜者，而不是按权重随机
+    val useGroupScoring: Boolean = false,
+)
 
 @Serializable
 data class NetworkSetting(
