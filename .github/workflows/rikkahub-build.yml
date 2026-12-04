@@ -64,17 +64,19 @@ jobs:
         working-directory: rikkahub/web-ui
         run: pnpm install --frozen-lockfile
       - uses: gradle/actions/setup-gradle@v6
+      # 只构建 arm64-v8a 分包：限定目标 ABI 后 AGP 不再产出 x86_64 与 universal APK，
+      # 也不把 APK 复制到 outputs 目录，产物留在 intermediates 下
       - name: Gradle Build
         working-directory: rikkahub
         env:
           # 构建对应的 commit 完整哈希，Gradle 侧截 7 位写入 BuildConfig.GIT_HASH
           GIT_HASH: ${{ env.BUILD_SHA }}
-        run: ./gradlew --build-cache assembleGithubDebug
+        run: ./gradlew --build-cache -Pandroid.injected.build.abi=arm64-v8a assembleGithubDebug
       - name: Upload debug APKs
         uses: actions/upload-artifact@v7
         with:
           name: rikkahub-apk-debug
-          path: rikkahub/app/build/outputs/apk/github/debug/*.apk
+          path: rikkahub/app/build/intermediates/apk/github/debug/*.apk
           if-no-files-found: error
 
   # Release 变体使用 secrets 中的正式签名
@@ -115,12 +117,12 @@ jobs:
         working-directory: rikkahub
         env:
           GIT_HASH: ${{ env.BUILD_SHA }}
-        run: ./gradlew --build-cache assembleGithubRelease
+        run: ./gradlew --build-cache -Pandroid.injected.build.abi=arm64-v8a assembleGithubRelease
       - name: Upload release APKs
         uses: actions/upload-artifact@v7
         with:
           name: rikkahub-apk-release
-          path: rikkahub/app/build/outputs/apk/github/release/*.apk
+          path: rikkahub/app/build/intermediates/apk/github/release/*.apk
           if-no-files-found: error
       # mapping.txt 用于还原混淆后的崩溃堆栈，所有 ABI 的 APK 共用这一份
       - name: Upload release mapping
