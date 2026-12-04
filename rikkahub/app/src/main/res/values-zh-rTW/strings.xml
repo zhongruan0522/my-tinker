@@ -70,8 +70,6 @@
   <string name="assistant_page_invalid_json">無效的 JSON: %s</string>
   <string name="assistant_page_local_tools_ask_user_desc">允許 AI 向你提問以獲得更多資訊</string>
   <string name="assistant_page_local_tools_ask_user_title">詢問使用者</string>
-  <string name="assistant_page_local_tools_clipboard_desc">讀取或寫入裝置剪貼簿中的純文字</string>
-  <string name="assistant_page_local_tools_clipboard_title">剪貼簿</string>
   <string name="assistant_page_local_tools_javascript_engine_desc">使用 QuickJS 引擎執行 JavaScript 代碼，進行計算和腳本處理</string>
   <string name="assistant_page_local_tools_javascript_engine_title">JavaScript 引擎</string>
   <string name="assistant_page_local_tools_time_info_desc">從裝置取得目前日期、星期、時間與時區資訊</string>
@@ -223,8 +221,6 @@
   <string name="chat_message_tool_call_label">調用工具 %1$s</string>
   <string name="chat_message_tool_call_result">調用結果</string>
   <string name="chat_message_tool_call_title">工具調用</string>
-  <string name="chat_message_tool_clipboard_read">讀取剪貼簿</string>
-  <string name="chat_message_tool_clipboard_write">寫入剪貼簿</string>
   <string name="chat_message_tool_create_memory">創建了記憶</string>
   <string name="chat_message_tool_delete_memory">刪除了記憶</string>
   <string name="chat_message_tool_denied">已拒絕</string>
@@ -1100,19 +1096,6 @@
   <string name="log_page_record_requests_desc">記錄失敗的請求；開啟詳細模式以記錄完整請求資料</string>
   <string name="chat_message_tool_recent_chats">查看最近聊天</string>
   <string name="chat_message_tool_conversation_search">搜尋歷史：%1$s</string>
-  <string name="assistant_page_local_tools_screen_time_title">螢幕使用時間</string>
-  <string name="assistant_page_local_tools_screen_time_desc">讓 AI 讀取您的應用程式螢幕使用時間</string>
-  <string name="assistant_page_local_tools_screen_time_permission_required">請在設定中授予「使用記錄存取權」權限，以使用螢幕時間</string>
-  <string name="chat_message_tool_screen_time">讀取螢幕時間</string>
-  <string name="tool_ui_screen_time_total">總螢幕使用時間</string>
-  <string name="permission_calendar_read">讀取日曆</string>
-  <string name="permission_calendar_read_desc">讀取日曆事件，以回答您與行程相關的問題</string>
-  <string name="permission_calendar_write">寫入日曆</string>
-  <string name="permission_calendar_write_desc">代您建立日曆活動</string>
-  <string name="assistant_page_local_tools_calendar_title">日曆</string>
-  <string name="assistant_page_local_tools_calendar_desc">讓AI查詢和建立行事曆事件</string>
-  <string name="chat_message_tool_calendar_query">查詢日曆事件</string>
-  <string name="chat_message_tool_calendar_create">建立事件: %1$s</string>
   <string name="chat_page_move_to_folder">移至資料夾</string>
   <string name="chat_page_remove_from_folder">從資料夾移除</string>
   <string name="chat_page_create_folder">新資料夾</string>

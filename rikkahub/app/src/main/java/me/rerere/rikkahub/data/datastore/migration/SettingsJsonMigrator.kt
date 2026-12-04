@@ -55,6 +55,12 @@ object SettingsJsonMigrator {
                 )
             }
 
+            // V7: 移除 assistants 中已下线的本地工具
+            root["assistants"]?.let { element ->
+                val migrated = migrateAssistantsRemoveRetiredLocalTools(JsonInstant.encodeToString(element))
+                root["assistants"] = JsonInstant.parseToJsonElement(migrated)
+            }
+
             JsonInstant.encodeToString(JsonObject(root))
         }.onFailure {
             Log.e(TAG, "migrate: Failed to migrate settings JSON, using original", it)

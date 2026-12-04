@@ -79,15 +79,8 @@
   <string name="assistant_page_invalid_json">JSON غير صالح: %s</string>
   <string name="assistant_page_local_tools_ask_user_desc">السماح للذكاء الاصطناعي بطرح أسئلة عليك للتوضيح</string>
   <string name="assistant_page_local_tools_ask_user_title">اسأل المستخدم</string>
-  <string name="assistant_page_local_tools_calendar_desc">السماح للذكاء الاصطناعي بالاستعلام عن أحداث التقويم وإنشائها</string>
-  <string name="assistant_page_local_tools_calendar_title">التقويم</string>
-  <string name="assistant_page_local_tools_clipboard_desc">قراءة أو كتابة نص عادي من حافظة الجهاز</string>
-  <string name="assistant_page_local_tools_clipboard_title">الحافظة</string>
   <string name="assistant_page_local_tools_javascript_engine_desc">تنفيذ كود JavaScript باستخدام محرك QuickJS لإجراء العمليات الحسابية والبرمجة النصية</string>
   <string name="assistant_page_local_tools_javascript_engine_title">محرك JavaScript</string>
-  <string name="assistant_page_local_tools_screen_time_desc">السماح للذكاء الاصطناعي بقراءة وقت استخدام تطبيقاتك على الشاشة</string>
-  <string name="assistant_page_local_tools_screen_time_permission_required">يرجى منح إذن الوصول إلى الاستخدام في الإعدادات لاستخدام وقت الشاشة</string>
-  <string name="assistant_page_local_tools_screen_time_title">وقت الشاشة</string>
   <string name="assistant_page_local_tools_time_info_desc">الحصول على التاريخ الحالي ويوم الأسبوع والوقت ومعلومات المنطقة الزمنية من الجهاز</string>
   <string name="assistant_page_local_tools_time_info_title">معلومات الوقت</string>
   <string name="assistant_page_local_tools_tts_desc">اجعل الذكاء الاصطناعي يقرأ لك النص بصوت عالٍ باستخدام خدمة TTS التي اخترتها</string>
@@ -249,14 +242,10 @@
   <string name="chat_message_remove_favorite">إزالة من المفضلة</string>
   <string name="chat_message_tool_approve">موافقة</string>
   <string name="chat_message_tool_ask_questions">اطرح %d أسئلة</string>
-  <string name="chat_message_tool_calendar_create">إنشاء حدث: %1$s</string>
-  <string name="chat_message_tool_calendar_query">الاستعلام عن أحداث التقويم</string>
   <string name="chat_message_tool_call_generic">تم استدعاء الأداة %1$s</string>
   <string name="chat_message_tool_call_label">تم استدعاء الأداة %1$s</string>
   <string name="chat_message_tool_call_result">نتيجة الاستدعاء</string>
   <string name="chat_message_tool_call_title">استدعاء أداة</string>
-  <string name="chat_message_tool_clipboard_read">قراءة الحافظة</string>
-  <string name="chat_message_tool_clipboard_write">الكتابة إلى الحافظة</string>
   <string name="chat_message_tool_conversation_search">البحث في السجل: %1$s</string>
   <string name="chat_message_tool_create_memory">تم إنشاء ذاكرة</string>
   <string name="chat_message_tool_delete_memory">تم حذف ذاكرة</string>
@@ -269,7 +258,6 @@
   <string name="chat_message_tool_recent_chats">عرض المحادثات الأخيرة</string>
   <string name="chat_message_tool_scrape_prefix">استخراج موقع الويب: %1$s</string>
   <string name="chat_message_tool_scrape_web">استخراج صفحة الويب</string>
-  <string name="chat_message_tool_screen_time">قراءة وقت الشاشة</string>
   <string name="chat_message_tool_search_prefix">بحث: %1$s</string>
   <string name="chat_message_tool_search_results_count">%1$d نتائج</string>
   <string name="chat_message_tool_search_web">بحث في الويب: %1$s</string>
@@ -493,10 +481,6 @@
   <string name="notification_web_server_running">خادم الويب يعمل</string>
   <string name="notification_web_server_starting">جارٍ البدء...</string>
   <string name="notification_web_server_stop">إيقاف</string>
-  <string name="permission_calendar_read">قراءة التقويم</string>
-  <string name="permission_calendar_read_desc">قراءة أحداث التقويم للإجابة عن أسئلتك المتعلقة بالجدول الزمني</string>
-  <string name="permission_calendar_write">كتابة التقويم</string>
-  <string name="permission_calendar_write_desc">إنشاء أحداث التقويم بالنيابة عنك</string>
   <string name="permission_camera">الكاميرا</string>
   <string name="permission_camera_desc">إذن الكاميرا مطلوب لالتقاط الصور</string>
   <string name="permission_desc_goto_setting">تم رفض بعض الأذونات بشكل دائم، يرجى الانتقال إلى إعدادات التطبيق لتمكينها يدويًا:</string>
@@ -1148,7 +1132,6 @@
   <string name="tool_ui_read_file">قراءة: %s</string>
   <string name="tool_ui_read_file_default">قراءة ملف</string>
   <string name="tool_ui_replay">إعادة التشغيل</string>
-  <string name="tool_ui_screen_time_total">إجمالي وقت الشاشة</string>
   <string name="tool_ui_shell">Shell: %s</string>
   <string name="tool_ui_shell_default">Shell</string>
   <string name="tool_ui_shell_exit">خروج %s</string>

@@ -70,8 +70,6 @@
   <string name="assistant_page_invalid_json">Invalid JSON: %s</string>
   <string name="assistant_page_local_tools_ask_user_desc">Allow the AI to ask you questions for clarification</string>
   <string name="assistant_page_local_tools_ask_user_title">Ask User</string>
-  <string name="assistant_page_local_tools_clipboard_desc">Read or write plain text from the device clipboard</string>
-  <string name="assistant_page_local_tools_clipboard_title">Clipboard</string>
   <string name="assistant_page_local_tools_javascript_engine_desc">Execute JavaScript code with QuickJS engine for calculations and scripting</string>
   <string name="assistant_page_local_tools_javascript_engine_title">JavaScript Engine</string>
   <string name="assistant_page_local_tools_time_info_desc">Get current date, weekday, time, and timezone info from the device</string>
@@ -225,8 +223,6 @@
   <string name="chat_message_tool_call_label">Called tool %1$s</string>
   <string name="chat_message_tool_call_result">Call result</string>
   <string name="chat_message_tool_call_title">Tool Call</string>
-  <string name="chat_message_tool_clipboard_read">Read clipboard</string>
-  <string name="chat_message_tool_clipboard_write">Write clipboard</string>
   <string name="chat_message_tool_create_memory">Created memory</string>
   <string name="chat_message_tool_delete_memory">Deleted memory</string>
   <string name="chat_message_tool_denied">Denied</string>
@@ -412,10 +408,6 @@
   <string name="permission_notification">Notification</string>
   <string name="permission_notification_desc">Send notifications</string>
   <string name="permission_notification_card_desc">Allow notifications to see the progress of background tasks such as AI generation and the web server</string>
-  <string name="permission_calendar_read">Read Calendar</string>
-  <string name="permission_calendar_read_desc">Read calendar events to answer your schedule-related questions</string>
-  <string name="permission_calendar_write">Write Calendar</string>
-  <string name="permission_calendar_write_desc">Create calendar events on your behalf</string>
   <string name="permission_permanently_denied">Permanently Denied</string>
   <string name="permission_required">Required</string>
   <string name="photo">Photo</string>
@@ -1145,15 +1137,6 @@
   <string name="log_page_record_requests_desc">Record failed requests; enable detailed mode to log full request data</string>
   <string name="chat_message_tool_recent_chats">View recent chats</string>
   <string name="chat_message_tool_conversation_search">Search history: %1$s</string>
-  <string name="assistant_page_local_tools_screen_time_title">Screen Time</string>
-  <string name="assistant_page_local_tools_screen_time_desc">Let the AI read your app screen usage time</string>
-  <string name="assistant_page_local_tools_screen_time_permission_required">Please grant the Usage access permission in settings to use screen time</string>
-  <string name="chat_message_tool_screen_time">Read screen time</string>
-  <string name="tool_ui_screen_time_total">Total screen time</string>
-  <string name="assistant_page_local_tools_calendar_title">Calendar</string>
-  <string name="assistant_page_local_tools_calendar_desc">Let the AI query and create calendar events</string>
-  <string name="chat_message_tool_calendar_query">Query calendar events</string>
-  <string name="chat_message_tool_calendar_create">Create event: %1$s</string>
   <string name="chat_page_move_to_folder">Move to Folder</string>
   <string name="chat_page_remove_from_folder">Remove from Folder</string>
   <string name="chat_page_create_folder">New Folder</string>

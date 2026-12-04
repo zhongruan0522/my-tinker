@@ -70,8 +70,6 @@
   <string name="assistant_page_invalid_json">Недопустимый JSON: %s</string>
   <string name="assistant_page_local_tools_ask_user_desc">Позволить ИИ задавать вопросы для уточнения</string>
   <string name="assistant_page_local_tools_ask_user_title">Спросить пользователя</string>
-  <string name="assistant_page_local_tools_clipboard_desc">Читать или записывать обычный текст из буфера обмена устройства</string>
-  <string name="assistant_page_local_tools_clipboard_title">Буфер обмена</string>
   <string name="assistant_page_local_tools_javascript_engine_desc">Выполнение кода JavaScript с помощью движка QuickJS для вычислений и сценариев</string>
   <string name="assistant_page_local_tools_javascript_engine_title">Движок JavaScript</string>
   <string name="assistant_page_local_tools_time_info_desc">Получить текущую дату, день недели, время и часовой пояс с устройства</string>
@@ -223,8 +221,6 @@
   <string name="chat_message_tool_call_label">Вызван инструмент %1$s</string>
   <string name="chat_message_tool_call_result">Результат вызова</string>
   <string name="chat_message_tool_call_title">Вызов инструмента</string>
-  <string name="chat_message_tool_clipboard_read">Читать буфер обмена</string>
-  <string name="chat_message_tool_clipboard_write">Записать в буфер обмена</string>
   <string name="chat_message_tool_create_memory">Создана заметка</string>
   <string name="chat_message_tool_delete_memory">Удалённая память</string>
   <string name="chat_message_tool_denied">Отклонено</string>
@@ -1102,19 +1098,6 @@
   <string name="log_page_record_requests_desc">Записывать неудачные запросы; включите подробный режим для записи полных данных запроса</string>
   <string name="chat_message_tool_recent_chats">Посмотреть недавние чаты</string>
   <string name="chat_message_tool_conversation_search">История поиска: %1$s</string>
-  <string name="assistant_page_local_tools_screen_time_title">Экранное время</string>
-  <string name="assistant_page_local_tools_screen_time_desc">Позвольте ИИ прочитать время использования экрана вашего приложения</string>
-  <string name="assistant_page_local_tools_screen_time_permission_required">Пожалуйста, предоставьте разрешение Доступ к использованию в настройках, чтобы использовать экранное время</string>
-  <string name="chat_message_tool_screen_time">Чтение экранного времени</string>
-  <string name="tool_ui_screen_time_total">Общее время экрана</string>
-  <string name="permission_calendar_read">Чтение календаря</string>
-  <string name="permission_calendar_read_desc">Чтение событий календаря для ответов на вопросы о вашем расписании.</string>
-  <string name="permission_calendar_write">Запись в календарь</string>
-  <string name="permission_calendar_write_desc">Создавать события календаря от вашего имени</string>
-  <string name="assistant_page_local_tools_calendar_title">Календарь</string>
-  <string name="assistant_page_local_tools_calendar_desc">Позволяет ИИ запрашивать и создавать события календаря</string>
-  <string name="chat_message_tool_calendar_query">Запросить события календаря</string>
-  <string name="chat_message_tool_calendar_create">Создать событие: %1$s</string>
   <string name="chat_page_move_to_folder">Переместить в папку</string>
   <string name="chat_page_remove_from_folder">Убрать из папки</string>
   <string name="chat_page_create_folder">Новая папка</string>

@@ -21,8 +21,6 @@
   <string name="assistant_page_invalid_json">Ungültiges JSON: %s</string>
   <string name="assistant_page_local_tools_ask_user_desc">Erlaube der KI, dir Fragen zur Klärung zu stellen</string>
   <string name="assistant_page_local_tools_ask_user_title">Nutzer fragen</string>
-  <string name="assistant_page_local_tools_clipboard_desc">Klartext aus der Zwischenablage des Geräts lesen oder dorthin schreiben</string>
-  <string name="assistant_page_local_tools_clipboard_title">Zwischenablage</string>
   <string name="assistant_page_local_tools_javascript_engine_desc">JavaScript-Code mit der QuickJS-Engine für Berechnungen und Skripte ausführen</string>
   <string name="assistant_page_local_tools_javascript_engine_title">JavaScript-Engine</string>
   <string name="assistant_page_local_tools_time_info_desc">Aktuelles Datum, Wochentag, Uhrzeit und Zeitzone vom Gerät abrufen</string>
@@ -205,8 +203,6 @@
   <string name="chat_message_tool_call_label">Tool %1$s aufgerufen</string>
   <string name="chat_message_tool_call_result">Aufrufergebnis</string>
   <string name="chat_message_tool_call_title">Tool-Aufruf</string>
-  <string name="chat_message_tool_clipboard_read">Zwischenablage gelesen</string>
-  <string name="chat_message_tool_clipboard_write">Zwischenablage geschrieben</string>
   <string name="chat_message_tool_create_memory">Erinnerung erstellt</string>
   <string name="chat_message_tool_delete_memory">Erinnerung gelöscht</string>
   <string name="chat_message_tool_denied">Abgelehnt</string>
@@ -400,10 +396,6 @@
   <string name="permission_microphone_desc">Die Mikrofonberechtigung wird für die Spracherkennung benötigt</string>
   <string name="permission_notification">Benachrichtigung</string>
   <string name="permission_notification_desc">Benachrichtigungen senden</string>
-  <string name="permission_calendar_read">Kalender lesen</string>
-  <string name="permission_calendar_read_desc">Lies Kalendertermine, um deine Fragen zu deinem Zeitplan zu beantworten</string>
-  <string name="permission_calendar_write">Kalender schreiben</string>
-  <string name="permission_calendar_write_desc">Erstelle Kalendertermine in deinem Namen</string>
   <string name="permission_permanently_denied">Dauerhaft abgelehnt</string>
   <string name="permission_required">Erforderlich</string>
   <string name="photo">Foto</string>
@@ -1103,7 +1095,6 @@
   <string name="log_page_record_requests_desc">Fehlgeschlagene Anfragen aufzeichnen; Detailmodus für vollständige Anfragedaten aktivieren</string>
   <string name="chat_message_tool_recent_chats">Letzte Chats anzeigen</string>
   <string name="chat_message_tool_conversation_search">Verlauf durchsuchen: %1$s</string>
-  <string name="assistant_page_local_tools_screen_time_title">Bildschirmzeit</string>
   <string name="assistant_page_workspace_desc">Nach dem Binden kann der Agent die Dateien und Sandbox-Funktionen dieses Arbeitsbereichs nutzen</string>
   <string name="assistant_page_workspace_unbound">Nicht gebunden</string>
   <string name="workspace_page_title">Arbeitsbereich</string>
@@ -1140,14 +1131,6 @@
   <string name="chat_page_voice_listening_queued">Höre zu; neue Spracheingabe wird in die Warteschlange gestellt</string>
   <string name="chat_page_voice_listening">Höre zu; deine Nachricht wird gesendet, wenn du mit Sprechen fertig bist</string>
   <string name="chat_page_voice_transcribing">Transkription wird abgeschlossen…</string>
-  <string name="assistant_page_local_tools_screen_time_desc">Erlaube der KI, deine App-Nutzungszeit zu lesen</string>
-  <string name="assistant_page_local_tools_screen_time_permission_required">Bitte erteile in den Einstellungen die Berechtigung für den Nutzungszugriff, um die Bildschirmzeit nutzen zu können</string>
-  <string name="chat_message_tool_screen_time">Bildschirmzeit lesen</string>
-  <string name="tool_ui_screen_time_total">Gesamte Bildschirmzeit</string>
-  <string name="assistant_page_local_tools_calendar_title">Kalender</string>
-  <string name="assistant_page_local_tools_calendar_desc">Erlaube der KI, Kalendertermine abzufragen und zu erstellen</string>
-  <string name="chat_message_tool_calendar_query">Kalendertermine abfragen</string>
-  <string name="chat_message_tool_calendar_create">Termin erstellen: %1$s</string>
   <string name="chat_page_move_to_folder">In Ordner verschieben</string>
   <string name="chat_page_remove_from_folder">Aus Ordner entfernen</string>
   <string name="backup_page_import_overwrite_confirm">Beim Importieren eines Backups werden die App-Daten überschrieben. Fortfahren?</string>

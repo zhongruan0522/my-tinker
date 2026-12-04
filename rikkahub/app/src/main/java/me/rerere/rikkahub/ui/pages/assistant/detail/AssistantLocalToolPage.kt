@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.ui.pages.assistant.detail
 
-import android.Manifest
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,13 +29,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.toast.ToastType
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.Calendar03
 import me.rerere.hugeicons.stroke.ChartLineData01
-import me.rerere.hugeicons.stroke.ClipboardPaste
 import me.rerere.hugeicons.stroke.Clock01
 import me.rerere.hugeicons.stroke.JavaScript
 import me.rerere.hugeicons.stroke.MessageQuestion
-import me.rerere.hugeicons.stroke.SmartPhone01
 import me.rerere.hugeicons.stroke.Tap01
 import me.rerere.hugeicons.stroke.VolumeHigh
 import me.rerere.rikkahub.R
@@ -51,16 +47,11 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
-import me.rerere.rikkahub.ui.components.ui.permission.PermissionInfo
-import me.rerere.rikkahub.ui.components.ui.permission.PermissionManager
-import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.utils.hasUsageStatsPermission
 import me.rerere.rikkahub.utils.openAccessibilitySettings
-import me.rerere.rikkahub.utils.openUsageAccessSettings
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -118,30 +109,10 @@ private fun AssistantLocalToolContent(
         onPauseOrDispose {}
     }
     val phoneUseServiceStopped = !phoneUseServiceOn && phoneUseCheckedInSystem
-    val permissionRequiredText =
-        stringResource(R.string.assistant_page_local_tools_screen_time_permission_required)
     val floatingWindowRequiredText =
         stringResource(R.string.assistant_page_local_tools_phone_use_floating_window_required)
     val enableServiceText = stringResource(R.string.assistant_page_local_tools_phone_use_enable_service)
     val restartServiceText = stringResource(R.string.assistant_page_local_tools_phone_use_restart_service)
-
-    val calendarPermissionState = rememberPermissionState(
-        permissions = setOf(
-            PermissionInfo(
-                permission = Manifest.permission.READ_CALENDAR,
-                displayName = { Text(stringResource(R.string.permission_calendar_read)) },
-                usage = { Text(stringResource(R.string.permission_calendar_read_desc)) },
-                required = true
-            ),
-            PermissionInfo(
-                permission = Manifest.permission.WRITE_CALENDAR,
-                displayName = { Text(stringResource(R.string.permission_calendar_write)) },
-                usage = { Text(stringResource(R.string.permission_calendar_write_desc)) },
-                required = true
-            ),
-        )
-    )
-    PermissionManager(permissionState = calendarPermissionState)
 
     fun toggleLocalTool(option: LocalToolOption, enabled: Boolean) {
         // 没有悬浮窗就看不到 AI 在做什么、也不方便随时停下，先去把它打开，这次不开启工具
@@ -159,14 +130,6 @@ private fun AssistantLocalToolContent(
                 type = ToastType.Warning,
             )
             context.openAccessibilitySettings()
-        }
-        if (enabled && option == LocalToolOption.ScreenTime && !context.hasUsageStatsPermission()) {
-            toaster.show(message = permissionRequiredText, type = ToastType.Warning)
-            context.openUsageAccessSettings()
-        }
-        if (enabled && option == LocalToolOption.Calendar && !calendarPermissionState.allPermissionsGranted) {
-            calendarPermissionState.requestPermissions()
-            return
         }
         val newLocalTools = if (enabled) {
             assistant.localTools + option
@@ -243,12 +206,6 @@ private fun AssistantLocalToolContent(
                 description = R.string.assistant_page_local_tools_time_info_desc,
             )
             toolItem(
-                option = LocalToolOption.Clipboard,
-                icon = HugeIcons.ClipboardPaste,
-                title = R.string.assistant_page_local_tools_clipboard_title,
-                description = R.string.assistant_page_local_tools_clipboard_desc,
-            )
-            toolItem(
                 option = LocalToolOption.Tts,
                 icon = HugeIcons.VolumeHigh,
                 title = R.string.assistant_page_local_tools_tts_title,
@@ -259,18 +216,6 @@ private fun AssistantLocalToolContent(
                 icon = HugeIcons.MessageQuestion,
                 title = R.string.assistant_page_local_tools_ask_user_title,
                 description = R.string.assistant_page_local_tools_ask_user_desc,
-            )
-            toolItem(
-                option = LocalToolOption.ScreenTime,
-                icon = HugeIcons.SmartPhone01,
-                title = R.string.assistant_page_local_tools_screen_time_title,
-                description = R.string.assistant_page_local_tools_screen_time_desc,
-            )
-            toolItem(
-                option = LocalToolOption.Calendar,
-                icon = HugeIcons.Calendar03,
-                title = R.string.assistant_page_local_tools_calendar_title,
-                description = R.string.assistant_page_local_tools_calendar_desc,
             )
             toolItem(
                 option = LocalToolOption.ChartDisplay,

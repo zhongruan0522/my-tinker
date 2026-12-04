@@ -141,10 +141,8 @@ onSuccess
 2. **Local Tools**（`localTools.getTools(assistant.localTools)`）— 按助手配置启用：
   - `JavascriptEngine`：执行 JS 代码片段
   - `TimeInfo`：获取当前时间
-  - `Clipboard`：读写剪贴板
   - `Tts`：文字转语音
   - `AskUser`：向用户提问（需审批）
-  - `ScreenTime`：获取屏幕使用时间
 3. **Conversation Tools**（`createConversationTools`）— `enableRecentChatsReference = true` 时，查询历史对话
 4. **Workspace Tools**（`createWorkspaceToolsIfReady`）— Workspace Shell 就绪时注入，含 `workspace_shell`
 5. **MCP Tools** — 所有已连接 MCP 服务器的工具，命名格式 `mcp__{serverName}__{toolName}`

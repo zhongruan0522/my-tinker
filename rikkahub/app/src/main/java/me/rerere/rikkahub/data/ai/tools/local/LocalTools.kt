@@ -22,17 +22,9 @@ class LocalTools(
 
     val timeTool by lazy { buildTimeInfoTool() }
 
-    val clipboardTool by lazy { buildClipboardTool(context) }
-
     val ttsTool by lazy { buildTextToSpeechTool(eventBus, ttsManager, settingsStore) }
 
     val askUserTool by lazy { buildAskUserTool() }
-
-    val screenTimeTool by lazy { buildScreenTimeTool(context, eventBus) }
-
-    val calendarQueryTool by lazy { buildCalendarQueryTool(context) }
-
-    val calendarCreateTool by lazy { buildCalendarCreateTool(context) }
 
     val chartDisplayTool by lazy { buildChartDisplayTool() }
 
@@ -60,21 +52,11 @@ class LocalTools(
         if (options.contains(LocalToolOption.TimeInfo)) {
             tools.add(timeTool)
         }
-        if (options.contains(LocalToolOption.Clipboard)) {
-            tools.add(clipboardTool)
-        }
         if (options.contains(LocalToolOption.Tts)) {
             tools.add(ttsTool)
         }
         if (options.contains(LocalToolOption.AskUser)) {
             tools.add(askUserTool)
-        }
-        if (options.contains(LocalToolOption.ScreenTime)) {
-            tools.add(screenTimeTool)
-        }
-        if (options.contains(LocalToolOption.Calendar)) {
-            tools.add(calendarQueryTool)
-            tools.add(calendarCreateTool)
         }
         if (options.contains(LocalToolOption.ChartDisplay)) {
             tools.add(chartDisplayTool)

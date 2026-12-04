@@ -70,8 +70,6 @@
   <string name="assistant_page_invalid_json">無効なJSON: %s</string>
   <string name="assistant_page_local_tools_ask_user_desc">AIがあなたに質問して情報を確認できるようにします</string>
   <string name="assistant_page_local_tools_ask_user_title">ユーザーに質問</string>
-  <string name="assistant_page_local_tools_clipboard_desc">デバイスのクリップボードからテキストを読み取りまたは書き込み</string>
-  <string name="assistant_page_local_tools_clipboard_title">クリップボード</string>
   <string name="assistant_page_local_tools_javascript_engine_desc">QuickJSエンジンでJavaScriptコードを実行し、計算とスクリプト処理を行います</string>
   <string name="assistant_page_local_tools_javascript_engine_title">JavaScriptエンジン</string>
   <string name="assistant_page_local_tools_time_info_desc">デバイスから現在の日付、曜日、時刻、タイムゾーン情報を取得</string>
@@ -223,8 +221,6 @@
   <string name="chat_message_tool_call_label">ツール %1$s を呼び出しました</string>
   <string name="chat_message_tool_call_result">呼び出し結果</string>
   <string name="chat_message_tool_call_title">ツール呼び出し</string>
-  <string name="chat_message_tool_clipboard_read">クリップボードを読み取り</string>
-  <string name="chat_message_tool_clipboard_write">クリップボードに書き込み</string>
   <string name="chat_message_tool_create_memory">記憶を作成しました</string>
   <string name="chat_message_tool_delete_memory">記憶を削除しました</string>
   <string name="chat_message_tool_denied">拒否されました</string>
@@ -1102,19 +1098,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="log_page_record_requests_desc">失敗したリクエストを記録します。詳細モードを有効にすると完全なリクエストデータを記録します</string>
   <string name="chat_message_tool_recent_chats">最近のチャットを表示</string>
   <string name="chat_message_tool_conversation_search">検索履歴: %1$s</string>
-  <string name="assistant_page_local_tools_screen_time_title">スクリーンタイム</string>
-  <string name="assistant_page_local_tools_screen_time_desc">AIにアプリの画面使用時間を読み取らせます</string>
-  <string name="assistant_page_local_tools_screen_time_permission_required">スクリーンタイムを使用するには、設定で「使用状況へのアクセス」許可を付与してください</string>
-  <string name="chat_message_tool_screen_time">スクリーンタイムを読み取る</string>
-  <string name="tool_ui_screen_time_total">総画面時間</string>
-  <string name="permission_calendar_read">カレンダーの読み取り</string>
-  <string name="permission_calendar_read_desc">カレンダーのイベントを読み取り、スケジュール関連の質問に回答します。</string>
-  <string name="permission_calendar_write">カレンダーへの書き込み</string>
-  <string name="permission_calendar_write_desc">あなたに代わってカレンダーイベントを作成します</string>
-  <string name="assistant_page_local_tools_calendar_title">カレンダー</string>
-  <string name="assistant_page_local_tools_calendar_desc">AIにカレンダーイベントの検索と作成を許可します</string>
-  <string name="chat_message_tool_calendar_query">カレンダーイベントを照会</string>
-  <string name="chat_message_tool_calendar_create">イベントを作成: %1$s</string>
   <string name="chat_page_move_to_folder">フォルダに移動</string>
   <string name="chat_page_remove_from_folder">フォルダから削除</string>
   <string name="chat_page_create_folder">新規フォルダ</string>

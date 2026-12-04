@@ -7,8 +7,6 @@ import {
   BookOpen,
   BookX,
   Check,
-  Clipboard,
-  ClipboardPaste,
   Clock3,
   Globe,
   Loader2,
@@ -54,7 +52,6 @@ const TOOL_NAMES = {
   SEARCH_WEB: "search_web",
   SCRAPE_WEB: "scrape_web",
   GET_TIME_INFO: "get_time_info",
-  CLIPBOARD: "clipboard_tool",
   ASK_USER: "ask_user",
 } as const;
 
@@ -66,11 +63,6 @@ const MEMORY_FILE_TOOLS = {
   APPEND: "memory_append",
   DELETE: "memory_delete",
   LIST: "memory_list",
-} as const;
-
-const CLIPBOARD_ACTIONS = {
-  READ: "read",
-  WRITE: "write",
 } as const;
 
 function safeJsonParse(input: string): unknown {
@@ -98,7 +90,7 @@ function getArrayField(data: unknown, key: string): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-function getToolIcon(toolName: string, action?: string) {
+function getToolIcon(toolName: string) {
   if (toolName === MEMORY_FILE_TOOLS.READ || toolName === MEMORY_FILE_TOOLS.LIST) return BookOpen;
   if (toolName === MEMORY_FILE_TOOLS.DELETE) return BookX;
   if (
@@ -113,19 +105,12 @@ function getToolIcon(toolName: string, action?: string) {
   if (toolName === TOOL_NAMES.SCRAPE_WEB) return Globe;
   if (toolName === TOOL_NAMES.GET_TIME_INFO) return Clock3;
 
-  if (toolName === TOOL_NAMES.CLIPBOARD) {
-    if (action === CLIPBOARD_ACTIONS.WRITE) return ClipboardPaste;
-    return Clipboard;
-  }
-
   if (toolName === TOOL_NAMES.ASK_USER) return MessageCircleQuestion;
 
   return Wrench;
 }
 
 function getToolTitle(toolName: string, args: unknown, t: TFunction): string {
-  const action = getStringField(args, "action");
-
   if (toolName === MEMORY_FILE_TOOLS.READ) return t("tool_part.memory_read");
   if (toolName === MEMORY_FILE_TOOLS.LIST) return t("tool_part.memory_list");
   if (toolName === MEMORY_FILE_TOOLS.DELETE) return t("tool_part.memory_delete");
@@ -147,11 +132,6 @@ function getToolTitle(toolName: string, args: unknown, t: TFunction): string {
 
   if (toolName === TOOL_NAMES.SCRAPE_WEB) return t("tool_part.scrape_web");
   if (toolName === TOOL_NAMES.GET_TIME_INFO) return t("tool_part.get_time_info");
-
-  if (toolName === TOOL_NAMES.CLIPBOARD) {
-    if (action === CLIPBOARD_ACTIONS.READ) return t("tool_part.clipboard_read");
-    if (action === CLIPBOARD_ACTIONS.WRITE) return t("tool_part.clipboard_write");
-  }
 
   if (toolName === TOOL_NAMES.ASK_USER) return t("tool_part.ask_user_title");
 
@@ -496,7 +476,7 @@ export function ToolPart({
     hasMediaOutput;
 
   const canOpenDrawer = isPending || isExecuted;
-  const Icon = getToolIcon(tool.toolName, getStringField(args, "action"));
+  const Icon = getToolIcon(tool.toolName);
 
   const handleApprove = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();

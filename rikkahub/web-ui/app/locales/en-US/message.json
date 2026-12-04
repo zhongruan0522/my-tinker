@@ -47,8 +47,6 @@
     "search_web": "Web search",
     "scrape_web": "Web scrape",
     "get_time_info": "Get time info",
-    "clipboard_read": "Read clipboard",
-    "clipboard_write": "Write clipboard",
     "tool_call_with_name": "Tool call: {{toolName}}",
     "search_query_label": "Query: {{query}}",
     "empty": "(empty)",
