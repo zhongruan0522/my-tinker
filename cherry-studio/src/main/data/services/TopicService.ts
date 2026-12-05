@@ -349,7 +349,6 @@ export class TopicService {
         },
         {
           pkColumn: topicTable.id,
-          // Keep duplicated conversations aligned with newly created agent sessions: newest active work appears first.
           position: 'first',
           scope: isNull(topicTable.deletedAt)
         }
@@ -719,8 +718,7 @@ export class TopicService {
    * Two-section page: pinned topics (via `pin` JOIN, ordered by `pin.orderKey`)
    * then unpinned (query-selected sort, default `topic.orderKey ASC, id ASC` — manual/creation
    * drag order). A partial pin page spills into the unpinned section to fill
-   * `limit`. This mirrors `AgentSessionService.listByCursor` so both rails share
-   * one pagination contract; each selected sort applies before reading a page.
+   * `limit`; each selected sort applies before reading a page.
    */
   listByCursor(query: ListTopicsQuery = {}): CursorPaginationResponse<Topic> {
     const db = application.get('DbService').getDb()

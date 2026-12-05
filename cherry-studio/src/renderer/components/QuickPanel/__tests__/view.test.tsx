@@ -40,24 +40,24 @@ const virtualListMocks = vi.hoisted(() => ({
   scrollToOffset: vi.fn()
 }))
 
-// 单选子菜单夹具：当前值行带警告 tooltip，模拟权限模式弹层。
+// 单选子菜单夹具：未选中的行与当前值行都带警告 tooltip。
 const singleSelectSubmenuItems: QuickPanelListItem[] = [
-  { id: 'default', label: 'Ask every time', icon: '1', action: vi.fn() },
+  { id: 'compact', label: 'Compact', icon: '1', action: vi.fn() },
   {
-    id: 'plan',
-    label: 'Plan only',
+    id: 'comfortable',
+    label: 'Comfortable',
     icon: '2',
-    tooltip: 'Plan tip',
-    tooltipAnchor: <span aria-label="plan-warning" />,
+    tooltip: 'Comfortable tip',
+    tooltipAnchor: <span aria-label="comfortable-warning" />,
     action: vi.fn()
   },
   {
-    id: 'smart',
-    label: 'Smart approval',
+    id: 'spacious',
+    label: 'Spacious',
     icon: '3',
     isSelected: true,
-    tooltip: 'Smart tip',
-    tooltipAnchor: <span aria-label="smart-warning" />,
+    tooltip: 'Spacious tip',
+    tooltipAnchor: <span aria-label="spacious-warning" />,
     action: vi.fn()
   }
 ]
@@ -484,7 +484,7 @@ describe('QuickPanelView', () => {
           captureDispatch={captureDispatch}
           inputAdapter={inputAdapter}
           items={[
-            { id: 'agent-skill', label: 'Agent skill', icon: 'sparkles' },
+            { id: 'image-skill', label: 'Image skill', icon: 'sparkles' },
             { id: 'attachment', label: 'Attachment', icon: 'paperclip' }
           ]}
           queryAnchor={0}
@@ -495,14 +495,14 @@ describe('QuickPanelView', () => {
       </QuickPanelProvider>
     )
 
-    expect(await screen.findByText('Agent skill')).toBeInTheDocument()
+    expect(await screen.findByText('Image skill')).toBeInTheDocument()
     expect(screen.queryByText('Attachment')).not.toBeInTheDocument()
 
     act(() => {
       listeners.forEach((listener) => listener())
     })
 
-    expect(screen.getByText('Agent skill')).toBeInTheDocument()
+    expect(screen.getByText('Image skill')).toBeInTheDocument()
     expect(screen.queryByText('Attachment')).not.toBeInTheDocument()
   })
 
@@ -734,11 +734,11 @@ describe('QuickPanelView', () => {
     expect(deleteTriggerRange).toHaveBeenCalledOnce()
   })
 
-  it('opens Permission Mode from /permission without inheriting the parent query', async () => {
+  it('opens a child panel from /style without inheriting the parent query', async () => {
     const user = userEvent.setup()
-    let text = '/permission'
+    let text = '/style'
     let cursorOffset = text.length
-    let selectedMode: string | undefined
+    let selectedStyle: string | undefined
     const inputAdapter: QuickPanelInputAdapter = {
       getText: () => text,
       getCursorOffset: () => cursorOffset,
@@ -751,14 +751,14 @@ describe('QuickPanelView', () => {
     }
     const menuAction: QuickPanelListItem['action'] = ({ context, parentPanel }) => {
       context.open({
-        title: 'Permission Mode',
-        symbol: 'permission-mode',
+        title: 'Response Style',
+        symbol: 'response-style',
         parentPanel,
         triggerInfo: { type: 'button' },
         trackInputQuery: true,
         list: [
-          { id: 'plan', label: 'Plan Only', icon: 'plan', action: () => (selectedMode = 'plan') },
-          { id: 'auto', label: 'Approve for Me', icon: 'auto', action: () => (selectedMode = 'auto') }
+          { id: 'concise', label: 'Concise', icon: 'concise', action: () => (selectedStyle = 'concise') },
+          { id: 'detailed', label: 'Detailed', icon: 'detailed', action: () => (selectedStyle = 'detailed') }
         ]
       })
     }
@@ -768,23 +768,21 @@ describe('QuickPanelView', () => {
         <PanelHarness
           captureDispatch={vi.fn()}
           inputAdapter={inputAdapter}
-          items={[
-            { id: 'permission-mode', label: 'Permission Mode', icon: 'shield', isMenu: true, action: menuAction }
-          ]}
+          items={[{ id: 'response-style', label: 'Response Style', icon: 'style', isMenu: true, action: menuAction }]}
           queryAnchor={0}
         />
       </QuickPanelProvider>
     )
 
-    const permissionMode = await screen.findByRole('button', { name: /Permission Mode/ })
+    const responseStyle = await screen.findByRole('button', { name: /Response Style/ })
     await user.hover(screen.getByTestId('quick-panel-body'))
-    await user.click(permissionMode)
+    await user.click(responseStyle)
 
     expect(text).toBe('')
-    expect(await screen.findByRole('button', { name: /Plan Only/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /Approve for Me/ })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: /Plan Only/ }))
-    expect(selectedMode).toBe('plan')
+    expect(await screen.findByRole('button', { name: /Concise/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Detailed/ })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /Concise/ }))
+    expect(selectedStyle).toBe('concise')
   })
 
   it('keeps a multi-select filter through picks and consumes it when dismissed', async () => {
@@ -1086,16 +1084,16 @@ describe('QuickPanelView', () => {
       </QuickPanelProvider>
     )
 
-    const smartRow = (await screen.findByText('Smart approval')).closest('[data-id="smart"]')
-    const defaultRow = screen.getByText('Ask every time').closest('[data-id="default"]')
+    const spaciousRow = (await screen.findByText('Spacious')).closest('[data-id="spacious"]')
+    const compactRow = screen.getByText('Compact').closest('[data-id="compact"]')
 
-    expect(smartRow).toHaveAttribute('data-active', 'true')
-    expect(smartRow).toHaveAttribute('aria-pressed', 'true')
-    expect(defaultRow).toHaveAttribute('data-active', 'false')
-    expect(smartRow?.className).not.toContain('bg-muted')
-    expect(smartRow?.className).toContain('bg-accent')
+    expect(spaciousRow).toHaveAttribute('data-active', 'true')
+    expect(spaciousRow).toHaveAttribute('aria-pressed', 'true')
+    expect(compactRow).toHaveAttribute('data-active', 'false')
+    expect(spaciousRow?.className).not.toContain('bg-muted')
+    expect(spaciousRow?.className).toContain('bg-accent')
     // 打开即聚焦（defaultIndex）不触发行 tooltip。
-    expect(screen.getByLabelText('smart-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
+    expect(screen.getByLabelText('spacious-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
 
     const dispatchKeyDown = captureDispatch.mock.calls.at(-1)?.[0] as QuickPanelContextType['dispatchKeyDown']
     act(() => {
@@ -1103,8 +1101,8 @@ describe('QuickPanelView', () => {
     })
 
     // 键盘导航到达的行恢复 tooltip 供查看，离开的行收回。
-    expect(screen.getByLabelText('plan-warning').closest('[data-open]')).toHaveAttribute('data-open', 'true')
-    expect(screen.getByLabelText('smart-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
+    expect(screen.getByLabelText('comfortable-warning').closest('[data-open]')).toHaveAttribute('data-open', 'true')
+    expect(screen.getByLabelText('spacious-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
   })
 
   it('treats a same-symbol reopen as a fresh panel for focus and tooltip state', async () => {
@@ -1124,27 +1122,27 @@ describe('QuickPanelView', () => {
     )
     const { rerender } = render(harness(0))
 
-    await screen.findByText('Smart approval')
+    await screen.findByText('Spacious')
     const dispatchKeyDown = captureDispatch.mock.calls.at(-1)?.[0] as QuickPanelContextType['dispatchKeyDown']
     act(() => {
       dispatchKeyDown(createKeyDownEvent('ArrowUp').event)
     })
-    expect(screen.getByLabelText('plan-warning').closest('[data-open]')).toHaveAttribute('data-open', 'true')
+    expect(screen.getByLabelText('comfortable-warning').closest('[data-open]')).toHaveAttribute('data-open', 'true')
 
     // 关闭后在清理窗口内以同一 symbol 重开：不得恢复旧光标与其 tooltip。
     act(() => {
       quickPanel?.close('esc')
     })
     // 面板隐藏瞬间 tooltip 就应收回，不等清理窗口结束。
-    expect(screen.getByLabelText('plan-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
+    expect(screen.getByLabelText('comfortable-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
     rerender(harness(1))
 
-    const smartRow = (await screen.findByText('Smart approval')).closest('[data-id="smart"]')
-    const planRow = screen.getByText('Plan only').closest('[data-id="plan"]')
-    expect(smartRow).toHaveAttribute('data-active', 'true')
-    expect(planRow).toHaveAttribute('data-active', 'false')
-    expect(screen.getByLabelText('plan-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
-    expect(screen.getByLabelText('smart-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
+    const spaciousRow = (await screen.findByText('Spacious')).closest('[data-id="spacious"]')
+    const comfortableRow = screen.getByText('Comfortable').closest('[data-id="comfortable"]')
+    expect(spaciousRow).toHaveAttribute('data-active', 'true')
+    expect(comfortableRow).toHaveAttribute('data-active', 'false')
+    expect(screen.getByLabelText('comfortable-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
+    expect(screen.getByLabelText('spacious-warning').closest('[data-open]')).toHaveAttribute('data-open', 'false')
   })
 
   it('selects the active item with Tab', async () => {

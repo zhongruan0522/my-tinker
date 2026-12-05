@@ -28,29 +28,11 @@ export function automationBootstrap(): string {
       find: query => invoke('browser', 'find', query, target),
       handleDialog: options => invoke('browser', 'handleDialog', options, target)
     });
-    const app = target => Object.freeze({
-      getAXState: (options = {}) => invoke('computer', 'getAXState', options, target),
-      getScreenshot: () => invoke('computer', 'getScreenshot', {}, target),
-      getAXStateAndScreenshot: (options = {}) => invoke('computer', 'getAXStateAndScreenshot', options, target),
-      click: ref => invoke('computer', 'click', {ref}, target),
-      clickAt: (x, y) => invoke('computer', 'clickAt', {x, y}, target),
-      drag: (from, to) => invoke('computer', 'drag', {from, to}, target),
-      typeText: text => invoke('computer', 'typeText', {text}, target),
-      pressKey: key => invoke('computer', 'pressKey', {key}, target),
-      setValue: (ref, value) => invoke('computer', 'setValue', {ref, value}, target),
-      scroll: (direction, pages, ref) => invoke('computer', 'scroll', {direction, pages, ref}, target),
-      performSecondaryAction: (ref, actionId) => invoke('computer', 'performSecondaryAction', {ref, actionId}, target)
-    });
     globalThis.browser = Object.freeze({
       getTab: async (options = {}) => tab((await invoke('browser', 'getTab', {}, options.tabId)).tabId),
       listTabs: async () => (await invoke('browser', 'listTabs')).tabs,
       newTab: async url => tab((await invoke('browser', 'newTab', {url})).tabId),
       documentation: () => invoke('browser', 'documentation')
-    });
-    globalThis.computer = Object.freeze({
-      getApp: async query => app((await invoke('computer', 'getApp', {query})).target),
-      listApps: () => invoke('computer', 'listApps'),
-      documentation: () => invoke('computer', 'documentation')
     });
     globalThis.console = Object.freeze({log: (...values) => print(values.map(v => typeof v === 'string' ? v : JSON.stringify(v)).join(' '))});
   })()`

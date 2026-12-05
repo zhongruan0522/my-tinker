@@ -411,27 +411,27 @@ describe('ResourceList permanent delete shortcut', () => {
 
   it('deletes only the list that currently holds focus', () => {
     const deleteTopics = vi.fn()
-    const deleteSessions = vi.fn()
+    const deleteAssistants = vi.fn()
     renderLists(
       <>
         <List label="Topics" onDelete={deleteTopics} />
         <List
-          label="Sessions"
-          items={[{ id: 'session-a', name: 'Session A' }]}
-          onDelete={deleteSessions}
-          selectedId="session-a"
+          label="Assistants"
+          items={[{ id: 'assistant-a', name: 'Assistant A' }]}
+          onDelete={deleteAssistants}
+          selectedId="assistant-a"
         />
       </>
     )
 
-    pressDelete(focusRow('Sessions', 0))
-    expect(deleteSessions).toHaveBeenCalledTimes(1)
-    expect(deleteSessions.mock.calls[0]?.[0]).toMatchObject({ id: 'session-a' })
+    pressDelete(focusRow('Assistants', 0))
+    expect(deleteAssistants).toHaveBeenCalledTimes(1)
+    expect(deleteAssistants.mock.calls[0]?.[0]).toMatchObject({ id: 'assistant-a' })
     expect(deleteTopics).not.toHaveBeenCalled()
 
     pressDelete(focusRow('Topics', 1))
     expect(deleteTopics).toHaveBeenCalledTimes(1)
     expect(deleteTopics.mock.calls[0]?.[0]).toMatchObject({ id: 'beta' })
-    expect(deleteSessions).toHaveBeenCalledTimes(1)
+    expect(deleteAssistants).toHaveBeenCalledTimes(1)
   })
 })

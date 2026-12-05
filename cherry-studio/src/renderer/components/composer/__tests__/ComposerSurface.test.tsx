@@ -1228,7 +1228,6 @@ describe('ComposerSurface', () => {
     fireEvent.mouseMove(document, { clientY: 260 })
 
     expect(editorContainer).toHaveStyle({ height: `${expandedHeight - 60}px` })
-    expect(screen.queryByRole('button', { name: 'chat.input.collapse' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'chat.input.restore' })).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -1660,7 +1659,7 @@ describe('ComposerSurface', () => {
   })
 
   it('pastes a copied directory into the draft as a folder token without attaching it', async () => {
-    const path = '/tmp/Project Notes'
+    const path = '/tmp/Project Notes.png'
     const setFiles = vi.fn()
     vi.mocked(window.api.file.getPathForFile).mockReturnValue(path)
     vi.mocked(window.api.ipcApi.request).mockResolvedValue({
@@ -1672,15 +1671,15 @@ describe('ComposerSurface', () => {
     mocks.stabilizeEditor = true
     mocks.editorInstance = editor
     mocks.useRealPasteHandler = true
-    render(<ComposerSurface {...baseProps} supportedExts={['*']} setFiles={setFiles} />)
+    render(<ComposerSurface {...baseProps} supportedExts={['.png']} setFiles={setFiles} />)
     await waitFor(() => expect(mocks.editorOptions).toBeDefined())
 
     try {
       const event = {
         preventDefault: vi.fn(),
         clipboardData: {
-          getData: (type: string) => (type === 'text/plain' ? 'Project Notes' : ''),
-          files: [new File([], 'Project Notes')]
+          getData: (type: string) => (type === 'text/plain' ? 'Project Notes.png' : ''),
+          files: [new File([], 'Project Notes.png')]
         }
       }
       await act(async () => {
@@ -1689,7 +1688,7 @@ describe('ComposerSurface', () => {
 
       await waitFor(() =>
         expect(serializeComposerDocument(editor).tokens).toEqual([
-          expect.objectContaining({ kind: 'folder', label: 'Project Notes', promptText: path, description: path })
+          expect.objectContaining({ kind: 'folder', label: 'Project Notes.png', promptText: path, description: path })
         ])
       )
       expect(setFiles).not.toHaveBeenCalled()
@@ -1980,75 +1979,6 @@ describe('ComposerSurface', () => {
     expect(mocks.quickPanelDispatchKeyDown).toHaveBeenCalledWith(event)
   })
 
-  it.each([
-    { command: '/plan', description: 'Create an implementation plan for the current project' },
-    { command: '/goal', description: 'Draft the weekly goals summary' }
-  ])('completes $command with its catalog description and keeps the rest of the draft', async (command) => {
-    const onSend = vi.fn()
-    render(<ComposerSurface {...baseProps} onSendDraft={onSend} quickPanelEnabled agentSlashCommands={[command]} />)
-    const { createComposerEditorPreset } = await vi.importActual<typeof ComposerPreset>('../composerPreset')
-    const editor = new Editor({ extensions: createComposerEditorPreset(mocks.editorPresetOptions) })
-    try {
-      await act(async () => {
-        editor.commands.insertContent(`${command.command.slice(0, 3)}b existing objective`)
-        editor.commands.setTextSelection(4)
-      })
-      const panel = mocks.quickPanelOpen.mock.lastCall?.[0]
-      expect(panel?.list).toEqual([
-        expect.objectContaining({ label: command.command, description: command.description })
-      ])
-      await act(async () => panel.list[0].action())
-      expect(editor.getText()).toBe(`${command.command} existing objective`)
-      expect(onSend).not.toHaveBeenCalled()
-    } finally {
-      editor.destroy()
-    }
-  })
-
-  it('completes only declared first arguments and keeps the draft on dismiss', async () => {
-    const commands = [{ command: '/goal', subcommands: ['pause', 'resume', 'clear'] }, { command: '/deploy' }]
-    const view = render(<ComposerSurface {...baseProps} quickPanelEnabled agentSlashCommands={[]} />)
-    const { createComposerEditorPreset } = await vi.importActual<typeof ComposerPreset>('../composerPreset')
-    const editor = new Editor({ extensions: createComposerEditorPreset(mocks.editorPresetOptions) })
-    try {
-      await act(async () => {
-        editor.commands.insertContent('/goal ')
-      })
-      expect(mocks.quickPanelOpen).not.toHaveBeenCalled()
-      view.rerender(<ComposerSurface {...baseProps} quickPanelEnabled agentSlashCommands={commands} />)
-      expect(mocks.quickPanelOpen.mock.lastCall?.[0].list.map((item: QuickPanelListItem) => item.label)).toEqual([
-        'pause',
-        'resume',
-        'clear'
-      ])
-      await act(async () => {
-        editor.commands.insertContent('pa')
-      })
-      const panel = mocks.quickPanelOpen.mock.lastCall?.[0]
-      expect(panel?.list.map((item: QuickPanelListItem) => item.label)).toEqual(['pause'])
-      await act(async () => panel.list[0].action())
-      expect(editor.getText()).toBe('/goal pause')
-
-      for (const text of ['/goal pause now', '/goal edit', '/deploy pa', '/unknown pa']) {
-        mocks.quickPanelOpen.mockClear()
-        await act(async () => {
-          editor.commands.clearContent()
-          editor.commands.insertContent(text)
-        })
-        expect(mocks.quickPanelOpen).not.toHaveBeenCalled()
-      }
-
-      await act(async () => {
-        editor.commands.clearContent()
-        editor.commands.insertContent('/goal pa')
-      })
-      await act(async () => mocks.quickPanelOpen.mock.lastCall?.[0].onClose({ action: 'esc' }))
-      expect(editor.getText()).toBe('/goal pa')
-    } finally {
-      editor.destroy()
-    }
-  })
-
   it('opens the unified QuickPanel from the plus control without inserting trigger text', async () => {
     const onTextChange = vi.fn()
     render(
@@ -2334,7 +2264,7 @@ describe('ComposerSurface', () => {
       {
         id: 'file:notes',
         label: 'notes.md',
-        description: '/workspace/notes.md',
+        description: '/data/notes.md',
         icon: 'file'
       }
     ])
@@ -2730,7 +2660,7 @@ describe('ComposerSurface', () => {
     const suggestionItem = {
       id: 'file:notes',
       label: 'notes.md',
-      description: '/workspace/notes.md',
+      description: '/data/notes.md',
       icon: 'file',
       command
     }
@@ -2795,7 +2725,7 @@ describe('ComposerSurface', () => {
           expect.objectContaining({
             id: 'file:notes',
             label: 'notes.md',
-            description: '/workspace/notes.md',
+            description: '/data/notes.md',
             icon: 'file'
           })
         ]
@@ -4305,11 +4235,11 @@ describe('ComposerSurface', () => {
       let files: ComposerAttachment[] = []
       const { handlePaste } = await vi.importActual<typeof PasteHandling>('../paste/pasteHandling')
       mocks.pasteHandler.mockImplementation((event) =>
-        handlePaste(event, ['*'], (updater) => {
+        handlePaste(event, ['.onnx'], (updater) => {
           files = updater(files)
         })
       )
-      render(<ComposerSurface {...baseProps} supportedExts={['*']} text="Existing draft" />)
+      render(<ComposerSurface {...baseProps} supportedExts={['.onnx']} text="Existing draft" />)
       await waitFor(() => expect(mocks.editorOptions).toBeDefined())
 
       const event = {
@@ -4330,7 +4260,7 @@ describe('ComposerSurface', () => {
   )
 
   it('suppresses composer suggestions when pasting scoped shell command text', async () => {
-    const pastedText = "-lc 'exec npx -y @agentclientprotocol/claude-agent-acp'"
+    const pastedText = "-lc 'exec npx -y @modelcontextprotocol/server-filesystem'"
     render(<ComposerSurface {...baseProps} />)
 
     await waitFor(() => expect(mocks.editorOptions).toBeDefined())
@@ -5279,50 +5209,7 @@ describe('ComposerSurface', () => {
     expect(onSendDraft).not.toHaveBeenCalled()
   })
 
-  it('routes the steer shortcut to onSendDraft with { steer: true }', async () => {
-    const onSendDraft = vi.fn()
-    mocks.preferences['chat.input.send_message_shortcut'] = 'Enter'
-
-    render(<ComposerSurface {...baseProps} steerShortcut={['CommandOrControl', 'Enter']} onSendDraft={onSendDraft} />)
-
-    await waitFor(() => expect(mocks.editorOptions).toBeDefined())
-
-    const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true })
-    expect(mocks.editorOptions.editorProps.handleKeyDown(null, event)).toBe(true)
-    expect(event.defaultPrevented).toBe(true)
-    expect(onSendDraft).toHaveBeenCalledTimes(1)
-    expect(onSendDraft).toHaveBeenCalledWith(expect.anything(), { steer: true })
-  })
-
-  it('sends through the normal shortcut without the steer flag when a steer shortcut is set', async () => {
-    const onSendDraft = vi.fn()
-    mocks.preferences['chat.input.send_message_shortcut'] = 'Enter'
-
-    render(<ComposerSurface {...baseProps} steerShortcut={['CommandOrControl', 'Enter']} onSendDraft={onSendDraft} />)
-
-    await waitFor(() => expect(mocks.editorOptions).toBeDefined())
-
-    const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
-    expect(mocks.editorOptions.editorProps.handleKeyDown(null, event)).toBe(true)
-    expect(onSendDraft).toHaveBeenCalledTimes(1)
-    expect(onSendDraft).toHaveBeenCalledWith(expect.anything())
-  })
-
-  it('steers rather than sends when the steer shortcut equals the send shortcut', async () => {
-    const onSendDraft = vi.fn()
-    mocks.preferences['chat.input.send_message_shortcut'] = ['CommandOrControl', 'Enter']
-
-    render(<ComposerSurface {...baseProps} steerShortcut={['CommandOrControl', 'Enter']} onSendDraft={onSendDraft} />)
-
-    await waitFor(() => expect(mocks.editorOptions).toBeDefined())
-
-    const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true })
-    expect(mocks.editorOptions.editorProps.handleKeyDown(null, event)).toBe(true)
-    expect(onSendDraft).toHaveBeenCalledTimes(1)
-    expect(onSendDraft).toHaveBeenCalledWith(expect.anything(), { steer: true })
-  })
-
-  it('does nothing for an unbound Enter combination when no steer shortcut is set', async () => {
+  it('does nothing for an unbound Enter combination', async () => {
     const onSendDraft = vi.fn()
     mocks.preferences['chat.input.send_message_shortcut'] = 'Enter'
 

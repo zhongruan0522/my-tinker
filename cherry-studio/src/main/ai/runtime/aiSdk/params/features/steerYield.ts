@@ -1,7 +1,6 @@
 import type { StopCondition, ToolSet } from 'ai'
 
 import { application } from '@application'
-import { isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 
 import { trackSteerYieldStopCondition } from '../../loop/toolLoopTermination'
 import type { RequestFeature } from '../feature'
@@ -11,15 +10,12 @@ import type { RequestFeature } from '../feature'
  * topic. The step cap and this condition are OR'd into `stopWhen`; when it fires the turn stops
  * cleanly (persisted as success) and `AiStreamManager` chains a continuation that answers the steer.
  *
- * Chat-only: the `applies` guard excludes agent-session topics — they absorb mid-flight messages
- * through their own runtime queue (`pendingTurns`), not this params-path yield condition.
+ * `applies` requires a topic: a request without one (a probe, a one-shot prompt) has no
+ * queue to yield to.
  */
 export const steerYieldFeature: RequestFeature = {
   name: 'steer-yield',
-  applies: (scope) => {
-    const topicId = scope.request.conversation.topicId
-    return Boolean(topicId) && !isAgentSessionTopic(topicId as string)
-  },
+  applies: (scope) => Boolean(scope.request.conversation.topicId),
   contributeStopConditions: (scope): StopCondition<ToolSet>[] => {
     const topicId = scope.request.conversation.topicId
     if (!topicId) return []

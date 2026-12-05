@@ -57,7 +57,7 @@ describe('PersistentRightPaneHost width (real Motion)', () => {
     const Harness = ({ maximized }: { maximized: boolean }) => (
       <div className="relative">
         <PersistentRightPaneHost open maximized={maximized} width={460}>
-          <div>artifact pane</div>
+          <div>inspector pane</div>
         </PersistentRightPaneHost>
       </div>
     )

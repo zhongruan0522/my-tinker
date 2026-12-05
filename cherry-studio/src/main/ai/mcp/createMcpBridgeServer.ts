@@ -65,8 +65,8 @@ function toSdkResourceContents(content: McpResource): ReadResourceResult['conten
  * list and call requests to an existing MCP server managed by `McpRuntimeService`. It uses
  * the low-level `Server` because the proxied catalogs are only known at request time.
  *
- * Two consumers: agent runtimes (one instance per runtime transport), and the API gateway's
- * `/v1/mcps/:id/mcp` legacy route, which fronts it with a Streamable HTTP transport.
+ * Consumer: the API gateway's `/v1/mcps/:id/mcp` legacy route, which fronts it with a
+ * Streamable HTTP transport.
  *
  * Tool-list consistency model: the SDK snapshots this bridge's tools ONCE per session
  * (standard MCP — `tools/list` at connect, then only on `tools/list_changed`), so the
@@ -75,11 +75,9 @@ function toSdkResourceContents(content: McpResource): ReadResourceResult['conten
  *   dead/slow server can't stall session start (issue #16242). A cold cache returns `[]`
  *   and `listTools` itself kicks a non-blocking refresh.
  * - Every content change to that cache fires `McpCatalogService.onToolsCacheUpdated`;
- *   the bridge relays it as a `tools/list_changed` notification, and the SDK re-lists
- *   (verified against SDK 0.3.185: the CLI re-lists on the notification, debounced
- *   300ms, keeping the previous tool set if the re-list fails). One notification
- *   round-trip heals a session that started on a cold cache — including servers whose
- *   connect outlives the session-build warm — with zero blocking anywhere.
+ *   the bridge relays it as a `tools/list_changed` notification, and the client re-lists
+ *   (keeping the previous tool set if the re-list fails). One notification round-trip
+ *   heals a session that started on a cold cache with zero blocking anywhere.
  */
 export function createMcpBridgeServer(
   mcpId: string,
@@ -273,8 +271,8 @@ export function createMcpBridgeServer(
         // Expected cancellation from the SDK side — the runtime already logged it at debug.
         logger.debug('MCP bridge: tool call aborted', { mcpId, tool: request.params.name })
       } else {
-        // Every agent runtime (Pi / Claude Code) reaches Cherry's tools through this
-        // handler, so this is the one place their tool failures are observable in-process.
+        // Gateway clients reach Cherry's tools through this handler, so this is the one
+        // place their tool failures are observable in-process.
         logger.error('MCP bridge: failed to call tool', {
           mcpId,
           tool: request.params.name,

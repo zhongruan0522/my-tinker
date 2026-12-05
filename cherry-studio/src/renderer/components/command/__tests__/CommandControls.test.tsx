@@ -87,7 +87,7 @@ describe('CommandShortcut', () => {
   it('supports context-specific tooltip labels while keeping command shortcut rendering centralized', () => {
     render(
       <CommandContextKeyProvider>
-        <CommandTooltip command="topic.create" label="New Session" placement="bottom" delay={800}>
+        <CommandTooltip command="topic.create" label="New Topic" placement="bottom" delay={800}>
           <button type="button">trigger</button>
         </CommandTooltip>
       </CommandContextKeyProvider>
@@ -95,7 +95,7 @@ describe('CommandShortcut', () => {
 
     const content = screen.getByTestId('tooltip-content')
 
-    expect(content).toHaveTextContent('New Session')
+    expect(content).toHaveTextContent('New Topic')
     expect(screen.getByText('⌘N', { selector: '.sr-only' })).toBeInTheDocument()
   })
 

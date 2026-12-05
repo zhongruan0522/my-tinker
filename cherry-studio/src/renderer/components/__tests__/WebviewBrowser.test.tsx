@@ -36,7 +36,7 @@ describe('WebviewBrowser', () => {
     const context = 'standalone:persist:agent-browser'
     const remembered = { [context]: 'https://last.test/saved?q=1#section', other: 'https://other.test/' }
     const props = {
-      securityProfile: 'agent-browser' as const,
+      securityProfile: 'browser' as const,
       isHostActive: true,
       target: { id: 'browser:start', label: 'Browser' },
       startPageContext: context
@@ -77,7 +77,7 @@ describe('WebviewBrowser', () => {
     it.each([
       ['custom', 'HTTPS://Custom.test:443/start?q=1#part', 'https://custom.test/start?q=1#part'],
       ['custom', '', 'about:blank'],
-      ['custom', 'file:///workspace/index.html', 'about:blank'],
+      ['custom', 'file:///data/index.html', 'about:blank'],
       ['custom', 'https://user:pass@custom.test/', 'about:blank'],
       ['last', '', remembered[context]],
       ['blank', 'https://custom.test/', 'about:blank'],
@@ -91,7 +91,7 @@ describe('WebviewBrowser', () => {
       expect(mockCacheService.getPersist('ui.browser.last_urls')).toEqual(remembered)
     })
 
-    it.each([undefined, null, [], 'invalid', {}, { [context]: 123 }, { [context]: 'file:///workspace/index.html' }])(
+    it.each([undefined, null, [], 'invalid', {}, { [context]: 123 }, { [context]: 'file:///data/index.html' }])(
       'opens blank without repairing missing or malformed remembered data: %j',
       (value) => {
         mockPreferenceState.set('app.browser.start_page.mode', 'last')
@@ -229,7 +229,7 @@ describe('WebviewBrowser', () => {
     it.each([
       ['did-navigate-in-page', { url: 'https://frame.test/', isMainFrame: false }],
       ['did-navigate', { url: 'about:blank' }],
-      ['did-navigate', { url: 'file:///workspace/index.html' }],
+      ['did-navigate', { url: 'file:///data/index.html' }],
       ['did-start-navigation', { url: 'https://provisional.test/', isMainFrame: true, isInPlace: false }],
       ['did-fail-load', { validatedURL: 'https://failed.test/', isMainFrame: true, errorCode: -102 }]
     ])('does not replace remembered history for %s %j', (event, fields) => {
@@ -241,31 +241,24 @@ describe('WebviewBrowser', () => {
       expect(forwarded).toEqual(event === 'did-navigate' && 'url' in fields ? [fields.url] : [])
     })
 
-    it.each(['agent-html-artifact', 'agent-dev-preview'] as const)(
-      'does not remember HTTP commits emitted by %s',
-      (securityProfile) => {
-        mockPreferenceState.set('app.browser.start_page.mode', 'last')
-        const view = open({
-          securityProfile,
-          initialUrl:
-            securityProfile === 'agent-html-artifact' ? 'file:///workspace/index.html' : 'http://localhost:5173/'
-        })
-        const guest = view.getByTestId('webview-browser-guest')
-        emit(guest, 'did-navigate', { url: 'https://committed.test/' })
-        expect(mockCacheService.getPersist('ui.browser.last_urls')).toEqual(remembered)
-      }
-    )
+    it('does not remember HTTP commits emitted by an HTML artifact', () => {
+      mockPreferenceState.set('app.browser.start_page.mode', 'last')
+      const view = open({ securityProfile: 'html-file', initialUrl: 'file:///data/index.html' })
+      const guest = view.getByTestId('webview-browser-guest')
+      emit(guest, 'did-navigate', { url: 'https://committed.test/' })
+      expect(mockCacheService.getPersist('ui.browser.last_urls')).toEqual(remembered)
+    })
 
     it('keeps an unopted artifact isolated after switching to the ordinary browser profile', async () => {
       const user = userEvent.setup()
       const view = open({
         startPageContext: undefined,
-        initialUrl: 'file:///workspace/index.html',
-        securityProfile: 'agent-html-artifact'
+        initialUrl: 'file:///data/index.html',
+        securityProfile: 'html-file'
       })
       Object.assign(view.getByTestId('webview-browser-guest'), {
         getWebContentsId: () => 42,
-        getURL: () => 'file:///workspace/index.html',
+        getURL: () => 'file:///data/index.html',
         getTitle: () => 'Artifact',
         canGoBack: () => false,
         canGoForward: () => false
@@ -296,7 +289,7 @@ describe('WebviewBrowser', () => {
   it('offers annotation only when the host can add it to a conversation', () => {
     const props = {
       initialUrl: 'https://example.com',
-      securityProfile: 'agent-browser' as const,
+      securityProfile: 'browser' as const,
       isHostActive: true,
       target: { id: 'browser-context', label: 'Browser' }
     }
@@ -315,7 +308,7 @@ describe('WebviewBrowser', () => {
     const view = render(
       <WebviewBrowser
         initialUrl={url}
-        securityProfile="agent-browser"
+        securityProfile="browser"
         isHostActive
         target={{ id: 'browser-title', label: 'Browser' }}
       />
@@ -364,7 +357,7 @@ describe('WebviewBrowser', () => {
     const browser = (
       <WebviewBrowser
         initialUrl="https://example.com"
-        securityProfile="agent-browser"
+        securityProfile="browser"
         isHostActive
         target={{ id: 'browser:tab-a', label: 'Browser' }}
       />
@@ -395,9 +388,9 @@ describe('WebviewBrowser', () => {
     const browser = (
       <WebviewBrowser
         initialUrl="https://example.com"
-        securityProfile="agent-browser"
+        securityProfile="browser"
         isHostActive
-        target={{ id: 'agent-browser:session-a', label: 'Browser' }}
+        target={{ id: 'browser:topic-a', label: 'Browser' }}
       />
     )
     const view = render(<Activity mode="visible">{browser}</Activity>)
@@ -420,14 +413,14 @@ describe('WebviewBrowser', () => {
     expect(screen.getByRole('combobox', { name: 'webview.navigation.address' })).toBeEnabled()
   })
 
-  it('activates navigation when its isolated guest becomes ready', () => {
+  it('activates navigation when its guest becomes ready', () => {
     vi.spyOn(mockRendererLoggerService, 'debug').mockImplementation(() => {})
     const { container } = render(
       <WebviewBrowser
         initialUrl="http://localhost:5173/"
-        securityProfile="agent-dev-preview"
+        securityProfile="browser"
         isHostActive
-        target={{ id: 'agent-browser:session-a', label: 'Frontend task' }}
+        target={{ id: 'topic-browser:topic-a', label: 'Browser' }}
         toolbarActions={<button type="button">Pane controls</button>}
       />
     )
@@ -442,7 +435,7 @@ describe('WebviewBrowser', () => {
       reload: vi.fn()
     })
 
-    const addressInput = screen.getByRole('textbox', { name: 'webview.navigation.address' })
+    const addressInput = screen.getByRole('combobox', { name: 'webview.navigation.address' })
     expect(addressInput).toBeDisabled()
     expect(screen.getByRole('button', { name: 'webview.navigation.back' })).toHaveClass('text-muted-foreground')
     expect(screen.getByRole('status')).toHaveTextContent('webview.browser.loading')
@@ -451,7 +444,7 @@ describe('WebviewBrowser', () => {
       webview.dispatchEvent(new Event('dom-ready'))
     })
 
-    expect(screen.getByRole('textbox', { name: 'webview.navigation.address' })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: 'webview.navigation.address' })).toBeEnabled()
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('button', { name: 'Pane controls' })).toBeInTheDocument()
 
@@ -473,8 +466,8 @@ describe('WebviewBrowser', () => {
     vi.spyOn(mockRendererLoggerService, 'debug').mockImplementation(() => {})
     const { container } = render(
       <WebviewBrowser
-        initialUrl="file:///workspace/index.html"
-        securityProfile="agent-html-artifact"
+        initialUrl="file:///data/index.html"
+        securityProfile="html-file"
         isHostActive
         target={{ id: 'artifact-file:index', label: 'index.html' }}
       />
@@ -483,7 +476,7 @@ describe('WebviewBrowser', () => {
     Object.assign(webview, {
       canGoBack: vi.fn(() => false),
       canGoForward: vi.fn(() => false),
-      getURL: vi.fn(() => 'file:///workspace/index.html'),
+      getURL: vi.fn(() => 'file:///data/index.html'),
       getWebContentsId: vi.fn(() => 43),
       loadURL: vi.fn().mockResolvedValue(undefined),
       reload: vi.fn()
@@ -495,7 +488,7 @@ describe('WebviewBrowser', () => {
           errorCode: -6,
           errorDescription: 'ERR_FILE_NOT_FOUND',
           isMainFrame: true,
-          validatedURL: 'file:///workspace/index.html'
+          validatedURL: 'file:///data/index.html'
         })
       )
     })
@@ -503,60 +496,16 @@ describe('WebviewBrowser', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('webview.navigation.load_failed')
   })
 
-  it('keeps same-origin dev navigation in one guest but replaces it before authorizing a new origin', () => {
-    vi.spyOn(mockRendererLoggerService, 'debug').mockImplementation(() => {})
-    const target = { id: 'agent-browser:session-a', label: 'Frontend task' }
-    const view = render(
-      <WebviewBrowser
-        initialUrl="http://localhost:5173/"
-        securityProfile="agent-dev-preview"
-        isHostActive
-        target={target}
-      />
-    )
-    const firstGuest = view.container.querySelector('webview')
-
-    view.rerender(
-      <WebviewBrowser
-        initialUrl="http://localhost:5173/dashboard"
-        securityProfile="agent-dev-preview"
-        isHostActive
-        target={target}
-      />
-    )
-    expect(view.container.querySelector('webview')).toBe(firstGuest)
-
-    view.rerender(
-      <WebviewBrowser
-        initialUrl="http://localhost:4173/"
-        securityProfile="agent-dev-preview"
-        isHostActive
-        target={target}
-      />
-    )
-    expect(view.container.querySelector('webview')).not.toBe(firstGuest)
-  })
-
   it('replaces an artifact guest when the authorized file changes', () => {
     vi.spyOn(mockRendererLoggerService, 'debug').mockImplementation(() => {})
     const target = { id: 'artifact-file:index', label: 'index.html' }
     const view = render(
-      <WebviewBrowser
-        initialUrl="file:///workspace/index.html"
-        securityProfile="agent-html-artifact"
-        isHostActive
-        target={target}
-      />
+      <WebviewBrowser initialUrl="file:///data/index.html" securityProfile="html-file" isHostActive target={target} />
     )
     const firstGuest = view.container.querySelector('webview')
 
     view.rerender(
-      <WebviewBrowser
-        initialUrl="file:///workspace/about.html"
-        securityProfile="agent-html-artifact"
-        isHostActive
-        target={target}
-      />
+      <WebviewBrowser initialUrl="file:///data/about.html" securityProfile="html-file" isHostActive target={target} />
     )
 
     expect(view.container.querySelector('webview')).not.toBe(firstGuest)

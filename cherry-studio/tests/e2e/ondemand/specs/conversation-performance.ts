@@ -1,8 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { crc32, deflateSync } from 'node:zlib'
 
@@ -16,53 +13,8 @@ import { selectSidebarApp } from '../../regression/navigation'
 const modelId = 'gpt-4o-mini'
 const endpoint = 'openai-chat-completions'
 const marker = /^PERF-TURN-(\d+)\b/
-const cases = [
-  { name: 'chat-mcp', work: false, rounds: 20, bash: 0, read: 0, mcp: [6, 6, 6], large: false },
-  { name: 'work-mcp', work: true, rounds: 20, bash: 0, read: 0, mcp: [6, 6, 6], large: false },
-  { name: 'work-mixed', work: true, rounds: 12, bash: 8, read: 3, mcp: [2], large: false },
-  { name: 'work-large-images', work: true, rounds: 4, bash: 0, read: 3, mcp: [], large: true }
-] as const
-const stressCase = {
-  name: 'work-rich-stress',
-  work: true,
-  rounds: 120,
-  bash: 8,
-  read: 0,
-  mcp: [16],
-  large: false
-} as const
-type Scenario = (typeof cases)[number] | typeof stressCase
-
-function richReply(turn: number): string {
-  const block = (language: string, code: string) => ['```' + language, code, '```'].join('\n')
-  const tree = Array.from({ length: 24 }, (_, index) =>
-    ['├── package-' + index + '/', '│   ├── index.ts', '│   └── config.json'].join('\n')
-  ).join('\n')
-  const code = Array.from(
-    { length: 75 },
-    (_, index) => 'export const route' + index + ' = { path: "/fixtures/' + turn + '/' + index + '", enabled: true }'
-  ).join('\n')
-  return [
-    '## Workspace scan ' + turn,
-    '> Synthetic inventory with [reference](https://example.invalid/docs).',
-    '- [x] Read directory\n- [ ] Inspect results',
-    block('text', 'workspace/\n' + tree),
-    '### TypeScript\n' + block('ts', code),
-    block('diff', '- const active = false\n+ const active = true'),
-    '| Check | Result |\n| --- | --- |\n' +
-      Array.from({ length: 25 }, (_, index) => '| package-' + index + ' | Ready |').join('\n'),
-    block(
-      'json',
-      JSON.stringify(
-        { packages: Array.from({ length: 20 }, (_, id) => ({ id, files: ['index.ts', 'config.json'] })) },
-        null,
-        2
-      )
-    ),
-    block('sh', 'find ./packages -maxdepth 2 -type f'),
-    'Expected rate is $r = n / t$.'
-  ].join('\n\n')
-}
+const chatCase = { name: 'chat-mcp', rounds: 20, mcp: [6, 6, 6] } as const
+type Scenario = typeof chatCase
 
 export function png(width: number, height: number): Buffer {
   const chunk = (type: string, data: Buffer) => {
@@ -87,7 +39,7 @@ export function png(width: number, height: number): Buffer {
   ])
 }
 
-function startRelay(mock: LLMock, requests: Array<{ bytes: number; images: number; userCharacters: number }>) {
+function startRelay(mock: LLMock, requests: number[]) {
   const server = createServer(async (req, res) => {
     try {
       if (req.method !== 'POST' || req.url !== '/v1/chat/completions') {
@@ -103,30 +55,11 @@ function startRelay(mock: LLMock, requests: Array<{ bytes: number; images: numbe
         chunks.push(chunk)
       }
       const body = Buffer.concat(chunks)
-      const parsed = JSON.parse(body.toString()) as {
-        messages: Array<{
-          role: string
-          content: string | Array<{ type: string; text?: string; image_url?: { url: string } }>
-        }>
-      }
-      let images = 0
-      let userCharacters = 0
-      for (const { role, content } of parsed.messages) {
-        const text = typeof content === 'string' ? content : content?.map((part) => part.text ?? '').join('')
-        if (role === 'user' && marker.test(text ?? '')) userCharacters += text.length
-        if (!Array.isArray(content)) continue
-        for (const part of content) {
-          if (!part.image_url?.url.startsWith('data:image/')) continue
-          images++
-          // Preserve measurement of the complete request while respecting AIMock's body limit.
-          if (bytes > 9 * 1024 * 1024) part.image_url.url = 'http://127.0.0.1/fixture-image'
-        }
-      }
-      requests.push({ bytes, images, userCharacters })
+      requests.push(bytes)
       const upstream = await fetch(mock.url + req.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: bytes > 9 * 1024 * 1024 ? JSON.stringify(parsed) : new Uint8Array(body)
+        body: new Uint8Array(body)
       })
       res.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json' })
       if (upstream.body)
@@ -210,17 +143,10 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
   const prefix = `perf-${scenario.name}-${randomUUID().slice(0, 8)}`
   const mock = new LLMock({ host: '127.0.0.1', port: 0, strict: true, journalMaxEntries: 8 })
   const mcp = new MCPMock()
-  const requests: Array<{ bytes: number; images: number; userCharacters: number }> = []
+  const requests: number[] = []
   const relay = startRelay(mock, requests)
-  const folder = await mkdtemp(join(tmpdir(), 'cherry-conversation-performance-'))
-  const images: string[] = []
   const mcpCalls: Array<{ turn: number; bytes: number }> = []
-  const stress = scenario.name === 'work-rich-stress'
-  const mixed = scenario.name === 'work-mixed'
-  const burst = (turn: number) => turn === 30 || turn === 60 || turn === 90 || turn === scenario.rounds
-  const shellCount = (turn: number) => (turn ? (stress ? (burst(turn) ? 8 : 1) : scenario.bash) : 0)
-  const mcpCount = (turn: number) =>
-    turn ? (stress ? (burst(turn) ? 40 : 1) : scenario.mcp.reduce<number>((sum, value) => sum + value, 0)) : 0
+  const mcpCount = (turn: number) => (turn ? scenario.mcp.reduce<number>((sum, value) => sum + value, 0) : 0)
   const api = async <T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> => {
     const result = await page.evaluate(
       ({ method, path, body }) => window.api.dataApi.request({ id: crypto.randomUUID(), method, path, body }),
@@ -230,16 +156,6 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
     return result.data as T
   }
   try {
-    if (stress) {
-      for (let index = 0; index < 48; index++) {
-        await writeFile(join(folder, `module-${index}.json`), JSON.stringify({ index, enabled: true }))
-      }
-    }
-    for (let index = 0; index < scenario.rounds * scenario.read; index++) {
-      const path = join(folder, `fixture-${index}.png`)
-      await writeFile(path, scenario.large ? png(6144, 4096) : png(320, 240))
-      images.push(path)
-    }
     mcp.addTool({
       name: 'fixture_search',
       description: 'Synthetic benchmark fixture',
@@ -251,8 +167,7 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
     })
     mcp.onToolCall('fixture_search', (input) => {
       const { turn, seq } = input as { turn: number; seq: number }
-      const bytes =
-        stress && burst(turn) && seq % 8 === 0 ? 512 * 1024 : mixed ? (turn === 4 && seq === 2 ? 512 : 96) * 1024 : 2048
+      const bytes = 2048
       mcpCalls.push({ turn, bytes })
       return `PERF-MCP-${turn}-${seq}\n`.padEnd(bytes, ' Synthetic fixture record.\n')
     })
@@ -290,34 +205,15 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
             }))
           }
         }
-        if (shellCount(turn) > count('bash')) {
-          return batch('bash', 'bash', shellCount(turn), (seq) => ({
-            command:
-              stress && seq === 1
-                ? `/usr/bin/find '${folder.replaceAll("'", "'\\''")}' -maxdepth 1 -type f | /usr/bin/sort`
-                : `/usr/bin/awk 'BEGIN { for (i=1;i<=${seq % 2 ? 120 : 1600};i++) printf("PERF-BASH-${turn}-${seq} row=%05d synthetic output for the conversation performance fixture\\n", i) }'`,
-            timeout: 20
-          }))
-        }
-        if (turn && scenario.read > count('read')) {
-          return batch('read', 'read', scenario.read, (seq) => ({ path: images[(turn - 1) * scenario.read + seq - 1] }))
-        }
         const perTurnMcp = mcpCount(turn)
         if (turn && count('mcp') < perTurnMcp) {
           const name = names.find((tool) => tool?.replaceAll('_', '').toLowerCase().includes('fixturesearch'))
-          if (!name && scenario.work && !count('discover'))
-            return batch('discover', 'tool_search', 1, () => ({ query: 'fixture', limit: 20 }))
           if (!name) throw new Error('Fixture MCP tool was not discovered')
-          return batch(
-            'mcp',
-            name,
-            stress ? Math.min(24, perTurnMcp - count('mcp')) : perTurnMcp === 18 ? 6 : 2,
-            (seq) => ({ turn, seq })
-          )
+          return batch('mcp', name, perTurnMcp === 18 ? 6 : 2, (seq) => ({ turn, seq }))
         }
-        return { content: `${turn ? (stress ? richReply(turn) : reply) : 'Warm-up complete'}\n\nDONE-PERF-${turn}` }
+        return { content: `${turn ? reply : 'Warm-up complete'}\n\nDONE-PERF-${turn}` }
       },
-      stress ? { latency: 1, chunkSize: 256 } : { latency: 8, chunkSize: 24 }
+      { latency: 8, chunkSize: 24 }
     )
     await mock.start()
     await new Promise<void>((resolve, reject) => {
@@ -356,42 +252,24 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
     })
     const model = `${prefix}::${modelId}` as const
     const name = `${prefix}-active`
-    let createConversation: (name: string) => Promise<{ id: string }>
-    if (scenario.work) {
-      const result = (await page.evaluate(
-        ({ prefix, model, id }) =>
-          window.api.ipcApi.request('ai.agent.create', {
-            name: prefix,
-            model,
-            type: 'pi-durable',
-            mcps: [id],
-            instructions: 'Run only the local synthetic fixture tools specified by the mock.',
-            configuration: { bootstrap_completed: true, permission_mode: 'bypassPermissions' }
-          }),
-        { prefix, model, id: server.id }
-      )) as { ok: boolean; data?: unknown }
-      if (!result.ok) throw new Error(JSON.stringify(result))
-      const agentId = (result.data as { id: string }).id
-      createConversation = (name) => api('POST', '/agent-sessions', { agentId, name, workspace: { type: 'system' } })
-    } else {
-      const assistant = await api<{ id: string }>('POST', '/assistants', {
-        name: prefix,
-        modelId: model,
-        mcpServerIds: [server.id]
-      })
-      createConversation = (name) => api('POST', '/topics', { assistantId: assistant.id, name })
-    }
+    const assistant = await api<{ id: string }>('POST', '/assistants', {
+      name: prefix,
+      modelId: model,
+      mcpServerIds: [server.id]
+    })
+    const createConversation = (name: string) =>
+      api<{ id: string }>('POST', '/topics', { assistantId: assistant.id, name })
     if (scenario.mcp.length === 3) {
       for (let index = 0; index < 120; index++) await createConversation(`${prefix}-history-${index}`)
     }
-    const conversation = await createConversation(name)
+    await createConversation(name)
     await page.reload()
-    await selectSidebarApp(page, scenario.work ? 'Work' : 'Chat')
-    const viewSelector = scenario.work ? '[data-ui~="agent.view"]:visible' : '[data-ui~="chat.view"]:visible'
+    await selectSidebarApp(page, 'Chat')
+    const viewSelector = '[data-ui~="chat.view"]:visible'
     const view = page.locator(viewSelector).first()
     const group = view.getByText(prefix, { exact: true }).first()
     const row = view.getByText(name, { exact: true }).first()
-    if (!scenario.work && !(await group.isVisible())) {
+    if (!(await group.isVisible())) {
       await view
         .getByRole('listbox')
         .first()
@@ -400,7 +278,6 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
         })
     }
     await expect(group).toBeVisible()
-    if (scenario.work && !(await row.isVisible())) await group.click()
     if (!(await row.isVisible())) {
       await group.hover()
       await group.locator('..').getByRole('button', { name: 'Expand', exact: true }).click()
@@ -427,19 +304,11 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
     }
     await measure(page, `${scenario.name}/idle`, () => page.waitForTimeout(1500))
     for (let turn = 0; turn <= scenario.rounds; turn++) {
-      const prose =
-        mixed && turn
-          ? Array.from(
-              { length: 200 },
-              (_, index) =>
-                `Batch ${turn * 200 + index} recorded warehouse positions, inventory quantities, dispatch notes, quality grading, manifest identifiers and shelf weights. Each record has synthetic review notes and additional details about the scheduled delivery.`
-            ).join('\n\n')
-          : ''
-      await input.fill(`PERF-TURN-${turn} Run the synthetic benchmark.\n\n${prose}`)
+      await input.fill(`PERF-TURN-${turn} Run the synthetic benchmark.`)
       const answer = view.locator('[data-ui~="chat.message"]').getByText(`DONE-PERF-${turn}`, { exact: true }).last()
       await measure(page, `${scenario.name}/turn-${turn}`, async () => {
         await view.getByRole('button', { name: 'Send', exact: true }).first().click()
-        if (turn === scenario.rounds || (stress && burst(turn))) {
+        if (turn === scenario.rounds) {
           await scroll(page, viewport, -1, 18)
           await viewport.evaluate((element) => {
             element.scrollTop = element.scrollHeight
@@ -449,18 +318,16 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
       })
       const messageId = await answer.locator('xpath=ancestor::*[@data-message-id][1]').getAttribute('data-message-id')
       expect(messageId).toBeTruthy()
-      const path = scenario.work ? `/agent-sessions/${conversation.id}/messages/${messageId}` : `/messages/${messageId}`
+      const path = `/messages/${messageId}`
       await expect.poll(async () => (await api<Message>('GET', path)).status).toBe('success')
       const message = await api<Message>('GET', path)
       const toolIds = (message.data.parts ?? []).flatMap((part) =>
         'toolCallId' in part && part.state === 'output-available' ? [part.toolCallId] : []
       )
-      expect(toolIds.filter((id) => id.includes('_bash_'))).toHaveLength(shellCount(turn))
-      expect(toolIds.filter((id) => id.includes('_read_'))).toHaveLength(turn ? scenario.read : 0)
       const expected = mcpCount(turn)
       expect(toolIds.filter((id) => id.includes('_mcp_'))).toHaveLength(expected)
       expect(mcpCalls.filter((call) => call.turn === turn)).toHaveLength(expected)
-      if (turn === 1 || turn === scenario.rounds || (stress && burst(turn))) {
+      if (turn === 1 || turn === scenario.rounds) {
         for (let sample = 0; sample < 3; sample++) {
           await viewport.evaluate((element) => {
             element.scrollTop = element.scrollHeight
@@ -484,39 +351,11 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
         })
       }
     }
-    if (stress) {
-      const modelPath = `/agent-sessions/${conversation.id}/messages`
-      const latest = await api<{ items: Message[]; nextCursor?: string }>('GET', modelPath)
-      expect(latest.nextCursor).toBeTruthy()
-      await measure(page, 'work-rich-stress/load-oldest', async () => {
-        const oldest = view
-          .locator('[data-message-id]')
-          .filter({ hasText: 'PERF-TURN-0 Run the synthetic benchmark.' })
-          .first()
-        await viewport.hover({ position: { x: 20, y: 100 } })
-        for (let attempt = 0; attempt < 24 && !(await oldest.isVisible()); attempt++) {
-          const height = await viewport.evaluate((element) => element.scrollHeight)
-          await page.mouse.wheel(0, -height)
-          await page.waitForTimeout(220)
-        }
-        await expect(oldest).toBeInViewport()
-      })
-      await view.getByTestId('message-scroll-to-bottom-button').click()
-      await expect(
-        view.locator('[data-ui~="chat.message"]').getByText(`DONE-PERF-${scenario.rounds}`, { exact: true }).last()
-      ).toBeInViewport()
-    }
-    if (scenario.read) expect(requests.at(-1)?.images).toBe(scenario.rounds * scenario.read)
-    if (scenario.large) expect(requests.at(-1)?.bytes).toBeGreaterThan(10 * 1024 * 1024)
-    if (mixed) {
-      expect(requests.at(-1)?.userCharacters).toBeGreaterThan(500000)
-      expect(Math.max(...mcpCalls.map((call) => call.bytes))).toBe(512 * 1024)
-    }
     process.stdout.write(
       `conversation-performance ${JSON.stringify({
         name: scenario.name,
         turns: scenario.rounds,
-        request: requests.at(-1)
+        requestBytes: requests.at(-1)
       })}\n`
     )
     await context.runSteps([
@@ -530,32 +369,22 @@ async function runScenario(context: ScenarioContext, scenario: Scenario) {
     relay.closeAllConnections()
     await new Promise<void>((resolve) => relay.close(() => resolve()))
     await mock.stop()
-    await rm(folder, { recursive: true, force: true })
   }
 }
 
 export default async function conversationPerformance(context: ScenarioContext) {
-  await runCases(context, cases)
-}
-
-export async function conversationStress(context: ScenarioContext) {
-  await runCases(context, [stressCase])
-}
-
-async function runCases(context: ScenarioContext, selected: readonly Scenario[]) {
-  expect(process.platform, 'This workload uses macOS Bash and image processing').toBe('darwin')
+  expect(process.platform, 'This scenario is reviewed on macOS hosts').toBe('darwin')
   const { page } = context
   await page.evaluate(() =>
     window.api.preference.setMultiple({
       'app.language': 'en-US',
       'app.onboarding.provider_setup.status': 'skipped',
       'topic.naming.enabled': false,
-      'agent.input.suggestions.enabled': false,
       'chat.context_settings.compress.enabled': false
     })
   )
   try {
-    for (const scenario of selected) await runScenario(context, scenario)
+    await runScenario(context, chatCase)
   } finally {
     await context.ensureChinese()
   }

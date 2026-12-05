@@ -183,7 +183,7 @@ describe('Dialog primitive', () => {
       return (
         <Dialog open={open}>
           <DialogContent aria-describedby={undefined}>
-            <DialogTitle>Agent prompts</DialogTitle>
+            <DialogTitle>Prompts</DialogTitle>
             <Tooltip isOpen content="Remove prompt">
               <button type="button">Remove</button>
             </Tooltip>

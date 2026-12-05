@@ -4,7 +4,6 @@ import type { ApprovalRequestedEvent } from '@main/ai/types'
 import { stripCitationMarkers } from '@main/ai/utils/citationIds'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { t } from '@main/i18n'
-import { extractAgentSessionId, isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import type { ConversationNavigationTarget } from '@shared/types/navigation'
 import { CONVERSATION_NOTIFICATION_ACTION_KEY } from '@shared/types/notification'
 
@@ -13,7 +12,7 @@ import { resolveNotificationConversationName } from './notificationActivation'
 const sentenceSegmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' })
 
 @Injectable('ConversationNotificationService')
-@DependsOn(['AgentSessionRuntimeService', 'AiStreamManager', 'NotificationService'])
+@DependsOn(['AiStreamManager', 'NotificationService'])
 @ServicePhase(Phase.WhenReady)
 export class ConversationNotificationService extends BaseService {
   protected onInit(): void {
@@ -28,20 +27,14 @@ export class ConversationNotificationService extends BaseService {
     this.registerDisposable(
       application.get('AiStreamManager').onApprovalRequested((event) => this.handleApprovalRequested(event))
     )
-    this.registerDisposable(
-      application.get('AgentSessionRuntimeService').onApprovalRequested((event) => this.handleApprovalRequested(event))
-    )
   }
 
   private handleConversationUnsuccessful(event: ConversationUnsuccessfulEvent): void {
     const target = this.resolveConversationTarget(event.topicId)
     void application.get('NotificationService').publishTaskResult({
       ...event,
-      source: target.conversationType,
-      name: resolveNotificationConversationName(
-        target,
-        target.conversationType === 'agent' ? t('agent.session.new') : t('chat.conversation.new')
-      ),
+      source: 'assistant',
+      name: resolveNotificationConversationName(target),
       target: { kind: 'conversation', ...target, messageId: event.messageId }
     })
   }
@@ -50,12 +43,10 @@ export class ConversationNotificationService extends BaseService {
     topicId,
     turnId,
     completedAt,
-    responseText,
-    completedTaskCount
+    responseText
   }: ConversationCompletedEvent): void {
     const target = this.resolveConversationTarget(topicId)
-    const fallbackTitle =
-      target.conversationType === 'agent' ? t('notification.completion.agent') : t('notification.completion.assistant')
+    const fallbackTitle = t('notification.completion.assistant')
     const conversationName = resolveNotificationConversationName(target, fallbackTitle)
     const lastSentence = [...sentenceSegmenter.segment(stripCitationMarkers(responseText ?? '').trim())]
       .at(-1)
@@ -64,11 +55,8 @@ export class ConversationNotificationService extends BaseService {
       {
         eventKey: `task-completion:${topicId}:${turnId}`,
         category: 'system',
-        kind: completedTaskCount && completedTaskCount > 1 ? 'queue-completion' : 'task-completion',
-        title:
-          completedTaskCount && completedTaskCount > 1
-            ? t('notification.center.queue_complete', { count: completedTaskCount })
-            : fallbackTitle,
+        kind: 'task-completion',
+        title: fallbackTitle,
         message: lastSentence
           ? conversationName === fallbackTitle
             ? lastSentence
@@ -83,10 +71,7 @@ export class ConversationNotificationService extends BaseService {
 
   private handleApprovalRequested({ topicId, approvalId, requestedAt }: ApprovalRequestedEvent): void {
     const target = this.resolveConversationTarget(topicId)
-    const title =
-      target.conversationType === 'agent'
-        ? t('notification.action_required.agent')
-        : t('notification.action_required.assistant')
+    const title = t('notification.action_required.assistant')
     const conversationName = resolveNotificationConversationName(target)
     application.get('NotificationService').deliverConversationNotification({
       id: `approval-request:${approvalId}`,
@@ -103,8 +88,6 @@ export class ConversationNotificationService extends BaseService {
   }
 
   private resolveConversationTarget(topicId: string): ConversationNavigationTarget {
-    return isAgentSessionTopic(topicId)
-      ? { conversationType: 'agent', conversationId: extractAgentSessionId(topicId) }
-      : { conversationType: 'assistant', conversationId: topicId }
+    return { conversationType: 'assistant', conversationId: topicId }
   }
 }

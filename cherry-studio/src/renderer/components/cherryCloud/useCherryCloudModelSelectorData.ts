@@ -35,10 +35,9 @@ export const isCherryCloudChatOffer: CherryCloudOfferFilter = (offer) =>
 
 export function useCherryCloudModelSelectorPolicy({
   enabled = true,
-  includeAgentOnlyModels = false,
   filter,
   prioritizedProviderIds
-}: Pick<UseModelSelectorDataOptions, 'enabled' | 'includeAgentOnlyModels' | 'filter' | 'prioritizedProviderIds'>) {
+}: Pick<UseModelSelectorDataOptions, 'enabled' | 'filter' | 'prioritizedProviderIds'>) {
   const availability = useCherryCloudModelAvailability(enabled)
   const [isCherryAIPinned, setCherryAIPinned] = usePersistCache('ui.model_selector.cherryai_pinned')
   const { providers } = useProviders({ enabled: true }, { enabled })
@@ -52,8 +51,8 @@ export function useCherryCloudModelSelectorPolicy({
   }, [isCherryAIPinned, prioritizedProviderIds, providers])
   const { isModelHidden, isModelFree, getModelDescription, isModelUnavailable } = availability
   const modelFilter = useCallback<ModelSelectorFilter>(
-    (model, provider) => !isModelHidden(model, includeAgentOnlyModels) && (filter?.(model, provider) ?? true),
-    [isModelHidden, filter, includeAgentOnlyModels]
+    (model, provider) => !isModelHidden(model, false) && (filter?.(model, provider) ?? true),
+    [isModelHidden, filter]
   )
   const getModelPresentation = useCallback(
     (model: Model, provider: Provider) => {
@@ -107,7 +106,6 @@ export type CherryCloudOfferKind = 'sign_in' | 'subscription' | 'amd'
 
 export function useCherryCloudModelSelectorOffers(
   enabled: boolean,
-  includeAgentOnlyModels: boolean,
   offerFilter: CherryCloudOfferFilter,
   showOffers: boolean
 ) {
@@ -156,11 +154,7 @@ export function useCherryCloudModelSelectorOffers(
     return uniqBy(candidates, ({ offer }) => offer.id)
       .filter(({ offer }) => {
         const features = new Set(offer.available_features)
-        return (
-          (includeAgentOnlyModels ? features.has('agent') : features.has('chat') && features.has('translate')) &&
-          isCherryCloudChatOffer(offer) &&
-          offerFilter(offer)
-        )
+        return features.has('chat') && features.has('translate') && isCherryCloudChatOffer(offer) && offerFilter(offer)
       })
       .map(({ kind, offer }) => ({
         kind,
@@ -177,7 +171,6 @@ export function useCherryCloudModelSelectorOffers(
     livePlanModels,
     amdActivationRequiredModels,
     signInRequiredModels,
-    includeAgentOnlyModels,
     offerFilter
   ])
   return { offers, paidPlan, canOfferSubscription, signedOut }

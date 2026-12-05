@@ -12,7 +12,7 @@ import type { HistoryRecordDescriptor, HistoryRowActions, HistoryRowState } from
 import type { SelectAllState } from '../useHistoryRecordsController'
 import { formatHistoryTime, HistoryRecordRow, HistoryTableHeader, HistoryVirtualTable } from './HistoryTableParts'
 
-const PERMANENT_DELETE_ACTION_IDS = new Set(['topic.delete-permanently', 'session.delete-permanently'])
+const PERMANENT_DELETE_ACTION_IDS = new Set(['topic.delete-permanently'])
 
 function findPermanentDeleteAction(actions: readonly ResolvedAction[]): ResolvedAction | undefined {
   for (const action of actions) {
@@ -176,7 +176,7 @@ export function HistoryRecordList<T>({
     rowHeight,
     strings: { deleteLabel, pinLabel, unpinLabel }
   } = descriptor
-  // The aggregate descriptor is recreated by each mode; memoize on the row fields instead.
+  // The aggregate descriptor is recreated on every render; memoize on the row fields instead.
   const rowDescriptor = useMemo<HistoryRecordDescriptor<T>>(
     () => descriptor,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- descriptor identity is intentionally excluded.

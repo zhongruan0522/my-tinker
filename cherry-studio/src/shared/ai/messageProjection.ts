@@ -5,20 +5,7 @@ import type { DeferredToolResultRef } from '@shared/ai/transport'
 import type { CherryUIMessage } from '@shared/data/types/message'
 import type { ErrorPartData } from '@shared/data/types/uiParts'
 
-export type ProjectionTarget =
-  | { kind: 'topic'; topicId: string }
-  | { kind: 'child'; sessionId: string; toolCallId: string }
-
-export interface ChildProjectionState {
-  kind: 'child'
-  contextId: string
-  sessionId: string
-  active: boolean
-  available: boolean
-  canSubmit: boolean
-  olderCursor?: string
-  diagnostic?: string
-}
+export type ProjectionTarget = { kind: 'topic'; topicId: string }
 
 export type ProjectedExecution = {
   executionId: ExecutionId
@@ -43,7 +30,7 @@ export interface TopicProjectionState {
   executions: readonly ProjectedExecution[]
 }
 
-export type ProjectionState = ChildProjectionState | TopicProjectionState
+export type ProjectionState = TopicProjectionState
 export type MessageProjectionView<S extends ProjectionState = ProjectionState> = S & {
   revision: number
   messages: readonly CherryUIMessage[]
@@ -55,8 +42,7 @@ export type MessageViewPatch =
   | { type: 'tool-result'; ref: DeferredToolResultRef }
 
 export type TimelinePlacement = { readonly messageId: string; readonly pos: number; afterPartId?: never }
-export type ChildPartPlacement = { messageId: string; afterPartId?: string; pos?: never }
-type PlacementByKind = { topic: TimelinePlacement; child: ChildPartPlacement }
+type PlacementByKind = { topic: TimelinePlacement }
 export type PlacementFor<S extends ProjectionState> = PlacementByKind[S['kind']]
 export type PartPlacement = PlacementFor<ProjectionState>
 export type NonTextPartWrite<P extends PartPlacement = PartPlacement> = {
@@ -190,7 +176,7 @@ export type MessageProjectionUpdate<S extends ProjectionState = ProjectionState>
         patches: readonly LivePartPatch<PlacementByKind[K]>[]
         order?: never
       }
-    }[S['kind']] & { [K in Exclude<keyof TopicProjectionState | keyof ChildProjectionState, 'kind'>]?: never })
+    }[S['kind']] & { [K in Exclude<keyof TopicProjectionState, 'kind'>]?: never })
   | StructuralProjectionUpdate<S>
 
 export type ProjectionNotification = MessageProjectionUpdate | { kind: 'source-changed' }

@@ -5,7 +5,7 @@ import type { ComponentProps, ReactNode, Ref } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as CherryUiModule from '@cherrystudio/ui'
-import type { InstalledSkill } from '@shared/data/types/agent'
+import type { InstalledSkill } from '@shared/data/api/schemas/skills'
 
 const mocks = vi.hoisted(() => ({
   folder: { data: undefined, error: undefined, isLoading: false } as {
@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   },
   ipcRequest: vi.fn(),
   flushBrowser: vi.fn(),
-  launchSkill: vi.fn(),
   navigate: vi.fn(),
   query: { data: undefined, error: undefined, isLoading: false } as {
     data?: InstalledSkill
@@ -46,7 +45,6 @@ vi.mock('@renderer/hooks/resourceCatalog', () => ({
     updateGlobalEnabled: mocks.updateGlobalEnabled
   })
 }))
-vi.mock('@renderer/hooks/useSkillLauncher', () => ({ useSkillLauncher: () => mocks.launchSkill }))
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request: mocks.ipcRequest } }))
 vi.mock('@renderer/components/resourceCatalog/catalog/SkillSourceBadge', () => ({
   SkillSourceBadge: ({ source, sourceUrl }: { source: string; sourceUrl?: string | null }) => (
@@ -179,7 +177,6 @@ function createSkill(overrides: Partial<InstalledSkill> = {}): InstalledSkill {
     contentHash: 'hash',
     isGlobalEnabled: true,
     mirrorEnabled: true,
-    isEnabled: false,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-02T00:00:00.000Z',
     ...overrides
@@ -240,15 +237,12 @@ describe('SkillDetails', () => {
     expect(screen.getByTestId('skill-file-browser')).toHaveAttribute('data-root-path', '/managed/skills/writer')
   })
 
-  it('launches, toggles, opens, and removes the current Skill from explicit actions', async () => {
+  it('toggles, opens, and removes the current Skill from explicit actions', async () => {
     const user = userEvent.setup()
     const skill = createSkill()
     mocks.query = { data: skill, error: undefined, isLoading: false }
     mocks.ipcRequest.mockResolvedValue(undefined)
     render(<SkillDetails skillId="skill-1" />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'settings.skills.tryNow' }))
-    expect(mocks.launchSkill).toHaveBeenCalledExactlyOnceWith(skill)
 
     await user.click(screen.getByRole('button', { name: 'common.more' }))
     await user.click(screen.getByRole('menuitem', { name: 'library.skill_detail.open_folder' }))

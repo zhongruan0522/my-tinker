@@ -27,7 +27,6 @@ import { selectSidebarApp, dismissOnboarding, openHelpMenu } from '../helpers/na
 import { closeSettings, openSettingsSection } from '../helpers/settings'
 import { revealVirtualized } from '../helpers/virtualList'
 import { ctrlWheelZoom } from '../scenarios/ctrlWheelZoom'
-import { feishuChannelSettings } from '../scenarios/feishuChannelSettings'
 import { fontsAndZoom } from '../scenarios/fontsAndZoom'
 import { longUserMessageExpansion } from '../scenarios/longUserMessageExpansion'
 import { networkProxySettings } from '../scenarios/networkProxySettings'
@@ -89,7 +88,6 @@ test(...caseDefinition('MP-104'), async ({ mainWindow: page }, testInfo) => {
     await navigation.getByRole('button', { name: '内置工具', exact: true }).click()
     const toolSections = [
       { name: '提示词', marker: content.getByRole('button', { name: '添加提示词', exact: true }) },
-      { name: '电脑操作', marker: content.getByText('允许智能体控制桌面应用', { exact: true }) },
       { name: '浏览器', marker: content.getByText('允许 AI 控制浏览器', { exact: true }) },
       { name: '网络搜索', marker: content.locator('#web-search-searchKeywords-title') },
       { name: '文档处理', marker: content.getByRole('combobox', { name: '文档处理', exact: true }) },
@@ -457,7 +455,6 @@ test(...caseDefinition('MP-107'), async ({ app, mainWindow }, testInfo) => {
   const keys = [
     'chat.input.send_message_shortcut',
     'chat.input.newline_shortcut',
-    'chat.input.steer_shortcut',
     'chat.input.paste_long_text_as_file',
     'chat.input.paste_long_text_threshold',
     'chat.input.show_estimated_tokens',
@@ -494,7 +491,6 @@ test(...caseDefinition('MP-107'), async ({ app, mainWindow }, testInfo) => {
       window.api.preference.setMultiple({
         'chat.input.send_message_shortcut': ['Enter'],
         'chat.input.newline_shortcut': ['Shift', 'Enter'],
-        'chat.input.steer_shortcut': ['CommandOrControl', 'Enter'],
         'app.user.name': 'MP-107 Settings Profile'
       })
     )
@@ -509,26 +505,16 @@ test(...caseDefinition('MP-107'), async ({ app, mainWindow }, testInfo) => {
     await expect(page.getByText('Input Settings', { exact: true })).toBeVisible()
     const send = page.locator('#setting-appearance-send-shortcuts').getByRole('combobox')
     const newline = page.locator('#setting-appearance-newline-shortcuts').getByRole('combobox')
-    const steer = page.locator('#setting-appearance-steer-shortcuts').getByRole('combobox')
     await expect(send).toHaveText(formatShortcutDisplay(['Enter'], process.platform === 'darwin'))
     await expect(newline).toHaveText(formatShortcutDisplay(['Shift', 'Enter'], process.platform === 'darwin'))
-    await expect(steer).toHaveText(formatShortcutDisplay(['CommandOrControl', 'Enter'], process.platform === 'darwin'))
     await testInfo.attach('MP-107 original displayed bindings', {
       body: JSON.stringify({
         send: await send.innerText(),
-        newline: await newline.innerText(),
-        steer: await steer.innerText()
+        newline: await newline.innerText()
       }),
       contentType: 'application/json'
     })
     const sendLabel = formatShortcutDisplay(['CommandOrControl', 'Enter'], process.platform === 'darwin')
-    await steer.click()
-    await page
-      .getByRole('option', {
-        name: formatShortcutDisplay(['Alt', 'Enter'], process.platform === 'darwin'),
-        exact: true
-      })
-      .click()
     await send.click()
     await screenshot('MP-107 available send shortcuts')
     const sendOption = page.getByRole('option', { name: sendLabel, exact: true })
@@ -539,8 +525,8 @@ test(...caseDefinition('MP-107'), async ({ app, mainWindow }, testInfo) => {
     await newline.click()
     await page.getByRole('option', { name: newlineLabel, exact: true }).click()
     await expect(newline).toHaveText(newlineLabel)
-    const bindings = [await send.innerText(), await newline.innerText(), await steer.innerText()]
-    expect(new Set(bindings).size, 'All three shortcuts must remain distinct').toBe(3)
+    const bindings = [await send.innerText(), await newline.innerText()]
+    expect(new Set(bindings).size, 'Both shortcuts must remain distinct').toBe(2)
     await testInfo.attach('MP-107 changed displayed bindings', {
       body: JSON.stringify(bindings),
       contentType: 'application/json'
@@ -1139,10 +1125,6 @@ test(...caseDefinition('MP-110'), async ({ app, mainWindow }, testInfo) => {
 
 test(...caseDefinition('MP-112'), async ({ app, mainWindow }, testInfo) => {
   await networkProxySettings(app, mainWindow, testInfo)
-})
-
-test(...caseDefinition('MP-151'), async ({ app, mainWindow }, testInfo) => {
-  await feishuChannelSettings(app, mainWindow, testInfo)
 })
 
 test(...caseDefinition('MP-114'), async ({ app, mainWindow: page }, testInfo) => {

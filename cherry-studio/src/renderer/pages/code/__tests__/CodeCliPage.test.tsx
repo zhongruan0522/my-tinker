@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ipcApi } from '@renderer/ipc'
-import { codeCliForLocalAgent } from '@renderer/utils/agent/codeCliForLocalAgent'
+import { codeCliForLocalAgent } from '@renderer/pages/code/utils/codeCliForLocalAgent'
 import { LOCAL_AGENT_PRESETS, LOCAL_CLI_AGENT_PRESETS } from '@shared/ai/localAgent'
 import { CodeCli } from '@shared/types/codeCli'
 import { getCliConfigTargets } from '@shared/utils/cliConfig'
@@ -103,13 +103,11 @@ describe('managed local Agent details', () => {
     render(
       <ManagedLocalAgentDetails
         tool={tool}
-        preset={LOCAL_AGENT_PRESETS.find((preset) => preset.id === tool)}
+        preset={LOCAL_AGENT_PRESETS.find((preset) => preset.id === tool)!}
         detection={{ presetId: tool, path: '/usr/local/bin/tool', source: 'system' }}
         installing={false}
         onInstall={vi.fn()}
         onNavigate={vi.fn()}
-        onCancelNavigation={vi.fn()}
-        onSaved={vi.fn()}
       />
     )
     const list = within(screen.getByRole('region', { name: '模型' }))
@@ -144,14 +142,12 @@ describe('managed local Agent details', () => {
       render(
         <ManagedLocalAgentDetails
           tool={tool}
-          preset={LOCAL_AGENT_PRESETS.find((preset) => preset.id === tool)}
+          preset={LOCAL_AGENT_PRESETS.find((preset) => preset.id === tool)!}
           detection={{ presetId: tool, path: '/usr/local/bin/tool', source: 'system' }}
           cliConfigEntry={<LocalAgentCliConfig tool={tool} />}
           installing={false}
           onInstall={vi.fn()}
           onNavigate={vi.fn()}
-          onCancelNavigation={vi.fn()}
-          onSaved={vi.fn()}
         />
       )
       await userEvent.click(screen.getByRole('button', { name: 'CLI 配置文件' }))

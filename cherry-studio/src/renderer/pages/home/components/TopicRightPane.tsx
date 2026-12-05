@@ -22,10 +22,10 @@ import {
   useRightPanelState
 } from '@renderer/components/chat/panes/Shell'
 import type { ResourceListRevealRequest } from '@renderer/components/chat/resourceList/base'
-import { SessionBrowserView } from '@renderer/components/SessionBrowserView'
+import { TopicBrowserView } from '@renderer/components/TopicBrowserView'
 import { usePreference } from '@renderer/data/hooks/usePreference'
 import { useIpcOn } from '@renderer/ipc'
-import { topicBrowserRuntimeService as browserRuntime } from '@renderer/services/AgentBrowserRuntimeService'
+import { topicBrowserRuntimeService } from '@renderer/services/TopicBrowserRuntimeService'
 import { WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
 const TopicBranchPanel = lazy(() => import('./TopicBranchPanel'))
@@ -157,10 +157,10 @@ function TopicBrowserRightPanel({ active, scope }: RightPanelComponentProps<Topi
   const actions = useRightPanelActions()
   if (!scope.topicId) return null
   return (
-    <SessionBrowserView
-      runtime={browserRuntime}
-      sessionId={scope.topicId}
-      securityProfile={WebviewSecurityProfile.AgentBrowser}
+    <TopicBrowserView
+      runtime={topicBrowserRuntimeService}
+      topicId={scope.topicId}
+      securityProfile={WebviewSecurityProfile.Browser}
       isHostActive={active}
       target={{ id: `topic-browser:${scope.topicId}`, label: scope.browserTitle }}
       toolbarActions={<RightPanelHeaderControls canMaximize />}
@@ -172,8 +172,8 @@ function TopicBrowserRightPanel({ active, scope }: RightPanelComponentProps<Topi
 function TopicBrowserPaneOpener({ topicId }: { topicId?: string }) {
   const actions = useRightPanelActions()
   const [autoOpenPanel] = usePreference('app.browser.auto_open_panel')
-  useIpcOn('browser.pane.open_requested', ({ sessionId, scope }) => {
-    if (autoOpenPanel && scope === 'topic' && sessionId === topicId) actions.tryOpen('browser')
+  useIpcOn('browser.pane.open_requested', ({ topicId: requestedTopicId }) => {
+    if (autoOpenPanel && requestedTopicId === topicId) actions.tryOpen('browser')
   })
   return null
 }

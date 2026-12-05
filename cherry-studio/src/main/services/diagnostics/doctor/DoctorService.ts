@@ -4,10 +4,9 @@ import { isDeepStrictEqual } from 'node:util'
 import { application } from '@application'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isPortable } from '@main/core/platform'
-import { agentService } from '@main/data/services/AgentService'
 import { getAppEdition } from '@main/utils/appEdition'
-import { DataApiErrorFactory, isDataApiNotFoundError } from '@shared/data/api/errors'
-import { createUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
+import { isDataApiNotFoundError } from '@shared/data/api/errors'
+import { createUniqueModelId } from '@shared/data/types/model'
 import {
   DOCTOR_CHECK_CATALOG,
   type DoctorConfirmResult,
@@ -112,19 +111,9 @@ export class DoctorService extends BaseService {
     this.allReady = true
   }
 
-  /** The renderer names a subject; only main knows how to expand it (an agent's model, its servers). */
   private resolveSubject(ref: DoctorSubjectRef): DoctorSubject | null {
     if (ref.kind === 'global') return null
-    if (ref.kind === 'chat') return { providerId: ref.providerId, modelId: ref.modelId }
-    const agent = agentService.getAgent(ref.agentId)
-    if (!agent) throw DataApiErrorFactory.notFound('Agent', ref.agentId)
-    const model =
-      ref.providerId && ref.modelId
-        ? { providerId: ref.providerId, modelId: ref.modelId }
-        : agent.model
-          ? parseUniqueModelId(agent.model)
-          : null
-    return { agentId: ref.agentId, ...model, mcpServerIds: agent.mcps ?? [] }
+    return { providerId: ref.providerId, modelId: ref.modelId }
   }
 
   private createExecution(scope: DoctorScopeKey, runId: string, ref: DoctorSubjectRef, ids: readonly DoctorCheckId[]) {

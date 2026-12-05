@@ -13,14 +13,9 @@ import type {
 import * as z from 'zod'
 
 import { CURRENCY, objectValues } from '@cherrystudio/provider-registry'
-import { AgentSessionCostSnapshotSchema, type AgentSessionCostSnapshot } from '@shared/ai/agentSessionCost'
-import type { AgentSessionDelivery } from '@shared/ai/agentSessionDelivery'
-import type { AutonomousTurnOrigin } from '@shared/ai/agentSessionTurnOrigin'
-import { LocalAgentTurnUsageSchema, type LocalAgentTurnUsage } from '@shared/ai/localAgentUsage'
 import type { CursorPaginationResponse } from '@shared/data/api/types'
 import { type ReasoningEffortOption, ReasoningEffortOptionSchema } from '@shared/types/aiSdk'
 
-import type { MessageProvenance } from './conversationImport'
 import { FileEntryIdSchema } from './file'
 import { type ServiceTierSelection, ServiceTierSelectionSchema } from './model'
 import type { CherryDataPartTypes } from './uiParts'
@@ -156,21 +151,11 @@ export interface AssistantTurnOptions {
  * they need Cherry-specific data part type safety.
  */
 export interface MessageData {
-  importedHistory?: {
-    insertedAt?: string
-    source: 'deepseek'
-    messageId: string
-    status: string
-    missingFiles?: Array<{ id: string; name: string; size: number; isImage: boolean }>
-  }
   parts?: CherryMessagePart[]
   /** Explicit multi-model or per-reply selection; default for ordinary single-model turns, absent on old replies. */
   modelSelection?: 'default' | 'explicit'
   /** Main-authoritative request controls for resuming this assistant turn. */
   turnOptions?: AssistantTurnOptions
-  localTurnUsage?: LocalAgentTurnUsage
-  /** Main-authored cumulative native-session cost, independent of per-message usage statistics. */
-  localSessionCost?: AgentSessionCostSnapshot
 }
 
 // ── Cherry-specific UI message types ────────────────────────────────
@@ -191,7 +176,6 @@ export interface MessageData {
  * omitted buckets from earlier steps, producing a mixed and invalid total.
  */
 export interface CherryUIMessageMetadata {
-  importedHistory?: MessageData['importedHistory']
   // ── DB-backed tree/ownership (populated by `toUIMessage` from the branch
   //    response, or seeded locally when pushing a placeholder before the
   //    first refresh completes). Keeping these on the message itself means
@@ -205,15 +189,12 @@ export interface CherryUIMessageMetadata {
   modelId?: string
   /** Persisted model selection source used when regenerating this reply. */
   modelSelection?: MessageData['modelSelection']
-  /** Snapshot of the producing author (assistant|agent, model nested) captured at creation. */
+  /** Snapshot of the producing author (assistant, model nested) captured at creation. */
   messageSnapshot?: MessageSnapshot
-  /** Source identity for imported history; retained by display and capture projections. */
-  provenance?: MessageProvenance
   /** Persistence status: mirrors the DB row's `status` column. */
   status?: MessageStatus
   /** Main-authoritative request controls frozen with the persisted assistant row. */
   turnOptions?: AssistantTurnOptions
-  localTurnUsage?: LocalAgentTurnUsage
   /**
    * Whether this message is on the currently-active branch of the topic tree. Seeded `true` on
    * locally-reserved skeletons (the row being created is the active leaf). The full branch-tree
@@ -234,15 +215,11 @@ export interface CherryUIMessageMetadata {
   totalTokens?: number
   /** Live token/timing view using the same shape as persisted `MessageStats`. */
   stats?: MessageStats
-  /** Trusted cross-session sender attribution and durable delivery lifecycle. */
-  delivery?: AgentSessionDelivery
-  /** Why a runtime opened this assistant turn with no user message (goal round, background work). */
-  turnOrigin?: AutonomousTurnOrigin
 }
 
 /** Cherry Studio's UIMessage with custom metadata and data part types. */
 export type CherryUIMessage = UIMessage<CherryUIMessageMetadata, CherryDataPartTypes> & {
-  /** Stable IDs parallel to parts, for live Agent projection packets. */
+  /** Stable IDs parallel to parts, for live projection packets. */
   partIds?: readonly string[]
   partPositions?: readonly (number | null)[]
   timeline?: { pos?: number | null; replyId?: string | null }
@@ -283,8 +260,7 @@ export enum ReferenceCategory {
  */
 export enum CitationType {
   WEB = 'web',
-  KNOWLEDGE = 'knowledge',
-  MEMORY = 'memory'
+  KNOWLEDGE = 'knowledge'
 }
 
 /**
@@ -336,26 +312,9 @@ export interface KnowledgeCitationReference extends BaseCitationReference {
 }
 
 /**
- * Memory citation reference
- */
-export interface MemoryCitationReference extends BaseCitationReference {
-  citationType: CitationType.MEMORY
-  // types needs to be migrated from renderer ( newMessage.ts )
-  content: {
-    id: string
-    memory: string
-    hash?: string
-    createdAt?: string
-    updatedAt?: string
-    score?: number
-    metadata?: Record<string, unknown>
-  }[]
-}
-
-/**
  * Union type of all citation references
  */
-export type CitationReference = WebCitationReference | KnowledgeCitationReference | MemoryCitationReference
+export type CitationReference = WebCitationReference | KnowledgeCitationReference
 
 /**
  * Mention reference for @mentions in content
@@ -403,13 +362,6 @@ export function isKnowledgeCitation(ref: ContentReference): ref is KnowledgeCita
 }
 
 /**
- * Type guard: check if reference is a memory citation
- */
-export function isMemoryCitation(ref: ContentReference): ref is MemoryCitationReference {
-  return isCitation(ref) && ref.citationType === CitationType.MEMORY
-}
-
-/**
  * Serialized error for storage
  */
 export interface SerializedErrorData {
@@ -430,9 +382,6 @@ export const MessageDataSchema = z.custom<MessageData>((value) => {
   if (typeof value !== 'object' || value === null) return false
   const v = value as MessageData
   if (v.parts !== undefined && !Array.isArray(v.parts)) return false
-  if (v.localSessionCost !== undefined && !AgentSessionCostSnapshotSchema.safeParse(v.localSessionCost).success)
-    return false
-  if (v.localTurnUsage !== undefined && !LocalAgentTurnUsageSchema.safeParse(v.localTurnUsage).success) return false
   if (v.modelSelection !== undefined && v.modelSelection !== 'default' && v.modelSelection !== 'explicit') return false
   if (v.turnOptions !== undefined) {
     if (typeof v.turnOptions !== 'object' || v.turnOptions === null || Array.isArray(v.turnOptions)) return false
@@ -470,19 +419,16 @@ export const ModelSnapshotSchema = z.strictObject({
 export type ModelSnapshot = z.infer<typeof ModelSnapshotSchema>
 
 /**
- * Per-message snapshot of the producing author (chat assistant or session agent),
- * captured at creation time so the header/export can still show it after the entity
- * is renamed or deleted. The author owns the model it ran — `model` is nested. Chat
- * vs session is already implied by the message's topic, so the kind isn't recorded
- * here (and the two are converging), keeping this a single flat author shape.
+ * Per-message snapshot of the producing assistant, captured at creation time so the
+ * header/export can still show it after the assistant is renamed or deleted. The author
+ * owns the model it ran — `model` is nested.
  */
 export const MessageSnapshotSchema = z.strictObject({
   avatarFileId: z.lazy(() => FileEntryIdSchema).optional(),
   id: z.string(),
   name: z.string(),
   emoji: z.string().optional(),
-  model: ModelSnapshotSchema.optional(),
-  nativeModel: z.object({ runtime: z.string(), id: z.string().optional(), name: z.string().optional() }).optional()
+  model: ModelSnapshotSchema.optional()
 })
 export type MessageSnapshot = z.infer<typeof MessageSnapshotSchema>
 
@@ -528,13 +474,6 @@ export function toContentRole(role: MessageRole): ContentMessageRole {
 export const TOPIC_MESSAGE_SEARCH_ROLES = ['user', 'assistant'] as const satisfies readonly MessageRole[]
 export type TopicMessageSearchRole = (typeof TOPIC_MESSAGE_SEARCH_ROLES)[number]
 
-export const AGENT_SESSION_MESSAGE_SEARCH_ROLES = [
-  'user',
-  'assistant',
-  'system'
-] as const satisfies readonly MessageRole[]
-export type AgentSessionMessageSearchRole = (typeof AGENT_SESSION_MESSAGE_SEARCH_ROLES)[number]
-
 export function coerceSearchRole<TRole extends MessageRole>(
   role: string,
   allowedRoles: readonly TRole[]
@@ -578,7 +517,7 @@ export const MessageSchema = z.strictObject({
   // Assistant info is derived via topic → assistant FK chain; not stored on message.
   /** Model identifier */
   modelId: z.string().nullable().optional(),
-  /** Snapshot of the producing author (assistant|agent, model nested) at creation time */
+  /** Snapshot of the producing author (assistant, model nested) at creation time */
   messageSnapshot: MessageSnapshotSchema.nullable().optional(),
   /** Statistics: token usage, performance metrics */
   stats: MessageStatsSchema.nullable().optional(),

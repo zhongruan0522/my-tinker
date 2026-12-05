@@ -53,7 +53,7 @@ function NoteComposer() {
   const [files, setFiles] = useState<ComposerAttachment[]>([])
   const { getItems, onExit } = useNoteReferenceMentionItems({ files, setFiles })
   const additionalItems = useMemo(() => ({ getItems, onExit, title: 'Notes' }), [getItems, onExit])
-  const { sources } = useEntityReferenceMentionSource({ entityType: 'topic', additionalItems })
+  const { sources } = useEntityReferenceMentionSource({ additionalItems })
 
   return (
     <>

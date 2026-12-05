@@ -239,16 +239,9 @@ export function useSidebarNavigationSnapshot(): SidebarNavigationSnapshot {
   const { activeTab } = useTabs()
   const url = activeTab?.url ?? '/'
   const chatApp = getSidebarApp('assistants')!
-  const agentApp = getSidebarApp('agents')!
   const topicId = tabBelongsToApp(chatApp, url) ? chatApp.conversationRoute?.keyFromUrl(url) : undefined
-  const sessionId = tabBelongsToApp(agentApp, url) ? agentApp.conversationRoute?.keyFromUrl(url) : undefined
   const { data: topic, mutate: refreshTopic } = useQuery(`/topics/${topicId}`, {
     enabled: !!topicId,
-    swrOptions: { keepPreviousData: false }
-  })
-  const { data: session, mutate: refreshSession } = useQuery('/agent-sessions/:sessionId', {
-    params: { sessionId: sessionId! },
-    enabled: !!sessionId,
     swrOptions: { keepPreviousData: false }
   })
   useDataChange(
@@ -259,13 +252,8 @@ export function useSidebarNavigationSnapshot(): SidebarNavigationSnapshot {
     },
     { routeParams: topicId ? { id: topicId } : undefined }
   )
-  useDataChange('/agent-sessions/:sessionId', (effects) => {
-    if (sessionId && effects.some((effect) => !effect.entityIds || effect.entityIds.includes(sessionId)))
-      void refreshSession()
-  })
   const assistantId = topic?.id === topicId ? topic?.assistantId : undefined
-  const agentId = session?.id === sessionId ? (session?.agentId ?? undefined) : undefined
-  return useMemo(() => ({ url, assistantId, agentId }), [url, assistantId, agentId])
+  return useMemo(() => ({ url, assistantId }), [url, assistantId])
 }
 
 export function useSidebarActivationGateway(): SidebarActivationGateway {
@@ -286,9 +274,6 @@ export function useSidebarActivationGateway(): SidebarActivationGateway {
               (tab) => tab.type === 'route' && (destination.matchesTab?.(tab.url) ?? tab.url === destination.url)
             )
         if (existing) {
-          if (destination.metadata) {
-            updateTab(existing.id, { metadata: { ...existing.metadata, ...destination.metadata } })
-          }
           if (existing.id !== activeTab?.id) setActiveTab(existing.id)
           return
         }
@@ -297,7 +282,7 @@ export function useSidebarActivationGateway(): SidebarActivationGateway {
             url: destination.url,
             title: destination.title,
             icon: destination.icon,
-            metadata: destination.metadata ?? {}
+            metadata: {}
           })
           return
         }
@@ -305,8 +290,7 @@ export function useSidebarActivationGateway(): SidebarActivationGateway {
       openTab(destination.url, {
         forceNew: true,
         title: destination.title,
-        icon: destination.icon,
-        metadata: destination.metadata
+        icon: destination.icon
       })
     },
     [activeTab, openTab, setActiveTab, tabs, updateTab]

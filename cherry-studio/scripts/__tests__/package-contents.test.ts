@@ -23,7 +23,7 @@ function includesFile(filename: string, patterns = config.files): boolean {
 
 describe('packaged dependency contents', () => {
   it.each(['node_modules', 'node_modules/consumer/node_modules'])(
-    'excludes on-demand Claude binaries under %s while preserving the SDK',
+    "excludes the SDK's per-platform Claude binaries under %s while preserving its JavaScript",
     (modules) => {
       for (const target of [
         'darwin-arm64',
@@ -120,7 +120,7 @@ describe('packaged dependency contents', () => {
     ]) {
       expect(includesFile(file), file).toBe(false)
     }
-    for (const file of ['resources/builtin-agents/icon.png']) {
+    for (const file of ['resources/data/painting-templates/images/anime-companion.webp']) {
       expect(includesFile(file), file).toBe(true)
     }
   })

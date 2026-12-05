@@ -6,7 +6,6 @@ import { type MessagePartRows, messagePartsAt } from '@renderer/utils/message/me
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { type PartEntry, projectCompletedMessageParts } from '../blocks/messagePartLayouts'
-import { hasPartParentToolCallId } from '../tools/toolParentMetadata'
 import type { MessageListItem } from '../types'
 import { groupMessageListItems } from '../utils/messageGroupKey'
 import { isAssistantMultiModelGroup } from '../utils/messageGroupLayout'
@@ -73,8 +72,8 @@ function getPartSearchText(part: Extract<CherryMessagePart, { type: 'text' }>, r
   return text
 }
 
-function getTopLevelPartEntries(parts: readonly CherryMessagePart[]): PartEntry[] {
-  return parts.flatMap((part, index) => (hasPartParentToolCallId(part) ? [] : [{ part, index }]))
+function getPartEntries(parts: readonly CherryMessagePart[]): PartEntry[] {
+  return parts.map((part, index) => ({ part, index }))
 }
 
 function projectMessageSearchDocuments(
@@ -87,12 +86,12 @@ function projectMessageSearchDocuments(
     if (message.role !== 'assistant' && !(options.includeUser && message.role === 'user')) return []
     if (message.role === 'assistant' && message.status === 'pending') return []
 
-    const entries = getTopLevelPartEntries(messagePartsAt(partsByMessageId, message.id) ?? [])
+    const entries = getPartEntries(messagePartsAt(partsByMessageId, message.id) ?? [])
     const searchableEntries =
       message.role === 'assistant'
         ? projectCompletedMessageParts(entries, {
             keepIntermediateAssistantText: options.keepIntermediateAssistantText
-          }).items.flatMap((item) => (item.kind === 'part' ? [item.entry] : []))
+          }).flatMap((item) => (item.kind === 'part' ? [item.entry] : []))
         : entries
 
     return searchableEntries.flatMap((entry): MessageSearchDocument[] => {

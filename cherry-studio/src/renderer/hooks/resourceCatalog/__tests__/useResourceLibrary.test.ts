@@ -5,7 +5,6 @@ import { useResourceLibrary } from '../useResourceLibrary'
 
 const mocks = vi.hoisted(() => ({
   useAssistantList: vi.fn(),
-  useAgentList: vi.fn(),
   useSkillList: vi.fn(),
   usePromptList: vi.fn(),
   useGroups: vi.fn()
@@ -14,12 +13,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@renderer/hooks/resourceCatalog/assistantAdapter', () => ({
   assistantAdapter: {
     useList: mocks.useAssistantList
-  }
-}))
-
-vi.mock('@renderer/hooks/resourceCatalog/agentAdapter', () => ({
-  agentAdapter: {
-    useList: mocks.useAgentList
   }
 }))
 
@@ -37,12 +30,6 @@ vi.mock('@renderer/hooks/resourceCatalog/promptAdapter', () => ({
 
 vi.mock('@renderer/hooks/useGroups', () => ({
   useGroups: mocks.useGroups
-}))
-
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => (key === 'agent.builtin.cherry_assistant.description' ? 'Advisor 诊断 helper' : key)
-  })
 }))
 
 function listResult(data: unknown[]) {
@@ -78,17 +65,6 @@ const assistantListItem = {
   updatedAt: '2026-04-27T00:00:00.000Z'
 }
 
-const agentListItem = {
-  id: 'agent-1',
-  name: 'Agent',
-  description: '',
-  configuration: {},
-  model: 'anthropic::claude-sonnet-4-5',
-  modelName: null,
-  createdAt: '2026-04-27T00:00:00.000Z',
-  updatedAt: '2026-04-27T00:00:00.000Z'
-}
-
 const skillListItem = {
   id: 'skill-1',
   name: '网页摘要',
@@ -100,7 +76,6 @@ const skillListItem = {
   author: null,
   sourceTags: [],
   contentHash: 'hash',
-  isEnabled: false,
   createdAt: '2026-04-27T00:00:00.000Z',
   updatedAt: '2026-04-27T00:00:00.000Z'
 }
@@ -109,7 +84,6 @@ describe('useResourceLibrary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.useAssistantList.mockReturnValue(listResult([]))
-    mocks.useAgentList.mockReturnValue(listResult([]))
     mocks.useSkillList.mockReturnValue(listResult([]))
     mocks.usePromptList.mockReturnValue(listResult([]))
     mocks.useGroups.mockReturnValue({
@@ -149,54 +123,6 @@ describe('useResourceLibrary', () => {
     const { result } = renderResourceLibrary()
 
     expect(result.current.allResources).toMatchObject([{ id: 'assistant-1', groupId: 'group-work', groupName: 'Work' }])
-  })
-
-  it('uses backend-resolved model names for agent resource cards', () => {
-    mocks.useAgentList.mockReturnValue(listResult([{ ...agentListItem, modelName: 'Claude Sonnet 4.5' }]))
-
-    const { result } = renderResourceLibrary({ resourceType: 'agent' })
-
-    expect(result.current.allResources).toMatchObject([{ id: 'agent-1', type: 'agent', model: 'Claude Sonnet 4.5' }])
-  })
-
-  it('forwards trimmed agent search to the server and retains the builtin display fallback', () => {
-    mocks.useAgentList.mockReturnValue(
-      listResult([
-        {
-          ...agentListItem,
-          name: 'Cherry Assistant',
-          configuration: { builtin_role: 'assistant' },
-          model: null
-        }
-      ])
-    )
-
-    const { result } = renderResourceLibrary({ resourceType: 'agent', search: '诊断' })
-    expect(result.current.resources.map((resource) => resource.id)).toEqual(['agent-1'])
-  })
-
-  it('does not apply a second client-only agent search filter', () => {
-    mocks.useAgentList.mockReturnValue(
-      listResult([
-        {
-          ...agentListItem,
-          name: 'Cherry Assistant',
-          configuration: { builtin_role: 'assistant' },
-          model: null
-        }
-      ])
-    )
-
-    const { result } = renderResourceLibrary({ resourceType: 'agent', search: 'nonexistent' })
-    expect(result.current.resources.map((resource) => resource.id)).toEqual(['agent-1'])
-  })
-
-  it('omits the agent card model when the backend cannot resolve a modelName', () => {
-    mocks.useAgentList.mockReturnValue(listResult([agentListItem]))
-
-    const { result } = renderResourceLibrary({ resourceType: 'agent' })
-
-    expect(result.current.allResources[0]?.model).toBeUndefined()
   })
 
   it('passes skill search to the backend and ignores activeGroupId', () => {

@@ -12,8 +12,8 @@ vi.mock('@renderer/ipc', () => ({
 const { useMiniAppListSync } = await import('../useMiniApps')
 const { useWindowRuntime } = await import('../useWindowRuntime')
 
-// Pinned across renders, as in `useTasks.test.ts` — the factory default mints a fresh
-// fn per call and the assertion would interrogate an abandoned spy.
+// Pinned across renders: the factory default mints a fresh fn per call and the
+// assertion would interrogate an abandoned spy.
 const invalidateSpy = vi.fn(async () => {})
 
 beforeEach(() => {

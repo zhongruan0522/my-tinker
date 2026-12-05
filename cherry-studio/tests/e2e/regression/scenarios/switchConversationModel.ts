@@ -167,8 +167,7 @@ export async function switchConversationModel(app: RegressionApp, page: Page, te
     await expect(page.getByRole('button', { name: 'Selected models', exact: true })).toContainText(server.modelId)
     await expect(messages).toHaveCount(2)
     expect(await readMessages()).toEqual(originalMessages)
-    // The context-impact confirmation belongs to Agent sessions (AgentChat). Chat applies the
-    // selection to the open topic directly, so no dialog may block this control here.
+    // Chat applies the selection to the open topic directly, so no dialog may block this control here.
     const dialog = page.getByRole('dialog', { name: `Switch to "${nextModelId}"?`, exact: true })
 
     const sendAndCheckModel = async (modelId: string, prompt: string, answer: string) => {
@@ -195,10 +194,9 @@ export async function switchConversationModel(app: RegressionApp, page: Page, te
     expect(beforeSwitch.slice(0, 2)).toEqual(originalMessages)
     expect(beforeSwitch[3]).toMatchObject({ modelId: originalModelId, status: 'success' })
 
-    // Chat applies a model switch to the current topic immediately. The context-impact
-    // confirmation is an Agent-session contract (AgentChat), so no dialog may block Chat here.
+    // Chat applies a model switch to the current topic immediately, so no dialog may block it here.
     await selectChatModel(page, nextModelId, providerId)
-    await expect(dialog, 'Chat must apply a model switch without an Agent-session confirmation').toBeHidden({
+    await expect(dialog, 'Chat must apply a model switch without a confirmation dialog').toBeHidden({
       timeout: 3000
     })
     await attachScreenshot('MP-26 existing conversation after switching model')

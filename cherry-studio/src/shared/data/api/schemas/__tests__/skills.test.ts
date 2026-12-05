@@ -16,7 +16,6 @@ describe('Skill schemas', () => {
       version: '1.2.3',
       sourceTags: ['metadata'],
       contentHash: 'hash',
-      isEnabled: false,
       isGlobalEnabled: true,
       mirrorEnabled: true,
       createdAt: '2026-01-01T00:00:00.000Z',

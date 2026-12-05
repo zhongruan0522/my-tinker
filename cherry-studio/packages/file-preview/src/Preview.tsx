@@ -21,7 +21,6 @@ import { FilePreviewLayout } from './FilePreviewLayout'
 import { resolvePreviewPlugin } from './filePreviewRegistry'
 import { createPreviewI18n } from './i18n'
 import { PreviewHostContext, usePreviewHost } from './previewContext'
-import type { PreviewSelection } from './selection'
 import { assertPreviewRange, type PreviewDocument, PreviewError, type PreviewSource } from './source'
 import type { PreviewDiagnostic, PreviewOptions, PreviewResources } from './types'
 
@@ -35,7 +34,6 @@ export interface PreviewProps {
   refreshKey?: number
   resources?: PreviewResources
   options?: PreviewOptions
-  onSelection?: (selection: PreviewSelection | null) => void
   onDiagnostic?: (diagnostic: PreviewDiagnostic) => void
   onError?: (error: PreviewError) => void
   onRequestOpen?: (reason: 'unsupported' | 'too_large') => void
@@ -87,7 +85,6 @@ function PreviewSession({
   refreshKey = 0,
   resources,
   options,
-  onSelection,
   onDiagnostic,
   onError,
   onRequestOpen
@@ -107,8 +104,8 @@ function PreviewSession({
   const plugin = useMemo(() => resolvePreviewPlugin(source.name, source.mediaType), [source.name, source.mediaType])
   const Plugin = useMemo(() => (plugin ? lazy(plugin.load) : null), [plugin])
   const hasFailedRef = useRef(false)
-  const callbacks = useRef({ onSelection, onDiagnostic, onError, onRequestOpen })
-  callbacks.current = { onSelection, onDiagnostic, onError, onRequestOpen }
+  const callbacks = useRef({ onDiagnostic, onError, onRequestOpen })
+  callbacks.current = { onDiagnostic, onError, onRequestOpen }
   const reportFailure = useCallback((error: unknown) => {
     if (hasFailedRef.current) return
     hasFailedRef.current = true
@@ -140,12 +137,6 @@ function PreviewSession({
       if (isCurrentSession()) reportFailure(error)
     },
     [isCurrentSession, reportFailure]
-  )
-  const reportSelection = useCallback(
-    (selection: PreviewSelection | null) => {
-      if (isCurrentSession()) callbacks.current.onSelection?.(selection)
-    },
-    [isCurrentSession]
   )
   const reportDiagnostic = useCallback(
     (diagnostic: PreviewDiagnostic) => callbacks.current.onDiagnostic?.(diagnostic),
@@ -243,7 +234,6 @@ function PreviewSession({
           fileName={ready.source.name}
           mediaType={ready.source.mediaType}
           document={ready.document}
-          onSelection={onSelection ? reportSelection : undefined}
         />
       </Suspense>
     </ErrorBoundary>

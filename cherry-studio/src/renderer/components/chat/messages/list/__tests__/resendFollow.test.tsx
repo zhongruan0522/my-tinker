@@ -341,10 +341,10 @@ describe.each([
     const fixture = createReadingFixture(handler)
     try {
       expectReading(fixture)
-      streamOpen.mockResolvedValueOnce({ mode: 'blocked', message: 'blocked' })
+      streamOpen.mockResolvedValueOnce({ mode: 'blocked', reason: 'paused' })
 
       await act(async () => {
-        await expect(fixture.invoke()).rejects.toThrow('blocked')
+        await expect(fixture.invoke()).rejects.toThrow()
       })
 
       expect(fixture.seedReservedMessages).toHaveBeenCalledTimes(firstSeeds)

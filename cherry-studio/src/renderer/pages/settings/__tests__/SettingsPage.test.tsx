@@ -67,7 +67,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) =>
       ({
-        'agent.settings.toolsMcp.mcp.tab': 'MCP',
+        'settings.mcp.shortTitle': 'MCP',
         'deviceConnections.title': '设备互联',
         'local_agents.beta_badge': 'Beta',
         'local_agents.beta_tooltip': zhCN['local_agents.beta_tooltip'],
@@ -75,7 +75,6 @@ vi.mock('react-i18next', () => ({
         'selection.name': '划词助手',
         'settings.appearance.title': '外观',
         'settings.voice.title': '语音',
-        'settings.channels.title': '频道',
         'settings.dependencies.title': '环境依赖',
         'settings.dependencies.localModels.title': '本地模型',
         'settings.general.common.title': zhCN['settings.general.common.title'],
@@ -83,19 +82,15 @@ vi.mock('react-i18next', () => ({
         'settings.menuGroups.builtinTools': '内置工具',
         'settings.menuGroups.capabilities': '工具',
         'settings.menuGroups.personal': '偏好',
-        'settings.menuGroups.quickAccess': '快捷入口',
         'settings.menuGroups.system': '系统',
         'settings.model': '默认模型',
-        'settings.computerUse.title': '电脑操作',
         'settings.browser.title': '浏览器',
         'settings.tool.websearch.title': '网络搜索',
         'settings.prompts.title': '提示词',
         'settings.quickAssistant.title': '快捷助手',
-        'settings.scheduledTasks.title': '定时任务',
         'settings.screenshot.title': '截图',
         'settings.shortcuts.title': '快捷键',
         'settings.skills.title': '技能',
-        'settings.system.title': '系统',
         'settings.tool.file_processing.features.image_to_text.title': 'OCR',
         'settings.tool.file_processing.features.document_to_markdown.title': '文档处理'
       })[key] ?? key
@@ -199,13 +194,12 @@ describe('SettingsPage', () => {
     expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/prompts' })
   })
 
-  it('shows the six built-in settings destinations in a secondary menu and preserves their routes', () => {
+  it('shows the five built-in settings destinations in a secondary menu and preserves their routes', () => {
     locationMock.pathname = '/settings/browser'
     render(<SettingsPage />)
     const menu = within(screen.getByRole('navigation', { name: '内置工具' }))
     const destinations = [
       ['提示词', '/settings/prompts'],
-      ['电脑操作', '/settings/computer-use'],
       ['浏览器', '/settings/browser'],
       ['网络搜索', '/settings/websearch'],
       ['文档处理', '/settings/file-processing'],
@@ -240,7 +234,7 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('button', { name: '内置工具' })).not.toHaveAttribute('data-active')
   })
 
-  it('shows a Beta badge with tooltip copy on the Agent services menu item and navigates when clicked', () => {
+  it('shows a Beta badge with tooltip copy on the Code Mate menu item and navigates when clicked', () => {
     render(<SettingsPage />)
 
     const localAgentsItem = screen.getByRole('button', { name: '智能体服务' })

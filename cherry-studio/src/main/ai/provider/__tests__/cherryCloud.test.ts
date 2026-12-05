@@ -75,7 +75,6 @@ describe('Cherry Cloud provider transport', () => {
         'anthropic-version': '2023-06-01',
         'sec-fetch-mode': 'cors',
         'x-api-key': 'sdk-placeholder',
-        'x-cherry-agent-session-id': 'agent-session',
         'x-cherry-internal-usage-token': 'usage-token'
       },
       body: '{"model":"claude"}',
@@ -96,7 +95,6 @@ describe('Cherry Cloud provider transport', () => {
     expect(headers.get('content-encoding')).toBeNull()
     expect(headers.get('sec-fetch-mode')).toBeNull()
     expect(headers.get('x-api-key')).toBeNull()
-    expect(headers.get('x-cherry-agent-session-id')).toBeNull()
     expect(headers.get('x-cherry-internal-usage-token')).toBeNull()
 
     controller.abort()

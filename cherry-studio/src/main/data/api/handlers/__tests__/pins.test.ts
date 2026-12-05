@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CHERRY_SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
-
 const { listByEntityTypeMock, getByIdMock, pinMock, unpinMock, reorderMock, reorderBatchMock } = vi.hoisted(() => ({
   listByEntityTypeMock: vi.fn(),
   getByIdMock: vi.fn(),
@@ -28,7 +26,6 @@ const PIN_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_PIN_ID = '22222222-2222-4222-8222-222222222222'
 const ENTITY_ID = '33333333-3333-4333-8333-333333333333'
 const MODEL_ID = 'openai::gpt-4o'
-const AGENT_ID = '44444444-4444-4444-8444-444444444444'
 
 describe('pinHandlers', () => {
   beforeEach(() => {
@@ -84,33 +81,6 @@ describe('pinHandlers', () => {
       await expect(pinHandlers['/pins'].POST(firstCall as never)).resolves.toMatchObject({ id: PIN_ID })
 
       expect(pinMock).toHaveBeenCalledWith({ entityType: 'topic', entityId: ENTITY_ID })
-    })
-
-    it('should accept UUID agent ids for agent pins', async () => {
-      const row = {
-        id: PIN_ID,
-        entityType: 'agent',
-        entityId: AGENT_ID,
-        orderKey: 'a0'
-      }
-      pinMock.mockResolvedValue(row)
-
-      await expect(
-        pinHandlers['/pins'].POST({
-          body: { entityType: 'agent', entityId: AGENT_ID }
-        } as never)
-      ).resolves.toMatchObject(row)
-
-      expect(pinMock).toHaveBeenCalledWith({ entityType: 'agent', entityId: AGENT_ID })
-    })
-
-    it('should accept the built-in Support Agent id for agent pins', async () => {
-      const body = { entityType: 'agent', entityId: CHERRY_SUPPORT_AGENT_ID } as const
-      const row = { id: PIN_ID, ...body, orderKey: 'a0' }
-      pinMock.mockResolvedValue(row)
-
-      await expect(pinHandlers['/pins'].POST({ body })).resolves.toMatchObject(row)
-      expect(pinMock).toHaveBeenCalledWith(body)
     })
 
     it('should accept UniqueModelId entityId values for model pins', async () => {

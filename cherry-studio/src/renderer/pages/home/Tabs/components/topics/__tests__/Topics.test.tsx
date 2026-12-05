@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi }
 
 import type * as CherryStudioUi from '@cherrystudio/ui'
 import type * as TopicMenuActionsHook from '@renderer/components/chat/actions/useTopicMenuActions'
-import type * as SessionHoverPreviewModule from '@renderer/components/chat/resourceList/SessionHoverPreview'
+import type * as TopicHoverPreviewModule from '@renderer/components/chat/resourceList/TopicHoverPreview'
 import type * as UseCacheModule from '@renderer/data/hooks/useCache'
 import { type AssistantTopicsSource, deriveAssistantTopicsView } from '@renderer/hooks/resourceViewSources'
 import type * as TabHooks from '@renderer/hooks/tab'
@@ -44,10 +44,10 @@ await vi.hoisted(async () => {
 })
 
 // Metadata tests isolate the preview; its real hover lifecycle has dedicated coverage.
-vi.mock('@renderer/components/chat/resourceList/SessionHoverPreview', async (importOriginal) => ({
-  ...(await importOriginal<typeof SessionHoverPreviewModule>()),
-  SessionHoverPreviewGroup: ({ children }: { children: ReactNode }) => children,
-  SessionHoverPreview: ({ children, content }: { children: ReactNode; content: ReactNode }) => (
+vi.mock('@renderer/components/chat/resourceList/TopicHoverPreview', async (importOriginal) => ({
+  ...(await importOriginal<typeof TopicHoverPreviewModule>()),
+  TopicHoverPreviewGroup: ({ children }: { children: ReactNode }) => children,
+  TopicHoverPreview: ({ children, content }: { children: ReactNode; content: ReactNode }) => (
     <>
       {children}
       <div data-slot="hover-card-content">{content}</div>
@@ -147,7 +147,7 @@ vi.mock('@renderer/hooks/useWindowFrame', () => ({
 vi.mock('@renderer/components/resourceCatalog/dialogs/edit', () => ({
   ResourceEditDialogHost: ({ target }: { target: { kind: string; id: string } | null }) => {
     resourceEditDialogMocks.renderHost(target)
-    return target ? <div data-testid="resource-edit-dialog-host" data-kind={target.kind} data-id={target.id} /> : null
+    return target ? <div data-testid="resource-edit-dialog-host" data-id={target.id} /> : null
   }
 }))
 
@@ -358,7 +358,6 @@ vi.mock('react-i18next', () => ({
       t: (key: string, options?: Record<string, unknown>) => {
         if (key === 'selector.common.pinned_title') return 'Pinned'
         if (key === 'chat.topics.title') return 'Conversations'
-        if (key === 'chat.topics.list') return 'Conversation List'
         if (key === 'chat.topics.display.title') return 'Group by'
         if (key === 'chat.list.options') return 'List options'
         if (key === 'chat.topics.display.time') return 'Time'
@@ -385,8 +384,6 @@ vi.mock('react-i18next', () => ({
         if (key === 'settings.topic.position.label') return 'Conversation position'
         if (key === 'settings.topic.position.left') return 'Left'
         if (key === 'settings.topic.position.right') return 'Right'
-        if (key === 'chat.topics.empty.description')
-          return 'Create a chat and it will stay here so you can continue with its context later.'
         if (key === 'chat.topics.empty.title') return 'No conversations'
         if (key === 'assistants.edit.title') return 'Edit Assistant'
         if (key === 'assistants.pin.title') return 'Pin Assistant'
@@ -394,13 +391,11 @@ vi.mock('react-i18next', () => ({
         if (key === 'launchpad.pin_to_sidebar') return 'Add to sidebar'
         if (key === 'launchpad.unpin_from_sidebar') return 'Remove from sidebar'
         if (key === 'assistants.clear.menu_title') return 'Delete all assistant conversations'
-        if (key === 'assistants.delete.title') return 'Delete Assistant'
-        if (key === 'assistants.delete.content') return 'Delete this assistant and its conversations?'
         if (key === 'assistants.icon.type') return 'Assistant icon'
         if (key === 'chat.add.assistant.title') return 'Add Assistant'
         if (key === 'assistants.groups.group_by') return 'Show in groups'
         if (key === 'assistants.groups.ungroup') return 'Stop grouping'
-        if (key === 'agent.toolPermission.pendingBadge') return 'Pending'
+        if (key === 'chat.tool_approval.pendingBadge') return 'Pending'
         if (key === 'assistants.groups.ungrouped') return 'Ungrouped'
         if (key === 'settings.assistant.icon.type.emoji') return 'Emoji'
         if (key === 'settings.assistant.icon.type.model') return 'Model'
@@ -438,8 +433,6 @@ vi.mock('react-i18next', () => ({
         if (key === 'common.open_in_new_tab') return 'Open in new tab'
         if (key === 'tab.open_in_new_window') return 'Open in New Window'
         if (key === 'common.cancel') return 'Cancel'
-        if (key === 'recycle_bin.move.confirm_action') return 'Move to Recycle Bin'
-        if (key === 'recycle_bin.move.confirm_title') return 'Move to Recycle Bin?'
         if (key === 'recycle_bin.already_moved') return 'Already in Recycle Bin'
         if (key === 'recycle_bin.delete.busy') return 'Stop generation before permanently deleting this conversation.'
         if (key === 'recycle_bin.delete.pinned') return 'Unpin this conversation before permanently deleting it.'
@@ -459,14 +452,9 @@ vi.mock('react-i18next', () => ({
         if (key === 'message.tools.status.done') return 'Done'
         if (key === 'message.tools.status.error') return 'Error'
         if (key === 'message.tools.status.running') return 'Running'
-        if (key === 'chat.topics.manage.deselect_all') return 'Deselect All'
-        if (key === 'chat.topics.manage.delete.confirm.title') return 'Delete Conversations'
-        if (key === 'chat.topics.manage.delete.confirm.content') return `Delete ${options?.count ?? 0} conversation(s)?`
         if (key === 'chat.topics.manage.move.success') return `Moved ${options?.count ?? 0} conversation(s)`
-        if (key === 'chat.add.topic.title') return 'New Conversation'
         if (key === 'common.prompt') return 'Prompt'
         if (key === 'assistants.reorder.error.failed') return 'Failed to reorder assistants'
-        if (key === 'chat.topics.delete.shortcut') return `Hold ${options?.key ?? 'Ctrl'} to delete directly`
         return key
       }
     }
@@ -869,8 +857,8 @@ function clearTopicStreamCache(...topicIds: string[]) {
 }
 
 /**
- * An entity group header (agent / assistant) switches away when clicked, so its fold control is a
- * separate button beside the label and `aria-expanded` lives there. Bucket headers (workdir, time
+ * An entity group header (assistant) switches away when clicked, so its fold control is a
+ * separate button beside the label and `aria-expanded` lives there. Bucket headers (unlinked, time
  * ranges, pinned) still toggle as one row and keep the attribute on the header button itself.
  */
 function groupChevron(groupHeaderButton: HTMLElement): HTMLElement {
@@ -3365,7 +3353,6 @@ describe('Topics', () => {
       }
     })
     const editDialogHost = await screen.findByTestId('resource-edit-dialog-host')
-    expect(editDialogHost).toHaveAttribute('data-kind', 'assistant')
     expect(editDialogHost).toHaveAttribute('data-id', 'assistant-1')
 
     expect(tabsContextMocks.openTab).not.toHaveBeenCalledWith(

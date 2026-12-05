@@ -17,7 +17,7 @@ import { composerKnowledgeBaseTokenId, knowledgeBaseToComposerToken } from './co
 const KNOWLEDGE_BASE_IDS_KEY_SEPARATOR = '\u0000'
 
 interface UseComposerKnowledgeBaseScopeParams {
-  /** Knowledge base ids configured on the active assistant or Agent. */
+  /** Knowledge base ids configured on the active assistant. */
   configuredKnowledgeBaseIds: readonly string[] | undefined
   allKnowledgeBases: KnowledgeBase[]
   isKnowledgeBasesLoading: boolean
@@ -26,14 +26,6 @@ interface UseComposerKnowledgeBaseScopeParams {
   setSelectedKnowledgeBases: Dispatch<SetStateAction<KnowledgeBase[]>>
   /** Ids saved in the draft cache, restored once the knowledge bases have loaded. */
   initialKnowledgeBaseIds: readonly string[]
-  /**
-   * The caller remounts this hook whenever `scopeKey` changes — the Agent composer's tool provider is
-   * keyed by agent + session, the same granularity as the scope. That makes a selection already
-   * present at mount a draft-cache seed belonging to `scopeKey`, to be pruned like any other, rather
-   * than another conversation's leftover to clear. Chat keeps one provider across topics and so omits
-   * this.
-   */
-  remountsOnScopeChange?: boolean
 }
 
 interface UseComposerKnowledgeBaseScopeResult {
@@ -60,10 +52,9 @@ export function useComposerKnowledgeBaseScope({
   scopeKey,
   selectedKnowledgeBases,
   setSelectedKnowledgeBases,
-  initialKnowledgeBaseIds,
-  remountsOnScopeChange
+  initialKnowledgeBaseIds
 }: UseComposerKnowledgeBaseScopeParams): UseComposerKnowledgeBaseScopeResult {
-  const selectedKnowledgeBasesScopeKeyRef = useRef<string | null>(remountsOnScopeChange ? scopeKey : null)
+  const selectedKnowledgeBasesScopeKeyRef = useRef<string | null>(null)
   const knowledgeBaseIdsRef = useRef([...initialKnowledgeBaseIds])
   const observedKnowledgeBaseSelectionKeyRef = useRef<string | null>(
     initialKnowledgeBaseIds.length === 0 ? JSON.stringify([]) : null

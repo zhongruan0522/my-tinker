@@ -9,7 +9,7 @@ describe('Browser cursor arrival contract', () => {
   let cursor: BrowserCursor
   let states: BrowserCursorState[]
   let focused: boolean
-  const identity = { sessionId: 'session', tabId: 'tab' }
+  const identity = { topicId: 'topic', tabId: 'tab' }
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -34,12 +34,7 @@ describe('Browser cursor arrival contract', () => {
       arrived = true
     })
     const sequence = states.at(-1)!.sequence
-    for (const wrong of [
-      { tabId: 'other' },
-      { sessionId: 'other' },
-      { documentId: 'old' },
-      { sequence: sequence - 1 }
-    ]) {
+    for (const wrong of [{ tabId: 'other' }, { topicId: 'other' }, { documentId: 'old' }, { sequence: sequence - 1 }]) {
       cursor.arrive({ ...identity, documentId: 'document', sequence, ...wrong })
       await Promise.resolve()
       expect(arrived).toBe(false)

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { navigationRequestSchemas } from '../navigation'
 
 const focusOrOpen = navigationRequestSchemas['navigation.focus_or_open_conversation'].input
-const target = { conversationType: 'agent' as const, conversationId: 'session-1' }
+const target = { conversationType: 'assistant' as const, conversationId: 'topic-1' }
 const attachment = { name: 'shot.png', origin_name: 'shot.png', ext: '.png', size: 3, type: 'image' as const }
 
 describe('conversation draft hand-off', () => {

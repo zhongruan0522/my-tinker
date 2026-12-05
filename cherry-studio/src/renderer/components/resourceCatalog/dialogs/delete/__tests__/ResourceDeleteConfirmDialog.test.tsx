@@ -8,7 +8,6 @@ import type * as CherryStudioUi from '@cherrystudio/ui'
 import type * as RecycleBinFeedback from '@renderer/services/recycleBinFeedback'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
-import { aiErrorCodes } from '@shared/ipc/errors/ai'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import { trashErrorCodes } from '@shared/ipc/errors/trash'
 
@@ -20,10 +19,7 @@ const mocks = vi.hoisted(() => ({
   deletePrompt: vi.fn(),
   closeConversationTabs: vi.fn(),
   invalidate: vi.fn(),
-  ipcRequest: vi.fn(),
-  restoreAgent: vi.fn(),
   restoreAssistant: vi.fn(),
-  restoreSession: vi.fn(),
   restoreTopic: vi.fn(),
   showRecycleBinUndo: vi.fn(),
   toastError: vi.fn(),
@@ -45,14 +41,8 @@ vi.mock('react-i18next', () => ({
           'library.action.uninstall': 'Uninstall',
           'library.delete.skill.content': 'Uninstall skill content',
           'library.delete.skill.title': 'Uninstall skill',
-          'agent.session.agent.delete.content': 'Delete all sessions without deleting the Agent.',
-          'agent.session.agent.delete.title': 'Delete all sessions',
-          'agent.session.agent.delete.trigger': 'Delete all sessions',
           'recycle_bin.already_moved': 'Already in Recycle Bin',
           'recycle_bin.move.blocked_generation': 'Stop generation before moving this conversation to the Recycle Bin.',
-          'recycle_bin.move.confirm_action': 'Archive',
-          'recycle_bin.move.confirm_title': 'Archive',
-          'conversation_owner.archive.related_sessions': 'Also archive related sessions',
           'conversation_owner.archive.related_topics': 'Also archive related topics',
           'settings.prompts.delete': 'Delete prompt',
           'settings.prompts.deleteConfirm': 'Delete prompt content'
@@ -82,16 +72,6 @@ vi.mock('@renderer/hooks/tab', () => ({
   useCloseConversationTabs: () => mocks.closeConversationTabs
 }))
 
-vi.mock('@renderer/ipc', () => ({
-  ipcApi: {
-    request: (route: string, input: unknown) =>
-      route === 'ai.agent.restore'
-        ? mocks.restoreAgent(input)
-        : route === 'ai.agent.session.restore'
-          ? mocks.restoreSession(input)
-          : mocks.ipcRequest(route, input)
-  }
-}))
 vi.mock('@renderer/services/recycleBinFeedback', async (importOriginal) => ({
   ...(await importOriginal<typeof RecycleBinFeedback>()),
   showRecycleBinUndo: mocks.showRecycleBinUndo
@@ -128,10 +108,7 @@ describe('ResourceDeleteConfirmDialog', () => {
     mocks.getActiveResource.mockResolvedValue({ id: 'active-resource' })
     mocks.deletePrompt.mockResolvedValue(undefined)
     mocks.invalidate.mockResolvedValue(undefined)
-    mocks.ipcRequest.mockResolvedValue({ deleted: true, deletedSessionIds: ['session-1'] })
-    mocks.restoreAgent.mockResolvedValue(undefined)
     mocks.restoreAssistant.mockResolvedValue(undefined)
-    mocks.restoreSession.mockResolvedValue(undefined)
     mocks.restoreTopic.mockResolvedValue(undefined)
     mocks.uninstallSkill.mockResolvedValue(undefined)
   })
@@ -142,7 +119,7 @@ describe('ResourceDeleteConfirmDialog', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it.each(['agent', 'skill'] as const)(
+  it.each(['assistant', 'skill'] as const)(
     'does not delete a %s when Enter follows Escape during the exit animation',
     async (type) => {
       const user = userEvent.setup()
@@ -165,9 +142,9 @@ describe('ResourceDeleteConfirmDialog', () => {
 
       render(<Harness />)
       const dialog = screen.getByRole('dialog')
-      const confirm = screen.getByRole('button', { name: type === 'agent' ? 'Archive' : 'Uninstall' })
+      const confirm = screen.getByRole('button', { name: type === 'assistant' ? 'Archive' : 'Uninstall' })
       await user.tab()
-      if (type === 'agent') await user.tab()
+      if (type === 'assistant') await user.tab()
       expect(confirm).toHaveFocus()
       await user.keyboard('{Escape}')
 
@@ -175,85 +152,10 @@ describe('ResourceDeleteConfirmDialog', () => {
       expect(dialog).toHaveAttribute('data-state', 'closed')
       expect(confirm).toHaveFocus()
       await user.keyboard('{Enter}')
-      expect(mocks.ipcRequest).not.toHaveBeenCalled()
+      expect(mocks.deleteAssistant).not.toHaveBeenCalled()
       expect(mocks.uninstallSkill).not.toHaveBeenCalled()
     }
   )
-
-  it('moves an Agent without its Sessions by default and offers a refreshing Undo', async () => {
-    const user = userEvent.setup()
-    const onClose = vi.fn()
-    mocks.ipcRequest.mockResolvedValueOnce({ deleted: true, deletedSessionIds: [] })
-
-    render(<ResourceDeleteConfirmDialog resource={createResource('agent')} onClose={onClose} />)
-
-    expect(screen.getByRole('dialog')).toHaveTextContent('Archive')
-    expect(screen.getByRole('dialog')).not.toHaveTextContent(/tasks|subscriptions/i)
-    await user.click(screen.getByRole('button', { name: 'Archive' }))
-
-    await waitFor(() =>
-      expect(mocks.ipcRequest).toHaveBeenCalledWith('ai.agent.delete', {
-        agentId: 'agent-1',
-        deleteSessions: false
-      })
-    )
-    expect(mocks.closeConversationTabs).not.toHaveBeenCalled()
-    expect(mocks.showRecycleBinUndo).toHaveBeenCalledWith({
-      itemName: 'agent name',
-      title: 'common.archived',
-      description: 'agent.archive.related_resources',
-      onUndo: expect.any(Function)
-    })
-    expect(onClose).toHaveBeenCalledTimes(1)
-
-    await mocks.showRecycleBinUndo.mock.calls.at(-1)?.[0].onUndo()
-
-    expect(mocks.restoreAgent).toHaveBeenCalledWith({ agentId: 'agent-1' })
-    expect(mocks.invalidate).toHaveBeenCalledWith('/agents')
-    expect(mocks.invalidate).toHaveBeenCalledWith('/agent-sessions')
-  })
-
-  it('moves only the returned Agent Sessions when cascade is selected', async () => {
-    const user = userEvent.setup()
-    mocks.ipcRequest.mockResolvedValueOnce({ deleted: true, deletedSessionIds: ['session-2'] })
-    mocks.restoreSession.mockRejectedValueOnce(
-      new IpcError(aiErrorCodes.AI_AGENT_SESSION_NOT_FOUND, 'Session already active')
-    )
-
-    render(<ResourceDeleteConfirmDialog resource={createResource('agent')} onClose={vi.fn()} />)
-
-    await user.click(screen.getByLabelText('Also archive related sessions'))
-    await user.click(screen.getByRole('button', { name: 'Archive' }))
-
-    await waitFor(() =>
-      expect(mocks.ipcRequest).toHaveBeenCalledWith('ai.agent.delete', {
-        agentId: 'agent-1',
-        deleteSessions: true
-      })
-    )
-    expect(mocks.closeConversationTabs).toHaveBeenCalledWith('agents', ['session-2'])
-
-    await expect(mocks.showRecycleBinUndo.mock.calls.at(-1)?.[0].onUndo()).resolves.toBeUndefined()
-
-    expect(mocks.restoreAgent).toHaveBeenCalledWith({ agentId: 'agent-1' })
-    expect(mocks.restoreSession).toHaveBeenCalledExactlyOnceWith({ sessionId: 'session-2' })
-    expect(mocks.getActiveResource).toHaveBeenCalledWith('/agent-sessions/session-2')
-  })
-
-  it('treats an Agent restore NOT_FOUND as complete only when refresh confirms it is active', async () => {
-    const user = userEvent.setup()
-    mocks.restoreAgent.mockRejectedValueOnce(new IpcError(aiErrorCodes.AI_AGENT_NOT_FOUND, 'Agent missing'))
-
-    render(<ResourceDeleteConfirmDialog resource={createResource('agent')} onClose={vi.fn()} />)
-    await user.click(screen.getByRole('button', { name: 'Archive' }))
-    await waitFor(() => expect(mocks.showRecycleBinUndo).toHaveBeenCalled())
-    mocks.invalidate.mockClear()
-
-    await expect(mocks.showRecycleBinUndo.mock.calls.at(-1)?.[0].onUndo()).resolves.toBeUndefined()
-
-    expect(mocks.invalidate).toHaveBeenCalledWith('/agents')
-    expect(mocks.getActiveResource).toHaveBeenCalledWith('/agents/agent-1')
-  })
 
   it('moves an Assistant without its Topics by default and offers a refreshing Undo', async () => {
     const user = userEvent.setup()
@@ -348,19 +250,6 @@ describe('ResourceDeleteConfirmDialog', () => {
     await waitFor(() => expect(mocks.showRecycleBinUndo).toHaveBeenCalled())
 
     await expect(mocks.showRecycleBinUndo.mock.calls.at(-1)?.[0].onUndo()).rejects.toBe(restoreError)
-  })
-
-  it('refreshes a stale Agent result without offering Undo', async () => {
-    const user = userEvent.setup()
-    mocks.ipcRequest.mockResolvedValueOnce({ deleted: false, deletedSessionIds: [] })
-
-    render(<ResourceDeleteConfirmDialog resource={createResource('agent')} onClose={vi.fn()} />)
-    await user.click(screen.getByRole('button', { name: 'Archive' }))
-
-    await waitFor(() => expect(mocks.toastInfo).toHaveBeenCalledWith('Already in Recycle Bin'))
-    expect(mocks.showRecycleBinUndo).not.toHaveBeenCalled()
-    expect(mocks.invalidate).toHaveBeenCalledWith('/agents')
-    expect(mocks.invalidate).toHaveBeenCalledWith('/agent-sessions')
   })
 
   it('refreshes a stale Assistant error without offering Undo', async () => {

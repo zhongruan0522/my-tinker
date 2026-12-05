@@ -59,8 +59,7 @@ it('starts a late text listener with current content and then delivers only the 
         messageId: 'anchor',
         partId: 'part',
         offset: 8,
-        text: ' B',
-        turnOrigin: undefined
+        text: ' B'
       }
     ]
   ])

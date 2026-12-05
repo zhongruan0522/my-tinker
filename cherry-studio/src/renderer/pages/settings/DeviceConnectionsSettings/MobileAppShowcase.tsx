@@ -2,14 +2,12 @@ import { useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import mobileAgent from '@renderer/assets/images/deviceConnections/mobile-agent.png'
 import mobileChat from '@renderer/assets/images/deviceConnections/mobile-chat.png'
 import mobileImage from '@renderer/assets/images/deviceConnections/mobile-image.png'
 import { cn } from '@renderer/utils/style'
 
 const SLIDES = [
   { image: mobileChat, title: 'deviceConnections.showcase.chat' },
-  { image: mobileAgent, title: 'deviceConnections.showcase.agent' },
   { image: mobileImage, title: 'deviceConnections.showcase.image' }
 ] as const
 

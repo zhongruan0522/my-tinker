@@ -46,8 +46,8 @@ const promptBindings = [
   },
   {
     promptId: prompts[1].id,
-    targetType: 'agent',
-    targetId: 'agent-1'
+    targetType: 'assistant',
+    targetId: 'assistant-2'
   }
 ]
 
@@ -71,9 +71,6 @@ vi.mock('@data/hooks/useReorder', () => ({
 }))
 
 vi.mock('@renderer/hooks/resourceCatalog', () => ({
-  agentAdapter: {
-    useList: () => ({ data: [], error: undefined, isLoading: false, refetch: vi.fn() })
-  },
   assistantAdapter: {
     useList: () => ({ data: [], error: undefined, isLoading: false, refetch: vi.fn() })
   },
@@ -266,7 +263,7 @@ describe('PromptSettings', () => {
     const user = userEvent.setup()
     const bindings = [
       { type: 'assistant' as const, id: '11111111-1111-4111-8111-111111111111' },
-      { type: 'agent' as const, id: 'agent-1' }
+      { type: 'assistant' as const, id: '22222222-2222-4222-8222-222222222222' }
     ]
     mocks.refetchBindings.mockResolvedValue(bindings)
     render(<PromptSettings />)
@@ -294,8 +291,8 @@ describe('PromptSettings', () => {
 
   it('refreshes a stale binding snapshot and requires confirmation again', async () => {
     const user = userEvent.setup()
-    const originalBindings = [{ type: 'agent' as const, id: 'agent-old' }]
-    const replacementBindings = [{ type: 'agent' as const, id: 'agent-new' }]
+    const originalBindings = [{ type: 'assistant' as const, id: 'assistant-old' }]
+    const replacementBindings = [{ type: 'assistant' as const, id: 'assistant-new' }]
     mocks.refetchBindings.mockResolvedValueOnce(originalBindings).mockResolvedValueOnce(replacementBindings)
     mocks.updatePrompt
       .mockRejectedValueOnce(DataApiErrorFactory.concurrentModification('Prompt bindings', prompts[1].id))
@@ -331,7 +328,7 @@ describe('PromptSettings', () => {
 
   it('opens confirmation when a binding appears after an empty preflight snapshot', async () => {
     const user = userEvent.setup()
-    const addedBindings = [{ type: 'agent' as const, id: 'agent-new' }]
+    const addedBindings = [{ type: 'assistant' as const, id: 'assistant-new' }]
     mocks.refetchBindings.mockResolvedValueOnce([]).mockResolvedValueOnce(addedBindings)
     mocks.updatePrompt
       .mockRejectedValueOnce(DataApiErrorFactory.concurrentModification('Prompt bindings', prompts[1].id))
@@ -372,7 +369,7 @@ describe('PromptSettings', () => {
 
       const loadingSecondTarget = options?.params?.id === prompts[2].id
       return {
-        data: loadingSecondTarget ? undefined : [{ targetId: 'assistant-1' }, { targetId: 'agent-1' }],
+        data: loadingSecondTarget ? undefined : [{ targetId: 'assistant-1' }, { targetId: 'assistant-2' }],
         error: undefined,
         isLoading: loadingSecondTarget,
         refetch: mocks.refetchBindings

@@ -1,14 +1,10 @@
-import { getToolName, isToolUIPart } from 'ai'
+import { isToolUIPart } from 'ai'
 
 import { getDisplayComposerTokens } from '@renderer/utils/message/composerTokens'
-import { REPORT_ARTIFACTS_TOOL_NAME } from '@shared/ai/builtinTools'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import { readCherryMeta } from '@shared/data/types/uiParts'
 
-import { agentInlineResultPresentationRegistry } from '../tools/agent'
-import { isChannelAuthQrPart } from '../tools/channelConfigTool'
 import { isGeneratedImageResultPart } from '../tools/painting/generateImageTool'
-import { isAskUserQuestionToolName } from '../tools/shared/agentToolTypes'
 import { isHiddenPart } from './messagePartPresentation'
 
 export { isHiddenPart, isTimelineMarkerPart } from './messagePartPresentation'
@@ -33,16 +29,11 @@ export interface InlinePartLayoutItem {
 
 export type MessagePartLayoutItem = ProcessLayoutItem | InlinePartLayoutItem
 
-export interface CompletedMessagePartLayout {
-  items: readonly MessagePartLayoutItem[]
-  reportEntries: readonly PartEntry[]
-}
-
 interface MessagePartLayoutOptions {
   keepIntermediateAssistantText?: boolean
 }
 
-const ASSOCIATED_RESULT_PART_TYPES = new Set(['data-error', 'data-imported-status', 'file', 'data-video'])
+const ASSOCIATED_RESULT_PART_TYPES = new Set(['data-error', 'file', 'data-video'])
 
 function isIgnorableEmptyContentPart(part: CherryMessagePart): boolean {
   if (part.type === 'text') return isEmptyContentPart(part)
@@ -112,26 +103,8 @@ function isProcessFillerText(
   return isProcessContentPart(findAdjacentMeaningfulPart(entries, position, -1))
 }
 
-function getPartToolName(part: CherryMessagePart): string {
-  return isToolUIPart(part) ? getToolName(part).trim() : ''
-}
-
-function isReportToolPart(part: CherryMessagePart): boolean {
-  if (!isToolUIPart(part)) return false
-  const toolName = getPartToolName(part)
-  return toolName === REPORT_ARTIFACTS_TOOL_NAME || toolName.endsWith(`__${REPORT_ARTIFACTS_TOOL_NAME}`)
-}
-
-function isAskUserQuestionPart(part: CherryMessagePart): boolean {
-  return isToolUIPart(part) && isAskUserQuestionToolName(getPartToolName(part))
-}
-
 function isInlineResultToolPart(part: CherryMessagePart): boolean {
-  return (
-    isChannelAuthQrPart(part) ||
-    agentInlineResultPresentationRegistry.isResultPart(part) ||
-    isGeneratedImageResultPart(part)
-  )
+  return isGeneratedImageResultPart(part)
 }
 
 function isVisibleReasoningPart(part: CherryMessagePart): boolean {
@@ -140,22 +113,17 @@ function isVisibleReasoningPart(part: CherryMessagePart): boolean {
 }
 
 export function isProcessToolPart(part: CherryMessagePart): boolean {
-  if (!isToolUIPart(part) || isReportToolPart(part)) return false
-  return !isAskUserQuestionPart(part) && !isInlineResultToolPart(part)
+  if (!isToolUIPart(part)) return false
+  return !isInlineResultToolPart(part)
 }
 
 function isVisibleProcessPart(part: CherryMessagePart): boolean {
-  return (
-    isVisibleReasoningPart(part) ||
-    isProcessToolPart(part) ||
-    (part.type === 'data-acp-content' && part.data.reasoning) ||
-    (part.type === 'data-agent-plan' && part.data.entries.length > 0)
-  )
+  return isVisibleReasoningPart(part) || isProcessToolPart(part)
 }
 
 export function isInlineLayoutPart(part: CherryMessagePart): boolean {
   if (isToolUIPart(part)) return !isProcessToolPart(part)
-  return part.type === 'data-agent-session-fork' || (part.type !== 'text' && isSubstantiveAnswerPart(part))
+  return part.type !== 'text' && isSubstantiveAnswerPart(part)
 }
 
 function projectOrderedMessageParts(
@@ -240,15 +208,13 @@ export function findOpenTextTailIndex(entries: readonly PartEntry[]): number | n
  */
 export function isSubstantiveAnswerPart(part: CherryMessagePart): boolean {
   switch (part.type) {
-    // Turn-start / agent-session folds sit on a turn boundary, so they read as a
-    // separator and close the process group. An in-loop fold happens BETWEEN
+    // Turn-start folds sit on a turn boundary, so they read as a separator and
+    // close the process group. An in-loop fold happens BETWEEN
     // tool calls of one continuous loop — treating it as substantive would split
     // that loop's group in two, with a rule drawn through the middle. Keep it
     // inside the group as a status row instead.
     case 'data-compaction-anchor':
       return part.data.phase !== 'in-loop'
-    case 'data-conversation-reset':
-      return true
     case 'text':
       return !!part.text?.trim() || hasVisibleComposerToken(part)
     case 'data-code':
@@ -261,7 +227,6 @@ export function isSubstantiveAnswerPart(part: CherryMessagePart): boolean {
 }
 
 function isAssociatedResultPart(part: CherryMessagePart): boolean {
-  if (part.type === 'data-acp-content') return !part.data.reasoning
   return ASSOCIATED_RESULT_PART_TYPES.has(part.type)
 }
 
@@ -276,16 +241,10 @@ export function isResultPart(part: CherryMessagePart): boolean {
 export function projectCompletedMessageParts(
   entries: readonly PartEntry[],
   { keepIntermediateAssistantText = false }: MessagePartLayoutOptions = {}
-): CompletedMessagePartLayout {
-  const reportEntries: PartEntry[] = []
-  const content = entries.filter((entry, position) => {
-    if (isReportToolPart(entry.part)) {
-      reportEntries.push(entry)
-      return false
-    }
-    return (
+): MessagePartLayoutItem[] {
+  const content = entries.filter(
+    (entry, position) =>
       !isHiddenPart(entry.part) && !isEmptyContentPart(entry.part) && !isProcessFillerText(entries, position, false)
-    )
-  })
-  return { items: projectOrderedMessageParts(content, keepIntermediateAssistantText), reportEntries }
+  )
+  return projectOrderedMessageParts(content, keepIntermediateAssistantText)
 }

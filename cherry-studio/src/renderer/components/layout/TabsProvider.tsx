@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { v4 as uuid } from 'uuid'
 
 import { loggerService } from '@logger'
-import { AgentBrowserRuntimeHost } from '@renderer/components/AgentBrowserRuntimeHost'
+import { TopicBrowserRuntimeHost } from '@renderer/components/TopicBrowserRuntimeHost'
 import { usePersistCache, usePersistCacheReader } from '@renderer/data/hooks/useCache'
 import {
   type CloseConversationTabs,
@@ -146,7 +146,7 @@ export function repairPinnedTabs(raw: unknown, normalTabs: readonly Tab[]): Pinn
 
 function withLocalizedRouteTitle(tab: Tab): Tab {
   if (tab.type !== 'route') return tab
-  // Chat / agent tabs are page-titled — never auto-localize, or the route title clobbers them.
+  // Chat tabs are page-titled — never auto-localize, or the route title clobbers them.
   if (isPageTitledRoute(tab.url)) {
     return tab.title ? tab : { ...tab, title: getDefaultRouteTitle(tab.url) }
   }
@@ -764,7 +764,7 @@ export function TabsProvider({
     <CloseConversationTabsContext value={closeConversationTabs}>
       <TabsContext value={value}>
         {children}
-        <AgentBrowserRuntimeHost />
+        <TopicBrowserRuntimeHost />
       </TabsContext>
     </CloseConversationTabsContext>
   )

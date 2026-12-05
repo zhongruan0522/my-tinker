@@ -9,10 +9,10 @@ import { useWindowScopedPersistCache } from '@renderer/hooks/useWindowScopedPers
 import { cn } from '@renderer/utils/style'
 
 import {
-  ARTIFACT_RIGHT_PANE_CACHE_KEY,
-  ARTIFACT_RIGHT_PANE_CLOSE_DRAG_OVERSHOOT,
-  ARTIFACT_RIGHT_PANE_DEFAULT_WIDTH,
-  ARTIFACT_RIGHT_PANE_MIN_WIDTH,
+  INSPECTOR_RIGHT_PANE_CACHE_KEY,
+  INSPECTOR_RIGHT_PANE_CLOSE_DRAG_OVERSHOOT,
+  INSPECTOR_RIGHT_PANE_DEFAULT_WIDTH,
+  INSPECTOR_RIGHT_PANE_MIN_WIDTH,
   CHAT_SHELL_PANE_WIDTH,
   CHAT_SHELL_TRANSITION,
   getRightPaneWindowCacheKey,
@@ -102,7 +102,7 @@ function useElevatedComposerInset(paneRef: RefObject<HTMLDivElement | null>, act
     }
 
     const update = () => {
-      // Switching sessions remounts the composer while a maximized pane survives, so resolve the
+      // Switching topics remounts the composer while a maximized pane survives, so resolve the
       // surface every pass: a detached node measures as a zero rect and would inflate the inset.
       const surface = shellRoot.querySelector<HTMLElement>('[data-composer-dock-surface]')
       if (surface) {
@@ -221,7 +221,7 @@ function useRightPaneResize({
       // Close once the handle overshoots the minimum-width line, regardless of
       // where the drag started — a delta-based threshold made narrow windows
       // (pane already at its minimum) require dragging across most of the pane.
-      if (geometricWidth < minWidth - ARTIFACT_RIGHT_PANE_CLOSE_DRAG_OVERSHOOT) {
+      if (geometricWidth < minWidth - INSPECTOR_RIGHT_PANE_CLOSE_DRAG_OVERSHOOT) {
         pendingWidthRef.current = null
         pendingDragCloseRef.current = true
         stop()
@@ -337,10 +337,10 @@ export function PersistentRightPaneHost({
   className,
   style,
   resizable = false,
-  minWidth = ARTIFACT_RIGHT_PANE_MIN_WIDTH,
+  minWidth = INSPECTOR_RIGHT_PANE_MIN_WIDTH,
   defaultWidth,
   maxWidth,
-  cacheKey = ARTIFACT_RIGHT_PANE_CACHE_KEY,
+  cacheKey = INSPECTOR_RIGHT_PANE_CACHE_KEY,
   onLayoutAnimationComplete,
   onFullWidthPhaseChange,
   onResizingChange,
@@ -349,7 +349,7 @@ export function PersistentRightPaneHost({
   const { t } = useTranslation()
   const reduceMotion = useReducedMotion()
   const animationControls = useAnimationControls()
-  const resolvedDefaultWidth = defaultWidth ?? (typeof width === 'number' ? width : ARTIFACT_RIGHT_PANE_DEFAULT_WIDTH)
+  const resolvedDefaultWidth = defaultWidth ?? (typeof width === 'number' ? width : INSPECTOR_RIGHT_PANE_DEFAULT_WIDTH)
   const spaceCapRef = useRef<number | null>(null)
   const { isResizing, paneRef, paneWidth, startResizing, setPaneWidth } = useRightPaneResize({
     cacheKey,

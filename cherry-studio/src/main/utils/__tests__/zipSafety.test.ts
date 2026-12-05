@@ -26,7 +26,7 @@ describe('assertZipEntriesWithin', () => {
   })
 
   testFn('rejects a deep traversal entry mixed with safe entries', () => {
-    expect(() => assertZipEntriesWithin(['manifest.json', '../../../etc/cron.d/evil'], baseDir)).toThrow('zip-slip')
+    expect(() => assertZipEntriesWithin(['manifest.json', '../../../etc/evil'], baseDir)).toThrow('zip-slip')
   })
 
   testFn('rejects an absolute-path entry', () => {

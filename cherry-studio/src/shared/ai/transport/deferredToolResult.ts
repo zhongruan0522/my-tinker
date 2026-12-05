@@ -7,7 +7,7 @@ export interface DeferredToolResultRef {
   topicId: string
   messageId: string
   toolCallId: string
-  /** Stable timeline identity when the live Agent owns this part. */
+  /** Stable timeline identity of the part this result belongs to. */
   partId?: string
 }
 
@@ -29,8 +29,6 @@ export interface DeferredToolOutput {
   /** Bounded identity/citation fields carried when available, either from a
    *  persisted entities envelope or derived from an oversized citable output. */
   skeleton?: unknown
-  /** The archive sidecar holds the original output and its native result metadata together. */
-  archivedProviderMetadata?: true
 }
 
 export function isDeferredToolOutput(value: unknown): value is DeferredToolOutput {

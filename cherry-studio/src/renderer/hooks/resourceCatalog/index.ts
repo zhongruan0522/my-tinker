@@ -1,4 +1,3 @@
-export { agentAdapter, useAgentMutations, useAgentMutationsById } from './agentAdapter'
 export { assistantAdapter, useAssistantMutationsById, useImportAssistantMutation } from './assistantAdapter'
 export { promptAdapter, usePromptMutations, usePromptMutationsById, usePromptTargetMutations } from './promptAdapter'
 export { skillAdapter, useSkillMutationsById } from './skillAdapter'

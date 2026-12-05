@@ -6,10 +6,6 @@ const RIGHT_PANE_OPEN_OVERRIDE_CACHE_KEYS = {
   chat: {
     persist: 'ui.chat.right_pane_open_override',
     window: 'ui.window.chat.right_pane_open_override'
-  },
-  agent: {
-    persist: 'ui.agent.right_pane_open_override',
-    window: 'ui.window.agent.right_pane_open_override'
   }
 } as const
 
@@ -21,13 +17,12 @@ interface ClassicLayoutRightPaneOpenOptions {
 type ClassicLayoutPaneOpenSetter = (open: boolean, options?: { force?: boolean }) => void
 
 /**
- * Classic-layout right-pane state, cached independently for Chat and Agent. A null override delegates
+ * Classic-layout right-pane state, cached for Chat. A null override delegates
  * to the page's position-derived default; an explicit boolean preserves the user's choice across page
- * re-entry and seeds the stable AgentChat shell. Outside classic layout the pane is derived closed and
- * normal writes are ignored.
+ * re-entry. Outside classic layout the pane is derived closed and normal writes are ignored.
  */
 export function useClassicLayoutRightPaneOpen(
-  surface: 'chat' | 'agent',
+  surface: 'chat',
   { enabled, defaultOpen }: ClassicLayoutRightPaneOpenOptions
 ): readonly [boolean, ClassicLayoutPaneOpenSetter] {
   const cacheKeys = RIGHT_PANE_OPEN_OVERRIDE_CACHE_KEYS[surface]

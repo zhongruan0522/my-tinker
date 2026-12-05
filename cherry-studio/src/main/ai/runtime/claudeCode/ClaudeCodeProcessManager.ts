@@ -194,7 +194,7 @@ class ManagedClaudeCodeProcess implements SpawnedProcess {
 /**
  * Owns every Claude Code CLI handle this app spawns: the stdio contract that arms the CLI's own
  * parent-death exit, plus the registry a shutdown sweep needs. Consumers `@DependsOn` it so it
- * initialises first and therefore stops last, after they have closed their queries.
+ * initialises first and therefore stops last, after they have closed their processes.
  */
 @Injectable('ClaudeCodeProcessManager')
 @ServicePhase(Phase.WhenReady)
@@ -286,10 +286,6 @@ export class ClaudeCodeProcessManager extends BaseService {
     return child.exitCode !== null || child.signalCode != null
   }
 }
-
-/** Stable reference for SDK `Options`, so a warm signature stays comparable across queries. */
-export const spawnClaudeCodeProcess = (options: SpawnOptions): SpawnedProcess =>
-  application.get('ClaudeCodeProcessManager').spawn(options)
 
 export { createClaudeCodeProcessDiagnostics } from './processExitDiagnostics'
 

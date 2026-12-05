@@ -7,9 +7,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import { agentTable } from '@data/db/schemas/agent'
 import { agentGlobalSkillTable } from '@data/db/schemas/agentGlobalSkill'
-import { agentSkillTable } from '@data/db/schemas/agentSkill'
 import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
 import { readByPath, writeIfUnchangedByPath } from '@main/services/file'
 import { PathStaleVersionError } from '@main/utils/file'
@@ -28,7 +26,6 @@ import { SkillService } from '../SkillService'
 
 const SKILL_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_SKILL_ID = '22222222-2222-4222-8222-222222222222'
-const AGENT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const INSTALL_SOURCE = 'skills.sh:owner/repo/writer'
 const SOURCE_URL = 'https://skills.sh/owner/repo/writer'
 
@@ -73,7 +70,7 @@ describe('SkillService authoring and remote updates', () => {
       source?: string
       sourceUrl?: string | null
       contentHash?: string
-      isEnabled?: boolean
+      isGlobalEnabled?: boolean
       updatedAt?: number
     } = {}
   ): Promise<void> {
@@ -89,7 +86,7 @@ describe('SkillService authoring and remote updates', () => {
         options.sourceUrl === undefined ? (options.source === 'builtin' ? null : SOURCE_URL) : options.sourceUrl,
       version: '1.0.0',
       contentHash,
-      isEnabled: options.isEnabled ?? true,
+      isEnabled: options.isGlobalEnabled ?? true,
       updatedAt: options.updatedAt
     })
   }
@@ -213,28 +210,17 @@ describe('SkillService authoring and remote updates', () => {
     expect(notifyDataApiDataChangeMock).not.toHaveBeenCalled()
   })
 
-  it('prunes a missing target Skill and its agent association without scanning other Skills', async () => {
+  it('prunes a missing target Skill without scanning other Skills', async () => {
     const skillDir = path.join(skillsRoot, 'writer')
     await writeSkill(skillDir)
     await seedSkill(SKILL_ID, 'writer')
-    await dbh.db.insert(agentTable).values({
-      id: AGENT_ID,
-      type: 'claude-code',
-      name: 'Agent',
-      instructions: '',
-      model: null,
-      orderKey: 'a0'
-    })
-    await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: SKILL_ID, isEnabled: true })
     await fs.promises.rm(skillDir, { recursive: true })
 
     await new SkillService().reconcileSkill(SKILL_ID)
 
     expect(agentGlobalSkillService.getById(SKILL_ID)).toBeNull()
-    expect(dbh.db.select().from(agentSkillTable).all()).toEqual([])
     expect(notifyDataApiDataChangeMock).toHaveBeenCalledExactlyOnceWith([
       { endpoint: '/skills', kind: 'membership', entityIds: [SKILL_ID] },
-      { endpoint: '/skills', kind: 'membership', dimension: 'agentId', entityIds: [SKILL_ID] },
       { endpoint: '/skills/:skillId', entityIds: [SKILL_ID] }
     ])
   })
@@ -274,16 +260,7 @@ describe('SkillService authoring and remote updates', () => {
   it('checks a dirty Skill, refuses implicit overwrite, then applies the confirmed remote version in place', async () => {
     const skillDir = path.join(skillsRoot, 'writer')
     await writeSkill(skillDir, { supportingContent: 'echo baseline\n' })
-    await seedSkill(SKILL_ID, 'writer', { isEnabled: false })
-    await dbh.db.insert(agentTable).values({
-      id: AGENT_ID,
-      type: 'claude-code',
-      name: 'Agent',
-      instructions: '',
-      model: null,
-      orderKey: 'a0'
-    })
-    await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: SKILL_ID, isEnabled: true })
+    await seedSkill(SKILL_ID, 'writer', { isGlobalEnabled: false })
     await fs.promises.writeFile(path.join(skillDir, 'scripts', 'run.sh'), 'echo local\n', 'utf-8')
     const fetchedTempDirs: string[] = []
     fetchRemoteSkillMock.mockImplementation(async () => {
@@ -308,11 +285,6 @@ describe('SkillService authoring and remote updates', () => {
       overwriteLocalChanges: true
     })
     expect(updated).toMatchObject({ id: SKILL_ID, version: '2.0.0', isGlobalEnabled: false })
-    expect(dbh.db.select().from(agentSkillTable).get()).toMatchObject({
-      agentId: AGENT_ID,
-      skillId: SKILL_ID,
-      isEnabled: true
-    })
     await expect(fs.promises.readFile(path.join(skillDir, 'scripts', 'run.sh'), 'utf-8')).resolves.toBe('echo remote\n')
     const row = dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.id, SKILL_ID)).get()
     expect(row?.contentHash).toBe(await installer.computeContentHash(skillDir))

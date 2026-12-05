@@ -18,33 +18,18 @@ import {
   WEB_SEARCH_TOOL_NAME,
   webSearchOutputSchema
 } from '@shared/ai/builtinTools'
-import type { LivePartPatch, NonTextPartWrite, PartPlacement } from '@shared/ai/messageProjection'
 import {
   type DeferredToolOutput,
   type DeferredToolResultRef,
   envelopeDisplayExcerpt,
   isDeferredToolOutput,
-  isPersistedToolOutput,
-  toolResultValue
+  isPersistedToolOutput
 } from '@shared/ai/transport'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import { hasMcpAppResult } from '@shared/types/mcpApp'
 
 /** Serialized UTF-8 size at or below which a result travels inline. */
 export const DEFER_TOOL_OUTPUT_BYTES = 32 * 1024
-
-type ToolResultPatch<P extends PartPlacement = PartPlacement> = Extract<
-  LivePartPatch<P>,
-  { type: 'part-add' | 'part-put' }
->
-const rendererToolResult = Symbol('rendererToolResult')
-type ToolResult = Extract<ToolResultPatch['part'], { type: 'dynamic-tool'; state: 'output-available' | 'output-error' }>
-export type PublishedPartPatch<P extends PartPlacement = PartPlacement> =
-  | Exclude<LivePartPatch<P>, { type: 'part-put' | 'part-add' }>
-  | (NonTextPartWrite<P> & { partId: string } & (
-        | { readonly part: Exclude<ToolResultPatch['part'], ToolResult> }
-        | { readonly part: ToolResult; readonly [rendererToolResult]: true }
-      ))
 
 const CHERRY_TOOLS_MCP_SERVER = 'cherry-tools'
 const CITABLE_TOOL_NAMES: ReadonlySet<string> = new Set([
@@ -136,7 +121,7 @@ function toCitationSkeleton(output: unknown): unknown | undefined {
   const toolName = typeof metadata.name === 'string' ? metadata.name : undefined
   const belongsToCherryTools =
     metadata.serverId === CHERRY_TOOLS_MCP_SERVER || metadata.serverName === CHERRY_TOOLS_MCP_SERVER
-  // Older agent messages predate MCP output names. Their Cherry Tools server id or name plus
+  // Older messages predate MCP output names. Their Cherry Tools server id or name plus
   // a citable payload schema is sufficient; the renderer still gates on the part's tool name.
   if (metadata.type !== 'mcp' || !belongsToCherryTools || (toolName && !CITABLE_TOOL_NAMES.has(toolName))) {
     return undefined
@@ -284,68 +269,13 @@ function projectToolOutputForRenderer(
   return withCitationSkeleton({ $deferredToolResult: ref, ...(hasMcpAppResult(output) && { hasMcpApp: true }) }, output)
 }
 
-export function isAgentToolResult(part: CherryMessagePart): part is ToolResult {
-  return part.type === 'dynamic-tool' && (part.state === 'output-available' || part.state === 'output-error')
-}
-
-export function projectAgentNonTextPart<P extends PartPlacement>(
-  topicId: string,
-  change: NonTextPartWrite<P> & { partId: string; archiveMessageId: string; part: ToolResultPatch['part'] }
-): { patch: PublishedPartPatch<P>; ref?: DeferredToolResultRef } {
-  const { partId, part, archiveMessageId } = change
-  const operation: NonTextPartWrite<P> =
-    change.type === 'part-add' ? { type: 'part-add', placement: change.placement } : { type: 'part-put' }
-  if (!isAgentToolResult(part)) return { patch: { ...operation, partId, part } }
-  const ref = { topicId, messageId: archiveMessageId, partId, toolCallId: part.toolCallId }
-  return { patch: { ...operation, partId, part: projectResult(part, ref), [rendererToolResult]: true }, ref }
-}
-
-function projectResult<T extends Extract<CherryMessagePart, { state: 'output-error' | 'output-available' }>>(
+function projectResult<T extends Extract<CherryMessagePart, { state: 'output-available' }>>(
   part: T,
   ref: DeferredToolResultRef,
   serialized?: string
 ): T {
-  if (part.state === 'output-available') {
-    const output = projectToolOutputForRenderer(part.output, ref, serialized)
-    if (
-      part.resultProviderMetadata &&
-      ref.topicId.startsWith('agent-session:') &&
-      exceedsToolOutputTransportLimit({ output, resultProviderMetadata: part.resultProviderMetadata })
-    ) {
-      return {
-        ...part,
-        resultProviderMetadata: undefined,
-        output: {
-          ...(isDeferredToolOutput(output) ? output : withCitationSkeleton({ $deferredToolResult: ref }, output)),
-          archivedProviderMetadata: true
-        }
-      }
-    }
-    return output === part.output ? part : { ...part, output }
-  }
-  const body = toolResultValue(part)
-  if (
-    !isDeferredToolOutput(body) &&
-    !(serialized === undefined
-      ? exceedsToolOutputTransportLimit(body)
-      : Buffer.byteLength(serialized) > DEFER_TOOL_OUTPUT_BYTES)
-  )
-    return part
-  if (
-    isDeferredToolOutput(body) &&
-    body.$deferredToolResult.messageId === ref.messageId &&
-    body.$deferredToolResult.topicId === ref.topicId &&
-    body.$deferredToolResult.partId === ref.partId &&
-    body.$deferredToolResult.toolCallId === ref.toolCallId
-  )
-    return part
-  const summary =
-    part.errorText.length > 512 ? part.errorText.slice(0, 511).replace(/[\uD800-\uDBFF]$/, '') + '…' : part.errorText
-  return {
-    ...part,
-    errorText: summary,
-    resultProviderMetadata: { cherry: { deferredToolOutput: { $deferredToolResult: { ...ref } } } }
-  }
+  const output = projectToolOutputForRenderer(part.output, ref, serialized)
+  return output === part.output ? part : { ...part, output }
 }
 
 /** Projects a stored or finalized message part. Returns the same object when nothing changed. */
@@ -356,8 +286,7 @@ export function projectMessagePartForRenderer(
   acceptedSerialized?: string,
   partId?: string
 ): CherryMessagePart {
-  if (!isToolUIPart(part) || (part.state !== 'output-available' && part.state !== 'output-error')) return part
-  if (part.state === 'output-error' && !topicId.startsWith('agent-session:')) return part
+  if (!isToolUIPart(part) || part.state !== 'output-available') return part
   return projectResult(
     part,
     { topicId, messageId, toolCallId: part.toolCallId, ...(partId && { partId }) },

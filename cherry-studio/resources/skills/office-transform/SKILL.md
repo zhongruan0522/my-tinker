@@ -20,7 +20,7 @@ Two invariants hold for every operation:
 ## When to use which tool
 
 - Only need to *read* a document to summarize or answer questions → use
-  `mcp__cherry-tools__to_markdown` instead (see the cherry-tool-guide skill); it is
+  `mcp__cherry-tools__to_markdown` instead; it is
   lossy but built for reading.
 - The user wants a *file* out — an extracted range, a converted fragment, an edited
   copy → this skill.
@@ -237,7 +237,7 @@ Read [references/pptx-edit.md](references/pptx-edit.md) before writing any pytho
 
 - Name derived files after the source with an operation suffix:
   `report.xlsx` → `report-updated.xlsx`, `report-q1-range.csv`, `spec-p3.txt`.
-- Write into the session workspace (or where the user asked). Both scripts print the
+- Write into the current working directory (or where the user asked). Both scripts print the
   written path on success — report it to the user.
 - `--file` and `--out` must both be absolute; a relative path is refused rather than
   resolved against whatever working directory the shell happens to be in.

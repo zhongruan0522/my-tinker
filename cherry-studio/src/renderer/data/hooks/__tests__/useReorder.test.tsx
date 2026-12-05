@@ -659,7 +659,7 @@ describe('useReorder - query and infinite caches', () => {
     const sibling = [{ id: 'x' }]
     const { Wrapper, cache } = createSWRTestWrapper([
       [['/groups', query], initial],
-      [['/groups', { entityType: 'agent' }], sibling]
+      [['/groups', { entityType: 'assistant' }], sibling]
     ])
     patchMock.mockResolvedValue({})
     const { result } = renderHook(
@@ -677,7 +677,7 @@ describe('useReorder - query and infinite caches', () => {
 
     expect(result.current.first.data?.map((item) => item.id)).toEqual(['b', 'a'])
     expect(result.current.second.data?.map((item) => item.id)).toEqual(['b', 'a'])
-    expect(cache.get(unstable_serialize(['/groups', { entityType: 'agent' }]))?.data).toEqual(sibling)
+    expect(cache.get(unstable_serialize(['/groups', { entityType: 'assistant' }]))?.data).toEqual(sibling)
   })
 
   it.each([false, true])('shares a move across infinite pages and restores server truth (failure=%s)', async (fail) => {

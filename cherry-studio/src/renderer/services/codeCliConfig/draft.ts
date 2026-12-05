@@ -89,9 +89,8 @@ async function resolveContext(args: CliConfigWriteArgs): Promise<ResolvedCliConf
 
   const apiKey = firstApiKey(apiKeysRes?.keys)
   // Keyless local servers (authOptional, e.g. Ollama, oMLX) need no real credential,
-  // but the CLI SDKs still require a non-empty auth token — same per-provider
-  // stand-in OpenClaw injects. Ollama-endpoint custom providers keep the
-  // agentSessionWarmup fallback.
+  // but the CLI SDKs still require a non-empty auth token — the same per-provider
+  // stand-in OpenClaw injects. Ollama-endpoint custom providers get a placeholder token.
   const effectiveApiKey =
     apiKey ||
     (provider.authOptional === true

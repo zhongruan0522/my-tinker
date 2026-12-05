@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@cherrystudio/
 import { createPopup, type PopupInjectedProps } from '@renderer/services/popup'
 
 // Deferred so the popup's imperative shell (this module, statically imported by
-// AppShell / ShellTabBarActions / AgentChatNavbar) no longer
+// AppShell / ShellTabBarActions) no longer
 // drags the panel's heavy graph — the chat message renderer and resource-edit
 // dialogs — into the window's first-screen modulepreload set. The panel loads
 // on first open instead.

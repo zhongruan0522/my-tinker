@@ -222,7 +222,7 @@ export function AssistantConversationPickerDialog({
                 row: (query) =>
                   query
                     ? {
-                        icon: <EmojiIcon emoji={getResourceCreateDefaultAvatar('assistant')} size={24} />,
+                        icon: <EmojiIcon emoji={getResourceCreateDefaultAvatar()} size={24} />,
                         title: query,
                         tag: t('selector.assistant.create_tag')
                       }
@@ -242,7 +242,6 @@ export function AssistantConversationPickerDialog({
         onSelect={handleSelect}
       />
       <ResourceCreateWizard
-        kind="assistant"
         open={createDialogOpen}
         initialName={createInitialName}
         isSubmitting={isCreatingAssistant}

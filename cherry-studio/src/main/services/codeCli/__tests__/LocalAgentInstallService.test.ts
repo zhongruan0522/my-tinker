@@ -9,13 +9,11 @@ import { MockApplicationUtils } from '@test-mocks/main/application'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import { agentService } from '@data/services/AgentService'
-import { agentSessionService } from '@data/services/AgentSessionService'
 import { resolveAcpLaunch } from '@main/ai/runtime/acp/acpLaunch'
 import { resolveRequiredRuntime } from '@main/ai/runtime/cli/runtimeDependency'
 import { resolveCodexLaunch } from '@main/ai/runtime/codex/codexLaunch'
 import { BaseService } from '@main/core/lifecycle'
-import type { LocalAgentConfiguration, LocalAgentRuntime } from '@shared/ai/localAgent'
+import type { LocalAgentConfiguration } from '@shared/ai/localAgent'
 
 import { detectLocalAgents } from '../localAgentCli'
 import { LocalAgentInstallService } from '../LocalAgentInstallService'
@@ -31,9 +29,6 @@ const state = vi.hoisted(() => ({
   existing: '',
   managed: {} as Record<string, string>,
   exit: '0',
-  busy: false,
-  openSessions: [] as string[],
-  liveSessions: {} as Record<string, LocalAgentRuntime>,
   removeBlocked: false,
   china: false,
   registry: 'https://registry.npmjs.org/',
@@ -68,16 +63,7 @@ vi.mock('@application', async () => {
           ])
         )
     },
-    AgentSessionRuntimeService: {
-      getConnectedLocalRuntime: (sessionId: string) => state.liveSessions[sessionId],
-      closeIdleSessions: async (sessionIds: readonly string[]) => {
-        if (state.busy) return false
-        state.openSessions = state.openSessions.filter((id) => !sessionIds.includes(id))
-        return true
-      }
-    },
     ...{
-      ClaudeCodeBinaryService: { getInstalledExecutable: () => undefined },
       LocalAgentWebUiService: { stop: async () => {} },
       CodeBuddyWebUiService: { stop: async () => {} },
       HermesDashboardService: { stop: async () => {} },
@@ -125,9 +111,6 @@ describe('local agent system installation', () => {
     state.existing = ''
     state.managed = {}
     state.exit = '0'
-    state.busy = false
-    state.openSessions = []
-    state.liveSessions = {}
     state.removeBlocked = false
     state.china = false
     state.registry = 'https://registry.npmjs.org/'
@@ -190,16 +173,6 @@ process.exit(Number(process.env.INSTALL_EXIT)); }
     vi.unstubAllGlobals()
     await rm(state.root, { recursive: true, force: true })
   })
-
-  function createLocalSession(agentId: string, presetId: string) {
-    agentService.createAgentWithId(agentId, {
-      name: agentId,
-      type: 'local',
-      model: null,
-      localRuntime: { presetId, enabled: true, args: [], env: {} }
-    })
-    return agentSessionService.create({ agentId, name: agentId, workspace: { type: 'system' } }).id
-  }
 
   async function installCalls(): Promise<string[][]> {
     const log = await readFile(path.join(state.root, 'calls'), 'utf8')
@@ -559,7 +532,7 @@ process.exit(Number(process.env.INSTALL_EXIT)); }
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('uses the executable found after installation for Codex discovery, chat and model probes', async () => {
+  it('uses the executable found after installation for Codex discovery and model probes', async () => {
     state.name = 'codex'
     const installed = await new LocalAgentInstallService().install('codex')
     const settings = { presetId: 'codex', enabled: true, args: [], env: {} }
@@ -568,10 +541,9 @@ process.exit(Number(process.env.INSTALL_EXIT)); }
     expect(installed).toMatchObject({ ok: true, path: path.join(state.root, 'codex') })
     if (!installed.ok) throw new Error('Expected Codex installation to succeed')
     expect((await detectLocalAgents()).find(({ presetId }) => presetId === 'codex')?.path).toBe(installed.path)
-    for (const purpose of ['chat', 'models'] as const) {
-      const launch = await resolveCodexLaunch(settings, state.root, signal, purpose)
-      expect(launch.installation).toMatchObject({ componentId: 'codex', path: installed.path })
-    }
+    expect(await resolveCodexLaunch(settings, state.root, signal)).toMatchObject({
+      installation: { componentId: 'codex', path: installed.path }
+    })
   })
 
   it('rejects unsafe version input before executing a package manager', async () => {
@@ -725,10 +697,8 @@ else process.exit(1);
     expect(await readFile(config, 'utf8')).toBe('model: existing-model')
   })
 
-  it('preserves sessions, Dashboard and user data when a Hermes source install cannot be uninstalled', async () => {
+  it('preserves the Dashboard and user data when a Hermes source install cannot be uninstalled', async () => {
     state.name = 'hermes'
-    const sessionId = createLocalSession('hermes-source', 'hermes')
-    state.openSessions = [sessionId]
     let dashboardRunning = true
     MockApplicationUtils.setService('HermesDashboardService', {
       stop: async () => {
@@ -745,7 +715,6 @@ else process.exit(1);
     })
     expect(await readFile(executable, 'utf8')).toBe('source launcher')
     expect(await readFile(config, 'utf8')).toBe('model: existing-model')
-    expect(state.openSessions).toEqual([sessionId])
     expect(dashboardRunning).toBe(true)
   })
 
@@ -775,44 +744,8 @@ else process.exit(1);
     expect(await readFile(path.join(state.root, 'kilo'), 'utf8')).toBe('keep')
   })
 
-  it('blocks removal during an active agent session', async () => {
-    state.openSessions = [createLocalSession('busy-kilo', 'kilo')]
-    state.busy = true
-    state.existing = path.join(state.root, 'managed-kilo')
-    await writeFile(state.existing, 'keep')
-    expect(await new LocalAgentInstallService().uninstall('kilo', state.existing)).toEqual({
-      ok: false,
-      reason: 'busy'
-    })
-    expect(await readFile(state.existing, 'utf8')).toBe('keep')
-    expect(state.openSessions).toHaveLength(1)
-  })
-
-  it('closes only sessions using the uninstalled preset, even if their Agent switched providers', async () => {
-    const matching = createLocalSession('matching-kilo', 'kilo')
-    const other = createLocalSession('other-agent', 'opencode')
-    state.liveSessions[matching] = agentService.getAgent('matching-kilo')!.localRuntime!
-    const providerId = agentService.getAgent('other-agent')!.localRuntime!.providerId
-    agentService.updateAgent('matching-kilo', { localRuntime: { providerId } })
-    const additional = agentSessionService.create({
-      agentId: 'matching-kilo',
-      name: 'second Kilo session',
-      workspace: { type: 'system' }
-    }).id
-    state.openSessions = [matching, other, additional]
-    state.existing = path.join(state.root, 'managed-kilo')
-    await writeFile(state.existing, 'managed')
-
-    expect(await new LocalAgentInstallService().uninstall('kilo', state.existing)).toEqual({ ok: true })
-    expect(state.openSessions).toEqual([other, additional])
-    expect(agentSessionService.listIdsByAgent('matching-kilo')).toHaveLength(2)
-  })
-
   it.skipIf(process.platform === 'win32')('matches an adapter when uninstalling its native terminal CLI', async () => {
     state.name = 'pi'
-    const matching = createLocalSession('matching-pi', 'pi-acp')
-    const other = createLocalSession('other-agent', 'opencode')
-    state.openSessions = [matching, other]
     const directory = path.join(state.root, '@earendil-works/pi-coding-agent')
     await mkdir(directory, { recursive: true })
     await writeFile(
@@ -824,7 +757,6 @@ else process.exit(1);
     await symlink(path.join(directory, 'cli.js'), executable)
 
     expect(await new LocalAgentInstallService().uninstallCli('pi', executable)).toEqual({ ok: true })
-    expect(state.openSessions).toEqual([other])
     expect(fs.existsSync(directory)).toBe(false)
   })
 

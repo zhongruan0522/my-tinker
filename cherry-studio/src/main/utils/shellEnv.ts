@@ -26,7 +26,7 @@ const appendCherryToolDirsToPath = (env: Record<string, string>) => {
   const pathSeparator = isWin ? ';' : ':'
   const cherryToolDirs = getBinarySearchDirs()
   // Bundled MinGit as a last-resort git: appended after the managed tool dirs so
-  // it lands at the very tail, letting any spawned process (agent, CLI) resolve a
+  // it lands at the very tail, letting any spawned process (CLI, tool) resolve a
   // bare `git` with no system git — while system/mise/PATH git always win ahead.
   const bundledGitDir = getBundledGitDir()
   const tailDirs = bundledGitDir ? [...cherryToolDirs, bundledGitDir] : cherryToolDirs

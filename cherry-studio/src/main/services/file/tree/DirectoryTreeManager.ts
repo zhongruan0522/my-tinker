@@ -60,7 +60,7 @@ const logger = loggerService.withContext('file/tree/registry')
  * Grace window before tearing down a builder whose consumer count just
  * hit zero. Long enough to span a single React commit's
  * "deletion-effects → insertion-effects" gap (typically sub-millisecond),
- * short enough that a genuine workspace close doesn't keep the watcher
+ * short enough that a genuine tree close doesn't keep the watcher
  * alive for noticeable time.
  */
 const DISPOSE_GRACE_MS = 500
@@ -70,7 +70,7 @@ const DISPOSE_GRACE_MS = 500
  *
  * A conforming renderer activates within a single round-trip and buffers a handful;
  * a hung or non-conforming one can create a tree and then never activate, while a
- * high-churn workspace keeps appending full payloads. Window teardown does not help
+ * high-churn directory keeps appending full payloads. Window teardown does not help
  * while the window is alive, so the queue is the only bound. Overflow disposes the
  * consumer, so a late `activate` returns false; consumers treat that as recoverable
  * and retake the handshake with a fresh snapshot (see `MAX_ACTIVATION_ATTEMPTS` in

@@ -20,7 +20,6 @@ import {
   type RuntimeProviderCallEvent,
   type RuntimeProviderCallHandler
 } from '@cherrystudio/ai-core'
-import type { TokenUsageSource } from '@cherrystudio/analytics-client'
 import { endpointImpliedCapability, type ParamValues } from '@cherrystudio/provider-registry'
 import {
   type AiUsageCaptureContext,
@@ -40,7 +39,6 @@ import { providerService } from '@main/data/services/ProviderService'
 import { t } from '@main/i18n'
 import { installBuiltinSkills } from '@main/utils/builtinSkills'
 import { downloadImageAsBase64, downloadPublicImageAsBase64 } from '@main/utils/downloadAsBase64'
-import { isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import type { CompactionSink } from '@shared/ai/compaction'
 import { createPaintingGenerateError } from '@shared/ai/paintingGenerateError'
 import {
@@ -107,7 +105,6 @@ import type {
   AiStreamRequest,
   AiTransportOptions,
   AppProviderSettingsMap,
-  InProcessUsageContext,
   ListModelsRequest
 } from './types'
 import { installProviderUserAgentInterceptor } from './utils/customFetch'
@@ -297,14 +294,11 @@ export interface AiRequestOptions extends AiTransportOptions {
 /** Widens `requestOptions` to accept the in-process shape on `AiService.*` method signatures. */
 export type AsInProcess<T extends AiRequest> = Omit<T, 'requestOptions'> & {
   requestOptions?: AiRequestOptions
-  /** Trusted in-process classification for remote token analytics. */
-  tokenUsageSource?: TokenUsageSource
   resolvedModel?: { readonly provider: Provider; readonly model: Model; readonly replayRouteId?: string }
 }
 
 /** Chat requests additionally carry the turn's correlation and the stream manager's sinks. */
 export type AsInProcessChat<T extends AiChatRequest> = AsInProcess<T> & {
-  usageContext?: InProcessUsageContext
   runtimeTimingSink?: MessageRuntimeTimingSink
   /**
    * Emits compaction lifecycle events as `data-compaction-anchor` chunks.
@@ -497,26 +491,9 @@ export class AiService extends BaseService {
     payload: AiToolApprovalRespondRequest,
     senderWc: Electron.WebContents | undefined
   ): Promise<AiToolApprovalRespondResponse> {
-    // Claude-Agent path: the runtime settles any persisted interaction card, then unblocks
-    // the exact `canUseTool` invocation that issued this approval id.
-    const result = application.get('AgentSessionRuntimeService').respondToolApproval(
-      payload.approvalId,
-      {
-        approved: payload.approved,
-        reason: payload.reason,
-        updatedInput: payload.updatedInput
-      },
-      payload.anchorId,
-      payload.topicId
-    )
-    if (result.ok) return result
-
-    // Agent-session anchors belong to the runtime path, never the chat message table.
-    if (payload.topicId && isAgentSessionTopic(payload.topicId)) return result
-
     // MCP path: write decisions to DB, then dispatch continue-conversation when nothing is pending.
     if (!payload.topicId || !payload.anchorId) {
-      logger.warn('Tool-approval response had no live registry entry and no anchor context', {
+      logger.warn('Tool-approval response had no anchor context', {
         approvalId: payload.approvalId
       })
       return { ok: false, reason: 'rejected' }
@@ -622,7 +599,7 @@ export class AiService extends BaseService {
   // ── Streaming chat (agent.stream) ──
 
   /**
-   * One content source per execution: SDK chunks or authoritative message views.
+   * One content source per execution: the SDK chunk stream.
    * `AiStreamManager` owns consumption, publication and terminal dispatch.
    * Pre-stream errors reject the Promise; mid-stream errors come through
    * the stream itself.
@@ -635,19 +612,6 @@ export class AiService extends BaseService {
     const signal = request.requestOptions?.signal
     if (!signal) {
       throw new Error('streamText requires requestOptions.signal — no AbortController was attached by the caller')
-    }
-
-    if (request.runtime?.kind === 'agent-session') {
-      return application.get('AgentSessionRuntimeService').openTurnStream({
-        sessionId: request.runtime.sessionId,
-        turnId: request.runtime.turnId,
-        interactionWindowId: request.interactionWindowId,
-        signal
-      })
-    }
-
-    if (isAgentSessionTopic(request.conversation.topicId)) {
-      throw new Error(`Agent session stream ${request.conversation.topicId} requires an agent-session runtime request`)
     }
 
     const onFailure = request.requestOptions?.onModelTransportFailure
@@ -694,20 +658,10 @@ export class AiService extends BaseService {
       model,
       sdkModelId: sdkConfig.modelId,
       credentialReceipt,
-      // Agent turns win FIRST, `null` included — `usageContext` means "already decided", so a
-      // `??` here would attribute a deliberately-anonymous agent turn to some assistant.
-      source: request.usageContext
-        ? request.usageContext.source
-        : (request.source ?? sourceSnapshotForAssistant(assistant)),
-      messageRef: request.usageContext
-        ? request.usageContext.assistantMessageId
-          ? { kind: 'agent-session', id: request.usageContext.assistantMessageId }
-          : null
-        : request.messageId
-          ? { kind: 'chat', id: request.messageId }
-          : null
+      source: request.source ?? sourceSnapshotForAssistant(assistant),
+      messageRef: request.messageId ? { kind: 'chat', id: request.messageId } : null
     })
-    const usagePlugin = createAiUsagePlugin(usageContext, request.usageContext?.recordInvocation)
+    const usagePlugin = createAiUsagePlugin(usageContext)
     repairUsagePlugins.current = [usagePlugin]
 
     const mediaCapabilities = resolveMediaCapabilities(model)
@@ -768,9 +722,8 @@ export class AiService extends BaseService {
         extraFeatures,
         primaryCredentialReceipt: credentialReceipt,
         createUsagePlugin: (fallbackReceipt) =>
-          createAiUsagePlugin(
-            () => createAiUsageCaptureContext({ ...usageContext(), credentialReceipt: fallbackReceipt }),
-            request.usageContext?.recordInvocation
+          createAiUsagePlugin(() =>
+            createAiUsageCaptureContext({ ...usageContext(), credentialReceipt: fallbackReceipt })
           )
       })
       const { retryPolicy, requestRepairRetries } = resolveModelRetryPolicy(readRetryPolicy(), {
@@ -807,8 +760,7 @@ export class AiService extends BaseService {
                 credentialReceipt,
                 source: usageContext().source,
                 messageRef: usageContext().messageRef
-              }),
-              request.usageContext?.recordInvocation
+              })
             )
         }),
         onFallbackActivated: (fallback) => {
@@ -844,7 +796,7 @@ export class AiService extends BaseService {
       system,
       options: wrapModel ? { ...options, maxRetries: sdkMaxRetries, repairToolCall } : options,
       hookParts: [
-        this.analyticsHookPart(model, request.tokenUsageSource ?? 'chat'),
+        this.analyticsHookPart(model),
         ...(reportTransportFailure
           ? [
               {
@@ -873,7 +825,7 @@ export class AiService extends BaseService {
     })
     agentRef.current = agent
 
-    return { kind: 'chunks', stream: agent.stream(preparedMessages, signal) }
+    return { stream: agent.stream(preparedMessages, signal) }
   }
 
   private async withRuntimeActivity<T>(reason: string, operation: () => Promise<T>): Promise<T> {
@@ -885,8 +837,8 @@ export class AiService extends BaseService {
     }
   }
 
-  private analyticsHookPart(model: Model, source: TokenUsageSource = 'chat'): Partial<AgentLoopHooks> {
-    return createAnalyticsHook(model, (trackedModel, usage) => this.trackUsage(trackedModel, usage, source))
+  private analyticsHookPart(model: Model): Partial<AgentLoopHooks> {
+    return createAnalyticsHook(model, (trackedModel, usage) => this.trackUsage(trackedModel, usage))
   }
 
   // ── Request-scoped cancellation ──
@@ -1068,7 +1020,7 @@ export class AiService extends BaseService {
       tools,
       system,
       options: wrapModel ? { ...options, maxRetries: sdkMaxRetries, repairToolCall } : options,
-      hookParts: [this.analyticsHookPart(model, request.tokenUsageSource ?? 'chat'), ...hookParts],
+      hookParts: [this.analyticsHookPart(model), ...hookParts],
       mediaCapabilities,
       toolResultMediaCapabilities: resolveToolResultMediaCapabilities(
         mediaCapabilities,
@@ -1808,7 +1760,6 @@ export class AiService extends BaseService {
   ) {
     const { provider, model, assistant } = this.getProviderAndModel(request)
     const built = await buildAgentParams({
-      traceContext: request.usageContext?.traceContext,
       request,
       signal,
       provider,
@@ -1823,11 +1774,7 @@ export class AiService extends BaseService {
 
   // ── Token usage tracking ──
 
-  private trackUsage(
-    model: Model,
-    usage?: { inputTokens?: number; outputTokens?: number },
-    source: TokenUsageSource = 'chat'
-  ): void {
+  private trackUsage(model: Model, usage?: { inputTokens?: number; outputTokens?: number }): void {
     if (!usage || !model.providerId || !model.apiModelId) return
     const inputTokens = usage.inputTokens ?? 0
     const outputTokens = usage.outputTokens ?? 0
@@ -1839,7 +1786,7 @@ export class AiService extends BaseService {
         model: model.apiModelId ?? model.id,
         input_tokens: inputTokens,
         output_tokens: outputTokens,
-        source
+        source: 'chat'
       })
     } catch {
       // AnalyticsService may not be activated (data collection disabled)

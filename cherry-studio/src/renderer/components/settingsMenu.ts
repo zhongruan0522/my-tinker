@@ -13,11 +13,9 @@ import {
   HardDrive,
   Info,
   MonitorSmartphone,
-  MousePointer2,
   Package,
   Palette,
   PictureInPicture2,
-  Radio,
   ScanText,
   Search,
   Settings2,
@@ -86,7 +84,7 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
   { route: '/settings/api-gateway', titleKey: 'apiGateway.title', icon: createElement(GatewayIcon) },
   {
     route: '/settings/mcp',
-    titleKey: 'agent.settings.toolsMcp.mcp.tab',
+    titleKey: 'settings.mcp.shortTitle',
     icon: createElement(McpLogo, { width: 16, height: 16, className: 'text-foreground' }),
     groupKey: 'settings.menuGroups.capabilities'
   },
@@ -100,12 +98,6 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     route: '/settings/prompts',
     titleKey: 'settings.prompts.title',
     icon: createElement(Zap),
-    groupKey: BUILTIN_TOOLS_GROUP_KEY
-  },
-  {
-    route: '/settings/computer-use',
-    titleKey: 'settings.computerUse.title',
-    icon: createElement(MousePointer2),
     groupKey: BUILTIN_TOOLS_GROUP_KEY
   },
   {
@@ -173,12 +165,6 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     titleKey: 'settings.usage.title',
     icon: createElement(Activity),
     groupKey: 'settings.menuGroups.personal'
-  },
-  {
-    route: '/settings/channels',
-    titleKey: 'settings.channels.title',
-    icon: createElement(Radio),
-    groupKey: 'settings.menuGroups.automation'
   },
   {
     route: '/settings/device-connections',

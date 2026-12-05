@@ -753,24 +753,24 @@ describe('GeneralSettings', () => {
     expect(i18nMock.changeLanguage).toHaveBeenCalledWith(language)
   })
 
-  it('renders the agent reply language row defaulting to follow conversation', () => {
+  it('renders the reply language row defaulting to follow conversation', () => {
     render(<GeneralSettings />)
 
-    const preset = screen.getByRole('combobox', { name: 'settings.agent.language.combo_label' })
+    const preset = screen.getByRole('combobox', { name: 'settings.reply_language.combo_label' })
     expect(preset).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'settings.agent.language.custom_label' })).toHaveValue('')
-    expect(screen.queryByText('settings.agent.language.description')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'settings.reply_language.custom_label' })).toHaveValue('')
+    expect(screen.queryByText('settings.reply_language.description')).not.toBeInTheDocument()
   })
 
-  it('persists the agent reply language preset', async () => {
+  it('persists the reply language preset', async () => {
     render(<GeneralSettings />)
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'settings.agent.language.combo_label' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'settings.reply_language.combo_label' }), {
       target: { value: '日本語' }
     })
 
     await waitFor(() => {
-      expect(MockUsePreferenceUtils.getPreferenceValue('agent.language')).toBe('日本語')
+      expect(MockUsePreferenceUtils.getPreferenceValue('assistant.language')).toBe('日本語')
     })
   })
 

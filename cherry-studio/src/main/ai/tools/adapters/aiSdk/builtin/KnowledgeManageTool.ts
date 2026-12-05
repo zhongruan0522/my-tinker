@@ -10,10 +10,9 @@
  * `RequestContext.knowledgeBaseIds` and scopes which bases are reachable. Every
  * action mutates knowledge data, so the tool is approval-gated
  * (`needsApproval: true`) — Cherry surfaces the approval card before it runs. The
- * mutation itself lives in the shared `knowledgeLookup` core so the Claude Code
- * MCP bridge runs identical logic (gated there by Claude Code's own permission
- * prompt); this file is just the AI-SDK `tool()` wrapper. Unlike the bridge, this
- * request-scoped path does not elevate a created base into the assistant's scope —
+ * mutation itself lives in the shared `knowledgeLookup` core; this file is just
+ * the AI-SDK `tool()` wrapper. This request-scoped path does not elevate a created
+ * base into the assistant's scope —
  * the user binds it (or picks it in the composer) before the assistant can use it.
  *
  * `defer: 'never'` (kept inline, never behind `tool_search`/`tool_invoke`): the same rule

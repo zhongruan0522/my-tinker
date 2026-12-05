@@ -6,9 +6,9 @@ import { loggerService } from '@logger'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { searchSkills } from '@renderer/utils/skillSearch'
+import type { InstalledSkill as InstalledSkillRow } from '@shared/data/api/schemas/skills'
 import type {
   InstalledSkill,
-  LocalSkill,
   SkillCatalogEntry,
   SkillResult,
   SkillSearchResult,
@@ -19,9 +19,8 @@ import type {
 const logger = loggerService.withContext('useSkills')
 
 // Stable fallback while the /skills query is in flight. An inline `data ?? []`
-// would change identity every render, and AgentComposer re-registers its skills
-// launcher whenever the array changes — an infinite render loop during load.
-const EMPTY_SKILLS: readonly InstalledSkill[] = Object.freeze([])
+// would change identity every render and re-trigger effects that depend on the list.
+const EMPTY_SKILLS: readonly InstalledSkillRow[] = Object.freeze([])
 
 function skillErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? 'Unknown error')
@@ -81,9 +80,9 @@ async function refreshSkillsBestEffort(invalidate: ReturnType<typeof useInvalida
 
 /**
  * Reconcile the on-disk skill library into the catalog once each time a skill view opens, then
- * refresh skill lists. This is how skills an agent authored via native file tools (which never hit an
+ * refresh skill lists. This is how skills authored through the file system (which never hit an
  * install route) surface without an app restart. Shared by every skill-list entry point — the
- * resource library and the agent edit dialog's Skills tab — so a skill becomes visible immediately
+ * resource library and the marketplace — so a skill becomes visible immediately
  * from wherever the user looks. Best-effort: a failure logs and resets so the next open retries,
  * and never blanks the list; the main process single-flights the actual reconcile.
  */
@@ -116,23 +115,15 @@ export function useReconcileSkillsOnOpen(enabled: boolean): void {
 }
 
 /**
- * Hook to read installed skills.
- *
- * Pass `agentId` to get per-agent enablement state. Without `agentId`, the
- * hook returns the global skill library with `isEnabled` forced to false and
- * `isGlobalEnabled` carrying the library-wide switch.
- * Per-agent enablement is edited through the agent form and saved via
- * PATCH /agents (see `AgentEditDialog`), not through this hook.
+ * Hook to read installed skills. `isGlobalEnabled` on each row carries the
+ * library-wide switch.
  * `loading` covers the initial fetch; `refreshing` reports background
  * revalidation separately so cached rows can remain visible while consumers
  * that initialize editable state wait for the authoritative projection.
  */
-export function useInstalledSkills(agentId?: string, options: { enabled?: boolean } = {}) {
+export function useInstalledSkills(options: { enabled?: boolean } = {}) {
   const enabled = options.enabled !== false
-  const { data, isLoading, isRefreshing, error, refetch } = useQuery('/skills', {
-    enabled,
-    ...(agentId ? { query: { agentId } } : {})
-  })
+  const { data, isLoading, isRefreshing, error, refetch } = useQuery('/skills', { enabled })
   useDataChange(enabled ? '/skills' : [], () => refetch())
   const refresh = useCallback(async () => {
     await ipcApi.request('skill.reconcile', {})
@@ -140,116 +131,10 @@ export function useInstalledSkills(agentId?: string, options: { enabled?: boolea
   }, [refetch])
 
   return {
-    skills: data ?? (EMPTY_SKILLS as InstalledSkill[]),
+    skills: data ?? EMPTY_SKILLS,
     loading: isLoading,
     refreshing: isRefreshing,
     error: error?.message ?? null,
-    refresh
-  }
-}
-
-function buildAvailableSkills(globalSkills: readonly InstalledSkill[], localSkills: readonly LocalSkill[]) {
-  const seen = new Set<string>()
-  const available: LocalSkill[] = []
-
-  for (const skill of globalSkills) {
-    if (!skill.isEnabled) continue
-    seen.add(skill.folderName)
-    available.push({
-      name: skill.name,
-      description: skill.description ?? undefined,
-      filename: skill.folderName
-    })
-  }
-
-  for (const skill of localSkills) {
-    if (seen.has(skill.filename)) continue
-    seen.add(skill.filename)
-    available.push({
-      name: skill.name,
-      description: skill.description,
-      filename: skill.filename
-    })
-  }
-
-  return available
-}
-
-export function useAvailableSkills(agentId?: string, workdir?: string, options: { enabled?: boolean } = {}) {
-  const enabled = options.enabled ?? true
-  const installed = useInstalledSkills(agentId, { enabled })
-  const [localSkills, setLocalSkills] = useState<LocalSkill[]>([])
-  const [localLoading, setLocalLoading] = useState(false)
-  const [localError, setLocalError] = useState<string | null>(null)
-  const [loadedLocalSkillsWorkdir, setLoadedLocalSkillsWorkdir] = useState<string>()
-  const localRequestIdRef = useRef(0)
-  const nextLocalRequestId = useCallback(() => {
-    localRequestIdRef.current += 1
-    return localRequestIdRef.current
-  }, [])
-  const invalidateLocalRequests = useCallback(() => {
-    localRequestIdRef.current += 1
-  }, [])
-
-  const refreshLocalSkills = useCallback(async () => {
-    const requestId = nextLocalRequestId()
-    if (!workdir) {
-      setLocalSkills([])
-      setLocalError(null)
-      setLocalLoading(false)
-      setLoadedLocalSkillsWorkdir(undefined)
-      return
-    }
-
-    setLocalLoading(true)
-    setLocalError(null)
-
-    try {
-      const result = await ipcApi.request('skill.list_local', { workdir })
-      const data = unwrapSkillResult(result)
-      if (requestId === localRequestIdRef.current) {
-        setLocalSkills(data)
-        setLoadedLocalSkillsWorkdir(workdir)
-      }
-    } catch (error) {
-      if (requestId !== localRequestIdRef.current) return
-      const message = skillErrorMessage(error)
-      setLocalSkills([])
-      setLocalError(message)
-      setLoadedLocalSkillsWorkdir(workdir)
-      logger.warn('Failed to list local skills', { workdir, error: message })
-    } finally {
-      if (requestId === localRequestIdRef.current) setLocalLoading(false)
-    }
-  }, [nextLocalRequestId, workdir])
-
-  useEffect(() => {
-    if (!enabled) {
-      invalidateLocalRequests()
-      setLocalSkills([])
-      setLocalError(null)
-      setLocalLoading(false)
-      setLoadedLocalSkillsWorkdir(undefined)
-      return
-    }
-
-    void refreshLocalSkills()
-
-    return invalidateLocalRequests
-  }, [enabled, invalidateLocalRequests, refreshLocalSkills])
-
-  const refreshInstalledSkills = installed.refresh
-  const refresh = useCallback(async () => {
-    await Promise.all([Promise.resolve(refreshInstalledSkills()), refreshLocalSkills()])
-  }, [refreshInstalledSkills, refreshLocalSkills])
-
-  const skills = useMemo(() => buildAvailableSkills(installed.skills, localSkills), [installed.skills, localSkills])
-  const isInitialLocalLoad = enabled && Boolean(workdir) && loadedLocalSkillsWorkdir !== workdir
-
-  return {
-    skills,
-    loading: installed.loading || localLoading || isInitialLocalLoad,
-    error: installed.error ?? localError,
     refresh
   }
 }

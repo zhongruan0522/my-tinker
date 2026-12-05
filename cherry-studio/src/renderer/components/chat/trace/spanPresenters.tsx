@@ -105,8 +105,6 @@ const turnPresenter: SpanPresenter = {
     const rows: SpanDetailRow[] = []
     const model = modelRow(node, t)
     if (model) rows.push(model)
-    const agent = str(a['gen_ai.agent.name'])
-    if (agent) rows.push({ label: t('trace.agent'), value: agent })
     const operation = str(a['gen_ai.operation.name'])
     if (operation) rows.push({ label: t('trace.operation'), value: operation })
     if (a['cs.tool_calls'] != null) rows.push({ label: t('trace.toolCalls'), value: String(a['cs.tool_calls']) })
@@ -276,11 +274,7 @@ function getSpanInputs(node: TraceNode) {
       'tool_name',
       'file_path',
       'full_command',
-      'skill_name',
-      'subagent_type',
-      'hook_event',
-      'hook_name',
-      'hook_definitions'
+      'skill_name'
     ])
   )
 }

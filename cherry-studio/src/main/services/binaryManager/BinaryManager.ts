@@ -385,8 +385,8 @@ export class BinaryManager extends BaseService {
   protected async onInit() {
     this.isShuttingDown = false
     this.normalizationPromise = null
-    // Prime the process-wide login-shell snapshot for system tool discovery, CLIs, MCP, and agent
-    // runtimes. Do not await it: consumers share shellEnv's memoized in-flight capture.
+    // Prime the process-wide login-shell snapshot for system tool discovery, CLIs, MCP, and Code Mate
+    // CLIs. Do not await it: consumers share shellEnv's memoized in-flight capture.
     void getRawShellEnv()
     // Install-env invalidation subscription: this Background service depends on
     // PreferenceService, a BeforeReady service. A Background onInit is fire-and-forget
@@ -899,7 +899,7 @@ export class BinaryManager extends BaseService {
   }
 
   /**
-   * Return a live Agent-facing CLI inventory without the Dependencies panel's
+   * Return a live CLI inventory without the Dependencies panel's
    * per-tool `mise which` verification. One `mise ls` and one shims listing are
    * sufficient for this read-only managed-tool surface.
    */
@@ -1383,7 +1383,7 @@ export class BinaryManager extends BaseService {
       const canonical = await this.resolveManagedBinaryPath(name)
       return canonical ? { path: shim, canonical } : null
     }
-    // Agents launch a specific command. Only generic tools may be represented by a sibling binary.
+    // Code Mate CLIs launch a specific command. Only generic tools may be represented by a sibling binary.
     if (agentCommands.has(name)) return null
     const shims = new Map<string, string>()
     try {
@@ -1991,7 +1991,7 @@ export class BinaryManager extends BaseService {
               if (source === 'system') {
                 return {
                   kind: 'failed',
-                  error: `Cannot satisfy ${name}@${targetVersion}: source=system; installed version cannot be verified. Cherry Studio cannot update or replace this system installation. Manage it outside Cherry Studio, or omit the version target (requestedVersion in cli_install) to use the available executable.`
+                  error: `Cannot satisfy ${name}@${targetVersion}: source=system; installed version cannot be verified. Cherry Studio cannot update or replace this system installation. Manage it outside Cherry Studio, or omit the version target to use the available executable.`
                 }
               }
               const version = availability.version
@@ -1999,7 +1999,7 @@ export class BinaryManager extends BaseService {
               if (requested === null || !version || requested !== semverValid(version)) {
                 return {
                   kind: 'failed',
-                  error: `Cannot satisfy ${name}@${targetVersion}: source=bundled; bundled version=${version ?? 'unknown (version marker missing or empty)'}. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall Cherry Studio; bundled tools cannot be updated independently.`
+                  error: `Cannot satisfy ${name}@${targetVersion}: source=bundled; bundled version=${version ?? 'unknown (version marker missing or empty)'}. The requested version could not be verified as an exact semantic-version match. Omit the version target to use the bundled copy, or update/reinstall Cherry Studio; bundled tools cannot be updated independently.`
                 }
               }
             }

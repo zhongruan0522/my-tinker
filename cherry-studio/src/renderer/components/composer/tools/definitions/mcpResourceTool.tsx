@@ -7,12 +7,10 @@ import type { ComposerToolLauncher } from '@renderer/components/composer/toolLau
 import { defineTool, type ToolRenderContext, TopicType } from '@renderer/components/composer/tools/types'
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { type QuickPanelCallBackOptions, type QuickPanelListItem, useQuickPanel } from '@renderer/components/QuickPanel'
-import { useAgent } from '@renderer/hooks/agent/useAgent'
 import { useScopedMcpServers } from '@renderer/hooks/useMcpServer'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { isSupportedToolUse } from '@renderer/utils/assistant'
-import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { DEFAULT_MCP_MODE } from '@shared/data/types/assistant'
 import type { McpResource } from '@shared/types/mcp'
 
@@ -39,7 +37,7 @@ export function isTextLikeMcpResource(mimeType?: string): boolean {
 }
 
 export const McpResourceComposerRuntime = ({ context }: { context: McpResourceToolContext }) => {
-  const { actions, assistant, launcher, model, scope, session, t } = context
+  const { actions, assistant, launcher, model, t } = context
   const { isVisible, symbol, updateList } = useQuickPanel()
   const rootPanelVisible = isVisible && symbol === ComposerPanelSymbol.Root
   const [dataRequested, setDataRequested] = useState(false)
@@ -63,23 +61,19 @@ export const McpResourceComposerRuntime = ({ context }: { context: McpResourceTo
   }, [])
 
   /**
-   * Which reader a deferred (reference) pick can rely on. Agent sessions read resources through the
-   * MCP bridge their runtime already speaks; chat reads them with the `mcp_resource_read` builtin,
-   * which only exists for a model that can call function tools. Neither is available otherwise, and
-   * a reference promising a reader that is not there is worse than refusing the pick.
+   * Which reader a deferred (reference) pick can rely on: the `mcp_resource_read` builtin, which
+   * only exists for a model that can call function tools. A reference promising a reader that is
+   * not there is worse than refusing the pick.
    */
-  const resourceReader = useMemo<'runtime' | 'mcp_resource_read' | null>(() => {
-    if (scope === TopicType.Session) return 'runtime'
+  const resourceReader = useMemo<'mcp_resource_read' | null>(() => {
     return isSupportedToolUse(model) ? 'mcp_resource_read' : null
-  }, [model, scope])
+  }, [model])
 
-  const { agent } = useAgent(dataRequested && scope === TopicType.Session ? (session?.agentId ?? null) : null)
   const boundServerIds = useMemo<readonly string[] | 'all' | null>(() => {
-    if (scope === TopicType.Session) return agent?.type === 'local' && !agent.mcps?.length ? 'all' : (agent?.mcps ?? [])
     const mode = assistant ? (assistant.settings?.mcpMode ?? DEFAULT_MCP_MODE) : 'disabled'
     if (mode === 'disabled') return null
     return mode === 'auto' ? 'all' : (assistant?.mcpServerIds ?? [])
-  }, [agent?.mcps, agent?.type, assistant, scope])
+  }, [assistant])
   const { servers } = useScopedMcpServers(boundServerIds, { enabled: dataRequested })
 
   useEffect(() => {
@@ -114,7 +108,7 @@ export const McpResourceComposerRuntime = ({ context }: { context: McpResourceTo
   const insertReferenceToken = useCallback(
     (resource: McpResource, options?: QuickPanelCallBackOptions) => {
       const inputAdapter = options?.inputAdapter
-      const token = mcpResourceToComposerToken(resource, { reader: resourceReader ?? 'runtime' })
+      const token = mcpResourceToComposerToken(resource)
       if (inputAdapter?.insertToken) {
         inputAdapter.insertToken(token)
         inputAdapter.focus()
@@ -163,7 +157,6 @@ export const McpResourceComposerRuntime = ({ context }: { context: McpResourceTo
         // between inlining and attaching a reference.
         const preview = await ipcApi.request('mcp.server.read_resource_preview', {
           requestId,
-          topicId: session?.sessionId,
           serverId: resource.serverId,
           uri: resource.uri,
           maxChars: MCP_RESOURCE_INLINE_MAX_CHARS
@@ -197,7 +190,7 @@ export const McpResourceComposerRuntime = ({ context }: { context: McpResourceTo
         if (requestIdRef.current === requestId) requestIdRef.current = undefined
       }
     },
-    [insertReferenceToken, insertText, resourceReader, t, session?.sessionId]
+    [insertReferenceToken, insertText, resourceReader, t]
   )
 
   const items = useMemo<QuickPanelListItem[]>(() => {
@@ -285,8 +278,7 @@ export const McpResourceComposerRuntime = ({ context }: { context: McpResourceTo
 const mcpResourceTool = defineTool({
   key: 'mcp_resources',
   label: (t) => t('chat.input.mcp_resources.title'),
-  visibleInScopes: [TopicType.Chat, TopicType.Session],
-  condition: ({ session }) => !session?.agentType || AGENT_RUNTIME_CAPABILITIES[session.agentType].mcp,
+  visibleInScopes: [TopicType.Chat],
 
   dependencies: {
     actions: ['onTextChange'] as const

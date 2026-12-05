@@ -17,10 +17,8 @@ const logger = loggerService.withContext('builtinSkills')
  *
  * Storage:  {userData}/Data/Skills/{folderName}/
  *
- * Per-agent enablement needs no work here: `AgentGlobalSkillService.list()`
- * defaults a builtin skill to enabled for every agent until a user explicitly
- * disables it, so a synced `agent_global_skill` row is enabled everywhere
- * without any `agent_skill` rows.
+ * Enablement needs no work here: `AgentGlobalSkillService.list()` defaults a
+ * synced `agent_global_skill` row to enabled until a user explicitly disables it.
  *
  * Each installed skill gets a `.version` file recording the app version.
  * Startup sync compares both that version and the full bundled content hash,

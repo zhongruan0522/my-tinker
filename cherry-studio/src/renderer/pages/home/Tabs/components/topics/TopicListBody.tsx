@@ -21,7 +21,7 @@ import {
   useResourceListActions,
   useResourceListRowState
 } from '@renderer/components/chat/resourceList/base'
-import { SessionHoverPreview } from '@renderer/components/chat/resourceList/SessionHoverPreview'
+import { TopicHoverPreview } from '@renderer/components/chat/resourceList/TopicHoverPreview'
 import { useConversationListShortcuts } from '@renderer/components/chat/resourceList/useConversationListShortcuts'
 import {
   readChatDraftPresence,
@@ -343,7 +343,7 @@ const TopicRow = memo(function TopicRow({
         onClick={(event) => event.stopPropagation()}
       />
       {!rowState.renaming && (
-        <SessionHoverPreview id={topic.id} content={hoverCard}>
+        <TopicHoverPreview id={topic.id} content={hoverCard}>
           <ResourceList.ItemTitle
             fade
             className={cn(
@@ -360,7 +360,7 @@ const TopicRow = memo(function TopicRow({
             }}>
             {topicName}
           </ResourceList.ItemTitle>
-        </SessionHoverPreview>
+        </TopicHoverPreview>
       )}
       {!rowState.renaming && (
         <TopicTrailingStatus

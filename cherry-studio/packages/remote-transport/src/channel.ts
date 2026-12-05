@@ -7,13 +7,12 @@ import {
   negotiateProtocol,
   protocolSupportSchema,
   remoteLimits,
-  uploadTransferLimits,
   type ProtocolSupport
 } from '@cherrystudio/remote-protocol'
 
 import type { NoiseCrypto } from './crypto'
 import { readDeviceIdentity } from './identity'
-import { binaryRecordBytes, encodeRecord, decodeRecord } from './records'
+import { connectionBufferBytes, encodeRecord, decodeRecord } from './records'
 
 const profile = 'cherry-remote-noise-xx-v1'
 const unsupportedUpgrade = (): never => {
@@ -66,8 +65,8 @@ async function secure(
       : await encrypter.secureOutbound(stream, { ...securityOptions, remotePeer: peerIdFromString(remoteIdentity) })
   if (result.remotePeer.type !== 'Ed25519') throw new Error('Remote identity must be Ed25519')
   const records = lpStream(result.connection, {
-    maxDataLength: binaryRecordBytes,
-    maxBufferSize: uploadTransferLimits.queuedBytes
+    maxDataLength: remoteLimits.recordBytes,
+    maxBufferSize: connectionBufferBytes
   })
   let queuedBytes = 0
   let writes: Promise<void> = Promise.resolve()
@@ -80,7 +79,7 @@ async function secure(
     },
     write(value, signal) {
       const bytes = encodeRecord(value)
-      if (queuedBytes + bytes.length > uploadTransferLimits.queuedBytes) {
+      if (queuedBytes + bytes.length > connectionBufferBytes) {
         const error = new Error('Remote record budget exceeded')
         result.connection.abort(error)
         return Promise.reject(error)

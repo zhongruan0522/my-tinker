@@ -11,7 +11,7 @@
  * images are OCR'd, audio/video/binary have no text form.
  *
  * Never throws on a read failure (returns `{ error }`, sanitized) so the
- * agentic loop keeps running; a cancellation rethrows so it propagates as the
+ * tool loop keeps running; a cancellation rethrows so it propagates as the
  * cancellation it is.
  */
 

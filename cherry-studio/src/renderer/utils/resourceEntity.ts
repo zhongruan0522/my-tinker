@@ -35,8 +35,8 @@ export function isUntouchedSinceCreation(item: { createdAt?: string; updatedAt?:
  *
  * `orderedList` must be the list in *visible display order* (and scoped to the surface the deleted
  * row lived in), and must still contain the deleted row — call this on the pre-refresh snapshot.
- * Centralizes the topic and agent-session delete-selection so both surfaces stay consistent instead
- * of one picking the display neighbour and the other the raw API/orderKey head.
+ * Centralizes the topic delete-selection so every surface stays consistent instead of one
+ * picking the display neighbour and another the raw API/orderKey head.
  */
 export function pickNeighbourAfterRemoval<T extends { id: string }>(
   orderedList: readonly T[],

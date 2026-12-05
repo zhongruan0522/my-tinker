@@ -27,7 +27,7 @@ export async function generateProfileStarters(
   const model = modelService.getByKey(providerId, modelId)
   if (!model.isEnabled) return null
 
-  const key = JSON.stringify([preferred.data, input.ownerId, input.mode, input.identityHash])
+  const key = JSON.stringify([preferred.data, input.ownerId, input.identityHash])
   const cached = results.get(key)
   if (cached !== undefined) return cached
   const current = pending.get(key)
@@ -56,7 +56,7 @@ export async function generateProfileStarters(
       requestOptions: { signal: controller.signal, maxRetries: 0 }
     })
     .then(({ text }) => {
-      const items = parseProfileStarters(text, input.mode)
+      const items = parseProfileStarters(text)
       if (text && !items) logger.warn('Generated profile starters did not validate', { ownerId: input.ownerId })
       return items
     })

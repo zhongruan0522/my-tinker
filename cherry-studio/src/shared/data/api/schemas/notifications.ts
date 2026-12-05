@@ -13,7 +13,7 @@ export type NotificationPage = CursorPaginationResponse<NotificationRecord>
 
 export const ReadNotificationSchema = z.strictObject({ read: z.literal(true) })
 export const ReadConversationNotificationsSchema = z.strictObject({
-  conversationType: z.enum(['assistant', 'agent']),
+  conversationType: z.literal('assistant'),
   conversationId: z.string().min(1)
 })
 

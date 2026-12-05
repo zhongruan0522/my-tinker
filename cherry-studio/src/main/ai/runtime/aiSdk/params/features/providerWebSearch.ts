@@ -4,7 +4,7 @@ import type { RequestFeature } from '../feature'
 
 /**
  * Provider-native web search (Anthropic web_search_20250305, Gemini grounding,
- * etc.) — distinct from the agentic `web_search` builtin tool. Both share the
+ * etc.) — distinct from the model-driven `web_search` builtin tool. Both share the
  * wire name `web_search`, so request routing guarantees that only one is injected.
  */
 export const providerWebSearchFeature: RequestFeature = {

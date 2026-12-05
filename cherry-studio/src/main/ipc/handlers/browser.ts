@@ -3,10 +3,8 @@ import type { browserRequestSchemas } from '@shared/ipc/schemas/browser'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
 export const browserHandlers: IpcHandlersFor<typeof browserRequestSchemas> = {
-  'browser.input.focused': async ({ sessionId, scope, tabId, requestId, status }, { senderId }) =>
-    application
-      .get('BrowserSessionService')
-      [scope === 'topic' ? 'topicBrowser' : 'agentBrowser'].inputFocused(sessionId, tabId, requestId, status, senderId),
+  'browser.input.focused': async ({ topicId, tabId, requestId, status }, { senderId }) =>
+    application.get('BrowserSessionService').topicBrowser.inputFocused(topicId, tabId, requestId, status, senderId),
   'browser.import.sources': async () => application.get('BrowserSessionService').listImportSources(),
   'browser.import.run': async (options, { senderId }) => {
     const window = senderId ? application.get('WindowManager').getWindow(senderId) : undefined
@@ -14,26 +12,15 @@ export const browserHandlers: IpcHandlersFor<typeof browserRequestSchemas> = {
     return application.get('BrowserSessionService').pickAndImport(options, window)
   },
   'browser.data.clear': async ({ kind }) => application.get('BrowserSessionService').clearData(kind),
-  'browser.pane.attach': async ({ sessionId, scope, webviewId, pageId }, { senderId }) =>
-    application
-      .get('BrowserSessionService')
-      [scope === 'topic' ? 'topicBrowser' : 'agentBrowser'].attach(sessionId, webviewId, senderId, pageId),
-  'browser.cursor.present': async ({ sessionId, scope, tabId, presented }, { senderId }) =>
-    application
-      .get('BrowserSessionService')
-      [scope === 'topic' ? 'topicBrowser' : 'agentBrowser'].getCursor(sessionId, tabId, senderId)
-      ?.setPresented(presented),
+  'browser.pane.attach': async ({ topicId, webviewId, pageId }, { senderId }) =>
+    application.get('BrowserSessionService').topicBrowser.attach(topicId, webviewId, senderId, pageId),
+  'browser.cursor.present': async ({ topicId, tabId, presented }, { senderId }) =>
+    application.get('BrowserSessionService').topicBrowser.getCursor(topicId, tabId, senderId)?.setPresented(presented),
   'browser.cursor.arrive': async (arrival, { senderId }) =>
     application
       .get('BrowserSessionService')
-      [arrival.scope === 'topic' ? 'topicBrowser' : 'agentBrowser'].getCursor(
-        arrival.sessionId,
-        arrival.tabId,
-        senderId
-      )
+      .topicBrowser.getCursor(arrival.topicId, arrival.tabId, senderId)
       ?.arrive(arrival),
-  'browser.pane.detach': async ({ sessionId, scope, tabId }, { senderId }) =>
-    application
-      .get('BrowserSessionService')
-      [scope === 'topic' ? 'topicBrowser' : 'agentBrowser'].detach(sessionId, tabId, senderId)
+  'browser.pane.detach': async ({ topicId, tabId }, { senderId }) =>
+    application.get('BrowserSessionService').topicBrowser.detach(topicId, tabId, senderId)
 }

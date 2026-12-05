@@ -115,26 +115,20 @@
       }
     },
     {
-      "files": [
-        "src/main/ai/agentSession/childTimelines.ts",
-        "src/main/ai/agentSession/childArchive.ts",
-        "src/main/ai/agentSession/fork/readHistoryActions.ts",
-        "src/main/data/api/handlers/agentSessionMessages.ts",
-        "src/main/ai/messages/ProjectionSubscriptions.ts"
-      ],
+      "files": ["src/main/ai/messages/ProjectionSubscriptions.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "regex": "(^|/)(application|@application|AgentSessionRuntimeService|durableNativeContext|recoverDurableReplies|PiDurableRuntimeDriver|DurableBackend|pi-durable)(/|$)|/runtime/(pi|claudeCode|piDurable)/",
-                "message": "Archive reads and subscriptions only access product history, checkpoints and projection sources."
+                "regex": "(^|/)(application|@application|pi-durable)(/|$)|/runtime/claudeCode/",
+                "message": "Subscriptions only access projection sources."
               },
               {
                 "regex": ".*",
-                "importNames": ["application", "runtimeDriverRegistry", "createPiDurableRuntime", "openDurableStorage"],
-                "message": "History readers receive only the read capability."
+                "importNames": ["application", "createPiDurableRuntime"],
+                "message": "Subscribers receive only the read capability."
               }
             ]
           }
@@ -205,12 +199,8 @@
       "rules": { "incremental-projection/addressed-writes": ["error", ["publish"]] }
     },
     {
-      "files": ["src/main/ai/agentSession/ThreadMessageProjection.ts"],
-      "rules": { "incremental-projection/addressed-writes": ["error", ["stageParts"]] }
-    },
-    {
       "files": ["src/main/ai/streamManager/TopicMessageProjection.ts"],
-      "rules": { "incremental-projection/addressed-writes": ["error", ["relayAgentPart"]] }
+      "rules": { "incremental-projection/addressed-writes": ["error", ["accumulate"]] }
     },
     {
       "files": ["packages/agent-runtime-claude-code/src/projection.ts"],
@@ -230,18 +220,8 @@
       }
     },
     {
-      "files": ["src/main/ai/agentSession/RootMessageProjection.ts"],
-      "rules": { "incremental-projection/addressed-writes": ["error", ["changePart"]] }
-    },
-    {
-      "files": ["src/main/ai/agentSession/ChildThreadProjection.ts"],
-      "rules": { "incremental-projection/addressed-writes": ["error", ["applyParts"]] }
-    },
-    {
       "files": ["src/main/ai/messages/MessageProjection.ts"],
-      "rules": {
-        "incremental-projection/addressed-writes": ["error", ["queuePart", "publishParts"]]
-      }
+      "rules": { "incremental-projection/addressed-writes": ["error", ["updateAccepted", "invalidateToolResults"]] }
     },
     {
       "files": ["packages/agent-runtime/src/textPartUpdates.ts"],
@@ -282,7 +262,7 @@
           {
             "patterns": [
               {
-                "regex": "(^|/)(swr|DataApiService|useDataApi|useTopicMessages|useAgentSessionParts|useConversationHistoryQuery)(/|$)",
+                "regex": "(^|/)(swr|DataApiService|useDataApi|useTopicMessages|useConversationHistoryQuery)(/|$)",
                 "message": "Terminal handoff reads one committed reply through ReplyHistory."
               }
             ]
@@ -339,7 +319,7 @@
       }
     },
     {
-      "files": ["src/renderer/hooks/agent/useProjectionPart.ts"],
+      "files": ["src/renderer/hooks/chatMessageProjection/useProjectionPart.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -364,10 +344,7 @@
       }
     },
     {
-      "files": [
-        "src/renderer/pages/agents/useAgentChatRuntimeState.ts",
-        "src/renderer/services/voice/AutoReadService.ts"
-      ],
+      "files": ["src/renderer/services/voice/AutoReadService.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",

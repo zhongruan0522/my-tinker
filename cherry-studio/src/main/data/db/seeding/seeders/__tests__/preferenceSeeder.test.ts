@@ -71,7 +71,7 @@ describe('PreferenceSeeder', () => {
     const sidebarKey = 'ui.sidebar.favorites'
     const persisted = [
       { id: 'assistants', type: 'app' },
-      { id: 'agents', type: 'app' },
+      { id: 'paintings', type: 'app' },
       { id: 'translate', type: 'app' }
     ]
     const generatedDefault = DefaultPreferences.default[sidebarKey]

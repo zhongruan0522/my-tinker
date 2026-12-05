@@ -1,6 +1,5 @@
 export interface BrowserCursorIdentity {
-  scope?: 'agent' | 'topic'
-  sessionId: string
+  topicId: string
   tabId: string
 }
 

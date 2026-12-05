@@ -8,14 +8,10 @@ import { FilePreviewLayout } from '@cherrystudio/file-preview/react'
 import { EmptyState } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { MarkdownHostProvider, StaticMarkdown } from '@renderer/components/markdown'
-import type { FileLocation } from '@renderer/types/fileLocation'
-import { normalizeFilePreviewPath } from '@renderer/utils/filePreview'
-import { joinPath } from '@renderer/utils/path'
-import { type AbsoluteFilePath, AbsoluteFilePathSchema } from '@shared/types/file'
+import type { AbsoluteFilePath } from '@shared/types/file'
 import { toFileUrl } from '@shared/utils/file'
 
 import type { FilePreviewPluginProps } from '../../types'
-import { useOptionalFilePreviewNavigation } from '../../useFilePreviewNavigation'
 import { type MarkdownFilePreviewMode, MarkdownFilePreviewToolbar } from './MarkdownFilePreviewToolbar'
 
 const logger = loggerService.withContext('MarkdownFilePreview')
@@ -85,19 +81,6 @@ function resolveMarkdownImageSrc(filePath: AbsoluteFilePath, src: string): strin
   }
 }
 
-function resolveMarkdownFileLink(workspacePath: AbsoluteFilePath, href: string | undefined): AbsoluteFilePath | null {
-  const linkPath = href
-  if (!linkPath) return null
-
-  const candidate = AbsoluteFilePathSchema.safeParse(linkPath).success ? linkPath : joinPath(workspacePath, linkPath)
-
-  try {
-    return normalizeFilePreviewPath(candidate)
-  } catch {
-    return null
-  }
-}
-
 function MarkdownPreviewContent({
   filePath,
   hideFrontmatter,
@@ -106,16 +89,7 @@ function MarkdownPreviewContent({
   mode,
   location
 }: MarkdownPreviewContentProps): ReactNode {
-  const navigation = useOptionalFilePreviewNavigation()
   const resolveImageSrc = useCallback((src: string) => resolveMarkdownImageSrc(filePath, src), [filePath])
-  const openFilePath = useCallback(
-    (path: string, location?: FileLocation) => {
-      if (!navigation) return
-      const target = resolveMarkdownFileLink(navigation.workspacePath, path)
-      if (target) return location ? navigation.openFile(target, { ...location }) : navigation.openFile(target)
-    },
-    [navigation]
-  )
 
   if (loadState.status === 'loading') return <MarkdownPreviewLoading />
   if (loadState.status === 'error') return <MarkdownPreviewError />
@@ -147,11 +121,7 @@ function MarkdownPreviewContent({
     </div>
   )
 
-  return (
-    <MarkdownHostProvider resolveImageSrc={resolveImageSrc} openFilePath={navigation ? openFilePath : undefined}>
-      {markdown}
-    </MarkdownHostProvider>
-  )
+  return <MarkdownHostProvider resolveImageSrc={resolveImageSrc}>{markdown}</MarkdownHostProvider>
 }
 
 export default function MarkdownFilePreview({

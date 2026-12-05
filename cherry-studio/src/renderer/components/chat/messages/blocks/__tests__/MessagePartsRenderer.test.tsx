@@ -1,21 +1,14 @@
 import { projectionIpc } from '@test-mocks/renderer/ProjectionIpc'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React from 'react'
-import { SWRConfig } from 'swr'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ProjectionReaderProvider } from '@renderer/hooks/agent/ProjectionReaderProvider'
-import { toAgentSessionUIMessage } from '@renderer/hooks/useAgentSessionParts'
-import { ipcApi } from '@renderer/ipc'
-import { projectAgentTimeline } from '@renderer/pages/agents/messages/agentTimeline'
+import { ProjectionReaderProvider } from '@renderer/hooks/chatMessageProjection/ProjectionReaderProvider'
 import { MessageProjectionService } from '@renderer/services/aiTransport/MessageProjectionService'
 import { invalidateCachedMessageUiStates } from '@renderer/services/messageUiStateCache'
 import { readComposerFileTokenIdSuffix } from '@renderer/utils/message/composerFileTokenSource'
-import type { ChildPartPlacement, LivePartPatch } from '@shared/ai/messageProjection'
-import type { AiToolResultResponse } from '@shared/ai/transport'
-import { UpdateAgentSessionMessageSchema } from '@shared/data/api/schemas/agentSessionMessages'
-import type { AgentSessionMessageEntity } from '@shared/data/types/agent'
+import { UpdateMessageSchema } from '@shared/data/api/schemas/messages'
 import type { CherryUIMessage } from '@shared/data/types/message'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import { CherryTextMetaSchema } from '@shared/data/types/uiParts'
@@ -123,16 +116,9 @@ vi.mock('react-i18next', () => {
     t: (key: string, params?: Record<string, number>) => {
       if (key === 'message.tools.groupHeader') return `${params?.count} tool calls`
       if (key === 'message.processing') return 'Processing'
-      if (key === 'agent_session_fork.continue_in_source') return 'Continue in the original chat'
       if (key === 'message.tools.processed') return 'Processed'
       if (key === 'message.tools.error') return 'Error'
       if (key === 'message.tools.thinkingHeader') return 'Thinking...'
-      if (key === 'message.tools.sessionCreate.created') return 'Session created'
-      if (key === 'message.tools.sessionCreate.open') return 'Open session'
-      if (key === 'message.tools.sessionCreate.untitled') return 'Untitled session'
-      if (key === 'message.tools.sessionSend.sent') return 'Sent to'
-      if (key === 'chat.artifacts.file_changes') return 'File changes'
-      if (key === 'chat.profile_pane.tabs.outputs') return 'Outputs'
       if (key === 'common.preview') return 'Preview'
       if (key === 'common.close') return 'Close'
       if (key === 'message.message.user_content.expand') return 'Expand'
@@ -140,8 +126,6 @@ vi.mock('react-i18next', () => {
       if (key === 'common.expand') return 'Expand'
       if (key === 'common.collapse') return 'Collapse'
       if (key === 'common.reasoning_content') return 'Reasoning content'
-      if (key === 'message.tools.collapse') return '收起'
-      if (key === 'chat.input.tools.open_file') return 'Open File'
       if (key === 'chat.input.tools.open_with') return 'Open with'
       if (key === 'chat.input.tools.open_file_error') return 'Failed to open file'
       return key
@@ -185,36 +169,23 @@ vi.mock('../ImageBlock', () => ({
   )
 }))
 
-vi.mock('../../tools/MessageTools', () => {
-  const canRender = (toolResponse: any) => {
-    const name = toolResponse?.tool?.name ?? ''
-    return name !== 'report_artifacts' && !name.endsWith('__report_artifacts') && name !== 'unknown_provider_tool'
-  }
+vi.mock('../../tools/MessageTools', () => ({
+  __esModule: true,
+  default: ({ toolResponse }: any) => {
+    mockMessageToolsRender(toolResponse)
 
-  return {
-    __esModule: true,
-    canRenderMessageTool: canRender,
-    default: ({ toolResponse }: any) => {
-      mockMessageToolsRender(toolResponse)
-      const answers = toolResponse?.arguments?.answers ?? toolResponse?.response?.answers
-      const isTransientUnansweredAskUserQuestion =
-        toolResponse?.tool?.name === 'AskUserQuestion' &&
-        ['pending', 'invoking', 'streaming'].includes(toolResponse?.status) &&
-        Object.keys(answers ?? {}).length === 0
-
-      return canRender(toolResponse) && !isTransientUnansweredAskUserQuestion ? (
-        <div
-          data-testid="mock-message-tools"
-          data-status={toolResponse?.status}
-          data-tool-type={toolResponse?.tool?.type}
-          data-tool-name={toolResponse?.tool?.name}
-          data-description={toolResponse?.arguments?.description}
-          data-server-name={toolResponse?.tool?.serverName ?? ''}
-        />
-      ) : null
-    }
+    return (
+      <div
+        data-testid="mock-message-tools"
+        data-status={toolResponse?.status}
+        data-tool-type={toolResponse?.tool?.type}
+        data-tool-name={toolResponse?.tool?.name}
+        data-description={toolResponse?.arguments?.description}
+        data-server-name={toolResponse?.tool?.serverName ?? ''}
+      />
+    )
   }
-})
+}))
 
 vi.mock('../../frame/MessageVideo', () => ({
   __esModule: true,
@@ -426,11 +397,25 @@ function finishTurn(status: Parameters<KeyedMessageActivityStore['update']>[2]):
 }
 
 function expandCollapsedLiveToolGroups(): void {
-  for (const group of screen.getAllByTestId('live-tool-group')) {
+  for (const group of screen.queryAllByTestId('live-tool-group')) {
     const trigger = group.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')
     if (trigger) fireEvent.click(trigger)
   }
   expandCollapsedChildToolGroups()
+}
+
+function expandCollapsedHistory(): void {
+  const trigger = screen.getByTestId('completed-process-trigger')
+  if (trigger.getAttribute('aria-expanded') === 'false') fireEvent.click(trigger)
+  expandCollapsedChildToolGroups()
+}
+
+/** Opens every folded process group, whether it is still streaming or already completed. */
+function expandCollapsedGroups(): void {
+  for (const trigger of screen.queryAllByTestId('completed-process-trigger')) {
+    if (trigger.getAttribute('aria-expanded') === 'false') fireEvent.click(trigger)
+  }
+  expandCollapsedLiveToolGroups()
 }
 
 function expandCollapsedChildToolGroups(): void {
@@ -550,53 +535,6 @@ describe('MessagePartsRenderer', () => {
       expect(updateCommits.get('msg-2') ?? 0).toBe(0)
     })
 
-    it('lets the provider activeTurnStatus renderer replace the processing placeholder', () => {
-      const message = msg({ status: 'pending' })
-      const treeWith = (activeTurnStatus: MessageListProviderValue['state']['activeTurnStatus']) => (
-        <MessageListProvider
-          value={{
-            state: {
-              topic: { id: message.topicId, name: 'Topic' } as MessageListProviderValue['state']['topic'],
-              messages: [message],
-              partsByMessageId: { [message.id]: [] },
-              messageNavigation: 'none',
-              estimateSize: 400,
-              overscan: 0,
-              loadOlderDelayMs: 0,
-              loadingResetDelayMs: 0,
-              renderConfig: defaultMessageRenderConfig,
-              activeTurnStatus,
-              messageActivityStore: activityStore,
-              getMessageActivityState: activityStore.getSnapshot
-            },
-            actions: {},
-            meta: { selectionLayer: false }
-          }}>
-          <PartsProvider value={{ [message.id]: [] }}>
-            <MessagePartsRenderer message={message} />
-          </PartsProvider>
-        </MessageListProvider>
-      )
-
-      // Not processing → renderer is not invoked at all.
-      finishTurn('done')
-      const idle = render(treeWith(() => <div data-testid="active-turn-status">Retrying 3/10</div>))
-      expect(screen.queryByTestId('active-turn-status')).toBeNull()
-      expect(screen.queryByRole('status')).toBeNull()
-      idle.unmount()
-
-      // Active + renderer returns its own node → it replaces the placeholder.
-      activateTurn()
-      const replaced = render(treeWith(() => <div data-testid="active-turn-status">Retrying 3/10</div>))
-      expect(screen.getByTestId('active-turn-status')).toBeInTheDocument()
-      expect(screen.queryByRole('status')).toBeNull()
-      replaced.unmount()
-
-      // Active + renderer falls back to the placeholder → the placeholder shows.
-      render(treeWith((placeholder) => <>{placeholder}</>))
-      expect(screen.getByRole('status')).toBeInTheDocument()
-    })
-
     it('keeps the loading indicator below streamed content until the reply stops streaming', () => {
       activateTurn('streaming')
       renderParts([{ type: 'text', text: 'Partial reply', state: 'streaming' }], msg({ status: 'pending' }))
@@ -652,7 +590,7 @@ describe('MessagePartsRenderer', () => {
       }
     )
 
-    it('folds settled process groups before a steer and keeps prose and the focused tool in place', async () => {
+    it('updates the mounted tool card when only its streamed arguments change', async () => {
       const ipc = projectionIpc()
       const store = new MessageProjectionService()
       const target = { kind: 'topic', topicId: 't' } as const
@@ -661,138 +599,19 @@ describe('MessagePartsRenderer', () => {
       const call = {
         type: 'dynamic-tool',
         toolName: 'Read',
-        toolCallId: 'held',
-        input: { path: '/a' },
-        state: 'input-available'
-      } as const
-      const source: CherryUIMessage = {
-        id: 'msg-1',
-        role: 'assistant',
-        parts: [
-          { ...call, toolCallId: 'settled', state: 'output-available', output: 'Earlier result' },
-          { type: 'text', text: 'I will check the log.', state: 'done' },
-          call
-        ],
-        partIds: ['settled', 'narration', 'held'],
-        partPositions: [1, 2, 3]
-      }
-      const steer: CherryUIMessage = {
-        id: 'steer',
-        role: 'user',
-        parts: [{ type: 'text', text: 'Steer now' }],
-        timeline: { pos: 4, replyId: source.id }
-      }
-      await act(async () => attachment.resolve({ ...target, revision: 0, executions: [], messages: [source] }))
-      activateTurn('streaming')
-      const display = (messages: CherryUIMessage[]) => {
-        const rows = projectAgentTimeline(messages, (message) => store.readMessage(target, message))
-        return (
-          <ProjectionReaderProvider reader={store.partsFor(target)}>
-            {rows.map((row) => (
-              <React.Fragment key={row.id}>
-                {row.message.role === 'user' ? (
-                  <div>Steer now</div>
-                ) : (
-                  renderPartsTree(
-                    row.parts,
-                    msg({
-                      id: row.id,
-                      sourceMessageId: row.sourceMessageId,
-                      isBeforeLatestRunInput: row.isBeforeLatestRunInput,
-                      partIds: row.partIds,
-                      status: 'pending'
-                    }),
-                    {},
-                    { ...defaultMessageRenderConfig, keepIntermediateAssistantText: true }
-                  )
-                )}
-              </React.Fragment>
-            ))}
-          </ProjectionReaderProvider>
-        )
-      }
-      const tree = render(display([source]))
-      expandCollapsedLiveToolGroups()
-      const trigger = screen.getAllByRole('button', { expanded: true }).at(-1)!
-      trigger.focus()
-      tree.rerender(display([source, { ...steer, timeline: { replyId: source.id } }]))
-      expect(screen.queryByTestId('completed-process-trigger')).not.toBeInTheDocument()
-      tree.rerender(display([source, steer]))
-      expect(screen.getByTestId('completed-process-trigger')).toHaveAttribute('aria-expanded', 'false')
-      expectNodeBefore(screen.getByText('I will check the log.'), screen.getByText('Steer now'))
-      act(() =>
-        ipc.emit(attachment.subscriptionId, {
-          kind: 'topic',
-          type: 'parts',
-          revision: 1,
-          patches: [
-            { type: 'part-open', messageId: 'msg-1', partId: 'after', kind: 'text', pos: 5 },
-            { type: 'part-append', partId: 'after', text: 'Answer after steer' }
-          ]
-        })
-      )
-      tree.rerender(display([source, steer]))
-      expect(trigger).toHaveFocus()
-      expect(trigger).toHaveAttribute('aria-expanded', 'true')
-      expectNodeBefore(trigger, screen.getByText('Steer now'))
-      expectNodeBefore(screen.getByText('Steer now'), screen.getByText('Answer after steer'))
-      act(() => trigger.blur())
-      act(() =>
-        ipc.emit(attachment.subscriptionId, {
-          kind: 'topic',
-          type: 'parts',
-          revision: 2,
-          patches: [
-            {
-              type: 'part-put',
-              partId: 'held',
-              part: { ...call, state: 'output-available', output: 'Partial', preliminary: true }
-            }
-          ]
-        })
-      )
-      expect(screen.getAllByTestId('completed-process-trigger')).toHaveLength(1)
-      expect(screen.getByTestId('mock-message-tools')).toHaveAttribute('data-status', 'invoking')
-      trigger.focus()
-      act(() =>
-        ipc.emit(attachment.subscriptionId, {
-          kind: 'topic',
-          type: 'parts',
-          revision: 3,
-          patches: [{ type: 'part-put', partId: 'held', part: { ...call, state: 'output-available', output: 'Done' } }]
-        })
-      )
-      expect(trigger).toHaveFocus()
-      expect(trigger.isConnected).toBe(true)
-      expect(screen.getByTestId('mock-message-tools')).toHaveAttribute('data-status', 'done')
-      act(() => trigger.blur())
-      expect(screen.getAllByTestId('completed-process-trigger')).toHaveLength(2)
-      expect(screen.getByText('I will check the log.')).toBeVisible()
-      tree.unmount()
-      stop()
-    })
-
-    it('updates the mounted Agent tool card when only its streamed arguments change', async () => {
-      const ipc = projectionIpc()
-      const store = new MessageProjectionService()
-      const target = { kind: 'topic', topicId: 't' } as const
-      const stop = store.subscribe(target, () => {})
-      const attachment = ipc.attachments[0]
-      const call = {
-        type: 'dynamic-tool',
-        toolName: 'Agent',
-        toolCallId: 'agent',
+        toolCallId: 'read',
         state: 'input-streaming',
         input: { description: 'Read' }
       } as const
-      const row = { id: 'msg-1', role: 'assistant' as const, partIds: ['agent-part'], parts: [call] }
+      const row = { id: 'msg-1', role: 'assistant' as const, partIds: ['read-part'], parts: [call] }
       await act(async () => attachment.resolve({ ...target, revision: 0, executions: [], messages: [row] }))
       activateTurn('streaming')
       const tree = render(
         <ProjectionReaderProvider reader={store.partsFor(target)}>
-          {renderPartsTree(row.parts, msg({ status: 'pending', partIds: row.partIds }), { openAgentToolFlow: vi.fn() })}
+          {renderPartsTree(row.parts, msg({ status: 'pending', partIds: row.partIds }))}
         </ProjectionReaderProvider>
       )
+      expandCollapsedLiveToolGroups()
       const card = screen.getByTestId('mock-message-tools')
       expect(card).toHaveAttribute('data-description', 'Read')
       act(() =>
@@ -800,7 +619,7 @@ describe('MessagePartsRenderer', () => {
           kind: 'topic',
           type: 'parts',
           revision: 1,
-          patches: [{ type: 'part-put', partId: 'agent-part', part: { ...call, input: { description: 'Read file' } } }]
+          patches: [{ type: 'part-put', partId: 'read-part', part: { ...call, input: { description: 'Read file' } } }]
         })
       )
       expect(card).toHaveAttribute('data-description', 'Read file')
@@ -879,129 +698,6 @@ describe('MessagePartsRenderer', () => {
       }
     )
 
-    it.each([20, 20_000])(
-      'inserts between two sources while keeping %i settled tools grouped and readable',
-      async (count) => {
-        const ipc = projectionIpc()
-        const store = new MessageProjectionService()
-        const target = { kind: 'child', sessionId: 's', toolCallId: 'parent' } as const
-        const stop = store.subscribe(target, () => {})
-        const attachment = ipc.attachments[0]
-        let oldReads = 0
-        const tools = Array.from({ length: count }, (_, i) => ({
-          ...toolPart(String(i), 'output-available', 'Read'),
-          get type() {
-            oldReads++
-            return 'dynamic-tool' as const
-          }
-        })) as CherryMessagePart[]
-        const parts: CherryMessagePart[] = [
-          ...tools,
-          { type: 'text', text: 'A1', state: 'done' },
-          { type: 'text', text: 'B1', state: 'done' }
-        ]
-        const ids = [...tools.map((_, i) => String(i)), 'a', 'b']
-        const row = { id: 'msg-1', role: 'assistant' as const, parts, partIds: ids }
-        await act(async () =>
-          attachment.resolve({
-            ...target,
-            active: true,
-            available: true,
-            canSubmit: true,
-            contextId: 'c',
-            revision: 0,
-            messages: [row]
-          })
-        )
-        activateTurn('streaming')
-        const reader = store.partsFor(target)
-        const mount = () =>
-          render(
-            <ProjectionReaderProvider reader={reader}>
-              {renderPartsTree(parts, msg({ status: 'pending', partIds: ids }))}
-            </ProjectionReaderProvider>
-          )
-        const before = mount()
-        expect(screen.getAllByTestId('child-tool-group')).toHaveLength(1)
-        oldReads = 0
-        const publish = (revision: number, patches: LivePartPatch<ChildPartPlacement>[]) =>
-          act(() => ipc.emit(attachment.subscriptionId, { kind: 'child', type: 'parts', revision, patches }))
-        publish(1, [
-          { type: 'part-open', messageId: row.id, afterPartId: 'a', partId: 'a2', kind: 'text' },
-          { type: 'part-append', partId: 'a2', text: 'A2' }
-        ])
-        expect(screen.getAllByTestId('mock-markdown').map((node) => node.textContent)).toEqual(['A1', 'A2', 'B1'])
-        expect(oldReads).toBe(0)
-        publish(2, [
-          {
-            type: 'part-add',
-            placement: { messageId: row.id, afterPartId: String(count - 1) },
-            partId: 'next-tool',
-            part: { type: 'dynamic-tool', state: 'input-available', toolCallId: 'next', toolName: 'Write', input: {} }
-          }
-        ])
-        expect(screen.getByTestId('child-tool-group-trigger')).toHaveTextContent('Write')
-        expect(oldReads).toBe(0)
-        expect(
-          store
-            .readParts(parts)
-            .slice(-3)
-            .map((part) => part.type === 'text' && part.text)
-        ).toEqual(['A1', 'A2', 'B1'])
-        before.unmount()
-        const late = mount()
-        expect(screen.getAllByTestId('mock-markdown').map((node) => node.textContent)).toEqual(['A1', 'A2', 'B1'])
-        expect(screen.getByTestId('child-tool-group-trigger')).toHaveTextContent('Write')
-        late.unmount()
-        stop()
-      }
-    )
-
-    it('preserves mounted markdown when another text block opens inside its result lane', async () => {
-      const ipc = projectionIpc()
-      const store = new MessageProjectionService()
-      const target = { kind: 'child', sessionId: 's', toolCallId: 'call' } as const
-      const stop = store.subscribe(target, () => {})
-      const attachment = ipc.attachments[0]
-      const ids = Array.from({ length: 70 }, (_, i) => String(i))
-      const parts = ids.map((id) => ({ type: 'text' as const, text: 'settled ' + id, state: 'done' as const }))
-      const row = { id: 'msg-1', role: 'assistant' as const, parts, partIds: ids }
-      await act(async () =>
-        attachment.resolve({
-          ...target,
-          active: true,
-          available: true,
-          canSubmit: true,
-          contextId: 'c',
-          revision: 0,
-          messages: [row]
-        })
-      )
-      activateTurn('streaming')
-      const mounted = render(
-        <ProjectionReaderProvider reader={store.partsFor(target)}>
-          {renderPartsTree(parts, msg({ status: 'pending', partIds: ids }))}
-        </ProjectionReaderProvider>
-      )
-      const settled = screen.getAllByTestId('mock-markdown')
-      act(() =>
-        ipc.emit(attachment.subscriptionId, {
-          kind: 'child',
-          type: 'parts',
-          revision: 1,
-          patches: [
-            { type: 'part-open', messageId: row.id, afterPartId: '65', partId: 'new', kind: 'text' },
-            { type: 'part-append', partId: 'new', text: 'inserted' }
-          ]
-        })
-      )
-      const result = screen.getAllByTestId('mock-markdown')
-      expect(result[66]).toHaveTextContent('inserted')
-      expect(settled.filter((node) => !node.isConnected)).toHaveLength(0)
-      mounted.unmount()
-      stop()
-    })
-
     it.each([
       { count: 70, withProcess: true, images: 0 },
       { count: 70, withProcess: false, images: 0 },
@@ -1011,7 +707,7 @@ describe('MessagePartsRenderer', () => {
       async ({ count, withProcess, images }) => {
         const ipc = projectionIpc()
         const store = new MessageProjectionService()
-        const target = { kind: 'topic', topicId: 'agent-session:s' } as const
+        const target = { kind: 'topic', topicId: 't' } as const
         const stop = store.subscribe(target, () => {})
         const parts: CherryMessagePart[] = [
           ...(withProcess ? [toolPart('read') as CherryMessagePart] : []),
@@ -1042,13 +738,12 @@ describe('MessagePartsRenderer', () => {
         selection.selectAllChildren(selected)
         const lastText = parts.length - images - 1
         const last = screen.getByText('line ' + (count - 1))
-        const committed = toAgentSessionUIMessage({
+        const committed: CherryUIMessage = {
           id: 'msg-1',
           role: 'assistant',
-          status: 'success',
           partIds: ids,
-          data: { parts: parts.with(lastText, { type: 'text', text: 'committed line' }) }
-        } as AgentSessionMessageEntity)
+          parts: parts.with(lastText, { type: 'text', text: 'committed line' })
+        }
         finishTurn('done')
         mounted.rerender(display(committed.parts, msg({ partIds: committed.partIds })))
         if (withProcess) expect(screen.getByTestId('completed-process-trigger')).toBeInTheDocument()
@@ -1129,7 +824,7 @@ describe('MessagePartsRenderer', () => {
     })
 
     it('renders a sent user image instead of its composer file token', () => {
-      const persisted = UpdateAgentSessionMessageSchema.parse({
+      const { data } = UpdateMessageSchema.parse({
         data: {
           parts: [
             {
@@ -1162,8 +857,9 @@ describe('MessagePartsRenderer', () => {
           ]
         }
       })
+      if (!data?.parts) throw new Error('The message update schema dropped the parts')
 
-      renderParts(persisted.data.parts as CherryMessagePart[], msg({ role: 'user' }))
+      renderParts(data.parts, msg({ role: 'user' }))
 
       expect(document.querySelector('[data-composer-token-kind="file"]')).toBeNull()
       expect(screen.getByTestId('mock-image-block')).toHaveAttribute('data-images', '["file:///tmp/photo.png"]')
@@ -2278,7 +1974,7 @@ describe('MessagePartsRenderer', () => {
       expect(second).toContain('https://first.example')
     })
 
-    it('renders citations from a deferred agent lookup skeleton', () => {
+    it('renders citations from a deferred tool result skeleton', () => {
       renderParts([
         {
           type: 'dynamic-tool',
@@ -2287,7 +1983,7 @@ describe('MessagePartsRenderer', () => {
           state: 'output-available',
           input: { query: 'q' },
           output: {
-            $deferredToolResult: { topicId: 'agent-session:s1', messageId: 'm1', toolCallId: 'search-1' },
+            $deferredToolResult: { topicId: 't', messageId: 'm1', toolCallId: 'search-1' },
             skeleton: {
               content: [
                 {
@@ -2390,193 +2086,6 @@ describe('MessagePartsRenderer', () => {
       expect(html.indexOf('first.mp4')).toBeLessThan(html.indexOf('between videos'))
       expect(html.indexOf('between videos')).toBeLessThan(html.indexOf('second.mp4'))
     })
-
-    it.each(['pending', 'success'] as const)('keeps subagent entries after the reply while %s', (status) => {
-      const { container } = renderParts(
-        [
-          { type: 'text', text: 'Delegating review' },
-          {
-            type: 'tool-Agent',
-            toolCallId: 'reviewer',
-            state: 'output-available',
-            input: { description: 'Review database' },
-            output: { status: 'async_launched', taskId: 'child' }
-          },
-          { type: 'text', text: 'Current summary' },
-          { type: 'text', text: 'Private child output', providerMetadata: { cherry: { parentToolCallId: 'reviewer' } } }
-        ] as CherryMessagePart[],
-        msg({ status }),
-        { openAgentToolFlow: vi.fn() }
-      )
-      if (status === 'success') fireEvent.click(screen.getByRole('button', { expanded: false }))
-      const summary = screen.getByText('Current summary')
-      const child = screen.getByTestId('mock-message-tools')
-      expect(summary.compareDocumentPosition(child) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(container.querySelectorAll('[data-tool-name="Agent"]')).toHaveLength(1)
-      expect(screen.queryByText('Private child output')).toBeNull()
-    })
-
-    it('collapses successful subtasks only after the parent turn finishes and preserves manual expansion', () => {
-      const parts = [toolPart('reviewer', 'output-available', 'Agent')] as CherryMessagePart[]
-      const actions = { openAgentToolFlow: vi.fn() }
-      activateTurn('streaming')
-      const { rerender } = renderParts(parts, msg({ status: 'pending' }), actions)
-      expect(screen.getByRole('button', { expanded: true })).toBeInTheDocument()
-      finishTurn('done')
-      rerender(renderPartsTree(parts, msg(), actions))
-      expect(screen.getByRole('button', { expanded: false })).toBeInTheDocument()
-      expect(screen.queryByTestId('mock-message-tools')).toBeNull()
-      fireEvent.click(screen.getByRole('button', { expanded: false }))
-      rerender(renderPartsTree([...parts, { type: 'text', text: 'Final answer' }], msg(), actions))
-      expect(screen.getByTestId('mock-message-tools')).toBeInTheDocument()
-    })
-
-    it.each(['error', 'stopped', 'in_progress'] as const)(
-      'keeps %s subtasks visible after the parent response',
-      (status) => {
-        const parts = [
-          toolPart('reviewer', 'output-available', 'Agent'),
-          {
-            type: 'data-agent-task-event',
-            data: { taskId: 'child', toolUseId: 'reviewer', status }
-          }
-        ] as CherryMessagePart[]
-        renderParts(parts, msg(), { openAgentToolFlow: vi.fn() })
-        expect(screen.getByRole('button', { expanded: true })).toBeInTheDocument()
-        expect(screen.getByTestId('mock-message-tools')).toBeInTheDocument()
-      }
-    )
-
-    it('keeps the list open when the user is reading a subtask as the turn finishes', () => {
-      const parts = [toolPart('reviewer', 'output-available', 'Agent')] as CherryMessagePart[]
-      const actions = { openAgentToolFlow: vi.fn(), isAgentToolFlowActive: () => true }
-      activateTurn('streaming')
-      const { rerender } = renderParts(parts, msg({ status: 'pending' }), actions)
-      finishTurn('done')
-      rerender(renderPartsTree(parts, msg(), { ...actions, isAgentToolFlowActive: () => false }))
-      expect(screen.getByRole('button', { expanded: true })).toBeInTheDocument()
-      expect(screen.getByTestId('mock-message-tools')).toBeInTheDocument()
-    })
-
-    it('keeps parent agent-flow parts out of the top-level message', () => {
-      renderParts([
-        toolPart('parent', 'output-available', 'Agent'),
-        {
-          ...toolPart('child', 'output-available', 'Read'),
-          callProviderMetadata: { 'claude-code': { parentToolCallId: 'parent' } }
-        },
-        {
-          type: 'text',
-          text: 'child text',
-          providerMetadata: { 'claude-code': { parentToolCallId: 'parent' } }
-        }
-      ] as unknown as CherryMessagePart[])
-
-      fireEvent.click(screen.getByTestId('completed-process-trigger'))
-      expandCollapsedChildToolGroups()
-
-      expect(screen.getAllByTestId('mock-message-tools')).toHaveLength(1)
-      expect(screen.getByTestId('mock-message-tools')).toHaveAttribute('data-tool-name', 'Agent')
-      expect(screen.queryByText('child text')).toBeNull()
-    })
-
-    it('renders report artifacts after the final message content and not as an inline tool', () => {
-      const openArtifactFile = vi.fn()
-      renderParts(
-        [
-          { type: 'text', text: 'before tool' },
-          {
-            type: 'dynamic-tool',
-            toolCallId: 'report',
-            toolName: 'mcp__cherry-tools__report_artifacts',
-            state: 'output-available',
-            input: {
-              summary: 'Created final outputs',
-              artifacts: [{ path: 'dist/report.md', description: 'Report' }]
-            },
-            output: {}
-          },
-          { type: 'text', text: 'final answer' }
-        ] as unknown as CherryMessagePart[],
-        msg(),
-        { openArtifactFile }
-      )
-
-      expect(screen.getByText('report.md')).toBeInTheDocument()
-      expect(screen.queryByTestId('mock-message-tools')).toBeNull()
-      expect(
-        screen.getByText('final answer').compareDocumentPosition(screen.getByText('report.md')) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy()
-
-      fireEvent.click(screen.getByRole('button', { name: 'Preview report.md' }))
-      expect(openArtifactFile).toHaveBeenCalledWith('dist/report.md')
-    })
-
-    it('shows a previewable file change after a local write', () => {
-      const openArtifactFile = vi.fn()
-      renderParts(
-        [
-          {
-            type: 'dynamic-tool',
-            toolCallId: 'write-1',
-            toolName: 'ACP: Write',
-            state: 'output-available',
-            input: { path: 'pelican-bicycle.html', content: '<html></html>' },
-            output: { ok: true }
-          },
-          { type: 'text', text: 'Created pelican-bicycle.html', state: 'done' }
-        ] as unknown as CherryMessagePart[],
-        msg(),
-        { openArtifactFile }
-      )
-
-      const changes = screen.getByRole('region', { name: 'File changes' })
-      expect(screen.queryByRole('region', { name: 'Outputs' })).not.toBeInTheDocument()
-      fireEvent.click(within(changes).getByRole('button', { name: 'Preview pelican-bicycle.html' }))
-      expect(openArtifactFile).toHaveBeenCalledWith('pelican-bicycle.html')
-    })
-
-    it('shows reported outputs and other file changes in separate groups', () => {
-      const openArtifactFile = vi.fn()
-      renderParts(
-        [
-          {
-            type: 'dynamic-tool',
-            toolCallId: 'write-1',
-            toolName: 'ACP: Write',
-            state: 'output-available',
-            input: { path: 'temp-draft.html', content: '<html></html>' },
-            output: { ok: true }
-          },
-          {
-            type: 'dynamic-tool',
-            toolCallId: 'write-2',
-            toolName: 'ACP: Write',
-            state: 'output-available',
-            input: { path: 'dist/final.html', content: '<html></html>' },
-            output: { ok: true }
-          },
-          {
-            type: 'dynamic-tool',
-            toolCallId: 'report-1',
-            toolName: 'mcp__cherry-tools__report_artifacts',
-            state: 'output-available',
-            input: { artifacts: [{ path: 'dist/final.html' }] },
-            output: { ok: true }
-          },
-          { type: 'text', text: 'Done', state: 'done' }
-        ] as unknown as CherryMessagePart[],
-        msg(),
-        { openArtifactFile }
-      )
-
-      const outputs = screen.getByRole('region', { name: 'Outputs' })
-      const changes = screen.getByRole('region', { name: 'File changes' })
-      expect(within(outputs).getByRole('button', { name: 'Preview final.html' })).toBeInTheDocument()
-      expect(within(changes).getByRole('button', { name: 'Preview temp-draft.html' })).toBeInTheDocument()
-      expect(within(changes).queryByRole('button', { name: 'Preview final.html' })).not.toBeInTheDocument()
-    })
   })
 
   describe('active layout', () => {
@@ -2597,7 +2106,7 @@ describe('MessagePartsRenderer', () => {
       }
       await act(async () => attachment.resolve({ ...target, revision: 0, executions: [], messages: [row] }))
       activateTurn('streaming')
-      const config = { ...defaultMessageRenderConfig, keepIntermediateAssistantText: true, expandLiveToolSteps: true }
+      const config = { ...defaultMessageRenderConfig, keepIntermediateAssistantText: true }
       const tree = render(
         <ProjectionReaderProvider reader={store.partsFor(target)}>
           {renderPartsTree(row.parts, msg({ status: 'pending', partIds: row.partIds }), {}, config)}
@@ -2645,10 +2154,10 @@ describe('MessagePartsRenderer', () => {
         { type: 'text', text: 'Before the screenshot' },
         toolPart('screenshot', 'output-error')
       ] as CherryMessagePart[]
-      const config = { ...defaultMessageRenderConfig, keepIntermediateAssistantText: true, expandToolSteps: true }
+      const config = { ...defaultMessageRenderConfig, keepIntermediateAssistantText: true }
       const { rerender } = renderParts(parts, msg({ status: 'pending' }), {}, config)
       const expectInOrder = () => {
-        expandCollapsedChildToolGroups()
+        expandCollapsedGroups()
         const [beforeSearch, search, beforeScreenshot, screenshot] = [
           screen.getByText('Before the search'),
           screen.getAllByTestId('mock-message-tools').find((tool) => tool.dataset.toolName === 'search')!,
@@ -2703,29 +2212,25 @@ describe('MessagePartsRenderer', () => {
     it('keeps streamed prose between the tools when a second process group opens', () => {
       activateTurn()
       const pendingMessage = msg({ status: 'pending' })
-      const agentConfig = {
-        ...defaultMessageRenderConfig,
-        expandToolSteps: false,
-        expandLiveToolSteps: true,
-        keepIntermediateAssistantText: true
-      }
+      const config = { ...defaultMessageRenderConfig, keepIntermediateAssistantText: true }
       const initialParts = [
         toolPart('read'),
         { type: 'text', text: 'answer in progress' }
       ] as unknown as CherryMessagePart[]
-      const { rerender } = renderParts(initialParts, pendingMessage, {}, agentConfig)
+      const { rerender } = renderParts(initialParts, pendingMessage, {}, config)
 
       const answer = screen.getByText('answer in progress')
       expect(answer.closest('[data-live-process-run]')).toBeNull()
       expect(document.querySelector('[data-live-process-run]')).toBeNull()
       expect(screen.getByTestId('mock-tool-group-header')).toHaveTextContent('Processing')
-      // Agent live turns stay expanded while running so earlier steps remain visible.
+      expandCollapsedLiveToolGroups()
       expect(screen.getByTestId('mock-tool-group-content')).toHaveAttribute('data-count', '1')
 
       const laterParts = [...initialParts, toolPart('edit', 'input-available')] as CherryMessagePart[]
-      rerender(renderPartsTree(laterParts, pendingMessage, {}, agentConfig))
+      rerender(renderPartsTree(laterParts, pendingMessage, {}, config))
 
       expect(document.querySelector('[data-live-process-run]')).toBeNull()
+      expandCollapsedLiveToolGroups()
       const [firstTool, secondTool] = screen.getAllByTestId('mock-message-tools')
       expectNodeBefore(firstTool, screen.getByText('answer in progress'))
       expectNodeBefore(screen.getByText('answer in progress'), secondTool)
@@ -2733,7 +2238,7 @@ describe('MessagePartsRenderer', () => {
       expect(screen.queryByTestId('tool-history-divider')).toBeNull()
     })
 
-    it('keeps regular chat live steps folded behind the group header until clicked', () => {
+    it('keeps live steps folded behind the group header until clicked', () => {
       activateTurn()
       const pendingMessage = msg({ status: 'pending' })
       const initialParts = [
@@ -2750,36 +2255,7 @@ describe('MessagePartsRenderer', () => {
       expect(screen.getByTestId('mock-tool-group-content')).toHaveAttribute('data-count', '1')
     })
 
-    it('renders DeepSeek provider webSearch parts as tools instead of reasoning-only rows', () => {
-      activateTurn('streaming')
-      renderParts(
-        [
-          { type: 'reasoning', text: 'Finding current sources', state: 'done' },
-          {
-            type: 'tool-webSearch',
-            toolCallId: 'provider-search',
-            state: 'output-available',
-            input: {},
-            output: { action: { type: 'search' } },
-            providerExecuted: true
-          }
-        ] as unknown as CherryMessagePart[],
-        msg({ status: 'pending' }),
-        {},
-        {
-          ...defaultMessageRenderConfig,
-          expandToolSteps: false,
-          expandLiveToolSteps: true,
-          keepIntermediateAssistantText: true
-        }
-      )
-
-      expect(screen.getByRole('button', { name: 'webSearch' })).toBeInTheDocument()
-      // Agent live nested groups default to expanded so the running step is visible without a click.
-      expect(screen.getByTestId('mock-message-tools')).toHaveAttribute('data-tool-name', 'webSearch')
-    })
-
-    it('keeps regular chat live webSearch steps folded until clicked', () => {
+    it('renders provider webSearch parts as tools inside a fold that opens on click', () => {
       activateTurn('streaming')
       renderParts(
         [
@@ -2874,129 +2350,6 @@ describe('MessagePartsRenderer', () => {
   })
 
   describe('terminal layout', () => {
-    it('keeps the fork link below the copied answer across new messages and reloads, and blocks repeat clicks', async () => {
-      const user = userEvent.setup()
-      const lookup = Promise.withResolvers<void>()
-      const actions = { openForkSourceSession: vi.fn(() => lookup.promise) }
-      const parts: CherryMessagePart[] = [
-        { type: 'reasoning', text: 'Thinking', state: 'done' },
-        { type: 'text', text: 'Copied answer' },
-        { type: 'data-agent-session-fork', data: { sourceSessionId: 'parent' } }
-      ]
-      const { rerender, unmount } = renderParts(parts, msg(), actions)
-      const link = screen.getByRole('button', { name: 'Continue in the original chat' })
-      expectNodeBefore(screen.getByText('Copied answer'), link)
-      await user.click(link)
-      expect(link).toBeDisabled()
-      await user.click(link)
-      expect(actions.openForkSourceSession.mock.calls).toEqual([['parent']])
-      await act(async () => lookup.resolve())
-      expect(link).toBeEnabled()
-      const history = () => (
-        <>
-          {renderPartsTree(JSON.parse(JSON.stringify(parts)), msg(), actions)}
-          {renderPartsTree([{ type: 'text', text: 'New answer' }], msg({ id: 'msg-2' }), actions)}
-        </>
-      )
-      rerender(history())
-      expectNodeBefore(
-        screen.getByText('Copied answer'),
-        screen.getByRole('button', { name: 'Continue in the original chat' })
-      )
-      expectNodeBefore(
-        screen.getByRole('button', { name: 'Continue in the original chat' }),
-        screen.getByText('New answer')
-      )
-      unmount()
-      render(history())
-      expectNodeBefore(
-        screen.getByText('Copied answer'),
-        screen.getByRole('button', { name: 'Continue in the original chat' })
-      )
-      expectNodeBefore(
-        screen.getByRole('button', { name: 'Continue in the original chat' }),
-        screen.getByText('New answer')
-      )
-    })
-
-    it('places a completed session action after the final answer and opens it directly', () => {
-      const navigateToRoute = vi.fn()
-      renderParts(
-        [
-          {
-            ...toolPart('create-session', 'output-available', 'session_create'),
-            input: { title: 'Research session' },
-            output: {
-              content: JSON.stringify({ ok: true, sessionId: 'session-research' }),
-              metadata: { type: 'mcp', serverId: 'cherry-tools', serverName: 'cherry-tools' }
-            }
-          },
-          { type: 'text', text: 'The new session is ready.' }
-        ] as unknown as CherryMessagePart[],
-        msg(),
-        { navigateToRoute }
-      )
-
-      const answer = screen.getByText('The new session is ready.')
-      const resultCards = screen.getByTestId('session-result-cards')
-      expectNodeBefore(answer, resultCards)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Open session: Research session' }))
-      expect(navigateToRoute).toHaveBeenCalledWith({
-        path: '/app/agents',
-        query: { sessionId: 'session-research' }
-      })
-    })
-
-    it('opens a read conversation after its deferred history loads without expanding tool details', async () => {
-      const user = userEvent.setup()
-      const navigateToRoute = vi.fn()
-      const result = Promise.withResolvers<AiToolResultResponse>()
-      const request = vi.spyOn(ipcApi, 'request').mockReturnValue(result.promise)
-      const parts = [
-        {
-          ...toolPart('read-session', 'output-available', 'session_read'),
-          callProviderMetadata: {
-            cherry: {
-              tool: { name: 'session_read', type: 'mcp', serverId: 'cherry-tools', serverName: 'cherry-tools' }
-            }
-          },
-          output: {
-            $deferredToolResult: { topicId: 'agent-session:caller', messageId: 'msg-1', toolCallId: 'read-session' }
-          }
-        },
-        { type: 'text', text: 'I found the earlier conversation.' }
-      ] as CherryMessagePart[]
-      render(
-        <SWRConfig value={{ provider: () => new Map() }}>
-          {renderPartsTree(parts, msg(), { navigateToRoute })}
-        </SWRConfig>
-      )
-      expect(screen.queryByRole('button', { name: 'Open session: Untitled session' })).not.toBeInTheDocument()
-      await waitFor(() =>
-        expect(request).toHaveBeenCalledWith('ai.tool.get_result', {
-          topicId: 'agent-session:caller',
-          messageId: 'msg-1',
-          toolCallId: 'read-session',
-          purpose: 'preview'
-        })
-      )
-
-      await act(async () => {
-        result.resolve({
-          status: 'ready',
-          purpose: 'preview',
-          truncated: true,
-          output: { source: 'topic', sessionId: 'old-topic', messages: [{ text: 'history '.repeat(5000) }] }
-        })
-      })
-
-      const open = await screen.findByRole('button', { name: 'Open session: Untitled session' })
-      expectNodeBefore(screen.getByText('I found the earlier conversation.'), open)
-      await user.click(open)
-      expect(navigateToRoute).toHaveBeenCalledWith({ path: '/app/chat', query: { topicId: 'old-topic' } })
-    })
-
     it('preserves completed process expansion when the same message metadata updates', () => {
       const parts = [toolPart('read'), { type: 'text', text: 'final answer' }] as unknown as CherryMessagePart[]
       const { rerender } = renderParts(parts, msg({ updatedAt: '2026-01-01T00:00:01Z' }))
@@ -3061,14 +2414,15 @@ describe('MessagePartsRenderer', () => {
       expect(screen.getAllByText('First update')).toHaveLength(1)
     })
 
-    it('does not show an empty completed process group for a non-renderable provider tool', () => {
+    it('renders a provider tool without a dedicated card in the generic tool card', () => {
       renderParts([
         { ...toolPart('search', 'output-available', 'unknown_provider_tool'), toolType: 'provider' },
         { type: 'text', text: 'Provider-backed final answer' }
       ] as unknown as CherryMessagePart[])
 
       expect(screen.getByText('Provider-backed final answer')).toBeInTheDocument()
-      expect(screen.queryByTestId('completed-process-trigger')).toBeNull()
+      expandCollapsedHistory()
+      expect(screen.getByTestId('mock-message-tools')).toHaveAttribute('data-tool-name', 'unknown_provider_tool')
     })
 
     it('omits tool-bound ellipsis fillers from completed history details', () => {
@@ -3087,14 +2441,15 @@ describe('MessagePartsRenderer', () => {
       expect(screen.getByText('Final answer')).toBeInTheDocument()
     })
 
-    it('settles a standalone awaiting AskUser tool in a terminal snapshot', () => {
+    it('settles a tool still awaiting approval in a terminal snapshot', () => {
       renderParts([
         {
-          ...toolPart('ask', 'approval-requested', 'AskUserQuestion'),
-          approval: { id: 'ask-approval' }
+          ...toolPart('write', 'approval-requested', 'Write'),
+          approval: { id: 'write-approval' }
         }
       ] as unknown as CherryMessagePart[])
 
+      expandCollapsedHistory()
       expect(screen.getByTestId('mock-message-tools')).toHaveAttribute('data-status', 'cancelled')
     })
 
@@ -3169,42 +2524,11 @@ describe('MessagePartsRenderer', () => {
       expect(screen.getByRole('button', { name: /Processed/ })).toHaveAttribute('aria-expanded', 'true')
     })
 
-    it('lists every step of a running turn without a click when tool steps expand', () => {
+    it('keeps running steps folded until clicked', () => {
       activateTurn()
       renderParts(
         [toolPart('read'), toolPart('edit', 'input-available')] as unknown as CherryMessagePart[],
-        msg({ status: 'pending' }),
-        {},
-        { ...defaultMessageRenderConfig, expandToolSteps: true, expandLiveToolSteps: true }
-      )
-
-      expect(screen.getAllByTestId('mock-message-tools')).toHaveLength(2)
-    })
-
-    it('lists every step of a running Agent turn without a click when completed steps stay collapsed', () => {
-      activateTurn()
-      renderParts(
-        [toolPart('read'), toolPart('edit', 'input-available')] as unknown as CherryMessagePart[],
-        msg({ status: 'pending' }),
-        {},
-        {
-          ...defaultMessageRenderConfig,
-          expandToolSteps: false,
-          expandLiveToolSteps: true,
-          keepIntermediateAssistantText: true
-        }
-      )
-
-      expect(screen.getAllByTestId('mock-message-tools')).toHaveLength(2)
-    })
-
-    it('keeps regular chat running steps folded when completed steps stay collapsed', () => {
-      activateTurn()
-      renderParts(
-        [toolPart('read'), toolPart('edit', 'input-available')] as unknown as CherryMessagePart[],
-        msg({ status: 'pending' }),
-        {},
-        { ...defaultMessageRenderConfig, expandToolSteps: false, expandLiveToolSteps: false }
+        msg({ status: 'pending' })
       )
 
       expect(screen.getByTestId('mock-tool-group-header')).toBeInTheDocument()
@@ -3223,7 +2547,7 @@ describe('MessagePartsRenderer', () => {
         ] as unknown as CherryMessagePart[],
         msg(),
         {},
-        { ...defaultMessageRenderConfig, expandToolSteps: false, thoughtAutoCollapse: false }
+        { ...defaultMessageRenderConfig, thoughtAutoCollapse: false }
       )
 
       expect(screen.getByTestId('completed-process-trigger')).toHaveAttribute('aria-expanded', 'true')
@@ -3233,30 +2557,21 @@ describe('MessagePartsRenderer', () => {
     it('drops thinking between steps whose calls state an intent, and keeps it otherwise', () => {
       const withIntent = (id: string) => ({ ...toolPart(id), input: { path: `${id}.txt`, intent: `check ${id}` } })
       const reasoning = { type: 'reasoning', text: 'Weighing the next step', state: 'done' }
-      const config = { ...defaultMessageRenderConfig, expandToolSteps: true }
 
-      const { unmount } = renderParts(
-        [
-          reasoning,
-          withIntent('read'),
-          reasoning,
-          withIntent('grep'),
-          { type: 'text', text: 'done' }
-        ] as unknown as CherryMessagePart[],
-        msg(),
-        {},
-        config
-      )
+      const { unmount } = renderParts([
+        reasoning,
+        withIntent('read'),
+        reasoning,
+        withIntent('grep'),
+        { type: 'text', text: 'done' }
+      ] as unknown as CherryMessagePart[])
+      expandCollapsedHistory()
       expect(screen.getAllByTestId('mock-message-tools')).toHaveLength(2)
       expect(screen.queryByTestId('mock-thinking-block')).toBeNull()
       unmount()
 
-      renderParts(
-        [reasoning, toolPart('read'), { type: 'text', text: 'done' }] as unknown as CherryMessagePart[],
-        msg(),
-        {},
-        config
-      )
+      renderParts([reasoning, toolPart('read'), { type: 'text', text: 'done' }] as unknown as CherryMessagePart[])
+      expandCollapsedHistory()
       expect(screen.getByTestId('mock-thinking-block')).toHaveTextContent('Weighing the next step')
     })
 
@@ -3271,17 +2586,14 @@ describe('MessagePartsRenderer', () => {
         { type: 'text', text: 'done' }
       ] as unknown as CherryMessagePart[]
       const message = msg()
-      const config = (thoughtAutoCollapse: boolean) => ({
-        ...defaultMessageRenderConfig,
-        expandToolSteps: true,
-        thoughtAutoCollapse
-      })
+      const config = (thoughtAutoCollapse: boolean) => ({ ...defaultMessageRenderConfig, thoughtAutoCollapse })
 
       const { rerender } = render(renderPartsTree(parts, message, {}, config(true)))
-      // Reasoning is hidden behind intents, so the outer group shows only tool steps.
-      expect(screen.queryByTestId('mock-thinking-block')).toBeNull()
+      // Reasoning is hidden behind intents, so the expanded group shows only tool steps.
       const historyTrigger = screen.getByTestId('completed-process-trigger')
+      fireEvent.click(historyTrigger)
       expect(historyTrigger).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.queryByTestId('mock-thinking-block')).toBeNull()
 
       fireEvent.click(historyTrigger)
       expect(historyTrigger).toHaveAttribute('aria-expanded', 'false')
@@ -3290,33 +2602,9 @@ describe('MessagePartsRenderer', () => {
       expect(screen.getByTestId('completed-process-trigger')).toHaveAttribute('aria-expanded', 'false')
     })
 
-    it('keeps a finished turn’s steps open when tool steps expand, until the user closes them', () => {
-      renderParts(
-        [toolPart('read'), toolPart('edit'), { type: 'text', text: 'done' }] as unknown as CherryMessagePart[],
-        msg(),
-        {},
-        { ...defaultMessageRenderConfig, expandToolSteps: true }
-      )
-
-      const historyTrigger = screen.getByTestId('completed-process-trigger')
-      expect(historyTrigger).toHaveAttribute('aria-expanded', 'true')
-      expect(screen.getAllByTestId('mock-message-tools')).toHaveLength(2)
-
-      fireEvent.click(historyTrigger)
-      expect(historyTrigger).toHaveAttribute('aria-expanded', 'false')
-    })
-
-    it('starts a long completed history collapsed even when tool steps expand', () => {
+    it('starts a long completed history collapsed', () => {
       const parts = Array.from({ length: 81 }, (_, index) => toolPart(`read-${index}`))
-      renderParts(
-        parts as unknown as CherryMessagePart[],
-        msg(),
-        {},
-        {
-          ...defaultMessageRenderConfig,
-          expandToolSteps: true
-        }
-      )
+      renderParts(parts as unknown as CherryMessagePart[])
 
       const historyTrigger = screen.getByTestId('completed-process-trigger')
       expect(historyTrigger).toHaveAttribute('aria-expanded', 'false')
@@ -3324,51 +2612,8 @@ describe('MessagePartsRenderer', () => {
 
       fireEvent.click(historyTrigger)
       expect(historyTrigger).toHaveAttribute('aria-expanded', 'true')
+      expandCollapsedChildToolGroups()
       expect(screen.queryAllByTestId('mock-message-tools').length).toBeGreaterThan(0)
-    })
-
-    it('starts a text-heavy completed history collapsed even when tool steps expand', () => {
-      renderParts(
-        [{ ...toolPart('read'), output: { content: 'x'.repeat(120_000) } }] as unknown as CherryMessagePart[],
-        msg(),
-        {},
-        { ...defaultMessageRenderConfig, expandToolSteps: true }
-      )
-
-      const historyTrigger = screen.getByTestId('completed-process-trigger')
-      expect(historyTrigger).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.queryAllByTestId('mock-message-tools')).toHaveLength(0)
-
-      fireEvent.click(historyTrigger)
-      expect(historyTrigger).toHaveAttribute('aria-expanded', 'true')
-    })
-
-    it('stops walking a wide payload once the budget is exhausted', () => {
-      let reads = 0
-      const wide: Record<string, unknown> = {}
-      Object.defineProperty(wide, 'content', { enumerable: true, get: () => 'x'.repeat(120_000) })
-      for (let index = 0; index < 500; index += 1) {
-        Object.defineProperty(wide, `rest-${index}`, {
-          enumerable: true,
-          get: () => {
-            reads += 1
-            return 'y'
-          }
-        })
-      }
-
-      renderParts(
-        [{ ...toolPart('read'), output: wide }] as unknown as CherryMessagePart[],
-        msg(),
-        {},
-        {
-          ...defaultMessageRenderConfig,
-          expandToolSteps: true
-        }
-      )
-
-      expect(screen.getByTestId('completed-process-trigger')).toHaveAttribute('aria-expanded', 'false')
-      expect(reads).toBe(0)
     })
 
     it('reveals completed thinking behind the process summary for a reasoning-and-answer message', () => {
@@ -3407,17 +2652,17 @@ describe('MessagePartsRenderer', () => {
       expect(failedTool).toHaveAttribute('data-status', 'error')
     })
 
-    it('shows an imported OpenCode tool failure in the collapsed summary and expanded tool row', () => {
+    it('shows a failed MCP tool in the collapsed summary and expanded tool row', () => {
       renderParts([
         {
           type: 'dynamic-tool',
-          toolCallId: 'history:message:0',
-          toolName: 'historical_tool',
+          toolCallId: 'read-notes',
+          toolName: 'mcp__notes__read',
           state: 'output-error',
           input: { filePath: 'notes.md' },
           errorText: 'File not found',
           callProviderMetadata: {
-            cherry: { tool: { type: 'mcp', name: 'read', serverId: 'history-import', serverName: 'opencode' } }
+            cherry: { tool: { type: 'mcp', name: 'read', serverId: 'notes', serverName: 'notes' } }
           }
         }
       ])

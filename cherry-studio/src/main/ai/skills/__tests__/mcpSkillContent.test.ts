@@ -5,22 +5,20 @@ import { describe, expect, it } from 'vitest'
 
 import { MCP_SKILL_MAX_BYTES, McpSkillSchema } from '@shared/types/mcpSkills'
 
-import { validateMcpSkill, verifyMcpSkillFile } from '../mcpSkillContent'
+import { validateMcpSkill } from '../mcpSkillContent'
 
 const hash = (value: Uint8Array | string) => `sha256:${createHash('sha256').update(value).digest('hex')}`
 
 describe('MCP skill content boundary', () => {
   it.each(['references/C%23.md', 'references/C%3F.md'])(
-    'accepts and verifies a file with an encoded delimiter in its name: %s',
+    'accepts a file with an encoded delimiter in its name: %s',
     (path) => {
       const fixture = createMcpSkillsFixture()
       const uri = `skill://reports/${path}`
-      const bytes = Buffer.from('Reference content')
-      fixture.files.set(uri, bytes)
+      fixture.files.set(uri, Buffer.from('Reference content'))
       fixture.refresh()
       const skill = McpSkillSchema.parse(fixture.manifest())
       expect(() => validateMcpSkill(skill)).not.toThrow()
-      expect(() => verifyMcpSkillFile(skill, uri, bytes)).not.toThrow()
     }
   )
 
@@ -79,24 +77,9 @@ describe('MCP skill content boundary', () => {
     const bytes = Buffer.alloc(MCP_SKILL_MAX_BYTES - skill.resources[0].size)
     skill.resources[1] = { ...skill.resources[1], size: bytes.length, digest: hash(bytes) }
     expect(() => validateMcpSkill(McpSkillSchema.parse(skill))).not.toThrow()
-    expect(() => verifyMcpSkillFile(skill, skill.resources[1].uri, bytes)).not.toThrow()
     skill.resources[2].size = 1
     expect(() => validateMcpSkill(skill)).toThrow('16 MiB')
     skill.resources.push({ uri: 'skill://reports/extra', size: 0, digest: hash('') })
     expect(() => validateMcpSkill(McpSkillSchema.parse(skill))).toThrow('512 files')
-  })
-
-  it('checks all frontmatter fields, byte length, and content digest before accepting instructions', () => {
-    const fixture = createMcpSkillsFixture()
-    const skill = fixture.manifest()
-    const text = fixture.files.get(skill.uri)!
-    const bytes = Buffer.from(text)
-    expect(() => verifyMcpSkillFile(skill, skill.uri, bytes)).not.toThrow()
-    expect(() => verifyMcpSkillFile(skill, skill.uri, bytes.subarray(1))).toThrow('verification')
-    expect(() =>
-      verifyMcpSkillFile(skill, skill.uri, Buffer.from(bytes.toString('utf8').replace('report', 'REPORT')))
-    ).toThrow('verification')
-    const entry = McpSkillSchema.parse({ ...skill, frontmatter: { ...skill.frontmatter, 'allowed-tools': 'Bash' } })
-    expect(() => verifyMcpSkillFile(entry, skill.uri, bytes)).toThrow('frontmatter')
   })
 })

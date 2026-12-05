@@ -5,7 +5,7 @@ import type { ResourceListRevealRequest } from '@renderer/components/chat/resour
 import { type RightPanelCapability, type RightPanelComponentProps, useRightPanelActions } from './RightPanel'
 
 // ── Resource-list-as-right-pane wiring ──────────────────────────────────────
-// In classic-layout mode the topic/session list moves into the
+// In classic-layout mode the topic list moves into the
 // chat's right pane as an extra capability. The list node + its label are provided
 // once at the page level; the domain capability declaration decides when to mount it.
 
@@ -14,7 +14,7 @@ export const RESOURCE_PANE_TAB = 'resources'
 export type ResourcePaneConfig = {
   /** The resource list mounts on first presentation and stays alive while the capability remains available. */
   node: ReactNode
-  /** Tab label + toggle tooltip source — pages supply the product word ("topic" / "session"). */
+  /** Tab label + toggle tooltip source — pages supply the product word ("topic"). */
   label: string
 }
 
@@ -48,7 +48,7 @@ export function createResourcePaneCapability<TScope extends ResourcePaneCapabili
 
 /**
  * Opens the right resource pane when a *locate* request arrives (history records / global search),
- * so the located topic/session is actually visible. Passive "reveal current" requests don't set
+ * so the located topic is actually visible. Passive "reveal current" requests don't set
  * `clearFilters`, so ordinary topic/tab switches never force the pane open. Classic layout only —
  * outside it there is no resource pane to open. Mount inside RightPanelProvider.
  */

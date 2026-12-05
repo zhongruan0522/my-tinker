@@ -191,7 +191,6 @@ describe('provider billing through AiService and the real SDK', () => {
             messages: [{ id: 'user', role: 'user', parts: [{ type: 'text', text: 'Return ok' }] }],
             requestOptions: { maxRetries: 0, signal: new AbortController().signal }
           })
-          if (result.kind !== 'chunks') throw new Error('Expected provider chunks')
           const chunks: UIMessageChunk[] = []
           for await (const chunk of result.stream) chunks.push(chunk)
           expect(chunks).toContainEqual(expect.objectContaining({ type: 'text-delta', delta: 'ok' }))
@@ -489,7 +488,6 @@ describe('provider billing through AiService and the real SDK', () => {
       requestOptions: { maxRetries: 0, signal: new AbortController().signal }
     })
     const chunks: UIMessageChunk[] = []
-    if (stream.kind !== 'chunks') throw new Error('Expected provider chunks')
     for await (const chunk of stream.stream) chunks.push(chunk)
     expect(chunks).toContainEqual(expect.objectContaining({ type: 'text-delta', delta: 'ok' }))
     const rows = dbh.db.select().from(aiUsageRecordTable).all()

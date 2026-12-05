@@ -17,8 +17,8 @@ const MAX_COALESCE_CHARS = 2048
 const RENDERER_LISTENER_ID_PREFIX = 'wc:'
 
 /**
- * True if `listener` streams to a renderer window (as opposed to an internal persistence / trace /
- * channel listener). Carried-forward filtering (e.g. a steer continuation re-attaching the prior
+ * True if `listener` streams to a renderer window (as opposed to an internal persistence / trace
+ * listener). Carried-forward filtering (e.g. a steer continuation re-attaching the prior
  * turn's windows) keys off this — using the predicate instead of an inline `'wc:'` literal keeps it
  * in lockstep with the id format, so a future id-format change can't silently stop windows
  * re-attaching to a continuation.
@@ -114,7 +114,6 @@ export class WebContentsListener implements StreamListener {
     this.flushPending()
     this.emit('ai.stream.done', {
       topicId: this.topicId,
-      ...(result.userMessageId ? { userMessageId: result.userMessageId } : {}),
       executionId: result.modelId,
       ...(result.attemptId !== undefined ? { attemptId: result.attemptId } : {}),
       ...(result.topicAttemptWatermark !== undefined ? { topicAttemptWatermark: result.topicAttemptWatermark } : {}),
@@ -132,7 +131,6 @@ export class WebContentsListener implements StreamListener {
     this.flushPending()
     this.emit('ai.stream.done', {
       topicId: this.topicId,
-      ...(result.userMessageId ? { userMessageId: result.userMessageId } : {}),
       executionId: result.modelId,
       ...(result.attemptId !== undefined ? { attemptId: result.attemptId } : {}),
       ...(result.topicAttemptWatermark !== undefined ? { topicAttemptWatermark: result.topicAttemptWatermark } : {}),
@@ -151,7 +149,6 @@ export class WebContentsListener implements StreamListener {
     // `result.finalMessage` is not forwarded — the renderer keeps its own accumulated state.
     this.emit('ai.stream.error', {
       topicId: this.topicId,
-      ...(result.userMessageId ? { userMessageId: result.userMessageId } : {}),
       executionId: result.modelId,
       ...(result.attemptId !== undefined ? { attemptId: result.attemptId } : {}),
       ...(result.topicAttemptWatermark !== undefined ? { topicAttemptWatermark: result.topicAttemptWatermark } : {}),

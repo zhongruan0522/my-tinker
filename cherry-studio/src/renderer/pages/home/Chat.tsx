@@ -26,10 +26,10 @@ import { useIsActiveTab } from '@renderer/hooks/tab'
 import { useAssistant } from '@renderer/hooks/useAssistant'
 import { useProviders } from '@renderer/hooks/useProvider'
 import { useTopicMutations } from '@renderer/hooks/useTopic'
-import { topicBrowserRuntimeService } from '@renderer/services/AgentBrowserRuntimeService'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
+import { topicBrowserRuntimeService } from '@renderer/services/TopicBrowserRuntimeService'
 import type { ConversationCenterSlot, PaneManualToggleSignal } from '@renderer/types/conversationLayout'
 import type { Citation } from '@renderer/types/message'
 import type { Topic } from '@renderer/types/topic'
@@ -261,7 +261,7 @@ const Chat: FC<Props> = (props) => {
       />
     ) : (
       // Nothing left to resolve and still no topic: the library is genuinely empty, so settle on
-      // the empty center rather than spinning forever. Same split as AgentChat.
+      // the empty center rather than spinning forever.
       <ConversationCenterState state={props.topicPending ? 'loading' : 'empty'} />
     ))
   // ChatContent is keyed by topic; keep width-derived layout state outside that remount boundary.

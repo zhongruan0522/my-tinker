@@ -74,12 +74,12 @@ const BaseNavigator = ({
 
   return (
     <div data-ui="knowledge.navigation" style={{ width }} className="relative h-full min-h-0 shrink-0">
-      {/* `p-1.5` and the padding-free rows below match the assistant and agent rails'
-          `ResourceList.Frame`, so the three sidebars indent identically. */}
+      {/* `p-1.5` and the padding-free rows below match the assistant rail's `ResourceList.Frame`,
+          so the sidebars indent identically. */}
       <aside className="flex size-full min-h-0 flex-col border-r-[0.5px] border-border p-1.5">
         <div className="flex shrink-0 flex-col gap-2">
-          {/* Same borderless header item the assistant and agent rails use, so the three
-              sidebars read as one family. */}
+          {/* Same borderless header item the assistant rail uses, so the sidebars read as one
+              family. */}
           <ResourceList.HeaderItem
             type="button"
             icon={<Plus />}

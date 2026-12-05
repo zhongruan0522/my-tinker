@@ -426,7 +426,7 @@ describe('AnalyticsService token usage', () => {
       model: 'test-model',
       input_tokens: 3,
       output_tokens: 5,
-      source: 'agent'
+      source: 'chat'
     })
 
     expect(mockTrackTokenUsage).toHaveBeenCalledWith({
@@ -434,7 +434,7 @@ describe('AnalyticsService token usage', () => {
       model: 'test-model',
       input_tokens: 3,
       output_tokens: 5,
-      source: 'agent'
+      source: 'chat'
     })
   })
 
@@ -470,7 +470,7 @@ describe('AnalyticsService token usage', () => {
       model: 'test-model',
       input_tokens: 0,
       output_tokens: 0,
-      source: 'agent'
+      source: 'chat'
     })
 
     expect(mockTrackTokenUsage).not.toHaveBeenCalled()

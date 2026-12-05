@@ -1,4 +1,4 @@
-import { renderAgentEntityIcon, renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
+import { renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
 import { CLI_TOOLS } from '@renderer/components/icons/CliIcon'
 import { LocalAgentIcon } from '@renderer/components/icons/LocalAgentIcon'
 import MiniAppIcon from '@renderer/components/icons/MiniAppIcon'
@@ -6,10 +6,7 @@ import { dataApiService } from '@renderer/data/DataApiService'
 import { preferenceService } from '@renderer/data/PreferenceService'
 import { getSidebarIconLabelKey } from '@renderer/i18n/label'
 import i18n from '@renderer/i18n/resolver'
-import {
-  resolveAgentEntrySessionIdForAgent,
-  resolveChatEntryTopicIdForAssistant
-} from '@renderer/utils/conversationEntry'
+import { resolveChatEntryTopicIdForAssistant } from '@renderer/utils/conversationEntry'
 import { miniAppIdFromTabUrl } from '@renderer/utils/miniAppKeepAlive'
 import {
   getSidebarApp,
@@ -194,47 +191,6 @@ const renderLocalAgentShortcutIcon =
     />
   )
 
-const agentProvider: SidebarShortcutProvider = {
-  id: SIDEBAR_SHORTCUT_PROVIDER_IDS.AGENT,
-  validate: (target) => validates(SIDEBAR_SHORTCUT_PROVIDER_IDS.AGENT, target),
-  async resolveMany(targets) {
-    const [iconType, defaultModelId] = await Promise.all([
-      preferenceService.get('agent.icon_type'),
-      preferenceService.get('chat.default_model_id')
-    ])
-    return resolvePaginatedTargets(
-      targets,
-      500,
-      (ids) => dataApiService.get('/agents', { query: { ids, limit: ids.length } }),
-      (agent) => agent.id,
-      (agent) => ({
-        label: agent.name,
-        renderIcon: agent.localRuntime
-          ? renderLocalAgentShortcutIcon({ presetId: agent.localRuntime.presetId })
-          : ({ slotSize }) =>
-              renderAgentEntityIcon(iconType === 'none' ? 'emoji' : iconType, agent, defaultModelId, slotSize),
-        supportsNewTab: true
-      })
-    )
-  },
-  subscribe: resourceIconSubscription('/agents', 'agent.icon_type'),
-  async activate(target, gateway) {
-    if (!this.validate(target)) return
-    const sessionId = await resolveAgentEntrySessionIdForAgent(target.locator.resourceId)
-    gateway.openWorkspace({
-      url: sessionId
-        ? getSidebarApp('agents')!.conversationRoute!.urlForKey(sessionId)
-        : `/app/agents?agentId=${encodeURIComponent(target.locator.resourceId)}`,
-      conversation: sessionId ? { conversationType: 'agent', conversationId: sessionId } : undefined,
-      title: target.locator.resourceId,
-      metadata: { agentPinPending: true }
-    })
-  },
-  isActive: (target, navigation) =>
-    navigation.agentId === target.locator.resourceId ||
-    isActiveResourceUrl(navigation.url, '/app/agents', 'agentId', target.locator.resourceId)
-}
-
 const assistantProvider: SidebarShortcutProvider = {
   id: SIDEBAR_SHORTCUT_PROVIDER_IDS.ASSISTANT,
   validate: (target) => validates(SIDEBAR_SHORTCUT_PROVIDER_IDS.ASSISTANT, target),
@@ -338,36 +294,6 @@ const topicProvider: SidebarShortcutProvider = {
     isActiveResourceUrl(navigation.url, '/app/chat', 'topicId', target.locator.resourceId)
 }
 
-const agentSessionProvider: SidebarShortcutProvider = {
-  id: SIDEBAR_SHORTCUT_PROVIDER_IDS.AGENT_SESSION,
-  validate: (target) => validates(SIDEBAR_SHORTCUT_PROVIDER_IDS.AGENT_SESSION, target),
-  resolveMany: (targets) =>
-    resolvePaginatedTargets(
-      targets,
-      200,
-      (ids) => dataApiService.get('/agent-sessions', { query: { ids, limit: ids.length } }),
-      (session) => session.id,
-      (session) => ({
-        label: session.name.trim() || i18n.t('agent.session.new'),
-        renderIcon: ({ glyphSize, active }) => (
-          <SidebarIcon icon="agentSession" active={active} size={glyphSize} strokeWidth={1.6} />
-        ),
-        supportsNewTab: true
-      })
-    ),
-  subscribe: localizedCollectionSubscription('/agent-sessions'),
-  activate(target, gateway) {
-    if (!this.validate(target)) return
-    gateway.openWorkspace({
-      url: `/app/agents?sessionId=${encodeURIComponent(target.locator.resourceId)}`,
-      conversation: { conversationType: 'agent', conversationId: target.locator.resourceId },
-      title: target.locator.resourceId
-    })
-  },
-  isActive: (target, navigation) =>
-    isActiveResourceUrl(navigation.url, '/app/agents', 'sessionId', target.locator.resourceId)
-}
-
 const fileEntryProvider: SidebarShortcutProvider = {
   id: SIDEBAR_SHORTCUT_PROVIDER_IDS.FILE_ENTRY,
   validate: (target) =>
@@ -436,7 +362,7 @@ const localAgentProvider: SidebarShortcutProvider = {
   id: SIDEBAR_SHORTCUT_PROVIDER_IDS.LOCAL_AGENT,
   validate: (target) => validates(SIDEBAR_SHORTCUT_PROVIDER_IDS.LOCAL_AGENT, target),
   async resolveMany(targets) {
-    const presets = mapRequested(
+    return mapRequested(
       targets,
       LOCAL_AGENT_PRESETS.filter((preset) => !preset.retired),
       (preset) => preset.id,
@@ -446,28 +372,8 @@ const localAgentProvider: SidebarShortcutProvider = {
         supportsNewTab: false
       })
     )
-    const customTargets = targets.filter((target) => !presets.has(createSidebarShortcutId(target)))
-    const custom = await resolvePaginatedTargets(
-      customTargets,
-      500,
-      (ids) => dataApiService.get('/agents', { query: { ids, limit: ids.length } }),
-      (agent) => (agent.type === 'local' ? agent.id : ''),
-      (agent) => ({
-        label: agent.name,
-        renderIcon: renderLocalAgentShortcutIcon({ presetId: agent.localRuntime?.presetId }),
-        supportsNewTab: false
-      })
-    )
-    return new Map([...presets, ...custom])
   },
-  subscribe: (_targets, invalidate) => {
-    const stopLanguage = languageSubscription(invalidate)
-    const stopData = dataApiService.onDataChanged('/agents', invalidate)
-    return () => {
-      stopLanguage()
-      stopData()
-    }
-  },
+  subscribe: (_targets, invalidate) => languageSubscription(invalidate),
   async activate(target, gateway) {
     if (!this.validate(target)) return
     const resource = (await this.resolveMany([target])).get(createSidebarShortcutId(target))
@@ -487,18 +393,16 @@ const localAgentProvider: SidebarShortcutProvider = {
 export const CORE_SIDEBAR_SHORTCUT_PROVIDERS: readonly SidebarShortcutProvider[] = [
   appProvider,
   miniAppProvider,
-  agentProvider,
   assistantProvider,
   knowledgeBaseProvider,
   topicProvider,
-  agentSessionProvider,
   fileEntryProvider,
   codeCliProvider,
   localAgentProvider
 ]
 function resourceIconSubscription(
-  endpoint: '/agents' | '/assistants',
-  iconPreference: 'agent.icon_type' | 'assistant.icon_type'
+  endpoint: '/assistants',
+  iconPreference: 'assistant.icon_type'
 ): NonNullable<SidebarShortcutProvider['subscribe']> {
   return (_targets, invalidate) => {
     const cleanups = [

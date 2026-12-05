@@ -22,8 +22,6 @@ export type CapabilityItem = {
   description?: string | null
   icon?: ReactNode
   badge?: string
-  /** Always on and not switchable (builtin skills). */
-  locked?: boolean
   /** `false` when the item cannot be switched on (a globally inactive server); it can still be switched off. */
   pickable?: boolean
   /** An action is in flight for this row; its switch shows a spinner. */
@@ -59,7 +57,7 @@ export function CapabilityRow({
   disabled?: boolean
   onToggle: (enabled: boolean) => void
 }) {
-  const toggleDisabled = Boolean(disabled || item.locked || item.pending || (item.pickable === false && !checked))
+  const toggleDisabled = Boolean(disabled || item.pending || (item.pickable === false && !checked))
 
   return (
     <div className="flex min-w-0 items-center gap-2.5 rounded-md border border-border-subtle bg-accent/15 px-2.5 py-1.5">
@@ -97,9 +95,9 @@ export function CapabilityRow({
 }
 
 /**
- * The shared capability list for skills, knowledge bases, and MCP servers: search, an "Add …"
- * menu, "Enable all", and one switch per item. Selected IDs that are not listed (a deleted
- * knowledge base, a globally disabled skill) are kept as they are.
+ * The shared capability list for knowledge bases and MCP servers: search, an "Add …" menu,
+ * "Enable all", and one switch per item. Selected IDs that are not listed (a deleted knowledge
+ * base) are kept as they are.
  */
 export function CapabilityList({
   items,
@@ -131,7 +129,7 @@ export function CapabilityList({
   const [query, setQuery] = useState('')
   const selected = useMemo(() => new Set(selectedIds), [selectedIds])
   const bulkIds = useMemo(
-    () => items.filter((item) => !item.locked && !item.onToggle && item.pickable !== false).map((item) => item.id),
+    () => items.filter((item) => !item.onToggle && item.pickable !== false).map((item) => item.id),
     [items]
   )
   const allOn = bulkIds.length > 0 && bulkIds.every((id) => selected.has(id))
@@ -139,7 +137,7 @@ export function CapabilityList({
   const shown = keyword
     ? items.filter((item) => `${item.name} ${item.description ?? ''}`.toLowerCase().includes(keyword))
     : items
-  const enableAllLabel = t('library.config.agent.section.tools.skills_enable_all')
+  const enableAllLabel = t('library.config.tools.skills_enable_all')
 
   const setAll = (enabled: boolean) => {
     const bulk = new Set(bulkIds)
@@ -207,7 +205,7 @@ export function CapabilityList({
               <CapabilityRow
                 key={item.id}
                 item={item}
-                checked={Boolean(item.locked) || selected.has(item.id)}
+                checked={selected.has(item.id)}
                 disabled={disabled}
                 onToggle={(enabled) => toggle(item, enabled)}
               />

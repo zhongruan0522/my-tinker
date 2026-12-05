@@ -31,14 +31,12 @@ const ProviderEditorDrawer = lazy(() => import('./ProviderEditorDrawer'))
 
 export interface ProviderListProps {
   selectedProviderId?: string
-  filterModeHint?: ProviderFilterMode
   onSelectProvider: (providerId: string) => void
   onCustomProviderCreated?: (providerId: string, hasApiKey: boolean) => void
 }
 
 export default function ProviderList({
   selectedProviderId,
-  filterModeHint,
   onSelectProvider,
   onCustomProviderCreated
 }: ProviderListProps) {
@@ -48,8 +46,7 @@ export default function ProviderList({
   const { isSupported: isOvmsSupported } = useOvmsSupport()
 
   const [persistedFilterMode, setPersistedFilterMode] = usePersistCache('settings.provider.filter_mode')
-  const [filterModeOverride, setFilterModeOverride] = useState<ProviderFilterMode | undefined>(filterModeHint)
-  const filterMode = filterModeOverride ?? persistedFilterMode
+  const filterMode = persistedFilterMode
   const [searchText, setSearchText] = useState('')
   const { models: allModels } = useModels(undefined, { fetchEnabled: Boolean(searchText.trim()) })
   const [dragging, setDragging] = useState(false)
@@ -107,17 +104,8 @@ export default function ProviderList({
   const lastProvidersRef = useRef(providers)
   const lastSelectedProviderIdRef = useRef(selectedProviderId)
 
-  useEffect(() => {
-    if (!filterModeHint) {
-      return
-    }
-
-    setFilterModeOverride(filterModeHint)
-  }, [filterModeHint])
-
   const handleFilterChange = useCallback(
     (mode: ProviderFilterMode) => {
-      setFilterModeOverride(undefined)
       setPersistedFilterMode(mode)
     },
     [setPersistedFilterMode]

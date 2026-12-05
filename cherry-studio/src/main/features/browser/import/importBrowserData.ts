@@ -37,7 +37,7 @@ export async function importBrowserData(
   signal: AbortSignal
 ): Promise<BrowserImportResult> {
   const result = emptyImportResult()
-  const target = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+  const target = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
   const cookieIssue = (reason: BrowserImportReason, failed = false) => {
     const category = result.cookies
     category[failed ? 'failed' : 'skipped']++
@@ -114,7 +114,7 @@ export async function importBrowserData(
     }
     const view = new WebContentsView({
       webPreferences: {
-        partition: getWebviewPartition(WebviewSecurityProfile.AgentBrowser),
+        partition: getWebviewPartition(WebviewSecurityProfile.Browser),
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,

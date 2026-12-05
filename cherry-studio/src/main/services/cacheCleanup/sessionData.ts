@@ -104,12 +104,12 @@ function clearSessionNormalCache(ses: Session, item: string): Promise<CleanupSte
 
 export async function inspectNormalCache(): Promise<CacheCleanupSizeSnapshot> {
   const paths = getCleanupPaths()
-  const agentBrowser = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+  const browser = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
   const { partitions, issues } = await inspectAdditionalPartitions()
   const sessions = [
     { item: 'default_session', root: paths.defaultSession, value: session.defaultSession },
     { item: 'webview_session', root: paths.webviewSession, value: session.fromPartition('persist:webview') },
-    { item: 'agent_browser_session', root: agentBrowser.getStoragePath(), value: agentBrowser },
+    { item: 'browser_session', root: browser.getStoragePath(), value: browser },
     {
       item: 'html_artifact_preview_session',
       root: null,
@@ -172,7 +172,7 @@ export async function clearNormalCache(): Promise<CacheCleanupGroupResult> {
     defaultSessionSteps,
     webviewSessionSteps,
     previewSessionSteps,
-    agentBrowserStep,
+    browserStep,
     traceStep,
     legacyTraceStep,
     toolchainSteps,
@@ -181,7 +181,7 @@ export async function clearNormalCache(): Promise<CacheCleanupGroupResult> {
     clearSessionNormalCache(session.defaultSession, 'default_session'),
     clearSessionNormalCache(session.fromPartition('persist:webview'), 'webview_session'),
     clearSessionNormalCache(session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION), 'html_artifact_preview_session'),
-    captureStep('agent_browser_session', () => application.get('BrowserSessionService').clearData('cache')),
+    captureStep('browser_session', () => application.get('BrowserSessionService').clearData('cache')),
     captureStep('trace', () => application.get('TraceStorageService').cleanLocalData()),
     removeCleanupTarget({ item: 'legacy_trace', path: paths.legacyTrace, kind: 'directory' }),
     clearToolchainDownloadCaches(),
@@ -191,7 +191,7 @@ export async function clearNormalCache(): Promise<CacheCleanupGroupResult> {
     ...defaultSessionSteps,
     ...webviewSessionSteps,
     ...previewSessionSteps,
-    agentBrowserStep,
+    browserStep,
     traceStep,
     legacyTraceStep,
     ...toolchainSteps,

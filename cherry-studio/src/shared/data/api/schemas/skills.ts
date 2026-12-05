@@ -17,10 +17,8 @@ export const InstalledSkillSchema = z.strictObject({
   /** Skill metadata tags from SKILL.md. */
   sourceTags: z.array(z.string()),
   contentHash: z.string(),
-  /** Whether the installed skill is available to any agent. */
+  /** Whether the installed skill is enabled. */
   isGlobalEnabled: z.boolean(),
-  /** Effective per-agent state. False when no agentId is requested. */
-  isEnabled: z.boolean(),
   /** Whether the skill is projected into ~/.agents/skills for external agents. */
   mirrorEnabled: z.boolean(),
   createdAt: z.string(),
@@ -33,22 +31,13 @@ export type InstalledSkill = z.infer<typeof InstalledSkillSchema>
  *
  * Skills keep their historical direct-array response shape (no pagination UI
  * in the resource library yet), but filtering must still happen in the service
- * SQL layer:
- * - `agentId` controls the effective per-agent `isEnabled` projection;
- *   `isGlobalEnabled` is returned independently for every query.
- * - `search` LIKEs against `name` OR `description`.
+ * SQL layer: `search` LIKEs against `name` OR `description`.
  */
 export const ListSkillsQuerySchema = z.strictObject({
-  agentId: z.string().min(1).optional(),
   search: z.string().trim().min(1).optional()
 })
 export type ListSkillsQueryParams = z.input<typeof ListSkillsQuerySchema>
 export type ListSkillsQuery = z.output<typeof ListSkillsQuerySchema>
-
-/** Query families whose membership can change independently for the skills collection. */
-export const SKILL_LIST_MEMBERSHIP_DIMENSIONS = {
-  AGENT_ID: 'agentId'
-} as const
 
 export const UpdateSkillSchema = z.strictObject({
   isGlobalEnabled: z.boolean()
@@ -56,7 +45,7 @@ export const UpdateSkillSchema = z.strictObject({
 export type UpdateSkillDto = z.infer<typeof UpdateSkillSchema>
 
 export type SkillSchemas = {
-  /** List all installed skills (optionally filtered by agent) */
+  /** List all installed skills */
   '/skills': {
     GET: {
       query?: ListSkillsQueryParams

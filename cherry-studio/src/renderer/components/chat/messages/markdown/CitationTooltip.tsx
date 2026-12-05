@@ -19,8 +19,7 @@ const CitationTooltip: React.FC<CitationTooltipProps> = ({ children, citation })
   const isWeb =
     Boolean(citation.url) &&
     !resolveSafeExternalUrl(citation.url)?.requiresConfirmation &&
-    citation.type !== 'knowledge' &&
-    citation.type !== 'memory'
+    citation.type !== 'knowledge'
   const hasHoverContent = isWeb || Boolean(citation.title?.trim() || citation.content?.trim())
   if (!hasHoverContent) return <>{children}</>
 

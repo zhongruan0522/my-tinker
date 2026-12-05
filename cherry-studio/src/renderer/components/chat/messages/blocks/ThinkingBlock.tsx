@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import BeatLoader from 'react-spinners/BeatLoader'
 
 import { type MarkdownSource, ScrollArea } from '@cherrystudio/ui'
-import { useProjectionPart } from '@renderer/hooks/agent/useProjectionPart'
+import { useProjectionPart } from '@renderer/hooks/chatMessageProjection/useProjectionPart'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { useMessageDisclosureState } from '../hooks/useMessageDisclosureState'

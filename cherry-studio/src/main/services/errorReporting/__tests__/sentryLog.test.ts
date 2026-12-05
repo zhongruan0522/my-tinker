@@ -1,5 +1,5 @@
 import type * as FsPromises from 'node:fs/promises'
-import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, open, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -55,17 +55,23 @@ vi.unmock('winston')
 vi.unmock('winston-daily-rotate-file')
 vi.mock('@main/core/paths/constants', () => ({ LOGS_DIR: tmpLogsDir }))
 vi.mock('@main/ipc/handlers/ipcHandlers', async () => {
-  const { agentHandlers } = await import('@main/ipc/handlers/agent')
+  const { fileHandlers } = await import('@main/ipc/handlers/file')
   return {
     ipcHandlers: {
-      'agent.memory.read': agentHandlers['agent.memory.read'],
-      'agent.memory.write': agentHandlers['agent.memory.write']
+      'file.edit.open': fileHandlers['file.edit.open'],
+      'file.edit.read': fileHandlers['file.edit.read'],
+      'file.edit.write': fileHandlers['file.edit.write']
     }
   }
 })
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
-  return { ...actual, access: vi.fn(actual.access), writeFile: vi.fn(actual.writeFile) }
+  return {
+    ...actual,
+    access: vi.fn(actual.access),
+    open: vi.fn(actual.open),
+    writeFile: vi.fn(actual.writeFile)
+  }
 })
 vi.mock('@sentry/electron/main', () => ({
   captureException: captureExceptionMock,
@@ -127,26 +133,32 @@ afterEach(async () => {
 
 describe('Sentry log reporting', () => {
   it.each([
-    { kind: 'conflict', message: 'AGENT_MEMORY_CONFLICT', reports: 0 },
-    { kind: 'read-only', message: 'AGENT_MEMORY_READ_ONLY', reports: 0 },
-    { kind: 'draft-too-large', message: 'AGENT_MEMORY_TOO_LARGE', reports: 0 },
-    { kind: 'stored-too-large', message: 'AGENT_MEMORY_TOO_LARGE', reports: 0 },
-    { kind: 'io-fault', message: 'Agent memory fixture write failed', reports: 1 },
-    { kind: 'application-fault', message: 'Agent memory fixture write failed', reports: 1 }
-  ])('preserves memory contents and reporting policy for $kind writes', async ({ kind, message, reports }) => {
+    {
+      kind: 'stale',
+      code: fileErrorCodes.STALE_VERSION,
+      message: 'File changed since the editing baseline',
+      reports: 0
+    },
+    { kind: 'io-fault', code: fileErrorCodes.EDIT_IO, message: 'File editing I/O failed', reports: 1 },
+    { kind: 'application-fault', code: fileErrorCodes.EDIT_IO, message: 'File editing I/O failed', reports: 1 }
+  ])('preserves file contents and reporting policy for $kind writes', async ({ kind, code, message, reports }) => {
     setConsent(true)
-    const root = await mkdtemp(path.join(tmpdir(), 'agent-memory-reporting-'))
-    const agentId = 'reporting-agent'
-    const directory = path.join(root, agentId)
-    const memoryDirectory = path.join(directory, 'memory')
-    await mkdir(memoryDirectory, { recursive: true })
-    await writeFile(path.join(directory, 'SOUL.md'), '# Soul\n')
-    await writeFile(path.join(directory, 'USER.md'), '# User\n')
-    const key = kind === 'read-only' ? 'journal' : 'fact'
-    const target = path.join(memoryDirectory, key === 'journal' ? 'JOURNAL.jsonl' : 'FACT.md')
-    let expectedContent = kind === 'stored-too-large' ? 'x'.repeat(1024 * 1024 + 1) : '# Stored memory\n'
-    await writeFile(target, expectedContent)
-    const appRoot = vi.spyOn(application, 'getPath').mockReturnValue(root)
+    const root = await mkdtemp(path.join(tmpdir(), 'file-edit-reporting-'))
+    const managed = path.join(root, 'managed')
+    const target = path.join(root, 'note.md')
+    await mkdir(managed)
+    await writeFile(target, '# Stored note\n')
+    const appRoot = vi
+      .spyOn(application, 'getPath')
+      .mockImplementation((key) => (key === 'feature.files.data' ? managed : root))
+    MockApplicationUtils.setService('WindowManager', {
+      getWindow: () => ({ webContents: {} }),
+      getWindowIdByWebContents: () => 'editing-window',
+      onWindowDestroyed: () => () => {}
+    })
+    const fileEdit = new FileEditService()
+    await fileEdit._doInit()
+    MockApplicationUtils.setService('FileEditService', fileEdit)
     const ipc = new IpcApiService()
     try {
       await ipc._doInit()
@@ -157,34 +169,50 @@ describe('Sentry log reporting', () => {
         sender: { getType: () => 'window' },
         senderFrame: { url: pathToFileURL(path.join(root, 'index.html')).href, parent: null }
       } as Electron.IpcMainInvokeEvent
-      const snapshot = await request(event, 'agent.memory.read', { agentId })
+      const opened = await request(event, 'file.edit.open', { handle: { kind: 'path', path: target } })
+      expect(opened.ok).toBe(true)
+      const snapshot = await request(event, 'file.edit.read', { editId: opened.data.editId })
       expect(snapshot.ok).toBe(true)
-      const version = snapshot.data.files.find((file: { key: string }) => file.key === key).version
-      if (kind === 'conflict') {
+      let expectedContent = '# Stored note\n'
+      if (kind === 'stale') {
         expectedContent = '# Changed by another editor\n'
         await writeFile(target, expectedContent)
-      } else if (kind === 'io-fault' || kind === 'application-fault') {
-        const error = kind === 'io-fault' ? Object.assign(new Error(message), { code: 'EIO' }) : new TypeError(message)
-        vi.mocked(writeFile).mockRejectedValueOnce(error)
+      } else {
+        const failure =
+          kind === 'io-fault'
+            ? Object.assign(new Error('File edit fixture write failed'), { code: 'EIO' })
+            : new TypeError('File edit fixture write failed')
+        const actualOpen = vi.mocked(open).getMockImplementation()!
+        vi.mocked(open).mockImplementationOnce(async (...args: Parameters<typeof open>) => {
+          const handle = await actualOpen(...args)
+          handle.writeFile = async () => {
+            throw failure
+          }
+          return handle
+        })
       }
 
-      const result = await request(event, 'agent.memory.write', {
-        agentId,
-        key,
-        content: kind === 'draft-too-large' ? '中'.repeat(400_000) : '# My edit\n',
-        expectedVersion: version
+      const result = await request(event, 'file.edit.write', {
+        editId: opened.data.editId,
+        expected: snapshot.data.baseline,
+        data: new TextEncoder().encode('# My edit\n')
       })
       await drainLogs()
-      expect(result).toEqual({ ok: false, error: { code: 'INTERNAL', message, reportingHandled: true } })
+      expect(result).toEqual({ ok: false, error: { code, message, reportingHandled: true } })
       expect(await readFile(target, 'utf8')).toBe(expectedContent)
       expect(captureExceptionMock.mock.calls).toHaveLength(reports)
       expect(captureEventMock.mock.calls).toHaveLength(0)
       if (reports) {
         const [, context] = captureExceptionMock.mock.calls[0]
-        expect(context.tags).toMatchObject({ operation: 'agent.memory.write', 'failure.kind': 'unknown' })
+        expect(context.tags).toMatchObject({
+          operation: 'file.edit.write',
+          'failure.kind': kind === 'io-fault' ? 'reliability' : 'defect'
+        })
       }
     } finally {
       await ipc._doDestroy()
+      await fileEdit._doDestroy()
+      MockApplicationUtils.resetServices()
       appRoot.mockRestore()
       await rm(root, { recursive: true, force: true })
     }

@@ -34,9 +34,9 @@ type UseResourceEntityRailResult<TEntity> = {
 }
 
 /**
- * Shared behavior for the classic-layout entity rail (assistants / agents): entities are ordered by
+ * Shared behavior for the classic-layout entity rail (assistants): entities are ordered by
  * `orderKey` with optimistic drag reordering and activate their latest resource (or create one).
- * Variant components own visibility, data, pins, deletion, and context menus.
+ * The rail owns visibility, data, pins, deletion, and context menus.
  */
 export function useResourceEntityRail<TEntity extends ResourceEntityRailItem, TResource>({
   entities,

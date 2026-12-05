@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  agentSessionMessageFileRefSchema,
-  agentSessionMessageSourceType,
   chatMessageFileRefSchema,
   chatMessageSourceType,
   FileRefSchema,
@@ -49,23 +47,6 @@ describe('chatMessageFileRefSchema', () => {
     for (const role of ['source', 'preview', 'thumbnail', '']) {
       expect(() => chatMessageFileRefSchema.parse(makeChatMessageRef({ role }))).toThrow()
     }
-  })
-})
-
-describe('agentSessionMessageFileRefSchema', () => {
-  it('accepts only attachment refs owned by an agent-session message', () => {
-    const ref = {
-      id: REF_ID,
-      fileEntryId: ENTRY_ID,
-      sourceType: agentSessionMessageSourceType,
-      sourceId: MESSAGE_ID,
-      role: 'attachment',
-      createdAt: TS,
-      updatedAt: TS
-    }
-
-    expect(agentSessionMessageFileRefSchema.parse(ref)).toEqual(ref)
-    expect(() => agentSessionMessageFileRefSchema.parse({ ...ref, role: 'tool_output' })).toThrow()
   })
 })
 

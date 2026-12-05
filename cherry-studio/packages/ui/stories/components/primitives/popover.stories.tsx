@@ -145,11 +145,6 @@ export const CompactMenu: Story = {
               className="h-8 rounded-lg px-2.5 text-sm"
               icon={<Check className="size-3.5 opacity-0" />}
             />
-            <MenuItem
-              label="Agent-capable"
-              className="h-8 rounded-lg px-2.5 text-sm"
-              icon={<Check className="size-3.5 opacity-0" />}
-            />
           </MenuList>
         </PopoverContent>
       </Popover>

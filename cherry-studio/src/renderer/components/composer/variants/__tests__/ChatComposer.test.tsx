@@ -244,8 +244,7 @@ vi.mock('@renderer/services/EventService', () => ({
   EVENT_NAMES: {
     ADD_CHAT_COMPOSER_IMAGE_REFERENCE: 'ADD_CHAT_COMPOSER_IMAGE_REFERENCE',
     FOCUS_CHAT_COMPOSER: 'FOCUS_CHAT_COMPOSER',
-    LOCATE_MESSAGE: 'LOCATE_MESSAGE',
-    SEND_MESSAGE: 'SEND_MESSAGE'
+    LOCATE_MESSAGE: 'LOCATE_MESSAGE'
   },
   EventEmitter: {
     emit: mocks.eventEmit,
@@ -1148,7 +1147,7 @@ describe('ChatComposer', () => {
 
     const sendAccessory = screen.getByTestId('composer-send-accessory')
     const indicator = within(sendAccessory).getByRole('meter', {
-      name: 'agent.right_pane.info.context_usage 42%'
+      name: 'chat.context_usage.label 42%'
     })
     expect(indicator).toHaveAttribute('tabindex', '0')
     expect(indicator).toHaveAttribute('aria-valuenow', '42')

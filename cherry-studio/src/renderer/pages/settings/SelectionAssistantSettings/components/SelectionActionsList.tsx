@@ -8,17 +8,11 @@ import { useExitPresence } from '@renderer/hooks/useExitPresence'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { DefaultPreferences } from '@shared/data/preference/preferenceSchemas'
 import type { SelectionActionItem } from '@shared/data/preference/preferenceTypes'
-import {
-  type AskAgentSelectionAction,
-  SELECTION_BUILTIN_ACTION_ID,
-  type SearchSelectionAction,
-  type SelectionAction
-} from '@shared/types/selection'
+import { SELECTION_BUILTIN_ACTION_ID, type SearchSelectionAction, type SelectionAction } from '@shared/types/selection'
 
 import { ACTIONS_DIVIDER, type ActionRow, useActionItems } from '../hooks/useSettingsActionsList'
 import ActionsListDivider from './ActionsListDivider'
 import ActionsListItem from './ActionsListItem'
-import SelectionActionAskAgentModal from './SelectionActionAskAgentModal'
 import SelectionActionModelSettings from './SelectionActionModelSettings'
 import SelectionActionSearchModal from './SelectionActionSearchModal'
 import SelectionActionUserModal from './SelectionActionUserModal'
@@ -41,22 +35,18 @@ const SelectionActionsList: FC<SelectionActionsListProps> = ({ actionItems, setA
     customItemsCount,
     isUserModalOpen,
     isSearchModalOpen,
-    isAskAgentModalOpen,
     userEditingAction,
     setIsUserModalOpen,
     setIsSearchModalOpen,
-    setIsAskAgentModalOpen,
     handleEditActionItem,
     handleAddNewAction,
     handleUserModalOk,
     handleSearchModalOk,
-    handleAskAgentModalOk,
     handleDeleteActionItem,
     handleReset,
     actionRows,
     handleReorderRows,
     getSearchEngineInfo,
-    getAgentInfo,
     MAX_CUSTOM_ITEMS,
     MAX_ENABLED_ITEMS
   } = useActionItems(actionItems, setActionItems)
@@ -110,7 +100,6 @@ const SelectionActionsList: FC<SelectionActionsListProps> = ({ actionItems, setA
               onEdit={handleEditActionItem}
               onDelete={handleDeleteActionItem}
               getSearchEngineInfo={getSearchEngineInfo}
-              getAgentInfo={getAgentInfo}
             />
           )
         }
@@ -131,15 +120,6 @@ const SelectionActionsList: FC<SelectionActionsListProps> = ({ actionItems, setA
         onCancel={() => setIsSearchModalOpen(false)}
         currentAction={actionItems.find(
           (item): item is SearchSelectionAction => item.isBuiltIn && item.id === SELECTION_BUILTIN_ACTION_ID.SEARCH
-        )}
-      />
-
-      <SelectionActionAskAgentModal
-        isModalOpen={isAskAgentModalOpen}
-        onOk={handleAskAgentModalOk}
-        onCancel={() => setIsAskAgentModalOpen(false)}
-        currentAction={actionItems.find(
-          (item): item is AskAgentSelectionAction => item.isBuiltIn && item.id === SELECTION_BUILTIN_ACTION_ID.ASK_AGENT
         )}
       />
     </SettingGroup>

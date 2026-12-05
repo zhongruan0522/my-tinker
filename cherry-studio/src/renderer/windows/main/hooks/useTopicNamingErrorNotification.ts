@@ -4,7 +4,7 @@ import { useIpcOn } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 
 /**
- * Surface a background topic / agent-session auto-naming failure as a toast.
+ * Surface a background topic auto-naming failure as a toast.
  *
  * The naming summarization runs in a main-process background job with no origin window;
  * on failure it emits `ai.topic.naming_failed` to the main window only

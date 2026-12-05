@@ -16,15 +16,13 @@ import { AssistantLibraryDialog } from './AssistantLibraryDialog'
 type ResourceCatalogDialogsProps = {
   dialogs: ReturnType<typeof useResourceCatalogController>['dialogs']
   onOpenAssistantChat?: (assistantId: string) => void
-  onOpenAgentChat?: (agentId: string) => void
   onRefetch: ReturnType<typeof useResourceCatalogController>['refetch']
-  resourceType: Extract<ResourceType, 'assistant' | 'agent' | 'skill'>
+  resourceType: Extract<ResourceType, 'assistant' | 'skill'>
 }
 
 export function ResourceCatalogDialogs({
   dialogs,
   onOpenAssistantChat,
-  onOpenAgentChat,
   onRefetch,
   resourceType
 }: ResourceCatalogDialogsProps) {
@@ -56,18 +54,15 @@ export function ResourceCatalogDialogs({
       <ImportSkillDialog open={dialogs.skillImportOpen} onOpenChange={dialogs.setSkillImportOpen} />
       <SkillMarketplaceDialog open={dialogs.skillMarketplaceOpen} onOpenChange={dialogs.setSkillMarketplaceOpen} />
       {resourceType === 'skill' ? (
-        <SystemSkillDialog mode="manage" open={dialogs.systemSkillOpen} onOpenChange={dialogs.setSystemSkillOpen} />
+        <SystemSkillDialog open={dialogs.systemSkillOpen} onOpenChange={dialogs.setSystemSkillOpen} />
       ) : null}
       <ResourceCreateWizard
-        kind={dialogs.createDialogKind ?? 'assistant'}
         open={dialogs.createDialogOpen}
         isSubmitting={dialogs.creatingResource}
-        modelFilter={dialogs.createDialogKind === 'agent' ? undefined : (candidate) => !isNonChatModel(candidate)}
+        modelFilter={(candidate) => !isNonChatModel(candidate)}
         onOpenChange={dialogs.handleCreateDialogOpenChange}
         onSubmit={dialogs.handleSubmitCreateResource}
-        onStartConversation={(id) =>
-          (dialogs.createDialogKind === 'agent' ? onOpenAgentChat : onOpenAssistantChat)?.(id)
-        }
+        onStartConversation={(id) => onOpenAssistantChat?.(id)}
       />
       <ResourceEditDialogHost
         target={dialogs.editDialogTarget}

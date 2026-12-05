@@ -54,7 +54,7 @@ type RefreshOption<TPath extends ApiPath, TMethod extends 'POST' | 'PUT' | 'DELE
  * Create mock data based on API path
  */
 function createMockDataForPath(path: string): any {
-  if (path === '/skills' || path === '/api-gateway/paired-devices' || path === '/agent-channels') return []
+  if (path === '/skills' || path === '/api-gateway/paired-devices') return []
   if (path === '/providers/:providerId/api-keys') {
     return { keys: [] }
   }
@@ -874,7 +874,7 @@ export const MockUseDataApiUtils = {
    *
    * @example
    * const mockTrigger = vi.fn().mockResolvedValue({ id: '1', name: 'New' })
-   * MockUseDataApiUtils.mockMutationWithTrigger('POST', '/agents', mockTrigger)
+   * MockUseDataApiUtils.mockMutationWithTrigger('POST', '/assistants', mockTrigger)
    * // ...render hook, exercise mutation...
    * expect(mockTrigger).toHaveBeenCalledWith({ body: { name: 'New' } })
    */

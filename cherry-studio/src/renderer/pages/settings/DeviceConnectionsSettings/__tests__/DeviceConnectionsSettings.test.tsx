@@ -82,7 +82,7 @@ const claim: OutputFor<'api_gateway.remote.list_claims'>[number] = {
   claimId: 'claim-1',
   deviceName: 'My phone',
   platform: 'ios',
-  capabilities: ['configuration', 'agent'],
+  capabilities: ['configuration'],
   verificationCode: '123456',
   expiresAt: new Date(Date.now() + 60_000).toISOString()
 }
@@ -91,7 +91,7 @@ const device = {
   id: '11111111-1111-4111-8111-111111111111',
   name: 'My phone',
   platform: 'android',
-  remoteAccess: { capabilities: ['agent' as const] },
+  remoteAccess: { capabilities: ['configuration' as const] },
   createdAt: '2026-09-15T00:00:00.000Z',
   updatedAt: '2026-09-15T00:00:00.000Z'
 }
@@ -479,13 +479,11 @@ describe('DeviceConnectionsSettings', () => {
     const showcase = within(region)
     expect(showcase.getByRole('img', { name: enUS['deviceConnections.showcase.chat'] })).toBeInTheDocument()
     await act(() => vi.advanceTimersByTime(5000))
-    expect(showcase.getByRole('img', { name: enUS['deviceConnections.showcase.agent'] })).toBeInTheDocument()
+    expect(showcase.getByRole('img', { name: enUS['deviceConnections.showcase.image'] })).toBeInTheDocument()
     await user.hover(region)
     await act(() => vi.advanceTimersByTime(10000))
-    expect(showcase.getByRole('img', { name: enUS['deviceConnections.showcase.agent'] })).toBeInTheDocument()
-    await user.unhover(region)
-    await act(() => vi.advanceTimersByTime(5000))
     expect(showcase.getByRole('img', { name: enUS['deviceConnections.showcase.image'] })).toBeInTheDocument()
+    await user.unhover(region)
     await act(() => vi.advanceTimersByTime(5000))
     expect(showcase.getByRole('img', { name: enUS['deviceConnections.showcase.chat'] })).toBeInTheDocument()
     expect(showcase.queryByRole('button')).not.toBeInTheDocument()
@@ -687,12 +685,11 @@ describe('DeviceConnectionsSettings', () => {
 
     expect(screen.queryByRole('img', { name: 'Pair a device' })).not.toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Pairing request' })).toHaveTextContent('123456')
-    await user.click(screen.getByRole('checkbox', { name: 'Import providers and models' }))
     await user.click(screen.getByRole('button', { name: 'Approve' }))
 
     expect(requestMock).toHaveBeenCalledWith('api_gateway.remote.decide_pairing', {
       claimId: 'claim-1',
-      capabilities: ['agent']
+      capabilities: ['configuration']
     })
     expect(toast.success).toHaveBeenCalledWith('Device paired')
     expect(screen.queryByRole('group', { name: 'Pairing request' })).not.toBeInTheDocument()

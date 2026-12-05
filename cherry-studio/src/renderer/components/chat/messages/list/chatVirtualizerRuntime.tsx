@@ -67,7 +67,7 @@ export interface ChatVirtualizerRuntimeOptions<T> {
   topPadding?: number
   /**
    * Topic id used to remember and restore this list's scroll position
-   * across remounts (topic / agent-session switches). Omit to disable.
+   * across remounts (topic switches). Omit to disable.
    */
   topicId?: string
   /** Padding reserved below the last message; used to restore to the bottom. */

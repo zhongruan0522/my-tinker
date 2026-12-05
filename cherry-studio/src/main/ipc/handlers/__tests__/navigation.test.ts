@@ -114,7 +114,7 @@ describe('navigationHandlers', () => {
     }
   )
   it('delegates conversation focus-or-open with the trusted caller window id', async () => {
-    const target = { conversationType: 'agent' as const, conversationId: 'session-1' }
+    const target = { conversationType: 'assistant' as const, conversationId: 'topic-2' }
     const draft = { text: 'And the tests?', tokens: [], files: [], knowledgeBaseIds: [] }
 
     await navigationHandlers['navigation.focus_or_open_conversation']({ target, title: 'Research notes', draft }, ctx)

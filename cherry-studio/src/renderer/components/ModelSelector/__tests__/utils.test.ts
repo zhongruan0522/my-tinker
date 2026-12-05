@@ -47,10 +47,10 @@ describe('getProviderDisplayName', () => {
   })
 
   it('keeps multiple derived providers visually distinct instead of collapsing to the preset label', () => {
-    const workspace = makeProvider({ id: 'openai-work', presetProviderId: 'openai', name: 'OpenAI Work' })
+    const team = makeProvider({ id: 'openai-team', presetProviderId: 'openai', name: 'OpenAI Team' })
     const personal = makeProvider({ id: 'openai-personal', presetProviderId: 'openai', name: 'OpenAI Personal' })
 
-    expect(getProviderDisplayName(workspace)).toBe('OpenAI Work')
+    expect(getProviderDisplayName(team)).toBe('OpenAI Team')
     expect(getProviderDisplayName(personal)).toBe('OpenAI Personal')
   })
 

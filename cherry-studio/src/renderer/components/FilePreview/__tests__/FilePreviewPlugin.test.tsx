@@ -156,10 +156,10 @@ describe('FilePreview plugin loading', () => {
 
   it('lazy loads a matching plugin with the canonical file descriptor', async () => {
     render(
-      <FilePreview filePath={'/tmp/workspace/notes/../README.md' as AbsoluteFilePath} refreshKey={4} type="artifact" />
+      <FilePreview filePath={'/tmp/project/notes/../README.md' as AbsoluteFilePath} refreshKey={4} type="artifact" />
     )
 
-    expect(await screen.findByTestId('plugin-preview')).toHaveAttribute('data-file-path', '/tmp/workspace/README.md')
+    expect(await screen.findByTestId('plugin-preview')).toHaveAttribute('data-file-path', '/tmp/project/README.md')
     expect(screen.getByTestId('plugin-preview')).toHaveAttribute('data-file-name', 'README.md')
     expect(screen.getByTestId('plugin-preview')).toHaveAttribute('data-file-size', '128')
     expect(screen.getByTestId('plugin-preview')).toHaveAttribute('data-refresh-key', '4')

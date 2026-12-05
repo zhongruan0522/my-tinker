@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@cherrystudio/ui'
 import { useInfiniteFlatItems, useInfiniteQuery } from '@renderer/data/hooks/useDataApi'
 
-import { useMessageListActions, useMessageListMeta } from '../MessageListProvider'
+import { useMessageListActions } from '../MessageListProvider'
 import type { MessageListItem } from '../types'
 import { getMessageModelTokensPerSecond, getMessageTokenUsage } from './messagePerformance'
 import MessageTokenDetailsCard from './MessageTokenDetailsCard'
@@ -38,11 +38,10 @@ function AssistantMessageTokens({
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const [isDetailsDismissed, setIsDetailsDismissed] = useState(false)
   const contentId = useId()
-  const messageKind = useMessageListMeta().aiUsageMessageKind ?? 'chat'
   const { pages, isLoading, isRefreshing, hasNext, loadNext } = useInfiniteQuery('/ai-usage-records', {
     enabled: isDetailsOpen && message.stats?.runtimeTiming !== undefined,
     query: {
-      messageKind,
+      messageKind: 'chat',
       messageId: message.sourceMessageId ?? message.id,
       sortBy: 'createdAt',
       sortOrder: 'asc'
@@ -151,8 +150,7 @@ const MessageTokens: FC<MessageTokensProps> = ({ message }) => {
     [i18n.resolvedLanguage]
   )
 
-  const totalTokens =
-    (stats ? getMessageTokenUsage(stats).totalTokens : undefined) ?? message.localTurnUsage?.usage.totalTokens
+  const totalTokens = stats ? getMessageTokenUsage(stats).totalTokens : undefined
   const hasDetails =
     message.role === 'assistant' &&
     !!(

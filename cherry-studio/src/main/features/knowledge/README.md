@@ -3,7 +3,7 @@
 Per-base knowledge library: ingest sources (files, directories, urls, notes), convert them to
 markdown, chunk + embed the text, and persist everything into a per-base `index.sqlite`
 (better-sqlite3 + sqlite-vec) that serves hybrid vector/BM25 search and the Concept ID-addressed
-agent tools (`kb_search` / `kb_read` / `kb_tree` / `kb_manage`).
+model tools (`kb_search` / `kb_read` / `kb_list` / `kb_manage`).
 
 ## Pipeline
 

@@ -16,6 +16,7 @@ import { readOwnedRecord } from '../../../../scripts/e2e/regression/lifecycle'
 import { waitForExit } from '../../../../scripts/e2e/regression/process'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
 import { chooseNativeFile, dismissNativeMessageBox } from '../../../../scripts/e2e/regression/systemAutomation'
+import en from '../../../../src/renderer/i18n/locales/en-us.json'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
 import { test, expect } from '../fixture'
 import { sendChatMarker } from '../helpers/chat'
@@ -202,9 +203,7 @@ test(...caseDefinition('MP-115'), async ({ app, mainWindow: page }, testInfo) =>
     await backupDialog.getByRole('textbox').fill('mp115-running-task-blocked.zip')
     await backupDialog.getByRole('button', { name: 'Confirm', exact: true }).click()
     const errorDialog = page.getByRole('dialog', { name: 'Backup failed', exact: true })
-    await expect(errorDialog).toContainText(
-      'A conversation or agent is still running. Wait for it to finish, then try again.'
-    )
+    await expect(errorDialog).toContainText(en['backup.error.active_data_writers'])
     await attachScreenshot('MP-115 active task backup blocked')
     expect((await readdir(directory)).filter((name) => name.endsWith('.zip')).sort()).toEqual(
       backups.map(({ name }) => name).sort()

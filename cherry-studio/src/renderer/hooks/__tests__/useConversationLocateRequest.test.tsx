@@ -24,7 +24,7 @@ function renderLocateRequest(initialProps: HarnessProps = {}) {
 
 type LocateApi = ReturnType<typeof useConversationLocateRequest>
 
-// Mirrors ChatContent / AgentChat: the consumer re-runs its locate effect whenever history
+// Mirrors ChatContent: the consumer re-runs its locate effect whenever history
 // state (`loadedPages`) moves, and child effects run before the parent hook's cleanup effect.
 function LocateConsumer({
   conversationId,
@@ -68,7 +68,7 @@ function LocateHarness({
 }
 
 describe('useConversationLocateRequest', () => {
-  it('retains a tab navigation request through lazy mount and previous-session visibility', () => {
+  it('retains a tab navigation request through lazy mount and previous-conversation visibility', () => {
     requestConversationLocate('lazy-tab', 'A', 'result-message')
     const { result, rerender, unmount } = renderLocateRequest({
       navigationTabId: 'lazy-tab',

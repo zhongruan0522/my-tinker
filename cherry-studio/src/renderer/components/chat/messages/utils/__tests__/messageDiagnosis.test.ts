@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { UpdateAgentSessionMessageSchema } from '@shared/data/api/schemas/agentSessionMessages'
+import { UpdateMessageSchema } from '@shared/data/api/schemas/messages'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import { type DiagnosisResult, readCherryMeta } from '@shared/data/types/uiParts'
 
@@ -37,13 +37,11 @@ describe('withMessagePartDiagnosis', () => {
     const next = withMessagePartDiagnosis(errorParts(), 0, diagnosis)
     expect(next).not.toBeNull()
 
-    // The DataApi PATCH body is validated by UpdateAgentSessionMessageSchema →
-    // MessageDataSchema, a shallow z.custom that must not strip cherry meta.
-    const parsed = UpdateAgentSessionMessageSchema.parse({ data: { parts: next } })
-    const parsedPart = (parsed.data.parts as CherryMessagePart[])[0] as Extract<
-      CherryMessagePart,
-      { type: 'data-error' }
-    >
+    // The DataApi PATCH body is validated by UpdateMessageSchema → MessageDataSchema,
+    // a shallow z.custom that must not strip cherry meta.
+    const { data } = UpdateMessageSchema.parse({ data: { parts: next } })
+    if (!data?.parts) throw new Error('The message update schema dropped the parts')
+    const parsedPart = data.parts[0] as Extract<CherryMessagePart, { type: 'data-error' }>
 
     expect(readCherryMeta(parsedPart)?.diagnosis).toEqual(diagnosis)
   })

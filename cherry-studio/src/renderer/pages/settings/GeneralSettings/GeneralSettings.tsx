@@ -27,7 +27,7 @@ import {
   hasStaleSelectedModelIds,
   type ModelSelectorFilter
 } from '@renderer/components/ModelSelector'
-import { AgentLanguageField } from '@renderer/components/resourceCatalog/dialogs/components/AgentLanguageField'
+import { ReplyLanguageField } from '@renderer/components/resourceCatalog/dialogs/components/ReplyLanguageField'
 import Selector from '@renderer/components/Selector'
 import {
   SettingDescription,
@@ -105,7 +105,6 @@ const GeneralSettings: FC = () => {
   const { enabled: tray, onClose: trayOnClose, onLaunch: launchToTray } = trayPreferences
   const [preventSleepWhenBusy, setPreventSleepWhenBusy] = usePreference('app.power.prevent_sleep_when_busy')
   const [allowPrivateNetworkFetch, setAllowPrivateNetworkFetch] = usePreference('app.fetch.allow_private_network')
-  const [commitAttribution, setCommitAttribution] = usePreference('agent.commit_attribution.enabled')
   const [storeProxyMode, setProxyMode] = usePreference('app.proxy.mode')
   const [storeProxyBypassRules, _setProxyBypassRules] = usePreference('app.proxy.bypass_rules')
   const [storeProxyUrl, _setProxyUrl] = usePreference('app.proxy.url')
@@ -121,7 +120,7 @@ const GeneralSettings: FC = () => {
   const [retryMaxAttempts, setRetryMaxAttempts] = usePreference('chat.retry.max_attempts')
   const [retryBackoffEnabled, setRetryBackoffEnabled] = usePreference('chat.retry.backoff_enabled')
   const [retryFallbackModelIds, setRetryFallbackModelIds] = usePreference('chat.retry.fallback_model_ids')
-  const [agentLanguage, setAgentLanguage] = usePreference('agent.language')
+  const [replyLanguage, setReplyLanguage] = usePreference('assistant.language')
   const resolvedLanguage = i18n.resolvedLanguage ?? i18n.language
   const displayLanguage = isAppLanguage(language)
     ? language
@@ -406,6 +405,24 @@ const GeneralSettings: FC = () => {
             </Select>
           </div>
         </SettingRow>
+        <SettingDivider />
+        <SettingRow id="setting-general-reply-language" className="scroll-mt-6 gap-x-6">
+          <SettingRowTitle className="gap-1">
+            {t('settings.reply_language.label')}
+            <InfoTooltip content={t('settings.reply_language.description')} />
+          </SettingRowTitle>
+          <div className="w-[448px] max-w-full min-w-0">
+            <ReplyLanguageField
+              className="grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]"
+              value={replyLanguage}
+              onChange={(next) => void setReplyLanguage(next)}
+              nullOptionLabel={t('settings.reply_language.follow_conversation')}
+              customPlaceholder={t('settings.reply_language.custom_placeholder')}
+              comboLabel={t('settings.reply_language.combo_label')}
+              inputLabel={t('settings.reply_language.custom_label')}
+            />
+          </div>
+        </SettingRow>
       </SettingGroup>
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.general.sections.startup')}</SettingTitle>
@@ -613,41 +630,6 @@ const GeneralSettings: FC = () => {
             </SettingRow>
           </>
         )}
-      </SettingGroup>
-      <SettingGroup theme={theme}>
-        <SettingTitle>{t('settings.general.sections.agent')}</SettingTitle>
-        <SettingDivider />
-        <SettingRow id="setting-general-agent-language" className="scroll-mt-6 gap-x-6">
-          <SettingRowTitle className="gap-1">
-            {t('settings.agent.language.label')}
-            <InfoTooltip content={t('settings.agent.language.description')} />
-          </SettingRowTitle>
-          <div className="w-[448px] max-w-full min-w-0">
-            <AgentLanguageField
-              className="grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]"
-              value={agentLanguage}
-              onChange={(next) => void setAgentLanguage(next)}
-              nullOptionLabel={t('settings.agent.language.follow_conversation')}
-              customPlaceholder={t('settings.agent.language.custom_placeholder')}
-              comboLabel={t('settings.agent.language.combo_label')}
-              inputLabel={t('settings.agent.language.custom_label')}
-            />
-          </div>
-        </SettingRow>
-        <SettingDivider />
-        <SettingRow id="setting-general-commit-attribution" className="scroll-mt-6 flex-nowrap">
-          <div className="min-w-0 flex-1">
-            <SettingRowTitle className="flex items-center gap-1.5">
-              <span id="commit-attribution-title">{t('settings.general.commit_attribution.title')}</span>
-              <HelpTooltip content={t('settings.general.commit_attribution.description')} />
-            </SettingRowTitle>
-          </div>
-          <Switch
-            checked={commitAttribution}
-            onCheckedChange={(checked) => void setCommitAttribution(checked)}
-            aria-labelledby="commit-attribution-title"
-          />
-        </SettingRow>
       </SettingGroup>
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.general.sections.developer')}</SettingTitle>

@@ -44,7 +44,7 @@ const checked = {
 }
 
 describe('Cursor sign-in', () => {
-  it('keeps the key masked and saves it only after verification succeeds', async () => {
+  it('keeps the key masked and reports success only after verification succeeds', async () => {
     statusRequest.mockResolvedValue({ status: 'signed-out' })
     const account = { methodId: 'cursor_api_key', accountId: 'validated-account' }
     request.mockRejectedValueOnce(new Error('Invalid API key')).mockResolvedValueOnce(account)
@@ -72,9 +72,13 @@ describe('Cursor sign-in', () => {
     await userEvent.type(screen.getByLabelText('API 密钥'), '  valid-key  ')
     await userEvent.click(screen.getByRole('button', { name: /^登录$/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(saved).toHaveBeenCalledWith(
-      { ...config, presetId: 'cursor', env: { KEEP: 'value', CURSOR_API_KEY: 'valid-key' } },
-      account
+    expect(saved).toHaveBeenCalledOnce()
+    expect(ipcApi.request).toHaveBeenCalledWith(
+      'ai.local_agents.authenticate',
+      expect.objectContaining({
+        methodId: 'cursor_api_key',
+        config: { ...config, presetId: 'cursor', env: { KEEP: 'value', CURSOR_API_KEY: 'valid-key' } }
+      })
     )
   })
 
@@ -94,7 +98,11 @@ describe('Cursor sign-in', () => {
     await userEvent.click(await screen.findByRole('button', { name: '登录' }))
     await userEvent.click(screen.getByRole('button', { name: 'Cursor · 登录' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(saved).toHaveBeenCalledWith({ ...config, presetId: 'cursor', env: { KEEP: 'value' } }, undefined)
+    expect(saved).toHaveBeenCalledOnce()
+    expect(ipcApi.request).toHaveBeenCalledWith(
+      'ai.local_agents.authenticate',
+      expect.objectContaining({ config: { ...config, presetId: 'cursor', env: { KEEP: 'value' } } })
+    )
   })
 })
 
@@ -144,7 +152,7 @@ describe('ACP sign-in', () => {
         config={{ ...config, presetId: 'codebuddy-code' }}
         disabled={false}
         authMethods={[
-          { id: 'internal', name: 'Login with WeChat', type: 'agent' },
+          { id: 'external', name: 'Login with an external account', type: 'agent' },
           { id: 'custom-sso', name: 'Company SSO', type: 'agent' }
         ]}
         onAuthenticated={async () => {}}
@@ -152,11 +160,11 @@ describe('ACP sign-in', () => {
     )
     await userEvent.click(await screen.findByRole('button', { name: '登录' }))
     expect(screen.getByRole('button', { name: 'Company SSO' })).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: '微信' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Google / GitHub' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(ipcApi.request).toHaveBeenCalledWith(
       'ai.local_agents.authenticate',
-      expect.objectContaining({ methodId: 'internal' })
+      expect.objectContaining({ methodId: 'external' })
     )
   })
 
@@ -214,7 +222,7 @@ describe('ACP sign-in', () => {
     await userEvent.click(await screen.findByRole('button', { name: '登录' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: '已登录' })).toBeVisible()
-    expect(refreshed).toHaveBeenCalledWith(config, undefined)
+    expect(refreshed).toHaveBeenCalledOnce()
   })
 
   it('shows region rejection without reporting success', async () => {
@@ -245,7 +253,7 @@ describe('ACP sign-in', () => {
     expect(ipcApi.request).toHaveBeenLastCalledWith('ai.local_agents.cancel_auth', { requestId })
     expect(refreshed).not.toHaveBeenCalled()
   })
-  it('requires a masked API key and passes it to authentication and persistence without dropping existing environment', async () => {
+  it('requires a masked API key and passes it to authentication without dropping existing environment', async () => {
     request
       .mockResolvedValueOnce({
         ...checked,
@@ -269,12 +277,7 @@ describe('ACP sign-in', () => {
     expect(submit).toBeDisabled()
     await userEvent.type(input, '  test-key-value  ')
     await userEvent.click(submit)
-    await waitFor(() =>
-      expect(saved).toHaveBeenCalledWith(
-        expect.objectContaining({ env: { KEEP: 'value', GEMINI_API_KEY: 'test-key-value' } }),
-        undefined
-      )
-    )
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce())
     expect(ipcApi.request).toHaveBeenCalledWith(
       'ai.local_agents.authenticate',
       expect.objectContaining({
@@ -307,13 +310,14 @@ describe('ACP sign-in', () => {
     await userEvent.type(screen.getByLabelText('Google Cloud 项目 ID'), 'project-id')
     await userEvent.type(screen.getByLabelText('Google Cloud 区域'), 'us-central1')
     await userEvent.click(submit)
-    await waitFor(() =>
-      expect(saved).toHaveBeenCalledWith(
-        expect.objectContaining({
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce())
+    expect(ipcApi.request).toHaveBeenCalledWith(
+      'ai.local_agents.authenticate',
+      expect.objectContaining({
+        config: expect.objectContaining({
           env: { GOOGLE_API_KEY: '', GOOGLE_CLOUD_PROJECT: 'project-id', GOOGLE_CLOUD_LOCATION: 'us-central1' }
-        }),
-        undefined
-      )
+        })
+      })
     )
   })
 })

@@ -2,27 +2,14 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { loggerService } from '@logger'
-import { useAgents } from '@renderer/hooks/agent/useAgent'
 import { popup } from '@renderer/services/popup'
-import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
-import { getSelectionActionAgent, type SelectionActionAgentIssue } from '@renderer/utils/selectionAction'
 import { DefaultPreferences } from '@shared/data/preference/preferenceSchemas'
 import type { SelectionActionItem } from '@shared/data/preference/preferenceTypes'
-import {
-  type AskAgentSelectionAction,
-  type CustomSelectionAction,
-  SELECTION_BUILTIN_ACTION_ID,
-  type SelectionAction
-} from '@shared/types/selection'
+import { type CustomSelectionAction, SELECTION_BUILTIN_ACTION_ID, type SelectionAction } from '@shared/types/selection'
 
 import { DEFAULT_SEARCH_ENGINES } from '../components/SelectionActionSearchModal'
 
 const logger = loggerService.withContext('useSettingsActionsList')
-
-export interface SelectionActionAgentInfo {
-  agent: { emoji: string; name: string } | undefined
-  issue: SelectionActionAgentIssue | null
-}
 
 const MAX_CUSTOM_ITEMS = 10
 const MAX_ENABLED_ITEMS = 8
@@ -49,9 +36,7 @@ export const useActionItems = (
   const { t } = useTranslation()
   const [isUserModalOpen, setIsUserModalOpen] = useState(false)
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false)
-  const [isAskAgentModalOpen, setIsAskAgentModalOpen] = useState(false)
   const [userEditingAction, setUserEditingAction] = useState<CustomSelectionAction | null>(null)
-  const { agents, isLoading: agentsLoading } = useAgents()
 
   const enabledItems = useMemo(() => initialItems?.filter((item) => item.enabled) ?? [], [initialItems])
   const disabledItems = useMemo(() => initialItems?.filter((item) => !item.enabled) ?? [], [initialItems])
@@ -61,10 +46,6 @@ export const useActionItems = (
     if (item.isBuiltIn) {
       if (item.id === SELECTION_BUILTIN_ACTION_ID.SEARCH) {
         setIsSearchModalOpen(true)
-        return
-      }
-      if (item.id === SELECTION_BUILTIN_ACTION_ID.ASK_AGENT) {
-        setIsAskAgentModalOpen(true)
         return
       }
       return
@@ -101,16 +82,6 @@ export const useActionItems = (
     )
     setActionItems(updatedItems)
     setIsSearchModalOpen(false)
-  }
-
-  const handleAskAgentModalOk = (binding: Pick<AskAgentSelectionAction, 'agentId' | 'agentWorkspace'>) => {
-    if (!initialItems) return
-    setActionItems(
-      initialItems.map((item) =>
-        item.isBuiltIn && item.id === SELECTION_BUILTIN_ACTION_ID.ASK_AGENT ? { ...item, ...binding } : item
-      )
-    )
-    setIsAskAgentModalOpen(false)
   }
 
   const handleDeleteActionItem = async (id: string) => {
@@ -159,39 +130,24 @@ export const useActionItems = (
     return { icon: customEngine?.icon, name: engine }
   }
 
-  const getAgentInfo = (item: SelectionAction): SelectionActionAgentInfo | null => {
-    const resolved = agentsLoading ? null : getSelectionActionAgent(item, agents)
-    if (!resolved) return null
-    const { agent, issue } = resolved
-    if (!agent && !issue) return null
-    return {
-      agent: agent && { emoji: getAgentAvatarFromConfiguration(agent.configuration), name: agent.name },
-      issue
-    }
-  }
-
   return {
     enabledItems,
     customItemsCount,
     isUserModalOpen,
     isSearchModalOpen,
-    isAskAgentModalOpen,
     userEditingAction,
     setIsUserModalOpen,
     setIsSearchModalOpen,
-    setIsAskAgentModalOpen,
     setUserEditingAction,
     handleEditActionItem,
     handleAddNewAction,
     handleUserModalOk,
     handleSearchModalOk,
-    handleAskAgentModalOk,
     handleDeleteActionItem,
     handleReset,
     actionRows,
     handleReorderRows,
     getSearchEngineInfo,
-    getAgentInfo,
     MAX_CUSTOM_ITEMS,
     MAX_ENABLED_ITEMS
   }

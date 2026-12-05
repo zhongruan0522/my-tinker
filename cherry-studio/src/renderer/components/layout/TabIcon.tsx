@@ -38,7 +38,7 @@ export const TabIcon: FC<{ tab: Tab; size: number; className?: string }> = ({ ta
     return <LocalAgentIcon cliId={icon.slice(TAB_ICON_CLI_PREFIX.length)} size={size} className={className} />
   }
   if (icon) {
-    // Per-entity emoji (chat assistant / agent avatar), stored as `emoji:<glyph>`.
+    // Per-entity emoji (the chat assistant's avatar), stored as `emoji:<glyph>`.
     if (icon.startsWith(TAB_ICON_EMOJI_PREFIX)) {
       return <EmojiIcon emoji={icon.slice(TAB_ICON_EMOJI_PREFIX.length)} size={size} className={className} />
     }

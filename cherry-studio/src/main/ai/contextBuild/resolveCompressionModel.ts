@@ -1,6 +1,6 @@
 /**
  * Resolve a Cherry-side compression-model selector (`<providerId>::<modelId>`
- * UniqueModelId) into a `LanguageModelV3` via the SAME path the agent uses:
+ * UniqueModelId) into a `LanguageModelV3` via the SAME path the chat pipeline uses:
  * Provider+Model rows (DataApi) → `resolveSdkConfig` → `createExecutor`
  * → `executor.languageModel(modelId)`.
  *

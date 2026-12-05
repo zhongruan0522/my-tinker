@@ -79,14 +79,14 @@ async function flushAnimationFrame() {
 }
 
 type TestItem = ResourceListItemBase & {
-  kind: 'session' | 'topic'
+  kind: 'assistant' | 'topic'
   pinned?: boolean
   updatedAt: number
 }
 
 const ITEMS: TestItem[] = [
-  { id: 'alpha', name: 'Alpha', kind: 'session', pinned: false, updatedAt: 1 },
-  { id: 'beta', name: 'Beta', kind: 'session', pinned: true, updatedAt: 3 },
+  { id: 'alpha', name: 'Alpha', kind: 'assistant', pinned: false, updatedAt: 1 },
+  { id: 'beta', name: 'Beta', kind: 'assistant', pinned: true, updatedAt: 3 },
   { id: 'gamma', name: 'Gamma', kind: 'topic', pinned: true, updatedAt: 2 }
 ]
 
@@ -363,7 +363,7 @@ describe('ResourceList', () => {
     )
 
     expect(JSON.parse(screen.getByTestId('inspector').textContent ?? '{}')).toMatchObject({
-      groups: ['empty-topic', 'session']
+      groups: ['empty-topic', 'assistant']
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Empty Topic' }))
@@ -380,7 +380,7 @@ describe('ResourceList', () => {
         <Provider
           items={[ITEMS[0]]}
           groupBy={(item) => ({ id: item.kind, label: item.kind })}
-          collapsedState={{ session: true } as unknown as string[]}>
+          collapsedState={{ assistant: true } as unknown as string[]}>
           <ResourceList.Frame>
             <Inspector />
             <ResourceList.VirtualItems<TestItem>
@@ -396,7 +396,7 @@ describe('ResourceList', () => {
     ).not.toThrow()
 
     expect(JSON.parse(screen.getByTestId('inspector').textContent ?? '{}')).toMatchObject({
-      groups: ['session'],
+      groups: ['assistant'],
       visibleNames: ['Alpha']
     })
   })
@@ -720,11 +720,11 @@ describe('ResourceList', () => {
     )
 
     fireEvent.click(screen.getByText('Alpha').closest('[role="option"]') as HTMLElement)
-    expect(screen.getByTestId('session-selected')).toHaveTextContent('selected')
+    expect(screen.getByTestId('assistant-selected')).toHaveTextContent('selected')
     expect(screen.getByTestId('topic-selected')).toHaveTextContent('idle')
 
     fireEvent.click(screen.getByText('Gamma').closest('[role="option"]') as HTMLElement)
-    expect(screen.getByTestId('session-selected')).toHaveTextContent('idle')
+    expect(screen.getByTestId('assistant-selected')).toHaveTextContent('idle')
     expect(screen.getByTestId('topic-selected')).toHaveTextContent('selected')
   })
 
@@ -1030,9 +1030,9 @@ describe('ResourceList', () => {
         activeId: 'beta',
         overId: 'alpha',
         overType: 'item',
-        sourceGroupId: 'session',
+        sourceGroupId: 'assistant',
         sourceIndex: 1,
-        targetGroupId: 'session',
+        targetGroupId: 'assistant',
         targetIndex: 0,
         type: 'item'
       })
@@ -1045,7 +1045,7 @@ describe('ResourceList', () => {
         activeId: 'alpha',
         overId: 'gamma',
         overType: 'item',
-        sourceGroupId: 'session',
+        sourceGroupId: 'assistant',
         sourceIndex: 0,
         targetGroupId: 'topic',
         targetIndex: 0,
@@ -1062,7 +1062,7 @@ describe('ResourceList', () => {
         overId: 'gamma',
         overType: 'item',
         position: 'after',
-        sourceGroupId: 'session',
+        sourceGroupId: 'assistant',
         sourceIndex: 1,
         targetGroupId: 'topic',
         targetIndex: 0,
@@ -1093,8 +1093,8 @@ describe('ResourceList', () => {
         </ResourceList.Frame>
       </Provider>
     )
-    await waitFor(() => expect(draggableRowOf(screen.getByText('session'))).not.toBeNull())
-    const header = draggableRowOf(screen.getByText('session'))!
+    await waitFor(() => expect(draggableRowOf(screen.getByText('assistant'))).not.toBeNull())
+    const header = draggableRowOf(screen.getByText('assistant'))!
     vi.useFakeTimers()
     const startsDrag = async (target: Element) => {
       const dispatch = (node: Element | Document, type: string, clientY: number) =>
@@ -1154,8 +1154,8 @@ describe('ResourceList', () => {
       </Provider>
     )
 
-    await expect(startRowDrag('group:inner:session')).rejects.toThrow('cannot be dragged')
-    await previewGroupDrag('group:section:session', 'group:section:topic', 'after')
+    await expect(startRowDrag('group:inner:assistant')).rejects.toThrow('cannot be dragged')
+    await previewGroupDrag('group:section:assistant', 'group:section:topic', 'after')
 
     const targetGroupRow = screen
       .getByRole('button', { name: 'topic' })
@@ -1167,7 +1167,7 @@ describe('ResourceList', () => {
 
     expect(onReorder).toHaveBeenCalledWith({
       type: 'group',
-      activeGroupId: 'section:session',
+      activeGroupId: 'section:assistant',
       overGroupId: 'section:topic',
       overType: 'group',
       sourceIndex: 0,
@@ -1286,7 +1286,7 @@ describe('ResourceList', () => {
         activeId: 'alpha',
         overId: 'gamma',
         overType: 'item',
-        sourceGroupId: 'session',
+        sourceGroupId: 'assistant',
         targetGroupId: 'topic',
         type: 'item'
       })
@@ -1297,7 +1297,7 @@ describe('ResourceList', () => {
     const onReorder = vi.fn()
     const Provider = ResourceList.Provider<TestItem>
     const items: TestItem[] = [
-      { id: 'alpha', name: 'Alpha', kind: 'session', updatedAt: 1 },
+      { id: 'alpha', name: 'Alpha', kind: 'assistant', updatedAt: 1 },
       { id: 'gamma', name: 'Gamma', kind: 'topic', updatedAt: 2 },
       { id: 'delta', name: 'Delta', kind: 'topic', updatedAt: 3 }
     ]
@@ -1366,7 +1366,7 @@ describe('ResourceList', () => {
         activeId: 'alpha',
         overId: 'gamma',
         overType: 'item',
-        sourceGroupId: 'session',
+        sourceGroupId: 'assistant',
         targetGroupId: 'topic'
       })
     )
@@ -1403,16 +1403,16 @@ describe('ResourceList', () => {
       </Provider>
     )
 
-    const sessionCollapseButton = screen.getByRole('button', { name: 'session' })
-    expect(sessionCollapseButton).toHaveAttribute('aria-expanded', 'true')
+    const assistantCollapseButton = screen.getByRole('button', { name: 'assistant' })
+    expect(assistantCollapseButton).toHaveAttribute('aria-expanded', 'true')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select assistant' }))
 
-    expect(onSelectGroup).toHaveBeenCalledWith('session')
-    expect(sessionCollapseButton).toHaveAttribute('aria-expanded', 'true')
+    expect(onSelectGroup).toHaveBeenCalledWith('assistant')
+    expect(assistantCollapseButton).toHaveAttribute('aria-expanded', 'true')
 
-    fireEvent.click(sessionCollapseButton)
-    expect(sessionCollapseButton).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(assistantCollapseButton)
+    expect(assistantCollapseButton).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('can select the first item in a group before toggling the selected group header', () => {
@@ -1438,34 +1438,34 @@ describe('ResourceList', () => {
       </Provider>
     )
 
-    const sessionGroupButton = screen.getByRole('button', { name: 'session' })
-    const sessionChevron = chevronFor(sessionGroupButton)
-    const sessionGroupHeader = sessionGroupButton.closest('[data-selected]')
-    const sessionRowFiller = sessionChevron.nextElementSibling
-    expect(sessionRowFiller).toHaveAttribute('aria-hidden', 'true')
-    expect(sessionChevron).toHaveAttribute('aria-expanded', 'true')
-    expect(sessionGroupHeader).toBeNull()
+    const assistantGroupButton = screen.getByRole('button', { name: 'assistant' })
+    const assistantChevron = chevronFor(assistantGroupButton)
+    const assistantGroupHeader = assistantGroupButton.closest('[data-selected]')
+    const assistantRowFiller = assistantChevron.nextElementSibling
+    expect(assistantRowFiller).toHaveAttribute('aria-hidden', 'true')
+    expect(assistantChevron).toHaveAttribute('aria-expanded', 'true')
+    expect(assistantGroupHeader).toBeNull()
 
-    fireEvent.click(sessionGroupButton)
+    fireEvent.click(assistantGroupButton)
 
     expect(onGroupHeaderSelectItem).toHaveBeenCalledWith('alpha')
-    expect(sessionChevron).toHaveAttribute('aria-expanded', 'true')
+    expect(assistantChevron).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Alpha').closest('[role="option"]')).toHaveAttribute('aria-selected', 'true')
     // The row itself is on screen and announces the selection — the header must not announce a second one.
-    expect(sessionGroupButton).not.toHaveAttribute('aria-current')
-    expect(sessionGroupButton.closest('[data-selected]')).toHaveAttribute('data-selected', 'true')
+    expect(assistantGroupButton).not.toHaveAttribute('aria-current')
+    expect(assistantGroupButton.closest('[data-selected]')).toHaveAttribute('data-selected', 'true')
     expect(screen.getByRole('button', { name: 'topic' })).not.toHaveAttribute('aria-current')
     expect(JSON.parse(screen.getByTestId('inspector').textContent ?? '{}')).toMatchObject({
       collapsedGroups: [],
       selectedId: 'alpha'
     })
 
-    fireEvent.click(sessionGroupButton)
+    fireEvent.click(assistantGroupButton)
 
-    expect(sessionChevron).toHaveAttribute('aria-expanded', 'false')
+    expect(assistantChevron).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Alpha')).not.toBeInTheDocument()
     expect(JSON.parse(screen.getByTestId('inspector').textContent ?? '{}')).toMatchObject({
-      collapsedGroups: ['session'],
+      collapsedGroups: ['assistant'],
       selectedId: 'alpha'
     })
   })
@@ -1493,24 +1493,24 @@ describe('ResourceList', () => {
       </Provider>
     )
 
-    const sessionChevron = chevronFor(screen.getByRole('button', { name: 'session' }))
-    expect(sessionChevron).toHaveAttribute('aria-expanded', 'true')
+    const assistantChevron = chevronFor(screen.getByRole('button', { name: 'assistant' }))
+    expect(assistantChevron).toHaveAttribute('aria-expanded', 'true')
 
-    fireEvent.click(sessionChevron)
+    fireEvent.click(assistantChevron)
 
     // Peeking at the group leaves the current selection — and the conversation you are in — alone.
     expect(onGroupHeaderSelectItem).not.toHaveBeenCalled()
-    expect(sessionChevron).toHaveAttribute('aria-expanded', 'false')
+    expect(assistantChevron).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Alpha')).not.toBeInTheDocument()
     expect(JSON.parse(screen.getByTestId('inspector').textContent ?? '{}')).toMatchObject({
-      collapsedGroups: ['session'],
+      collapsedGroups: ['assistant'],
       selectedId: null
     })
 
-    fireEvent.click(sessionChevron)
+    fireEvent.click(assistantChevron)
 
     expect(onGroupHeaderSelectItem).not.toHaveBeenCalled()
-    expect(sessionChevron).toHaveAttribute('aria-expanded', 'true')
+    expect(assistantChevron).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Alpha')).toBeInTheDocument()
     expect(JSON.parse(screen.getByTestId('inspector').textContent ?? '{}')).toMatchObject({
       collapsedGroups: [],
@@ -1528,7 +1528,7 @@ describe('ResourceList', () => {
         items={ITEMS}
         groupBy={(item) => ({ id: item.kind, label: item.kind })}
         groupHeaderClickBehavior="select-first-then-toggle"
-        collapsedState={['session']}
+        collapsedState={['assistant']}
         onCollapsedStateChange={onCollapsedStateChange}
         onGroupHeaderSelectItem={onGroupHeaderSelectItem}>
         <ResourceList.Frame>
@@ -1543,16 +1543,16 @@ describe('ResourceList', () => {
       </Provider>
     )
 
-    const sessionGroupButton = screen.getByRole('button', { name: 'session' })
-    expect(chevronFor(sessionGroupButton)).toHaveAttribute('aria-expanded', 'false')
+    const assistantGroupButton = screen.getByRole('button', { name: 'assistant' })
+    expect(chevronFor(assistantGroupButton)).toHaveAttribute('aria-expanded', 'false')
 
-    fireEvent.click(sessionGroupButton)
+    fireEvent.click(assistantGroupButton)
 
     expect(onGroupHeaderSelectItem).toHaveBeenCalledWith('alpha')
     expect(onCollapsedStateChange).not.toHaveBeenCalled()
-    expect(chevronFor(sessionGroupButton)).toHaveAttribute('aria-expanded', 'false')
+    expect(chevronFor(assistantGroupButton)).toHaveAttribute('aria-expanded', 'false')
     // Collapsed: the selected row isn't rendered, so the header takes over announcing it.
-    expect(sessionGroupButton).toHaveAttribute('aria-current', 'true')
+    expect(assistantGroupButton).toHaveAttribute('aria-current', 'true')
   })
 
   it('opens group header context menus from the group header trigger', () => {
@@ -1577,7 +1577,7 @@ describe('ResourceList', () => {
       </Provider>
     )
 
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'session' }))
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'assistant' }))
 
     expect(screen.getByText('Group Context Menu')).toBeInTheDocument()
   })
@@ -1633,8 +1633,8 @@ describe('ResourceList', () => {
       </Provider>
     )
 
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'session' }))
-    expect(screen.getByRole('button', { name: 'Run session' })).toBeInTheDocument()
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'assistant' }))
+    expect(screen.getByRole('button', { name: 'Run assistant' })).toBeInTheDocument()
 
     fireEvent.contextMenu(screen.getByRole('button', { name: 'topic' }))
     fireEvent.click(screen.getByRole('button', { name: 'Run topic' }))
@@ -1646,7 +1646,7 @@ describe('ResourceList', () => {
     const items = Array.from({ length: 12 }, (_, index) => ({
       id: `item-${index + 1}`,
       name: `Item ${index + 1}`,
-      kind: 'session' as const,
+      kind: 'assistant' as const,
       updatedAt: index
     }))
 
@@ -1866,7 +1866,7 @@ describe('ResourceList', () => {
     const Provider = ResourceList.Provider<TestItem>
     const items: TestItem[] = [
       { id: 'topic-1', name: 'Topic 1', kind: 'topic', updatedAt: 1 },
-      { id: 'session-1', name: 'Session 1', kind: 'session', updatedAt: 2 }
+      { id: 'assistant-1', name: 'Assistant 1', kind: 'assistant', updatedAt: 2 }
     ]
     let collapsedState: string[] = ['topic']
     const onCollapsedStateChange = vi.fn((nextState: string[]) => {
@@ -1876,7 +1876,7 @@ describe('ResourceList', () => {
     const view = render(
       <Provider
         items={items}
-        groupBy={(item) => ({ id: item.kind, label: item.kind === 'topic' ? 'Topics' : 'Sessions' })}
+        groupBy={(item) => ({ id: item.kind, label: item.kind === 'topic' ? 'Topics' : 'Assistants' })}
         collapsedState={collapsedState}
         onCollapsedStateChange={onCollapsedStateChange}>
         <ResourceList.Frame>
@@ -1901,7 +1901,7 @@ describe('ResourceList', () => {
     view.rerender(
       <Provider
         items={items}
-        groupBy={(item) => ({ id: item.kind, label: item.kind === 'topic' ? 'Topics' : 'Sessions' })}
+        groupBy={(item) => ({ id: item.kind, label: item.kind === 'topic' ? 'Topics' : 'Assistants' })}
         collapsedState={collapsedState}
         onCollapsedStateChange={onCollapsedStateChange}>
         <ResourceList.Frame>
@@ -1959,13 +1959,13 @@ describe('ResourceList', () => {
   it('renders optional section headers above groups and expands both section and group for reveal requests', () => {
     const Provider = ResourceList.Provider<TestItem>
     const items: TestItem[] = [
-      { id: 'alpha', name: 'Alpha', kind: 'session', pinned: true, updatedAt: 1 },
-      { id: 'beta', name: 'Beta', kind: 'session', updatedAt: 2 },
+      { id: 'alpha', name: 'Alpha', kind: 'assistant', pinned: true, updatedAt: 1 },
+      { id: 'beta', name: 'Beta', kind: 'assistant', updatedAt: 2 },
       { id: 'gamma', name: 'Gamma', kind: 'topic', updatedAt: 3 }
     ]
 
     function SectionHarness({ requestId }: { requestId?: number }) {
-      const [collapsedState, setCollapsedState] = useState<string[]>(['section:assistants', 'session'])
+      const [collapsedState, setCollapsedState] = useState<string[]>(['section:assistants', 'assistant'])
 
       return (
         <Provider
@@ -2013,7 +2013,7 @@ describe('ResourceList', () => {
       sections: ['section:pinned', 'section:assistants'],
       visibleNames: expect.arrayContaining(['Gamma'])
     })
-    expect(revealedInspector.collapsedGroups).toEqual(expect.arrayContaining(['session']))
+    expect(revealedInspector.collapsedGroups).toEqual(expect.arrayContaining(['assistant']))
     expect(revealedInspector.collapsedGroups).not.toContain('section:assistants')
     expect(revealedInspector.collapsedGroups).not.toContain('topic')
   })

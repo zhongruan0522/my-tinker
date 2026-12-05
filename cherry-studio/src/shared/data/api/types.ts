@@ -234,15 +234,6 @@ export interface SearchParams {
   search?: string
 }
 
-/** Service-layer pagination convention used by main-side list queries. */
-export interface ListOptions extends SortParams {
-  limit?: number
-  offset?: number
-  sortBy?: 'createdAt' | 'updatedAt' | 'name' | 'orderKey'
-  /** LIKE %kw% match against name OR description (case-insensitive). */
-  search?: string
-}
-
 // ----- Response Types -----
 
 /**

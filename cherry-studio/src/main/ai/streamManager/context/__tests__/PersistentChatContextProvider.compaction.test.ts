@@ -1021,7 +1021,7 @@ describe('PersistentChatContextProvider — durable compaction integration', () 
 //
 // The invariant: they do NOT summarize the same slice twice. Because turn-start
 // already pulled the served history under 0.8×window, the in-loop hook is a
-// NO-OP at step 0 (Assertion A) and fires ONLY once the agent loop GROWS the
+// NO-OP at step 0 (Assertion A) and fires ONLY once the tool loop GROWS the
 // prompt past the trigger mid-turn (Assertion B). When it fires mid-loop, the
 // turn-start summary sits in the prefix it folds while the freshly-grown turns
 // are its kept tail — disjoint ranges, not a redundant re-summary.
@@ -1125,7 +1125,7 @@ describe('in-loop vs turn-start compaction — no double-compact', () => {
   it('B: in-loop fires only after mid-loop growth crosses 0.8×window', async () => {
     const { modelMessages } = await servedTurnStartHistory()
 
-    // Simulate the agent loop accumulating output: append an assistant turn plus a
+    // Simulate the tool loop accumulating output: append an assistant turn plus a
     // tool result, large enough to tip the prompt over the 3200-token trigger.
     const grownPrompt = [
       ...modelMessages,

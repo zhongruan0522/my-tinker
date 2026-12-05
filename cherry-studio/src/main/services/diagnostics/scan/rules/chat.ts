@@ -27,5 +27,13 @@ export const chatRules: readonly ScanRule[] = [
     devMessage:
       'A request carried duplicate or unmatched tool_use ids, which Anthropic-style APIs reject; the message history was assembled inconsistently.',
     anchors: [/tool_use[\s\S]{0,60}(?:unique|duplicate|without[\s\S]{0,30}tool_result)/i]
+  },
+  {
+    id: 'chat-tool-loop-terminated',
+    domain: 'chat',
+    attribution: 'app-bug',
+    devMessage:
+      'The tool-call loop aborted (ToolLoopTerminalError / missing tool output); a tool result was lost or the loop guard fired too early.',
+    anchors: [/ToolLoopTerminalError|No tool output found/i]
   }
 ]

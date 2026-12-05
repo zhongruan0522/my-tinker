@@ -133,7 +133,7 @@ const BaseNavigatorContent = ({
   // shape keeps the accordion.
   const flatSection = groups.length === 0 && sections.length === 1 && sections[0].groupId === null ? sections[0] : null
 
-  // `pt-1 pb-3` mirrors the assistant and agent rails' list padding — the top inset is
+  // `pt-1 pb-3` mirrors the assistant rail's list padding — the top inset is
   // what separates the first row from the create action above it.
   return (
     <DragDropRoot

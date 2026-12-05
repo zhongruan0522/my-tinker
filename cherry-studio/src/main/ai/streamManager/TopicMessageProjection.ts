@@ -1,23 +1,13 @@
-import { isToolUIPart } from 'ai'
-
 import { MessageProjection } from '@main/ai/messages/MessageProjection'
-import type { PublishedPartPatch } from '@main/utils/messageOutputProjection'
 import { toExecutionFailure } from '@shared/ai/executionFailure'
 import type { ExecutionId } from '@shared/ai/executionIdentity'
 import { projectPersistenceFailures } from '@shared/ai/messageProjection'
-import type {
-  MessageViewPatch,
-  MessageProjectionView,
-  ProjectedExecution,
-  TopicProjectionState,
-  TimelinePlacement
-} from '@shared/ai/messageProjection'
+import type { MessageProjectionView, ProjectedExecution, TopicProjectionState } from '@shared/ai/messageProjection'
 import type { ActiveExecution } from '@shared/ai/transport'
 import type { CherryUIMessage } from '@shared/data/types/message'
 import type { ErrorPartData } from '@shared/data/types/uiParts'
 
 import { finalizeInterruptedParts } from './persistence/PersistenceBackend'
-import { projectStreamMessageForRenderer } from './rendererPayload'
 import type { StreamDoneResult, StreamErrorResult, StreamListener, StreamPausedResult } from './types'
 
 /** One live overlay per topic; saved history stays in its existing message store. */
@@ -25,11 +15,10 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
   readonly id = 'message-projection'
   private readonly executions = new Map<ExecutionId, ProjectedExecution>()
   private readonly messages = new Map<ExecutionId, CherryUIMessage>()
-  private agent?: { modelId: ExecutionId; readMessage: () => CherryUIMessage | undefined }
 
   constructor(
     readonly topicId: string,
-    /** Accepts a native message and returns an immutable compact projection. */
+    /** Accepts a message and returns an immutable compact projection. */
     private readonly project: (message: CherryUIMessage) => CherryUIMessage
   ) {
     super({ kind: 'topic', topicId, executions: [], messages: [] })
@@ -37,9 +26,6 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
 
   begin(executions: readonly ActiveExecution[], replace: boolean): void {
     this.flush()
-    const previousAgent = this.agent
-    if (replace || executions.some((execution) => execution.executionId === previousAgent?.modelId))
-      this.agent = undefined
     if (replace) {
       this.executions.clear()
       this.messages.clear()
@@ -53,48 +39,18 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
       })
       this.messages.delete(execution.executionId)
     }
-    if (previousAgent && !this.agent) this.relayAcceptedMessages([], [], this.state())
-    else this.publish(true)
-  }
-
-  readAgentFrom(modelId: ExecutionId, attemptId: number, readMessage: () => CherryUIMessage | undefined): void {
-    if (this.executions.get(modelId)?.attemptId !== attemptId) return
-    this.flush()
-    this.agent = { modelId, readMessage }
+    this.publish(true)
   }
 
   override snapshot(): MessageProjectionView<TopicProjectionState> {
-    const view = super.snapshot()
-    const agent = this.agent
-    const execution = agent && this.executions.get(agent.modelId)
-    const id = execution?.messageId
-    const message = id && agent?.readMessage()
-    return projectPersistenceFailures(
-      message ? { ...view, messages: [projectStreamMessageForRenderer(this.topicId, { ...message, id })] } : view
-    )
+    return projectPersistenceFailures(super.snapshot())
   }
 
   accumulate(modelId: ExecutionId, attemptId: number, message: CherryUIMessage): void {
     const execution = this.executions.get(modelId)
     if (!execution || execution.attemptId !== attemptId || execution.status !== 'active') return
-    if (this.agent?.modelId === modelId) this.relayAgentMessage(execution, message)
-    else {
-      this.setMessage(execution, message)
-      this.publish()
-    }
-  }
-
-  refreshAgentMessage(modelId: ExecutionId, attemptId: number): void {
-    const execution = this.executions.get(modelId)
-    if (this.agent?.modelId !== modelId || execution?.attemptId !== attemptId || execution.status !== 'active') return
-    const message = execution.messageId && this.agent.readMessage()
-    if (message) this.relayAgentMessage(execution, message, false)
-  }
-
-  relayAgentPart(modelId: ExecutionId, attemptId: number, change: PublishedPartPatch<TimelinePlacement>): void {
-    const execution = this.executions.get(modelId)
-    if (this.agent?.modelId !== modelId || execution?.attemptId !== attemptId || execution.status !== 'active') return
-    if (execution.messageId) this.publishParts([change])
+    this.setMessage(execution, message)
+    this.publish()
   }
 
   onChunk(): void {}
@@ -109,7 +65,7 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
   }
   onError(result: StreamErrorResult): void {
     if (result.persistence?.status === 'failed') {
-      this.persistenceFailed(result.modelId, result.attemptId, result.userMessageId, {
+      this.persistenceFailed(result.modelId, result.attemptId, {
         ...result.error,
         executionFailure: result.persistence.failure
       })
@@ -119,7 +75,6 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
   private persistenceFailed(
     modelId: ExecutionId | undefined,
     attemptId: number | undefined,
-    userMessageId: string | undefined,
     persistenceError: ErrorPartData
   ): void {
     this.flush()
@@ -135,7 +90,6 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
         ...execution,
         status: 'unresolved',
         savedMessageId: undefined,
-        userMessageId,
         messageId: execution.messageId ?? execution.anchorMessageId ?? crypto.randomUUID(),
         persistenceError
       })
@@ -169,41 +123,18 @@ export class TopicMessageProjection extends MessageProjection<TopicProjectionSta
         }
       }
       if (message) {
-        message = {
+        this.setMessage(execution, {
           ...message,
           parts: finalizeInterruptedParts(message.parts, result.status)
-        }
-        if (this.agent?.modelId !== execution.executionId) this.setMessage(execution, message)
+        })
       }
-      const terminal = {
+      this.executions.set(execution.executionId, {
         ...this.executions.get(execution.executionId)!,
-        userMessageId: result.userMessageId,
         status,
         savedMessageId: result.persistence?.status === 'saved' ? result.persistence.message.messageId : undefined
-      }
-      this.executions.set(execution.executionId, terminal)
-      if (message && this.agent?.modelId === execution.executionId) this.relayAgentMessage(terminal, message)
-    }
-    this.publish(true)
-  }
-
-  private relayAgentMessage(execution: ProjectedExecution, message: CherryUIMessage, invalidateResults = true): void {
-    const id = execution.anchorMessageId ?? message.id
-    if (execution.messageId !== id) this.executions.set(execution.executionId, { ...execution, messageId: id })
-    const patches: MessageViewPatch[] = [
-      { type: 'message', message: projectStreamMessageForRenderer(this.topicId, { ...message, id }) }
-    ]
-    if (invalidateResults) {
-      message.parts.forEach((part, index) => {
-        if (!isToolUIPart(part)) return
-        const partId = message.partIds?.[index]
-        patches.push({
-          type: 'tool-result',
-          ref: { topicId: this.topicId, messageId: id, toolCallId: part.toolCallId, partId }
-        })
       })
     }
-    this.relayAcceptedMessages(patches, execution.messageId !== id ? [id] : undefined, this.state())
+    this.publish(true)
   }
 
   private setMessage(execution: ProjectedExecution, message: CherryUIMessage): void {

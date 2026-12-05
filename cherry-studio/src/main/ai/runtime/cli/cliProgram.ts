@@ -19,12 +19,12 @@ import { getRawShellEnv } from '@main/utils/shellEnv'
 import { getLocalAgentPreset, type LocalAgentConfiguration } from '@shared/ai/localAgent'
 import type { CliConfigTarget } from '@shared/utils/cliConfig'
 
-import { readModelProfile, type CliModelBinding, type CliModelProfile } from './cliModelProfile'
-import { getClaudeSdkFallback, type InstalledBinary, selectAvailableInstallation } from './installedCli'
-import { bindLaunchModel } from './launchBinding'
+import { type CliModelBinding, type CliModelProfile } from './cliModelProfile'
+import { type InstalledBinary, selectAvailableInstallation } from './installedCli'
 import { resolveRequiredRuntime } from './runtimeDependency'
 
-type LaunchPurpose = 'session' | 'chat' | 'models' | 'account' | 'terminal-account' | 'cli'
+/** `run` resolves the tool's working environment; the others resolve a model, account or terminal launch. */
+export type LaunchPurpose = 'run' | 'models' | 'account' | 'cli'
 
 type CliCommand = { executable: string; args: string[]; env: Record<string, string> }
 export type PrepareCliCommand = (command: CliCommand) => Promise<CliCommand & { source: InstalledBinary['source'] }>
@@ -35,15 +35,6 @@ type CliLaunchPolicy = CliModelBinding & {
   hostBinary?: AcpHostBinary
   prepareCommand?: PrepareCliCommand
   windowsShell?: { variable: string; allowSh: boolean }
-  scheduledEnvironment?: {
-    target: CliConfigTarget
-    merge(
-      base: Record<string, string>,
-      settings: Record<string, unknown> | undefined,
-      overrides: Record<string, string>,
-      merge: typeof mergeEnvironment
-    ): Record<string, string>
-  }
 }
 export type LaunchConfigFiles = Readonly<Partial<Record<CliConfigTarget, string | null>>>
 
@@ -128,11 +119,9 @@ export async function resolveCliProgram(
   config: LocalAgentConfiguration,
   purpose: LaunchPurpose,
   signal?: AbortSignal,
-  policy?: CliLaunchPolicy,
-  /** `bindModel` hands the Agent's Cherry model to this launch; the caller owns `modelBinding.dispose`. */
-  options: { sessionId?: string; bindModel?: boolean } = {}
+  policy?: CliLaunchPolicy
 ) {
-  const terminal = purpose === 'cli' || purpose === 'terminal-account'
+  const terminal = purpose === 'cli'
   const definition = getLocalAgentPreset(config.presetId)
   if (definition?.protocol === 'cursor' || (config.presetId !== undefined && !definition))
     throw new Error('Invalid local agent preset')
@@ -145,9 +134,8 @@ export async function resolveCliProgram(
   let shellEnv = await getRawShellEnv(signal)
   let lookupEnv = mergeEnvironment(shellEnv, preset?.env, config.env)
   let installation: InstalledBinary | { source: 'none' } = { source: 'none' }
-  const useTerminalOnPath = purpose === 'terminal-account' && getEnvironmentValue(config.env, 'PATH') !== undefined
   const useInstalledTerminal = terminal && (definition?.terminalCli || definition?.terminalUsesInstalledCli)
-  const override = useTerminalOnPath ? preset?.executable : useInstalledTerminal ? undefined : config.executableOverride
+  const override = useInstalledTerminal ? undefined : config.executableOverride
   if (override) {
     const executable = path.isAbsolute(override)
       ? override
@@ -165,7 +153,6 @@ export async function resolveCliProgram(
     const names = [preset.executable, ...(preset.aliases ?? [])]
     const snapshots = await application.get('BinaryManager').getToolSnapshots(names)
     installation = await selectAvailableInstallation(preset, snapshots)
-    if (installation.source === 'none') installation = getClaudeSdkFallback(preset.executable) ?? installation
   }
   if (installation.source === 'none') {
     throw Object.assign(new Error('Local agent is not installed'), { code: 'LOCAL_AGENT_NOT_INSTALLED' })
@@ -217,7 +204,6 @@ export async function resolveCliProgram(
   }
   appendBundledGitPathTail(env)
   Object.assign(env, policy?.defaultEnv?.())
-  const scheduled = policy?.scheduledEnvironment
   let profile = terminal ? undefined : policy?.profile
   if (
     profile?.format === 'json' &&
@@ -235,60 +221,29 @@ export async function resolveCliProgram(
     if (profile.relatedTarget) targets.add(profile.relatedTarget)
   }
   if (profile?.format === 'yaml' && profile.launch) targets.add(profile.target)
-  if (scheduled) targets.add(scheduled.target)
-  const modelBinding = options.bindModel
-    ? await bindLaunchModel(config, mergeEnvironment(env, preset?.env, config.env), {
-        sessionId: options.sessionId,
-        terminal,
-        launchHook: (files, hookEnv) => injectPresetConfigEnv(policy?.profile, files, hookEnv, 'chat', lookupEnv)
-      })
-    : undefined
-  try {
-    return await finishCliProgram()
-  } catch (error) {
-    await modelBinding?.dispose()
-    throw error
-  }
 
   async function finishCliProgram() {
     const configFiles: LaunchConfigFiles = targets.size
       ? Object.fromEntries(
-          (
-            await application
-              .get('CodeCliService')
-              .readConfigFiles([...targets], scheduled ? mergeEnvironment(env, preset?.env, config.env) : undefined)
-          ).map(({ target, content }) => [target, content])
+          (await application.get('CodeCliService').readConfigFiles([...targets])).map(({ target, content }) => [
+            target,
+            content
+          ])
         )
       : {}
-    // A bound launch reads only the generated connection, never a stale one left in the user's files.
-    const boundFiles = modelBinding?.files
-    let nativeModel = injectPresetConfigEnv(
+    const nativeModel = injectPresetConfigEnv(
       profile,
-      boundFiles ?? configFiles,
+      configFiles,
       env,
       purpose === 'models' ? 'models' : 'chat',
       lookupEnv
     )
-    const boundProfileFile = profile && boundFiles?.[profile.target]
-    if (!nativeModel && profile && boundProfileFile) nativeModel = readModelProfile(profile, boundProfileFile)
-    let childEnv = mergeEnvironment(env, preset?.env, config.env)
+    const childEnv = mergeEnvironment(env, preset?.env, config.env)
     const windowsShell = definition?.windowsShell ?? policy?.windowsShell
     if (isWin && windowsShell && !getEnvironmentValue(childEnv, windowsShell.variable)) {
       const shell = await resolveWindowsShellPath(childEnv, windowsShell.allowSh)
       if (shell) childEnv[windowsShell.variable] = shell
     }
-    // A bound launch takes its provider from the binding, not from the user's saved settings.
-    if (scheduled && !modelBinding) {
-      const content = configFiles[scheduled.target]
-      childEnv = scheduled.merge(
-        mergeEnvironment(env, preset?.env),
-        parseJsonRecord(content),
-        config.env,
-        mergeEnvironment
-      )
-      if (content && policy?.profile) nativeModel = readModelProfile(policy.profile, content)
-    }
-    Object.assign(childEnv, modelBinding?.env)
     const binary = policy?.hostBinary
     if (binary && !config.executableOverride) {
       const available = await binary.resolve(childEnv, {
@@ -316,10 +271,7 @@ export async function resolveCliProgram(
     }
     const command = {
       executable,
-      args: [
-        ...(config.args.length ? config.args : (preset?.args ?? [])),
-        ...(terminal ? [] : (modelBinding?.args ?? []))
-      ],
+      args: [...(config.args.length ? config.args : (preset?.args ?? []))],
       env: childEnv
     }
     const prepared = !terminal && !config.executableOverride ? await policy?.prepareCommand?.(command) : undefined
@@ -328,8 +280,9 @@ export async function resolveCliProgram(
       ...launch,
       installation: prepared ? undefined : installed,
       ...(nativeModel ? { nativeModel } : {}),
-      source: prepared?.source ?? source,
-      ...(modelBinding && { modelBinding })
+      source: prepared?.source ?? source
     }
   }
+
+  return finishCliProgram()
 }

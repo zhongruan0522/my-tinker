@@ -113,7 +113,7 @@ export const KNOWLEDGE_INDEX_SCHEMA_STATEMENTS: readonly string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS material_content_idx ON material(current_content_hash)`,
 
-  // search_unit — agent-readable retrieval unit with offsets. unit_type carries a
+  // search_unit — retrieval unit with offsets. unit_type carries a
   // single value today; new granularities join the CHECK with their first writer.
   `CREATE TABLE IF NOT EXISTS search_unit (
     unit_id TEXT PRIMARY KEY,

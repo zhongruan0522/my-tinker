@@ -93,10 +93,6 @@ export class MessageRuntimeTimingCollector {
     return true
   }
 
-  addCompletedSpan(span: MessageRuntimeSpan): void {
-    this.upsertSpan({ ...span })
-  }
-
   closeOpenSpans(completedAt = Date.now()): void {
     for (const span of this.timing.spans) {
       if (span.completedAt === undefined) span.completedAt = Math.max(span.startedAt, completedAt)

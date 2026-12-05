@@ -93,9 +93,7 @@ export type FsReadOutput = z.infer<typeof outputSchema>
  * (blobs whose markers appear in this request's prompt). Realpath both sides
  * so macOS `/var` → `/private/var` folding and similar indirections can't
  * defeat the comparison. Membership is exact — the blob directory also holds
- * user attachments, so no directory-level containment is granted. (A
- * workspace containment root may return when the chat runtime gains one,
- * P2-B+.)
+ * user attachments, so no directory-level containment is granted.
  */
 async function resolveAgainstAllowedPaths(
   requestedPath: string,

@@ -67,12 +67,6 @@ export interface PreparedDispatch {
 export interface DispatchContext {
   /** True when the topic has a live stream at initial dispatch admission. */
   hasLiveStream: boolean
-  /** Reject instead of enqueueing when the runtime becomes busy during preparation. */
-  requireIdle?: boolean
-  /** Internal callers may require the session's agent ownership at the message-write boundary. */
-  expectedAgentId?: string
-  /** Assert caller admission preconditions inside the message reservation transaction. */
-  beforePersist?: () => void
 }
 
 export interface ChatContextProvider {

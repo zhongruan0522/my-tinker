@@ -90,8 +90,7 @@ describe('buildSpanView span-type registry', () => {
         modelName: 'gpt-4',
         attributes: {
           'cs.model_id': 'openai::gpt-4',
-          'gen_ai.agent.name': 'Research Agent',
-          'gen_ai.operation.name': 'invoke_agent',
+          'gen_ai.operation.name': 'chat',
           'cs.tool_calls': 3,
           inputs: 'what is the weather?',
           outputs: 'it is sunny'
@@ -100,7 +99,7 @@ describe('buildSpanView span-type registry', () => {
       t
     )
 
-    expect(view.rows.find((r) => r.label === 'trace.agent')?.value).toBe('Research Agent')
+    expect(view.rows.find((r) => r.label === 'trace.operation')?.value).toBe('chat')
     expect(view.rows.find((r) => r.label === 'trace.toolCalls')?.value).toBe('3')
     expect(view.rows.find((r) => r.label === 'trace.status')?.value).toBe('OK')
 

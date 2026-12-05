@@ -2,10 +2,6 @@
  * Payload of the `data-compaction-anchor` UI part — the timeline marker the
  * chat shows where a conversation was compacted.
  *
- * Shared by both compaction domains rather than duplicated: the agent-session
- * runtime (Claude Agent SDK `compaction-complete`) and the persistent-chat
- * paths (turn-start durable compaction and the mid-loop `prepareStep` hook).
- * They differ only in `phase`.
  *
  * `data-*` parts never reach the model — `convertToModelMessages` has no branch
  * for them, so they are dropped on the way to the provider (that is exactly why
@@ -19,8 +15,6 @@ export type CompactionPhase =
   | 'turn-start'
   /** Persistent chat, mid tool-loop (`prepareStep`); rewrites only that step's prompt. */
   | 'in-loop'
-  /** Agent-session runtime compaction. */
-  | 'agent-session'
 
 export type CompactionTrigger = 'manual' | 'auto'
 

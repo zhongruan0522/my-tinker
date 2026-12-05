@@ -83,7 +83,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))
 
-const filePath = '/tmp/workspace/index.html' as AbsoluteFilePath
+const filePath = '/tmp/project/index.html' as AbsoluteFilePath
 
 function renderPreview(
   overrides: Partial<{
@@ -213,7 +213,7 @@ describe('HtmlFilePreview', () => {
     const browser = await screen.findByTestId('webview-browser')
     expect(browser.getAttribute('data-url')).toMatch(/^file:\/\/.*index\.html$/)
     expect(browser).toHaveAttribute('data-target-label', 'index.html')
-    expect(browser).toHaveAttribute('data-security-profile', 'agent-html-artifact')
+    expect(browser).toHaveAttribute('data-security-profile', 'html-file')
     expect(mocks.readText).not.toHaveBeenCalled()
     expect(screen.queryByTestId('html-frame')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'file_preview.html.mode.preview' })).not.toBeInTheDocument()
@@ -221,7 +221,7 @@ describe('HtmlFilePreview', () => {
   })
 
   it('reloads when the path or refresh key changes', async () => {
-    const secondPath = '/tmp/workspace/about.html' as AbsoluteFilePath
+    const secondPath = '/tmp/project/about.html' as AbsoluteFilePath
     const view = renderPreview()
     await screen.findByTestId('html-frame')
 
@@ -277,7 +277,7 @@ describe('HtmlFilePreview', () => {
   })
 
   it('ignores a stale read after the path changes', async () => {
-    const secondPath = '/tmp/workspace/second.html' as AbsoluteFilePath
+    const secondPath = '/tmp/project/second.html' as AbsoluteFilePath
     let resolveFirstRead: ((value: string) => void) | undefined
     const firstRead = new Promise<string>((resolve) => {
       resolveFirstRead = resolve

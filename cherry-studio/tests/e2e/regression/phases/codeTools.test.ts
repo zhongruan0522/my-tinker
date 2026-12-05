@@ -64,25 +64,25 @@ async function configureTool(page: Page, model: string, provider: string): Promi
   await expect(disable).toBeAttached()
 }
 
-async function launchWithWorkspace(app: RegressionApp, page: Page, openTerminal: Locator): Promise<void> {
-  const workspace =
-    app.record.platform === 'windows' ? join(app.paths.workspace, 'code tools {literal}') : app.paths.workspace
-  mkdirSync(workspace, { recursive: true })
+async function launchInDirectory(app: RegressionApp, page: Page, openTerminal: Locator): Promise<void> {
+  const directory =
+    app.record.platform === 'windows' ? join(app.paths.scratch, 'code tools {literal}') : app.paths.scratch
+  mkdirSync(directory, { recursive: true })
   await openTerminal.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Select Folder', exact: true }).click()
-  chooseNativeFile(app.record.platform, app.paths, workspace)
+  chooseNativeFile(app.record.platform, app.paths, directory)
   await expect
     .poll(async () =>
       realpathSync(await dialog.getByPlaceholder('Select working directory', { exact: true }).inputValue())
     )
-    .toBe(realpathSync(workspace))
+    .toBe(realpathSync(directory))
   if (app.record.platform === 'windows') {
     await dialog.getByRole('combobox').click()
     await page.getByRole('option', { name: 'Command Prompt', exact: true }).click()
   }
-  const resource = registerExternalResource(app.paths, app.record.platform, { kind: 'terminal', directory: workspace })
+  const resource = registerExternalResource(app.paths, app.record.platform, { kind: 'terminal', directory })
   await dialog.getByRole('button', { name: 'Launch', exact: true }).click()
   await expect.poll(() => observeExternalResource(app.paths, resource), { timeout: 30_000 }).toBe(true)
 }
@@ -92,7 +92,7 @@ test(...caseDefinition('CODE-01'), async ({ app, mainWindow: page }) => {
   await closeSettings(page)
   await openCodeTool(page, 'Claude Code')
   const codeView = page.locator('[data-ui~="code.view"]:visible').first()
-  // Installation discovery can still be running when Agent Services opens.
+  // Installation discovery can still be running when the tool page opens.
   const terminal = codeView.getByRole('button', { name: 'Open CLI in terminal', exact: true })
   const legacyLaunch = codeView.getByRole('button', { name: 'Launch', exact: true })
   await expect(terminal.or(legacyLaunch)).toBeVisible({ timeout: 30_000 })
@@ -103,10 +103,10 @@ test(...caseDefinition('CODE-01'), async ({ app, mainWindow: page }) => {
     const model = models.getByRole('button').filter({ hasText: app.config.customProvider.chatModel }).last()
     await model.click()
     await expect(model).toHaveAttribute('aria-pressed', 'true')
-    await launchWithWorkspace(app, page, terminal)
+    await launchInDirectory(app, page, terminal)
   } else {
     await configureTool(page, app.config.customProvider.chatModel, 'Unified Gateway')
-    await launchWithWorkspace(app, page, legacyLaunch)
+    await launchInDirectory(app, page, legacyLaunch)
   }
 })
 
@@ -141,8 +141,8 @@ test(...caseDefinition('CODE-03'), async ({ app, mainWindow: page }, testInfo) =
     const startService = codeView.getByRole('button', { name: 'Start service', exact: true })
     const legacyLaunch = codeView.getByRole('button', { name: 'Launch', exact: true })
     await expect(startService.or(legacyLaunch)).toBeVisible()
-    const usesAgentServices = await startService.isVisible()
-    if (usesAgentServices) {
+    const hasServiceControls = await startService.isVisible()
+    if (hasServiceControls) {
       // OpenClaw start reads the persisted provider selection. Seed it before testing service controls.
       const uniqueModelId = createUniqueModelId(providerId, app.config.customProvider.chatModel)
       await page.evaluate(
@@ -164,14 +164,11 @@ test(...caseDefinition('CODE-03'), async ({ app, mainWindow: page }, testInfo) =
         },
         { providerId, uniqueModelId, port }
       )
-      const enable = codeView.getByRole('switch', { name: 'Enable this agent', exact: true })
-      if (!(await enable.isChecked())) await enable.click()
-      await expect(enable).toBeChecked()
     } else {
       await configureTool(page, app.config.customProvider.chatModel, CUSTOM_CHAT_PROVIDER)
     }
     await expect(launchAlert).toBeHidden()
-    await (usesAgentServices ? startService : legacyLaunch).click()
+    await (hasServiceControls ? startService : legacyLaunch).click()
     await expect
       .poll(
         async () => {
@@ -181,7 +178,7 @@ test(...caseDefinition('CODE-03'), async ({ app, mainWindow: page }, testInfo) =
         { timeout: 2 * 60_000 }
       )
       .toBe('running')
-    if (usesAgentServices) {
+    if (hasServiceControls) {
       await codeView.getByRole('button', { name: 'Open WebUI', exact: true }).click()
     }
     await expect(dashboardTab).toHaveAttribute('data-active', 'true')
@@ -198,7 +195,7 @@ test(...caseDefinition('CODE-03'), async ({ app, mainWindow: page }, testInfo) =
     await dashboardTab.getByRole('button', { name: 'Close Tab', exact: true }).click()
     await expect(dashboardTab).toHaveCount(0)
     await openCodeTool(page, 'OpenClaw')
-    await codeView.getByRole('button', { name: usesAgentServices ? 'Stop service' : 'Stop', exact: true }).click()
+    await codeView.getByRole('button', { name: hasServiceControls ? 'Stop service' : 'Stop', exact: true }).click()
     await expect.poll(gatewayStatus).toBe('stopped')
   } catch (error) {
     if (app.record.mode === 'branch') {

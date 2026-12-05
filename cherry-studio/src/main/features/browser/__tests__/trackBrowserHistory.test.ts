@@ -46,22 +46,17 @@ describe('Browser navigation history', () => {
     resumed()
     expect(mock.isDestroyed()).toBe(false)
   })
-  it('tracks ordinary browser tabs without Agent bindings and releases tracking on destruction and service stop', async () => {
+  it('tracks ordinary browser tabs and releases tracking on destruction and service stop', async () => {
     const ordinary = createGuest(30)
-    const preview = createGuest(31)
     const hidden = createGuest(32)
-    for (const fixture of [ordinary, preview, hidden]) {
+    for (const fixture of [ordinary, hidden]) {
       Object.assign(fixture.mock, {
         getType: () => (fixture === hidden ? 'browserView' : 'webview'),
         isLoadingMainFrame: () => true,
-        session: session.fromPartition(
-          getWebviewPartition(
-            fixture === preview ? WebviewSecurityProfile.AgentDevPreview : WebviewSecurityProfile.AgentBrowser
-          )
-        )
+        session: session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
       })
     }
-    vi.mocked(webContents.getAllWebContents).mockReturnValueOnce([ordinary.guest, preview.guest, hidden.guest])
+    vi.mocked(webContents.getAllWebContents).mockReturnValueOnce([ordinary.guest, hidden.guest])
     BaseService.resetInstances()
     const events = new EventEmitter()
     const listen = vi.spyOn(app, 'on').mockImplementation((event, listener) => {
@@ -75,7 +70,7 @@ describe('Browser navigation history', () => {
     const service = new BrowserSessionService()
     await service._doInit()
     try {
-      for (const fixture of [ordinary, preview, hidden]) fixture.mock.emit('did-finish-load')
+      for (const fixture of [ordinary, hidden]) fixture.mock.emit('did-finish-load')
       const visits = () => browserHistoryService.list({ offset: 0, limit: 25 }).items
       expect(visits()).toHaveLength(1)
       events.emit('web-contents-created', {}, ordinary.guest)

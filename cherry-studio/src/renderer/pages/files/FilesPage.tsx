@@ -1128,7 +1128,7 @@ function FilesPage({ entryId, onEntryIdChange }: FilesPageProps) {
                         {previewMenuFile.sourcePath && (
                           <DropdownMenuItem
                             onSelect={() => void handleCopyPreviewPath(previewMenuFile.sourcePath as string)}>
-                            {t('agent.preview_pane.copy_path')}
+                            {t('common.copy_path')}
                           </DropdownMenuItem>
                         )}
                         {(!previewMenuFile.isMissing || previewMenuActions.isSidebarPinned(previewMenuFile.id)) && (

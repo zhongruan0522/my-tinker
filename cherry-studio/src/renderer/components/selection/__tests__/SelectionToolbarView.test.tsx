@@ -9,7 +9,7 @@ vi.mock('@renderer/assets/images/logo.png', () => ({ default: 'logo.png' }))
 
 describe('SelectionToolbarView unavailable actions', () => {
   const ACTIONS: SelectionAction[] = [
-    { id: 'ask-agent', name: 'Ask Agent', enabled: true, isBuiltIn: true },
+    { id: 'explain', name: 'Explain', enabled: true, isBuiltIn: true },
     { id: 'summary', name: 'Summary', enabled: true, isBuiltIn: true }
   ]
 
@@ -22,14 +22,14 @@ describe('SelectionToolbarView unavailable actions', () => {
         handleAction={handleAction}
         copyIconStatus="normal"
         copyIconAnimation="none"
-        unavailableReasons={{ 'ask-agent': 'No model set' }}
+        unavailableReasons={{ explain: 'No model set' }}
       />
     )
 
-    const askAgent = screen.getByRole('button', { name: 'Ask Agent' })
-    expect(askAgent).toHaveAttribute('aria-disabled', 'true')
-    expect(askAgent).toHaveAttribute('aria-description', 'No model set')
-    fireEvent.click(askAgent)
+    const explain = screen.getByRole('button', { name: 'Explain' })
+    expect(explain).toHaveAttribute('aria-disabled', 'true')
+    expect(explain).toHaveAttribute('aria-description', 'No model set')
+    fireEvent.click(explain)
     expect(handleAction).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Summary' }))

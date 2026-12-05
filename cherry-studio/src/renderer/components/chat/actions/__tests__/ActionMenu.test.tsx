@@ -102,7 +102,7 @@ describe('ActionMenu', () => {
         label: 'Delete',
         danger: true,
         confirm: {
-          title: 'Delete session?',
+          title: 'Delete topic?',
           confirmText: 'Delete',
           cancelText: 'Cancel',
           destructive: true
@@ -113,7 +113,7 @@ describe('ActionMenu', () => {
     ])
 
     fireEvent.click(screen.getByText('Delete'))
-    expect(screen.getByText('Delete session?')).toBeInTheDocument()
+    expect(screen.getByText('Delete topic?')).toBeInTheDocument()
 
     await act(async () => {
       fireEvent.click(screen.getByRole('dialog').querySelectorAll('button')[1])
@@ -131,7 +131,7 @@ describe('ActionMenu', () => {
           label: 'Delete',
           danger: true,
           confirm: {
-            title: 'Delete session?',
+            title: 'Delete topic?',
             confirmText: 'Delete',
             cancelText: 'Cancel',
             destructive: true

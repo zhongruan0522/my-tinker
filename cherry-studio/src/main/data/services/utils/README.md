@@ -8,16 +8,14 @@ The file index below documents each utility and the design decisions behind it: 
 
 ### `activityTime.ts` — conversation activity semantics
 
-Shared by Topic and Agent Session message persistence. It identifies
-conversation-bearing roles and real assistant completion transitions so both
-domains apply the same activity semantics. `topic.lastActivityAt` and
-`agent_session.lastActivityAt` are monotonic high-water marks: once an activity
-happens, later deletion or metadata maintenance does not erase that history.
+Used by Topic message persistence. It identifies conversation-bearing roles and
+real assistant completion transitions. `topic.lastActivityAt` is a monotonic
+high-water mark: once an activity happens, later deletion or metadata maintenance does not erase that history.
 The following operations advance the high-water mark:
 
 | Operation | Changes `lastActivityAt` |
 | --- | --- |
-| Create a Topic or Agent Session | Yes; initialized from container `createdAt` |
+| Create a Topic | Yes; initialized from the Topic's `createdAt` |
 | Create or fill a user message | Yes |
 | Create an assistant placeholder | Yes |
 | Complete, pause, or fail a pending assistant response | Yes |
@@ -33,9 +31,8 @@ The following operations advance the high-water mark:
 For an existing-v2 schema upgrade, the SQLite migration initializes each
 container directly from user creation times and the best available assistant
 completion proxy `max(createdAt, updatedAt)`; pending assistant rows contribute
-their creation time. The v1 ChatMigrator and AgentsMigrator derive the same
-container-level value while importing. Empty containers fall back to their own
-`createdAt` in both paths.
+their creation time. The v1 ChatMigrator derives the same Topic-level value while
+importing. Empty Topics fall back to their own `createdAt` in both paths.
 
 ### `rowMappers.ts` — Row → Entity mapping utilities
 

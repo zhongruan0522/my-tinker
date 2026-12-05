@@ -96,7 +96,7 @@ function generateImageInlinePart(images: Array<{ data: string; mimeType?: string
   }
 }
 
-/** Agent-session transport shape: an output over the limit arrives as a deferred ref. */
+/** Deferred transport shape: an output over the limit arrives as a deferred ref. */
 function generateImageDeferredPart(toolCallId = 'call-1') {
   return {
     type: 'tool-mcp__cherry-tools__generate_image',
@@ -104,7 +104,7 @@ function generateImageDeferredPart(toolCallId = 'call-1') {
     state: 'output-available',
     input: {},
     output: {
-      $deferredToolResult: { topicId: 'agent-session:s1', messageId: 'm1', toolCallId }
+      $deferredToolResult: { topicId: 's1', messageId: 'm1', toolCallId }
     }
   }
 }
@@ -240,7 +240,7 @@ describe('collectExportableImages', () => {
     expect(refs.map((r) => r.key)).toEqual(['file:///data/Files/a.png', 'file:///data/Files/b.png'])
   })
 
-  it('recognizes the mcp-prefixed agent generate_image tool name', async () => {
+  it('recognizes the mcp-prefixed generate_image tool name', async () => {
     mockPhysicalPaths({ 'gen-9': '/data/Files/gen-9.png' })
     const part = {
       ...generateImagePart([{ id: 'gen-9', name: 'a.png' }]),
@@ -341,7 +341,7 @@ describe('hydrateDeferredImageOutputs', () => {
     expect(unresolvedCount).toBe(0)
     expect(ipcApiRequest).toHaveBeenCalledWith('ai.tool.get_result', {
       purpose: 'full',
-      topicId: 'agent-session:s1',
+      topicId: 's1',
       messageId: 'm1',
       toolCallId: 'call-1'
     })
@@ -369,7 +369,7 @@ describe('hydrateDeferredImageOutputs', () => {
       toolCallId: 'call-2',
       state: 'output-available',
       input: {},
-      output: { $deferredToolResult: { topicId: 'agent-session:s1', messageId: 'm1', toolCallId: 'call-2' } }
+      output: { $deferredToolResult: { topicId: 's1', messageId: 'm1', toolCallId: 'call-2' } }
     }
     const message = view([part], 'assistant')
 
@@ -778,10 +778,9 @@ describe('exportMessageAsMarkdown image pipeline', () => {
     expect(fileApi.save.mock.calls[0][1]).not.toContain('data:image')
   })
 
-  it('carries a deferred agent-session generate_image image once its ref is resolved (embed)', async () => {
-    // Agent sessions read with deferToolOutputs, so an inline image over the transport
-    // limit reaches the export as $deferredToolResult — hydrating it must surface the
-    // image instead of silently taking the text-only path.
+  it('carries a deferred generate_image image once its ref is resolved (embed)', async () => {
+    // An inline image over the transport limit reaches the export as $deferredToolResult —
+    // hydrating it must surface the image instead of silently taking the text-only path.
     fileApi.save.mockResolvedValue('/tmp/x/a.md')
     ipcApiRequest.mockResolvedValueOnce({
       ok: true,

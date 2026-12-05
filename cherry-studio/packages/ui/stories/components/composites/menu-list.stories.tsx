@@ -175,7 +175,6 @@ function SidebarFullMenuExample() {
 
   const items = [
     { id: 'chat', icon: MessageSquare, label: 'Chat' },
-    { id: 'agent', icon: Sparkles, label: 'Agent' },
     { id: 'painting', icon: Palette, label: 'Painting' },
     { id: 'search', icon: Search, label: 'Explore' },
     { id: 'knowledge', icon: Brain, label: 'Knowledge' }

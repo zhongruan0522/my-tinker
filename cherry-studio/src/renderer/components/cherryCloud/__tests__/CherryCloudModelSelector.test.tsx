@@ -135,7 +135,7 @@ describe('AMD free models', () => {
     isHidden: false
   })
 
-  const general = ['agent', 'chat', 'translate'] as const
+  const general = ['chat', 'translate'] as const
   const publicCatalog = {
     measured_at: '2026-11-09T00:00:00Z',
     plans: [
@@ -167,7 +167,7 @@ describe('AMD free models', () => {
     const replies: Record<string, unknown> = {
       'cherry_cloud.public_plans.get': publicCatalog,
       'cherry_cloud.login.start': { outcome: 'signed-in', status: {} },
-      'cherry_cloud.models.sync': { availableModelIds: { agent: [freeModelId], general: [freeModelId] } }
+      'cherry_cloud.models.sync': { availableModelIds: { general: [freeModelId] } }
     }
     request.mockImplementation(async (route: string) => ({ ok: true, data: replies[route] }))
     const selector = () => (

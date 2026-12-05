@@ -17,7 +17,6 @@ export const formatArgValue = (value: unknown): string => {
 
 /**
  * Shared argument table component for displaying tool parameters
- * Used by both MCP tools and Agent tools
  */
 export function ToolArgsTable({
   args,

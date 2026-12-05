@@ -6,7 +6,7 @@ import matter from 'gray-matter'
 import { parse } from 'yaml'
 
 import { loggerService } from '@logger'
-import type { PluginMetadata } from '@main/utils/plugin'
+import type { SkillFileMetadata } from '@main/utils/skillMetadata'
 
 import { getDirectorySize } from './fileOperations'
 
@@ -75,11 +75,6 @@ async function isDirectoryOrSymlinkToDirectory(entry: fs.Dirent, parentDir: stri
     }
   }
   return false
-}
-
-type FrontmatterContext = {
-  filePath?: string
-  skillMdPath?: string
 }
 
 const isString = (value: unknown): value is string => typeof value === 'string'
@@ -162,84 +157,13 @@ function parseFrontmatterLoose(content: string): Record<string, unknown> {
   return data
 }
 
-function recoverFrontmatter(content: string, context: FrontmatterContext): Record<string, unknown> {
+function recoverFrontmatter(content: string, skillMdPath: string): Record<string, unknown> {
   const data = parseFrontmatterLoose(content)
   logger.warn('Recovered frontmatter using loose parser', {
-    ...context,
+    skillMdPath,
     keys: Object.keys(data)
   })
   return data
-}
-
-/**
- * Parse plugin metadata from a markdown file with frontmatter
- * @param filePath Absolute path to the markdown file
- * @param sourcePath Relative source path from plugins directory
- * @param category Category name derived from parent folder
- * @param type Plugin type (agent or command)
- * @returns PluginMetadata object with parsed frontmatter and file info
- */
-export async function parsePluginMetadata(
-  filePath: string,
-  sourcePath: string,
-  category: string,
-  type: 'agent' | 'command'
-): Promise<PluginMetadata> {
-  const content = await fs.promises.readFile(filePath, 'utf8')
-  const stats = await fs.promises.stat(filePath)
-
-  // Parse frontmatter safely with FAILSAFE_SCHEMA to prevent deserialization attacks
-  let data: Record<string, unknown> = {}
-  try {
-    const parsed = matter(content, {
-      engines: {
-        yaml: parseFrontmatterYaml
-      }
-    })
-    data = parsed.data ?? {}
-  } catch (error: any) {
-    logger.warn('Failed to parse plugin frontmatter, attempting recovery', {
-      filePath,
-      error: error?.message || String(error)
-    })
-    data = recoverFrontmatter(content, { filePath })
-  }
-
-  // Calculate content hash for integrity checking
-  const contentHash = crypto.createHash('sha256').update(content).digest('hex')
-
-  // Extract filename
-  const filename = path.basename(filePath)
-
-  // Parse allowed_tools - handle both array and comma-separated string
-  const allowedTools = toStringArray(data['allowed-tools'] ?? data.allowed_tools)
-
-  // Parse tools - similar handling
-  const tools = toStringArray(data.tools)
-
-  // Parse tags
-  const tags = toStringArray(data.tags)
-
-  const name = toString(data.name) ?? filename.replace(/\.md$/, '')
-  const description = toString(data.description)
-  const version = toString(data.version)
-  const author = toString(data.author)
-
-  return {
-    sourcePath,
-    filename,
-    name,
-    description,
-    allowed_tools: allowedTools,
-    tools,
-    category,
-    type,
-    tags,
-    version,
-    author,
-    size: stats.size,
-    contentHash
-  }
 }
 
 /**
@@ -307,9 +231,9 @@ export async function findAllSkillDirectories(
  * Parse metadata from SKILL.md within a skill folder
  *
  * @param skillFolderPath - Absolute path to skill folder (must be absolute and contain SKILL.md)
- * @param sourcePath - Relative path from plugins base (e.g., "skills/my-skill")
+ * @param sourcePath - Relative path from the skills base (e.g., "skills/my-skill")
  * @param category - Category name (typically "skills" for flat structure)
- * @returns PluginMetadata with folder name as filename (no extension)
+ * @returns SkillFileMetadata with folder name as filename (no extension)
  * @throws PluginError if SKILL.md not found or parsing fails
  */
 export async function parseSkillMetadata(
@@ -317,7 +241,7 @@ export async function parseSkillMetadata(
   sourcePath: string,
   category: string,
   options: { calculateSize?: boolean } = {}
-): Promise<PluginMetadata> {
+): Promise<SkillFileMetadata> {
   // Input validation
   if (!skillFolderPath || !path.isAbsolute(skillFolderPath)) {
     throw new PluginError('INVALID_METADATA', skillFolderPath, 'Skill folder path must be absolute')
@@ -361,7 +285,7 @@ export async function parseSkillMetadata(
       skillMdPath,
       error: error?.message || String(error)
     })
-    data = recoverFrontmatter(content, { skillMdPath })
+    data = recoverFrontmatter(content, skillMdPath)
   }
 
   // Calculate hash of SKILL.md only (not entire folder)
@@ -385,7 +309,6 @@ export async function parseSkillMetadata(
   const tools = toStringArray(data.tools)
   const allowedTools = toStringArray(data['allowed-tools'] ?? data.allowed_tools)
   const context = toString(data.context)
-  const agent = toString(data.agent)
 
   // Parse tags
   const tags = toStringArray(data.tags)
@@ -422,9 +345,7 @@ export async function parseSkillMetadata(
     allowed_tools: allowedTools,
     tools,
     context,
-    agent,
     category, // "skills" for flat structure
-    type: 'skill',
     tags,
     version,
     author,

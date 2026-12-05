@@ -1,18 +1,16 @@
 export const WebviewSecurityProfile = {
   MiniApp: 'mini-app',
-  AgentBrowser: 'agent-browser',
-  AgentDevPreview: 'agent-dev-preview',
-  AgentHtmlArtifact: 'agent-html-artifact',
+  Browser: 'browser',
+  HtmlFile: 'html-file',
   HtmlArtifactPreview: 'html-artifact-preview'
 } as const
 
 export type WebviewSecurityProfile = (typeof WebviewSecurityProfile)[keyof typeof WebviewSecurityProfile]
 
 export const WEBVIEW_SECURITY_PARTITIONS = {
-  [WebviewSecurityProfile.AgentBrowser]: 'persist:agent-browser',
+  [WebviewSecurityProfile.Browser]: 'persist:agent-browser',
   [WebviewSecurityProfile.MiniApp]: 'persist:webview',
-  [WebviewSecurityProfile.AgentDevPreview]: 'agent-dev-preview',
-  [WebviewSecurityProfile.AgentHtmlArtifact]: 'agent-html-artifact',
+  [WebviewSecurityProfile.HtmlFile]: 'html-file',
   [WebviewSecurityProfile.HtmlArtifactPreview]: 'html-artifact-preview'
 } as const satisfies Record<WebviewSecurityProfile, string>
 

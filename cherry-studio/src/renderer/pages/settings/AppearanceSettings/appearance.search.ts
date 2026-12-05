@@ -38,11 +38,6 @@ export const entries: SettingsSearchEntry[] = [
     aliases: ['sidebar', '侧边栏']
   },
   {
-    anchorId: 'work-list-position',
-    titleKey: 'settings.display.list_position.work',
-    groupKey: 'settings.general.common.sections.display'
-  },
-  {
     anchorId: 'font-global',
     titleKey: 'settings.display.font.global',
     groupKey: 'settings.display.font.title'
@@ -76,11 +71,6 @@ export const entries: SettingsSearchEntry[] = [
   {
     anchorId: 'newline-shortcuts',
     titleKey: 'settings.messages.input.newline_shortcuts',
-    groupKey: inputGroup
-  },
-  {
-    anchorId: 'steer-shortcuts',
-    titleKey: 'settings.messages.input.steer_shortcuts',
     groupKey: inputGroup
   },
   {

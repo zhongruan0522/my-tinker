@@ -12,10 +12,7 @@ const mocks = vi.hoisted(() => ({
   actions: undefined as
     | undefined
     | {
-        openArtifactFile?: (path: string) => void | Promise<void>
         openPath?: (path: string) => void | Promise<void>
-        resolvePath?: (path: string) => any
-        isDirectory?: (path: string) => Promise<boolean>
         notifyError?: (message: string) => void
         openExternalUrl?: (url: string) => void | Promise<void>
       }
@@ -34,18 +31,6 @@ vi.mock('react-i18next', () => {
 describe('ChatMarkdown adapter', () => {
   beforeEach(() => {
     mocks.actions = undefined
-  })
-
-  it.each(['success', 'streaming'] as const)('passes line ranges from %s Markdown to the preview', async (status) => {
-    const opened: Array<{ path: string; line?: number; endLine?: number }> = []
-    mocks.actions = {
-      openArtifactFile: (path: string, location?: { line: number; endLine?: number }) => {
-        opened.push({ path, ...location })
-      }
-    }
-    render(<ChatMarkdown block={{ id: 'located', content: '[Source](src/main.ts#L42-L48)', status }} />)
-    await userEvent.click(await screen.findByRole('link', { name: 'Source' }))
-    expect(opened).toEqual([{ path: 'src/main.ts', line: 42, endLine: 48 }])
   })
 
   it('keeps the paused message placeholder in the chat adapter', () => {
@@ -68,22 +53,12 @@ describe('ChatMarkdown adapter', () => {
     expect(screen.getByText('<script>const text = "Outside"</script>')).toBeVisible()
   })
 
-  it('routes directory links through the workspace-aware opener', async () => {
-    const user = userEvent.setup()
-    const openPath = vi.fn()
-    const openArtifactFile = vi.fn()
-    mocks.actions = { openPath, openArtifactFile, isDirectory: vi.fn().mockResolvedValue(true) }
-    render(<ChatMarkdown block={{ id: 'part', content: '[Docs](./docs)', status: 'success' }} />)
-    await user.click(screen.getByRole('link', { name: 'Docs' }))
-    expect(openPath).toHaveBeenCalledWith('./docs')
-    expect(openArtifactFile).not.toHaveBeenCalled()
-  })
-
   it.each([
     ['success', '/home/user/notes.md', '/home/user/notes.md'],
     ['streaming', '/home/user/notes.md', '/home/user/notes.md'],
     ['success', 'C:/Users/Alice/notes.md', 'C:/Users/Alice/notes.md'],
-    ['success', './Docs%20Notes.md#section', './Docs Notes.md']
+    ['success', './Docs%20Notes.md#section', './Docs Notes.md'],
+    ['streaming', 'src/main.ts#L42-L48', 'src/main.ts']
   ] as const)('routes %s file link %s through openPath without a preview', async (status, href, path) => {
     const user = userEvent.setup()
     const openPath = vi.fn()
@@ -149,24 +124,11 @@ describe('ChatMarkdown adapter', () => {
     }
   )
 
-  it.each(['success', 'streaming'] as const)(
-    'resolves safe workspace-relative images and blocks traversal escapes (%s)',
-    (status) => {
-      mocks.actions = {
-        resolvePath: (path: string) => `/workspace/${path.replace(/^\.\//, '')}`
-      }
-      const { container } = render(
-        <ChatMarkdown
-          block={{
-            id: 'images',
-            content: '![chart](./chart.png)\n\n![escape](../outside.png)',
-            status
-          }}
-        />
-      )
-      const chartImg = container.querySelector('img[alt="chart"]')
-      expect(chartImg?.getAttribute('src')).toBe('file:///workspace/chart.png')
-      expect(container.querySelector('img[alt="escape"]')).toBeNull()
-    }
-  )
+  it.each(['success', 'streaming'] as const)('leaves a relative image path to the host (%s)', (status) => {
+    mocks.actions = {}
+    const { container } = render(<ChatMarkdown block={{ id: 'images', content: '![chart](./chart.png)', status }} />)
+    const chartImg = container.querySelector('img[alt="chart"]')
+    expect(chartImg?.getAttribute('src')).toBe('/chart.png')
+    expect(chartImg?.getAttribute('src')).not.toMatch(/^file:/)
+  })
 })

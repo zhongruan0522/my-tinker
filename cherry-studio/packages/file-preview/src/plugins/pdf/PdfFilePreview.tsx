@@ -2,7 +2,7 @@ import './pdfViewer.css'
 import { AlertCircle, FileWarning, LoaderCircle } from 'lucide-react'
 import { AnnotationMode, getDocument, PDFWorker, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist'
 import { EventBus, PDFLinkService, type PDFPageView, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
-import { type MouseEvent as ReactMouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog, DialogContent, DialogTitle, EmptyState } from '@cherrystudio/ui'
@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogTitle, EmptyState } from '@cherrystudio/ui
 import { FilePreviewLayout } from '../../FilePreviewLayout'
 import { usePreviewHost, usePreviewLogger } from '../../previewContext'
 import { resolveResourceBase } from '../../resources'
-import { createPreviewSelection } from '../../selection'
 import { PreviewError } from '../../source'
 import { attachTouchPinch } from '../../touchPinch'
 import type { FilePreviewPluginProps } from '../../types'
@@ -18,7 +17,6 @@ import { PdfFilePreviewToolbar } from './PdfFilePreviewToolbar'
 import { PDF_RANGE_CHUNK_SIZE_BYTES, PdfFileRangeTransport, PdfRangeTooLargeError } from './PdfFileRangeTransport'
 import { createPdfResourceFactories } from './pdfjsResourceFactories'
 import { type PdfDestination, PdfOutline, type PdfOutlineItem, type PdfOutlineStatus } from './PdfOutline'
-import { pageToPdfAnchor } from './pdfSelectionAnchor'
 
 const DEFAULT_PDF_SCALE = 'page-width'
 const DEFAULT_ZOOM = 1
@@ -107,21 +105,7 @@ function PdfPreviewTooLarge() {
   )
 }
 
-/**
- * PDF preview with page-level selection picking. The anchor names a page and the excerpt comes from
- * the pdf.js document proxy rather than the DOM: text-layer order is not reading order, and a page's
- * text layer may not be rendered yet. The pick lives in React state and the DOM marker is derived
- * from it, because pdf.js rebuilds the page elements it renders and a DOM-only truth would be wiped
- * along with them. `preventDefault` on a click covers external `href` annotations only — pdf.js binds
- * an internal destination with `link.onclick`, which runs first and jumps instead of picking (known
- * limitation, see the FilePreview README).
- */
-export default function PdfFilePreview({
-  sourceId,
-  fileName,
-  document: previewDocument,
-  onSelection
-}: FilePreviewPluginProps) {
+export default function PdfFilePreview({ sourceId, fileName, document: previewDocument }: FilePreviewPluginProps) {
   const logger = usePreviewLogger('PdfFilePreview')
   const { root: previewRoot, resources, options, failDocument, isCurrentDocument } = usePreviewHost()
   const { t } = useTranslation()
@@ -160,7 +144,6 @@ export default function PdfFilePreview({
   const [isOutlineOpen, setIsOutlineOpen] = useState(false)
   const [outlineItems, setOutlineItems] = useState<PdfOutlineItem[]>([])
   const [outlineStatus, setOutlineStatus] = useState<PdfOutlineStatus>('loading')
-  const [pickedPage, setPickedPage] = useState<number | null>(null)
   const outlineLayout = options?.pdf?.outlineLayout ?? 'panel'
   const responsiveLayout = options?.pdf?.outlineLayout !== undefined
   const outlineTriggerRef = useRef<HTMLElement | null>(null)
@@ -209,90 +192,6 @@ export default function PdfFilePreview({
       focusContainer()
     },
     [focusContainer, pageCount]
-  )
-
-  // The token guards against a slow text fetch reporting a stale pick: a new pick empties the host
-  // while that page's text is in flight, so the chip can never quote the page the marker just left.
-  const pickTokenRef = useRef(0)
-  const handlePick = useCallback(
-    (event: ReactMouseEvent<HTMLDivElement>) => {
-      if (!onSelection || !(event.target instanceof Element)) return
-      if (event.target.closest('a[href]')) event.preventDefault()
-
-      const resolved = pageToPdfAnchor(event.target)
-      const token = ++pickTokenRef.current
-      if (!resolved || resolved.page === pickedPage || !documentProxy) {
-        setPickedPage(null)
-        onSelection(null)
-        return
-      }
-
-      setPickedPage(resolved.page)
-      onSelection(null)
-      void documentProxy
-        .getPage(resolved.page)
-        .then(async (page) => {
-          const content = await page.getTextContent()
-          if (token !== pickTokenRef.current) return
-          const excerpt = content.items.map((item) => ('str' in item ? item.str : '')).join(' ')
-          const reference = createPreviewSelection({
-            sourceId,
-            anchor: { format: 'pdf', page: resolved.page },
-            excerpt,
-            revision: previewDocument.revision
-          })
-          // A page with no text at all: drop the marker the click put on, so no page stays outlined
-          // as picked while the host holds nothing.
-          if (!reference) setPickedPage(null)
-          onSelection(reference)
-        })
-        .catch((error: unknown) => {
-          if (token !== pickTokenRef.current) return
-          setPickedPage(null)
-          logger.warn(`Failed to read PDF page text for a pick: ${sourceId}`, error)
-          onSelection(null)
-        })
-    },
-    [documentProxy, sourceId, previewDocument, onSelection, pickedPage, logger]
-  )
-
-  // Sole owner of the marker: pdf.js rebuilds the viewer's page divs, so a childList mutation (or a
-  // `zoom` change, which re-renders in place) repaints it. A rebuild is not a pick — report nothing.
-  useEffect(() => {
-    const viewerElement = viewerRef.current
-    if (!viewerElement) return
-
-    const applyMarker = () => {
-      viewerElement.querySelectorAll('[data-pdf-picked]').forEach((marked) => marked.removeAttribute('data-pdf-picked'))
-      if (pickedPage === null) return
-      viewerElement.querySelector(`.page[data-page-number="${pickedPage}"]`)?.setAttribute('data-pdf-picked', 'true')
-    }
-
-    applyMarker()
-    const observer = new MutationObserver(applyMarker)
-    observer.observe(viewerElement, { childList: true })
-    return () => observer.disconnect()
-  }, [pickedPage, zoom])
-
-  useEffect(() => {
-    if (onSelection) return
-    pickTokenRef.current += 1
-    setPickedPage(null)
-  }, [onSelection])
-
-  // A different document — or the same one reloaded — carries no pick; the host drops its reference
-  // on refresh too.
-  useEffect(() => {
-    pickTokenRef.current += 1
-    setPickedPage(null)
-  }, [sourceId, previewDocument])
-
-  // An in-flight page-text fetch must not reach the host after the preview is gone.
-  useEffect(
-    () => () => {
-      pickTokenRef.current += 1
-    },
-    []
   )
 
   const zoomBy = useCallback(
@@ -858,12 +757,10 @@ export default function PdfFilePreview({
                         ? { paddingBottom: 'var(--file-preview-bottom-inset, 0px)' }
                         : undefined
                     }
-                    data-picker={onSelection ? 'true' : undefined}
                     role="region"
                     aria-label={fileName}
-                    className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset [&[data-picker=true]_.page:not([data-pdf-picked=true]):hover]:outline [&[data-picker=true]_.page:not([data-pdf-picked=true]):hover]:outline-2 [&[data-picker=true]_.page:not([data-pdf-picked=true]):hover]:outline-primary/40 [&[data-picker=true]_.page]:cursor-pointer [&_.page[data-pdf-picked=true]]:outline [&_.page[data-pdf-picked=true]]:outline-2 [&_.page[data-pdf-picked=true]]:outline-primary"
-                    tabIndex={0}
-                    onClick={handlePick}>
+                    className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                    tabIndex={0}>
                     <div ref={viewerRef} data-testid="pdfjs-viewer" className="pdfViewer selectable" />
                   </div>
                 </div>

@@ -201,7 +201,7 @@ export default function HtmlFilePreview({
         <div className="min-h-0 flex-1">
           <WebviewBrowser
             initialUrl={baseUrl}
-            securityProfile={WebviewSecurityProfile.AgentHtmlArtifact}
+            securityProfile={WebviewSecurityProfile.HtmlFile}
             reloadKey={refreshKey}
             isHostActive
             target={artifactTarget}

@@ -18,17 +18,6 @@ const logger = loggerService.withContext('AiTurnTrace')
 export interface AiTurnTraceMeta {
   topicId: string
   modelName?: string
-  sessionId?: string
-  turnId?: string
-}
-
-export interface AgentRuntimeTraceContext {
-  topicId: string
-  traceId: string
-  modelName?: string
-  sessionId: string
-  turnId: string
-  rootSpanId: string
 }
 
 export interface AiTurnTraceHandle {
@@ -37,7 +26,6 @@ export interface AiTurnTraceHandle {
   rootSpan: Span
   addEvent(name: string, attributes?: Attributes): void
   end(status?: 'ok' | 'aborted' | 'error', error?: Error): void
-  toAgentRuntimeTraceContext(): AgentRuntimeTraceContext | undefined
 }
 
 /** Root turn span (no parent) — the container's first activity. */
@@ -52,7 +40,7 @@ export function startAiTurnTrace(
 
 /**
  * Child turn span under a container trace's synthetic root. Inherits the container
- * traceId, so every turn of a topic/session lands in one trace tree. The root span id
+ * traceId, so every turn of a topic lands in one trace tree. The root span id
  * is derived from `traceId` internally (callers pass only the traceId).
  */
 export function startAiChildTurnSpan(
@@ -86,17 +74,6 @@ function buildTurnHandle(rootSpan: Span, meta: AiTurnTraceMeta): AiTurnTraceHand
         if (error) rootSpan.recordException(error)
       }
       rootSpan.end()
-    },
-    toAgentRuntimeTraceContext() {
-      if (!meta.sessionId || !meta.turnId) return undefined
-      return {
-        topicId: meta.topicId,
-        traceId: spanContext.traceId,
-        rootSpanId: spanContext.spanId,
-        sessionId: meta.sessionId,
-        turnId: meta.turnId,
-        modelName: meta.modelName
-      }
     }
   }
 }

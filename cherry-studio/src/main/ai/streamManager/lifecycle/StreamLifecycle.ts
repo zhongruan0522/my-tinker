@@ -16,8 +16,8 @@ export interface StreamLifecycle {
   /**
    * Called when an execution's `pendingApprovalToolCallIds` gains its content or
    * drains, WITHOUT a status transition — a tool approval can pause/resume a
-   * still-live stream, and cross-window consumers (e.g. the session list badge)
-   * only see the shared-cache entry, so it must be rebroadcast here.
+   * still-live stream, and cross-window consumers only see the shared-cache entry, so it must be
+   * rebroadcast here.
    */
   onApprovalPendingChanged(stream: ActiveStream): void
   /** Called when a live turn replaces a terminal execution or appends a new model execution. */

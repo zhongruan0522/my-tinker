@@ -1,9 +1,8 @@
-import { normalizeAgentLanguageInput } from '@shared/ai/agentForm'
-import type { AgentLanguageMode } from '@shared/ai/agentForm'
 import type { UpdateAssistantDto } from '@shared/data/api/schemas/assistants'
 import type { Assistant, AssistantReplyLanguage, AssistantSettings } from '@shared/data/types/assistant'
 import { AssistantSettingsSchema, DEFAULT_ASSISTANT_SETTINGS, McpModeSchema } from '@shared/data/types/assistant'
 import { DEFAULT_CONTEXT_SETTINGS } from '@shared/data/types/contextSettings'
+import { type ReplyLanguageMode, normalizeReplyLanguageInput } from '@shared/data/types/replyLanguage'
 
 // ---------------------------------------------------------------------------
 // Form state
@@ -47,8 +46,8 @@ export interface AssistantFormState {
   customParameters: CustomParameter[]
   enableBrowser: boolean
   mcpMode: AssistantSettings['mcpMode']
-  /** `settings.replyLanguage` in the Agent form's shape, so both share the reply language select. */
-  languageMode: AgentLanguageMode
+  /** `settings.replyLanguage` in the form's shape, so the edit dialog and the chat profile pane share the reply language select. */
+  languageMode: ReplyLanguageMode
   /** Draft label; only meaningful when `languageMode` is custom. */
   languageCustom: string
   // context management (P2-D assistant override). `contextOverrideEnabled` is
@@ -267,9 +266,9 @@ function diffReplyLanguage(baseline: AssistantFormState, form: AssistantFormStat
   if (form.languageMode !== 'custom') {
     return baseline.languageMode === form.languageMode ? undefined : { mode: form.languageMode }
   }
-  const language = normalizeAgentLanguageInput(form.languageCustom)
+  const language = normalizeReplyLanguageInput(form.languageCustom)
   if (language === null) return undefined
-  if (baseline.languageMode === 'custom' && normalizeAgentLanguageInput(baseline.languageCustom) === language) {
+  if (baseline.languageMode === 'custom' && normalizeReplyLanguageInput(baseline.languageCustom) === language) {
     return undefined
   }
   return { mode: 'custom', language }

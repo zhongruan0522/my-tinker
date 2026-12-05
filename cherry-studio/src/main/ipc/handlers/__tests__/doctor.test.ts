@@ -35,7 +35,7 @@ describe('doctorHandlers', () => {
 
   it('delegates contextual diagnosis to its dedicated service entrypoint', async () => {
     doctor.runContextualDiagnosis.mockResolvedValue({ status: 'busy', runId: 'r-context' })
-    const subject = { kind: 'agent' as const, agentId: 'agent-1' }
+    const subject = { kind: 'chat' as const, providerId: 'openai', modelId: 'gpt-4o' }
     await expect(doctorHandlers['diagnostics.doctor.run_contextual']({ subject }, ctx)).resolves.toEqual({
       status: 'busy',
       runId: 'r-context'

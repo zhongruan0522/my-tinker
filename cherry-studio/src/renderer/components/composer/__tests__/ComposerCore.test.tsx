@@ -36,10 +36,10 @@ const permissionOverride: ComposerOverride = {
   render: () => <button type="button">permission override</button>
 }
 
-const askUserQuestionOverride: ComposerOverride = {
-  id: 'ask-user-question:approval-2',
+const highPriorityOverride: ComposerOverride = {
+  id: 'override:approval-2',
   priority: 100,
-  render: () => <button type="button">ask user question override</button>
+  render: () => <button type="button">higher priority override</button>
 }
 
 function renderComposer(overrides: readonly ComposerOverride[], onMount: () => void, onUnmount: () => void) {
@@ -63,10 +63,10 @@ describe('ComposerCore', () => {
     input.focus()
     input.setSelectionRange(6, 10)
 
-    view.rerender(renderComposer([permissionOverride, askUserQuestionOverride], onMount, onUnmount))
+    view.rerender(renderComposer([permissionOverride, highPriorityOverride], onMount, onUnmount))
 
     const primaryLayer = view.container.querySelector('[data-composer-primary-layer]')
-    expect(screen.getByRole('button', { name: 'ask user question override' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'higher priority override' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'permission override' })).not.toBeInTheDocument()
     expect(primaryLayer).toHaveAttribute('inert')
     expect(primaryLayer).toHaveAttribute('aria-hidden', 'true')

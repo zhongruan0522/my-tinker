@@ -169,34 +169,34 @@ describe('useCherryCloudModelAvailability', () => {
     expect(result.current.isModelHidden(regular, false)).toBe(false)
   })
 
-  it('shows a Work-only model only in Agent pickers and a shared model everywhere', async () => {
-    const workOnly = cloud('work-only')
+  it('shows an agent-only model only when agent-only models are included, and a shared model everywhere', async () => {
+    const agentOnly = cloud('work-only')
     const shared = cloud('shared')
     mocks.ipcRequest.mockResolvedValue(
       snapshot({
-        entitledModelIds: [workOnly.id, shared.id],
-        availableModelIds: { agent: [workOnly.id, shared.id], general: [shared.id] }
+        entitledModelIds: [agentOnly.id, shared.id],
+        availableModelIds: { agent: [agentOnly.id, shared.id], general: [shared.id] }
       })
     )
     const { result } = renderHook(() => useCherryCloudModelAvailability(), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isModelHidden(shared, false)).toBe(false))
-    expect(result.current.isModelHidden(workOnly, true)).toBe(false)
-    expect(result.current.isModelHidden(workOnly, false)).toBe(true)
+    expect(result.current.isModelHidden(agentOnly, true)).toBe(false)
+    expect(result.current.isModelHidden(agentOnly, false)).toBe(true)
     expect(result.current.isModelHidden(shared, true)).toBe(false)
   })
 
   it('disables exhausted models and describes free and quota status', async () => {
-    const workOnlyFree = cloud('work-only-free')
+    const agentOnlyFree = cloud('work-only-free')
     const sharedFree = cloud('shared-free')
     const exhaustedFree = cloud('exhausted-free')
     const exhaustedPaid = cloud('exhausted-paid')
     const paid = cloud('paid')
-    const all = [workOnlyFree, sharedFree, exhaustedFree, exhaustedPaid, paid].map((item) => item.id)
+    const all = [agentOnlyFree, sharedFree, exhaustedFree, exhaustedPaid, paid].map((item) => item.id)
     mocks.ipcRequest.mockResolvedValue(
       snapshot({
         entitledModelIds: all,
-        freeModelIds: [workOnlyFree.id, sharedFree.id, exhaustedFree.id],
+        freeModelIds: [agentOnlyFree.id, sharedFree.id, exhaustedFree.id],
         availableModelIds: {
           agent: all,
           general: [sharedFree.id, exhaustedFree.id, exhaustedPaid.id, paid.id]
@@ -209,7 +209,7 @@ describe('useCherryCloudModelAvailability', () => {
     await waitFor(() => expect(result.current.isModelUnavailable(exhaustedFree)).toBe(true))
     expect(result.current.isModelUnavailable(exhaustedPaid)).toBe(true)
     expect(result.current.isModelUnavailable(paid)).toBe(false)
-    expect(result.current.getModelDescription(workOnlyFree)).toBe('models.detail.limited_time_free_agent_only')
+    expect(result.current.getModelDescription(agentOnlyFree)).toBe('models.detail.limited_time_free_agent_only')
     expect(result.current.getModelDescription(sharedFree)).toBe('models.detail.limited_time_free')
     expect(result.current.getModelDescription(exhaustedFree)).toBe('models.detail.free_quota_exhausted')
     expect(result.current.getModelDescription(exhaustedPaid)).toBe('models.detail.quota_exhausted')
@@ -218,18 +218,18 @@ describe('useCherryCloudModelAvailability', () => {
   })
 
   it('locks a Cloud model only once a snapshot says this module cannot use it', async () => {
-    const workOnly = cloud('work-only')
+    const agentOnly = cloud('work-only')
     const pending = Promise.withResolvers<CherryCloudModelSyncResult>()
     mocks.ipcRequest.mockReturnValueOnce(pending.promise)
     const { result } = renderHook(() => useCherryCloudModelAvailability(), { wrapper: wrapper() })
 
-    expect(result.current.isModelLocked(workOnly, true)).toBe(false)
+    expect(result.current.isModelLocked(agentOnly, true)).toBe(false)
     pending.resolve(
-      snapshot({ entitledModelIds: [workOnly.id], availableModelIds: { agent: [workOnly.id], general: [] } })
+      snapshot({ entitledModelIds: [agentOnly.id], availableModelIds: { agent: [agentOnly.id], general: [] } })
     )
 
-    await waitFor(() => expect(result.current.isModelLocked(workOnly, false)).toBe(true))
-    expect(result.current.isModelLocked(workOnly, true)).toBe(false)
+    await waitFor(() => expect(result.current.isModelLocked(agentOnly, false)).toBe(true))
+    expect(result.current.isModelLocked(agentOnly, true)).toBe(false)
     expect(result.current.isModelLocked(regular, false)).toBe(false)
   })
 

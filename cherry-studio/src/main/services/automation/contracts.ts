@@ -41,18 +41,11 @@ export interface AutomationKernelContract {
 }
 
 export interface AutomationOwner {
-  kind: 'agent' | 'topic'
-  sessionId: string
+  topicId: string
   ownerId: string
-  label: string
 }
 
 export interface AutomationAccess {
   browser: boolean
-  computer: boolean
   browserReadOnly?: boolean
-  computerApproval?: {
-    bypass: boolean
-    windowId?: string
-  }
 }

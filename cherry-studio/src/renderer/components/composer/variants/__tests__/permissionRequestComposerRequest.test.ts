@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CherryMessagePart } from '@shared/data/types/message'
 
-import { findNextPendingPermissionRequest } from '../PermissionRequestComposer'
+import { findNextPendingPermissionRequest } from '../permissionRequestComposerRequest'
 
 function makePart(overrides: Partial<Record<string, unknown>> = {}): CherryMessagePart {
   return {
@@ -13,75 +13,11 @@ function makePart(overrides: Partial<Record<string, unknown>> = {}): CherryMessa
     input: { file_path: '/tmp/file.ts' },
     approval: { id: 'approval-1' },
     providerExecuted: true,
-    callProviderMetadata: {
-      'claude-code': {
-        rawInput: { file_path: '/tmp/file.ts' },
-        parentToolCallId: null
-      }
-    },
     ...overrides
   } as unknown as CherryMessagePart
 }
 
 describe('findNextPendingPermissionRequest', () => {
-  // Catch metadata being dropped when approvals are projected from a background child.
-  it.each(['providerMetadata', 'callProviderMetadata', 'resultProviderMetadata'])(
-    'retains authoritative command evidence from %s',
-    (field) => {
-      const commandPolicy = {
-        cwd: '/work',
-        revision: '1',
-        reason: 'Risky command',
-        rules: [{ ruleId: 'deletion', reasonCode: 'permanent-deletion', evidence: 'rm file' }]
-      }
-      const part = makePart({
-        callProviderMetadata: { cherry: { parentToolCallId: 'task-1' } },
-        [field]: { cherry: { commandPolicy, parentToolCallId: 'task-1' } }
-      })
-      const request = findNextPendingPermissionRequest({ child: [part] })
-      expect(request?.commandPolicy).toEqual(commandPolicy)
-      expect(request?.source?.toolCallId).toBe('task-1')
-    }
-  )
-
-  // Catch a session without a workspace losing all policy evidence on its card.
-  it('keeps command evidence when no working directory is known', () => {
-    const commandPolicy = { revision: '1', reason: 'Risky command', rules: [] }
-    const part = makePart({ callProviderMetadata: { cherry: { commandPolicy } } })
-    expect(findNextPendingPermissionRequest({ live: [part] })?.commandPolicy).toEqual(commandPolicy)
-  })
-
-  it('ignores malformed display metadata without dropping the pending approval', () => {
-    const result = findNextPendingPermissionRequest({
-      live: [
-        makePart({
-          callProviderMetadata: {
-            cherry: { commandPolicy: { cwd: 1, reason: 'untrusted', rules: [] } }
-          }
-        })
-      ]
-    })
-    expect(result?.approvalId).toBe('approval-1')
-    expect(result?.commandPolicy).toBeUndefined()
-  })
-
-  it('attributes a child approval to its own task across message boundaries', () => {
-    const request = makePart({ callProviderMetadata: { cherry: { parentToolCallId: 'spawn-a' } } })
-    const task = (toolUseId: string, title: string, isBackgrounded: boolean): CherryMessagePart => ({
-      type: 'data-agent-task-event',
-      data: { event: 'started', taskId: toolUseId, toolUseId, title, status: 'in_progress', isBackgrounded }
-    })
-    const result = findNextPendingPermissionRequest(
-      { live: [request] },
-      {
-        history: [task('spawn-a', 'Review changes', true), task('spawn-b', 'Unrelated task', false)],
-        live: [request]
-      }
-    )
-    expect(result?.source).toEqual({ toolCallId: 'spawn-a', title: 'Review changes', isBackgrounded: true })
-    expect(findNextPendingPermissionRequest({ live: [makePart()] })?.source).toBeUndefined()
-  })
-
   it('returns pending permissions in FIFO order', () => {
     const partsByMessageId = {
       'message-1': [makePart()],
@@ -140,7 +76,7 @@ describe('findNextPendingPermissionRequest', () => {
     expect(result?.title).toBe('Run focused composer tests')
   })
 
-  it('shows the target path for Pi file-tool approvals', () => {
+  it('shows the target path in the request title', () => {
     const result = findNextPendingPermissionRequest({
       'message-1': [makePart({ input: { path: '/managed-skills/find-skills/SKILL.md' } })]
     })
@@ -148,57 +84,9 @@ describe('findNextPendingPermissionRequest', () => {
     expect(result?.title).toBe('/managed-skills/find-skills/SKILL.md')
   })
 
-  it('uses Claude Code MCP metadata for the tool preview', () => {
+  it('ignores invalid and already responded tool parts', () => {
     const result = findNextPendingPermissionRequest({
       'message-1': [
-        makePart({
-          type: 'dynamic-tool',
-          toolName: 'mcp__8171b5f3-c666-4ead-b2ab-bb9ac244af57__resolve-library-id',
-          toolCallId: 'mcp-call-1',
-          input: { query: 'composer' },
-          approval: { id: 'mcp-approval-1' },
-          callProviderMetadata: {
-            cherry: {
-              transport: 'claude-agent',
-              toolName: 'mcp__8171b5f3-c666-4ead-b2ab-bb9ac244af57__resolve-library-id',
-              tool: {
-                type: 'mcp',
-                serverId: '8171b5f3-c666-4ead-b2ab-bb9ac244af57',
-                serverName: 'Context7',
-                name: 'resolve-library-id',
-                description: 'Resolve a package name into a Context7 library ID.'
-              }
-            },
-            'claude-code': {
-              rawInput: { query: 'composer' },
-              parentToolCallId: null
-            }
-          }
-        })
-      ]
-    })
-
-    expect(result).toMatchObject({
-      messageId: 'message-1',
-      toolCallId: 'mcp-call-1',
-      approvalId: 'mcp-approval-1',
-      toolResponse: {
-        tool: {
-          name: 'resolve-library-id',
-          description: 'Resolve a package name into a Context7 library ID.',
-          type: 'mcp',
-          serverId: '8171b5f3-c666-4ead-b2ab-bb9ac244af57',
-          serverName: 'Context7'
-        },
-        arguments: { query: 'composer' }
-      }
-    })
-  })
-
-  it('ignores AskUserQuestion, invalid, and already responded tool parts', () => {
-    const result = findNextPendingPermissionRequest({
-      'message-1': [
-        makePart({ toolName: 'AskUserQuestion', type: 'tool-AskUserQuestion' }),
         makePart({ state: 'approval-responded' }),
         makePart({ approval: undefined }),
         makePart({ toolCallId: undefined }),
@@ -208,7 +96,6 @@ describe('findNextPendingPermissionRequest', () => {
 
     expect(result).toBeNull()
   })
-
   // Catches a provider-executed dynamic tool whose approval never reaches a person: the part can
   // stay in `input-available` while `approval.id` is already set, which used to be skipped.
   it('treats an unresolved approval on a dynamic tool as pending', () => {

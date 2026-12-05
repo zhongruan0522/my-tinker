@@ -1010,7 +1010,7 @@ describe('HtmlArtifactView', () => {
   })
 
   it('stabilizes at the natural height when bare text extends below the last element', () => {
-    render(<HtmlArtifactView html="<task-notification>Task done.</task-notification>  trailing text" title="Preview" />)
+    render(<HtmlArtifactView html="<callout>Done.</callout>  trailing text" title="Preview" />)
 
     const surface = screen.getByTestId('html-artifact-surface')
     const iframe = screen.getByTestId<HTMLIFrameElement>('html-preview-frame')
@@ -1019,8 +1019,8 @@ describe('HtmlArtifactView', () => {
 
     const { body, documentElement } = frameDocument
     body.style.margin = '8px'
-    const notice = frameDocument.createElement('task-notification')
-    notice.textContent = 'Task a6034e1f3607dfc0b completed.\nTask output file: /private/tmp/long-task-output.path'
+    const notice = frameDocument.createElement('callout')
+    notice.textContent = 'Export finished.\nOutput file: /private/tmp/export-output.path'
     body.replaceChildren(notice)
     body.append('  在 macOS 的系统演进中……')
 
@@ -1030,7 +1030,7 @@ describe('HtmlArtifactView', () => {
     })
     Object.defineProperty(body, 'scrollHeight', { configurable: true, get: () => 135 })
     Object.defineProperty(documentElement, 'scrollHeight', { configurable: true, get: () => 135 })
-    // Element measurement stops at the <task-notification> box (91px); the bare text node after it
+    // Element measurement stops at the <callout> box (91px); the bare text node after it
     // reaches 127px. Without the whole-body range the surface flips 99↔135 under the observer.
     vi.spyOn(notice, 'getBoundingClientRect').mockReturnValue({ bottom: 91, height: 40, width: 300 } as DOMRect)
     // jsdom keeps each iframe in its own realm, so the frame's Range constructor differs from the

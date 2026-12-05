@@ -10,7 +10,7 @@ interface ChatMarkdownRenderContextValue {
   citationRegistry: ReadonlyMap<number, Citation>
   inlineHtmlPreviewMode?: InlineHtmlPreviewMode
   isStreaming: boolean
-  /** When set, schemeless markdown links that resolve to workspace files route here. */
+  /** When set, schemeless markdown links that look like file paths route here. */
   openFilePath?: (path: string, location?: FileLocation) => void | Promise<void>
 }
 

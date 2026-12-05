@@ -25,8 +25,6 @@ vi.mock('react-i18next', () => ({
       if (key === 'settings.doctor.fixes.restart_mcp') return `Restart ${params?.name}`
       if (key === 'settings.doctor.fixes.restart_mcp_generic') return 'Restart MCP service'
       if (key === 'error.diagnostics.checking_progress') return `Checking: ${params?.check}`
-      if (key === 'settings.doctor.summary.needs_attention') return `Needs attention: ${params?.count}`
-      if (key === 'settings.doctor.summary.fixed') return `Fixed: ${params?.count}`
       return key
     }
   })
@@ -93,22 +91,22 @@ function createController(overrides: ControllerOverrides = {}) {
         {
           domain: 'runtime',
           status: 'warn',
-          id: 'runtime-claude-login',
+          id: 'runtime-managed-tools',
           result: {
-            id: 'runtime-claude-login',
+            id: 'runtime-managed-tools',
             status: 'warn',
             durationMs: 1,
             attribution: 'user-fixable',
-            detail: { variant: 'not_logged_in' },
+            detail: { variant: 'failed' },
             evidence: [{ key: 'request-body', value: 'private Doctor evidence', dataClass: 'consent_required' }],
             actions: [
-              { kind: 'navigate', target: '/settings/provider?id=claude-code' },
+              { kind: 'navigate', target: '/settings/dependencies' },
               { kind: 'navigate', target: '/settings/mcp' },
               { kind: 'navigate', target: '/settings/general' }
             ]
           },
           actions: [
-            { kind: 'navigate', target: '/settings/provider?id=claude-code' },
+            { kind: 'navigate', target: '/settings/dependencies' },
             { kind: 'navigate', target: '/settings/mcp' },
             { kind: 'navigate', target: '/settings/general' }
           ],
@@ -188,15 +186,15 @@ function createSecondaryEvidencePanelController() {
   const controller = createCompletedPanelController()
   const evidenceRow = controller.viewModel.rows[0]
   const firstRow = {
-    domain: 'runtime',
+    domain: 'permission',
     status: 'warn',
-    id: 'runtime-managed-tools',
+    id: 'permission-screen-capture',
     result: {
-      id: 'runtime-managed-tools',
+      id: 'permission-screen-capture',
       status: 'warn',
       durationMs: 1,
       attribution: 'user-fixable',
-      detail: { variant: 'failed' },
+      detail: { variant: 'denied' },
       evidence: [],
       actions: []
     },
@@ -209,7 +207,10 @@ function createSecondaryEvidencePanelController() {
     viewModel: {
       ...controller.viewModel,
       rows,
-      groups: [{ domain: 'runtime', status: 'warn', rows }]
+      groups: [
+        { domain: 'permission', status: 'warn', rows: [firstRow] },
+        { domain: 'runtime', status: 'warn', rows: [evidenceRow] }
+      ]
     }
   })
 }
@@ -281,7 +282,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
 
     expect(screen.queryByRole('region', { name: 'error.diagnostics.result' })).not.toBeInTheDocument()
     const otherChecks = screen.getByRole('region', { name: 'settings.doctor.copy.checks_heading' })
-    for (const id of ['install-version-channel', 'runtime-claude-login', 'logs-recent-findings', 'network-online']) {
+    for (const id of ['install-version-channel', 'runtime-managed-tools', 'logs-recent-findings', 'network-online']) {
       expect(
         within(otherChecks).getByRole('button', { name: new RegExp(`settings.doctor.checks.${id}.title`) })
       ).toBeVisible()
@@ -290,7 +291,6 @@ describe('DoctorCheckAccordionItems interactions', () => {
       .setup()
       .click(within(otherChecks).getByRole('button', { name: /settings\.doctor\.checks\.logs-recent-findings\.title/ }))
     expect(within(otherChecks).getByRole('button', { name: 'settings.doctor.actions.report_problem' })).toBeVisible()
-    expect(screen.queryByText('settings.doctor.summary.basic_healthy')).not.toBeInTheDocument()
 
     view.rerender(
       <DoctorChecksPanel
@@ -302,7 +302,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
               status: 'completed',
               report: {
                 ...report,
-                results: [{ id: 'runtime-claude-login', status: 'pass', durationMs: 1 }],
+                results: [{ id: 'runtime-managed-tools', status: 'pass', durationMs: 1 }],
                 summary: { pass: 1, warn: 0, fail: 0, skip: 0, error: 0 }
               }
             },
@@ -314,7 +314,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
 
     expect(
       screen.getByRole('button', {
-        name: /settings\.doctor\.checks\.runtime-claude-login\.title.*settings\.doctor\.status\.pass/
+        name: /settings\.doctor\.checks\.runtime-managed-tools\.title.*settings\.doctor\.status\.pass/
       })
     ).toBeVisible()
   })
@@ -322,7 +322,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
   it('exposes local evidence through an accessible accordion trigger', async () => {
     const user = userEvent.setup()
     render(
-      <Accordion type="single" collapsible defaultValue="doctor-runtime-claude-login">
+      <Accordion type="single" collapsible defaultValue="doctor-runtime-managed-tools">
         <DoctorCheckAccordionItems controller={createController()} />
       </Accordion>
     )
@@ -353,7 +353,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
       }
     })
     render(
-      <Accordion type="single" collapsible defaultValue="doctor-runtime-claude-login">
+      <Accordion type="single" collapsible defaultValue="doctor-runtime-managed-tools">
         <DoctorCheckAccordionItems controller={controller} />
       </Accordion>
     )
@@ -366,11 +366,11 @@ describe('DoctorCheckAccordionItems interactions', () => {
   it('masks a previous run evidence grant when a replacement report arrives', () => {
     const completed = createCompletedPanelController()
     const runOneSession = {
-      evidenceGrant: { runId: 'run-1', checkIds: ['runtime-claude-login'] as const }
+      evidenceGrant: { runId: 'run-1', checkIds: ['runtime-managed-tools'] as const }
     }
     const runOneViewModel = { ...completed.viewModel, runId: 'run-1' }
     const { rerender } = render(
-      <Accordion type="single" collapsible defaultValue="doctor-runtime-claude-login">
+      <Accordion type="single" collapsible defaultValue="doctor-runtime-managed-tools">
         <DoctorCheckAccordionItems
           controller={createController({ session: runOneSession, viewModel: runOneViewModel })}
         />
@@ -382,7 +382,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
     const replacementReport = completed.viewModel.report
     if (!replacementReport) throw new Error('Expected a completed Doctor report')
     rerender(
-      <Accordion type="single" collapsible defaultValue="doctor-runtime-claude-login">
+      <Accordion type="single" collapsible defaultValue="doctor-runtime-managed-tools">
         <DoctorCheckAccordionItems
           controller={createController({
             session: runOneSession,
@@ -440,7 +440,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
       <Dialog defaultOpen>
         <DialogContent>
           <DialogTitle>Error details</DialogTitle>
-          <Accordion type="single" collapsible defaultValue="doctor-runtime-claude-login">
+          <Accordion type="single" collapsible defaultValue="doctor-runtime-managed-tools">
             <DoctorCheckAccordionItems controller={createController()} />
           </Accordion>
         </DialogContent>
@@ -493,7 +493,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
 
     expect(screen.queryByText('private Doctor evidence')).not.toBeInTheDocument()
     const checkTrigger = screen.getByRole('button', {
-      name: /settings\.doctor\.checks\.runtime-claude-login\.title/
+      name: /settings\.doctor\.checks\.runtime-managed-tools\.title/
     })
     if (checkTrigger.getAttribute('aria-expanded') === 'false') await user.click(checkTrigger)
     const localDetails = screen.getByRole('button', { name: 'settings.doctor.evidence.local_details' })
@@ -535,7 +535,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
     )
 
     const checkTrigger = screen.getByRole('button', {
-      name: /settings\.doctor\.checks\.runtime-claude-login\.title/
+      name: /settings\.doctor\.checks\.runtime-managed-tools\.title/
     })
     if (checkTrigger.getAttribute('aria-expanded') === 'false') await user.click(checkTrigger)
     const localDetails = screen.getByRole('button', { name: 'settings.doctor.evidence.local_details' })

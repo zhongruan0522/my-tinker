@@ -9,13 +9,7 @@ export const remoteFailureSchema = z.looseObject({
     'GRANT_REVOKED',
     'FORBIDDEN',
     'NOT_FOUND',
-    'TARGET_UNAVAILABLE',
-    'MODEL_UNAVAILABLE',
     'CONFLICT',
-    'IDEMPOTENCY_CONFLICT',
-    'RESET_REQUIRED',
-    'CHECKPOINT_EXPIRED',
-    'REVISION_EXPIRED',
     'RATE_LIMITED',
     'RESOURCE_EXHAUSTED',
     'INTERNAL'

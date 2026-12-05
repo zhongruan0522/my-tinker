@@ -5,7 +5,7 @@ import { CommandContextMenu, type CommandContextMenuExtraItem } from '@renderer/
 import ConfirmActionPopup from '@renderer/components/popups/ConfirmActionPopup'
 
 import { type ResourceListItemBase, useResourceListActions, useResourceListItemAccessors } from '../resourceList/base'
-import { useSessionHoverPreviewContextMenu } from '../resourceList/SessionHoverPreview'
+import { useTopicHoverPreviewContextMenu } from '../resourceList/TopicHoverPreview'
 import { actionsToCommandMenuExtraItems } from './actionMenuItems'
 import type { ResolvedAction } from './actionTypes'
 
@@ -21,7 +21,7 @@ const EMPTY_ACTIONS: readonly ResolvedAction[] = []
 const EMPTY_EXTRA_ITEMS: readonly CommandContextMenuExtraItem[] = []
 
 /**
- * Resource-list (topics, agent sessions, …) row context menu, rendered through the
+ * Resource-list (topics) row context menu, rendered through the
  * command system's CommandContextMenu so it honors the `menu.presentation_mode`
  * preference (Cherry vs Native). Actions map to extra items; an action's inline
  * confirm becomes a `ConfirmActionPopup` that runs the action in-dialog (a native
@@ -36,7 +36,7 @@ export function ResourceListActionContextMenu<T extends ResourceListItemBase, TA
 }: ResourceListActionContextMenuProps<T, TActionContext>) {
   const listActions = useResourceListActions()
   const { getItemId } = useResourceListItemAccessors<T>()
-  const onContextMenuOpenChange = useSessionHoverPreviewContextMenu(getItemId(item))
+  const onContextMenuOpenChange = useTopicHoverPreviewContextMenu(getItemId(item))
 
   const runAction = useCallback(
     async (action: ResolvedAction<TActionContext>) => {

@@ -76,9 +76,9 @@ describe('useComposerPrefill', () => {
   it('fills an empty draft and focuses the composer without asking', async () => {
     render(<Composer />)
 
-    await prefill(TOPIC_ID, 'Create a scheduled task for me:')
+    await prefill(TOPIC_ID, 'Summarize this selection for me:')
 
-    expect(screen.getByRole('textbox', { name: 'Draft' })).toHaveValue('Create a scheduled task for me:')
+    expect(screen.getByRole('textbox', { name: 'Draft' })).toHaveValue('Summarize this selection for me:')
     expect(screen.getByTestId('focused')).toHaveTextContent('true')
     expect(popup.confirm).not.toHaveBeenCalled()
   })
@@ -113,11 +113,11 @@ describe('useComposerPrefill', () => {
 
   // A conversation opened to receive the text mounts its composer after the request.
   it('fills a composer that mounts after the request', async () => {
-    await prefill('topic-new', 'Create a scheduled task for me:')
+    await prefill('topic-new', 'Summarize this selection for me:')
 
     render(<Composer topicId="topic-new" />)
 
-    expect(await screen.findByDisplayValue('Create a scheduled task for me:')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('Summarize this selection for me:')).toBeInTheDocument()
   })
 
   it('keeps the edit draft and defers prefill until editing ends', async () => {

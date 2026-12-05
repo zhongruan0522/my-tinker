@@ -103,7 +103,7 @@ Unsigned remote data may update models and provider-model overrides, but must no
 replace trusted provider connections, destinations, or credentials. Applications
 continue to own custom providers, user overrides, product exclusions, and runtime
 capability projection. Recognizing a reasoning dialect in the schema does not mean
-that an application's Pi or AI SDK adapter can execute it.
+that an application's AI SDK adapter can execute it.
 
 ## Node file loading
 

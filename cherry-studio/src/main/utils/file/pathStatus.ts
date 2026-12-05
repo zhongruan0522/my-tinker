@@ -4,12 +4,9 @@ import { stat } from './fs'
 
 /**
  * Path-status facts for an arbitrary path. **Main-internal**: `getPathStatus`
- * is a single `fs.stat` consumed inside main (e.g. `settingsBuilder`) and never
- * crosses the IPC boundary. It reports facts only — does the path resolve, and
- * if so is it a file or a directory — leaving any policy (e.g. "a workspace
- * must be a directory") and message production to the consumer. See
- * `assertClaudeCodeWorkspaceDirectory` (settingsBuilder) for how an invalid
- * workspace surfaces at send time.
+ * is a single `fs.stat` consumed inside main and never crosses the IPC
+ * boundary. It reports facts only — does the path resolve, and if so is it a
+ * file or a directory — leaving any policy and message production to the consumer.
  */
 export type PathStatusKind = 'file' | 'directory'
 

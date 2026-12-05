@@ -5,15 +5,14 @@
  * hundreds of full scans inside one synchronous write transaction — which blocks the main
  * process and freezes every window.
  *
- * Only the two unbounded child tables are covered: `message` and `agent_session_message` grow
- * with usage, while `assistant` / `agent` / `knowledge_base` hold tens of rows, where a scan
- * costs nothing.
+ * Only the unbounded child table is covered: `message` grows with usage, while
+ * `assistant` / `knowledge_base` hold tens of rows, where a scan costs nothing.
  */
 
 import { setupTestDatabase } from '@test-helpers/db'
 import { describe, expect, it } from 'vitest'
 
-const UNBOUNDED_CHILD_TABLES = ['message', 'agent_session_message'] as const
+const UNBOUNDED_CHILD_TABLES = ['message'] as const
 
 interface ForeignKeyRow {
   table: string

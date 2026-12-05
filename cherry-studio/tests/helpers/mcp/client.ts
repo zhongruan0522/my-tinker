@@ -4,7 +4,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio'
 
 type Connectable = { connect(transport: Transport): Promise<unknown> }
 
-/** Serves a server factory the way agent runtimes do: one protocol instance per transport. */
+/** Serves a server factory with one protocol instance per transport. */
 export function serveMcpTestServer(createServer: () => McpServer | Server): Connectable['connect'] {
   return async (transport) => serveStdio(createServer, { transport })
 }

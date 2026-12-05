@@ -129,7 +129,6 @@ describe('Model drawers', () => {
 
     expect(screen.getByTestId('provider-settings-model-add-dialog')).toBeInTheDocument()
     expect(screen.getByTestId('provider-settings-model-add-drawer-content')).toBeInTheDocument()
-    expect(screen.queryByText('settings.models.add.endpoint_type.tooltip')).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('settings.models.add.model_id.label'), {
       target: { value: 'alpha-model' }

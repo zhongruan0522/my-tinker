@@ -20,24 +20,15 @@ function unavailableTarget(rawPath: string, reason: 'relative' | 'invalid'): Ipc
 }
 
 /**
- * Turn a renderer-supplied path text into the absolute path to open.
- *
- * A relative path is resolved against `workspaceRoot`, and only against it — the process cwd is
- * meaningless in a packaged app, so without a root the input is an error rather than a guess. No
- * workspace containment is applied on purpose: the artifact pane's contract lets an agent write
- * outside its workspace.
+ * Turn a renderer-supplied path text into the absolute path to open. A relative path is refused:
+ * the process cwd is meaningless in a packaged app, so resolving one would be a guess.
  */
-export function resolveRequestedPath(rawPath: string, workspaceRoot?: AbsoluteFilePath): AbsoluteFilePath {
+export function resolveRequestedPath(rawPath: string): AbsoluteFilePath {
   const expanded = expandHomePath(rawPath.trim())
   if (!expanded) throw unavailableTarget(rawPath, 'invalid')
+  if (!path.isAbsolute(expanded)) throw unavailableTarget(rawPath, 'relative')
 
-  // An unusable root is dropped, not trusted: resolving against a relative one would silently
-  // point at whatever the cwd happens to be.
-  const root = workspaceRoot && AbsoluteFilePathSchema.safeParse(workspaceRoot).success ? workspaceRoot : undefined
-  const absolute = path.isAbsolute(expanded) ? expanded : root ? path.resolve(root, expanded) : null
-  if (!absolute) throw unavailableTarget(rawPath, 'relative')
-
-  const parsed = AbsoluteFilePathSchema.safeParse(absolute)
+  const parsed = AbsoluteFilePathSchema.safeParse(expanded)
   if (!parsed.success) throw unavailableTarget(rawPath, 'invalid')
   return parsed.data
 }
@@ -45,14 +36,9 @@ export function resolveRequestedPath(rawPath: string, workspaceRoot?: AbsoluteFi
 /**
  * Open a renderer-supplied path with the system default app.
  *
- * Every raw-path entry point (`system.shell.open_path`, the session-scoped agent route) funnels
- * through here, so an unusable path can never reach `shell.openPath` — see `assertOpenableTarget`
- * for why that matters on Linux.
+ * Every raw-path entry point (`system.shell.open_path`) funnels through here, so an unusable path
+ * can never reach `shell.openPath` — see `assertOpenableTarget` for why that matters on Linux.
  */
-export async function openRequestPath(
-  rawPath: string,
-  workspaceRoot?: AbsoluteFilePath,
-  context?: DefaultOpenContext
-): Promise<void> {
-  return safeOpen(resolveRequestedPath(rawPath, workspaceRoot), context)
+export async function openRequestPath(rawPath: string, context?: DefaultOpenContext): Promise<void> {
+  return safeOpen(resolveRequestedPath(rawPath), context)
 }

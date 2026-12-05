@@ -221,15 +221,15 @@ describe('conversation number shortcuts', () => {
     expect(pressDigit('3')).toBe(false)
   })
 
-  it.each(['chat', 'agent'])('switches %s conversations while its composer holds focus', (page) => {
+  it('switches conversations while the composer holds focus', () => {
     render(
-      <Root active={page}>
-        <Page name={page} />
+      <Root>
+        <Page />
       </Root>
     )
-    expect(pressDigit('3', page)).toBe(true)
-    expect(screen.getByLabelText(page)).toHaveTextContent('older')
-    expect(screen.getByRole('textbox', { name: `${page} composer` })).toHaveFocus()
+    expect(pressDigit('3')).toBe(true)
+    expect(screen.getByLabelText('chat')).toHaveTextContent('older')
+    expect(screen.getByRole('textbox', { name: 'chat composer' })).toHaveFocus()
   })
 
   it('does not navigate a retained inactive list from the composer', () => {
@@ -267,24 +267,16 @@ describe('conversation number shortcuts', () => {
     expect(screen.getByLabelText('chat')).toHaveTextContent('older')
   })
 
-  it('moves ownership between active pages and unregisters when leaving the conversation page', () => {
+  it('unregisters the conversation shortcuts when the page stops being the active tab', () => {
     const content = (active: string) => (
       <Root active={active}>
         <Activity mode={active === 'chat' ? 'visible' : 'hidden'}>
           <Page />
         </Activity>
-        <Activity mode={active === 'agent' ? 'visible' : 'hidden'}>
-          <Page name="agent" />
-        </Activity>
       </Root>
     )
     const view = render(content('chat'))
     pressDigit('1')
-    expect(screen.getByLabelText('chat')).toHaveTextContent('pinned')
-    view.rerender(content('agent'))
-    pressDigit('2', 'agent')
-    expect(screen.getByLabelText('agent')).toHaveTextContent('recent')
-    view.rerender(content('chat'))
     expect(screen.getByLabelText('chat')).toHaveTextContent('pinned')
     view.rerender(content('settings'))
     const event = new KeyboardEvent('keydown', { key: '1', ...modifier, cancelable: true })

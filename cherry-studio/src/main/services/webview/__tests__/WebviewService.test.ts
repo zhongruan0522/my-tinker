@@ -20,10 +20,10 @@ const {
   getPath,
   siteSession,
   localSession,
-  agentSessions
+  partitionSessions
 } = vi.hoisted(() => ({
   getBrowserService: vi.fn(),
-  agentSessions: new Map<string, { setSpellCheckerEnabled: ReturnType<typeof vi.fn> }>(),
+  partitionSessions: new Map<string, { setSpellCheckerEnabled: ReturnType<typeof vi.fn> }>(),
   guestById: new Map<number, unknown>(),
   guestByTarget: new Map<string, unknown>(),
   getAllWebContents: vi.fn(() => [] as unknown[]),
@@ -90,15 +90,15 @@ vi.mock('electron', () => ({
   session: {
     fromPartition: vi.fn((partition: string) => {
       if (partition === 'persist:webview') return siteSession
-      // Agent browser partitions are annotation-capable and must stay distinct
+      // Shared browser partitions are annotation-capable and must stay distinct
       // from the local mini app session the non-site rejection cases use.
-      if (partition.startsWith('agent-') || partition === 'persist:agent-browser') {
-        let agentSession = agentSessions.get(partition)
-        if (!agentSession) {
-          agentSession = { setSpellCheckerEnabled: vi.fn() }
-          agentSessions.set(partition, agentSession)
+      if (partition === 'html-file' || partition === 'persist:agent-browser') {
+        let partitionSession = partitionSessions.get(partition)
+        if (!partitionSession) {
+          partitionSession = { setSpellCheckerEnabled: vi.fn() }
+          partitionSessions.set(partition, partitionSession)
         }
-        return agentSession
+        return partitionSession
       }
       return localSession
     })

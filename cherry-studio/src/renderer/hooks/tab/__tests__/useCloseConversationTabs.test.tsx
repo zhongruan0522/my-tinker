@@ -11,35 +11,17 @@ import {
   useCloseConversationTabs
 } from '../useCloseConversationTabs'
 
-const activeConversationCases = [
-  ['conversation', 'assistants', 'topic-a', '/app/chat', 'topicId'],
-  ['agent session', 'agents', 'session-a', '/app/agents', 'sessionId']
-] as const
-
 describe('findClosableConversationTabIds', () => {
   it('matches assistant tabs by topic id without crossing app routes', () => {
     const tabs: Tab[] = [
       { id: 'topic-a-tab', type: 'route', url: '/app/chat?topicId=topic-a', title: 'Topic A' },
       { id: 'topic-b-tab', type: 'route', url: '/app/chat?topicId=topic-b', title: 'Topic B' },
-      { id: 'session', type: 'route', url: '/app/agents?sessionId=topic-a', title: 'Session' }
+      { id: 'settings', type: 'route', url: '/settings/knowledge?topicId=topic-a', title: 'Knowledge' }
     ]
 
-    expect(findClosableConversationTabIds(tabs, 'session', 'assistants', ['topic-a', 'topic-b'])).toEqual([
+    expect(findClosableConversationTabIds(tabs, 'settings', 'assistants', ['topic-a', 'topic-b'])).toEqual([
       'topic-a-tab',
       'topic-b-tab'
-    ])
-  })
-
-  it('matches agent tabs by session id without crossing app routes', () => {
-    const tabs: Tab[] = [
-      { id: 'session-a-tab', type: 'route', url: '/app/agents?sessionId=session-a', title: 'Session A' },
-      { id: 'session-b-tab', type: 'route', url: '/app/agents?sessionId=session-b', title: 'Session B' },
-      { id: 'topic', type: 'route', url: '/app/chat?topicId=session-a', title: 'Topic' }
-    ]
-
-    expect(findClosableConversationTabIds(tabs, 'topic', 'agents', ['session-a', 'session-b'])).toEqual([
-      'session-a-tab',
-      'session-b-tab'
     ])
   })
 
@@ -52,13 +34,13 @@ describe('findClosableConversationTabIds', () => {
     expect(findClosableConversationTabIds(tabs, 'active', 'assistants', ['topic-a'])).toEqual(['legacy'])
   })
 
-  it.each(activeConversationCases)('keeps the active matching %s tab open', (_label, appId, key, baseUrl, queryKey) => {
+  it('keeps the active matching conversation tab open', () => {
     const tabs: Tab[] = [
-      { id: 'active', type: 'route', url: `${baseUrl}?${queryKey}=${key}`, title: 'Active' },
-      { id: 'background', type: 'route', url: `${baseUrl}?${queryKey}=${key}`, title: 'Background' }
+      { id: 'active', type: 'route', url: '/app/chat?topicId=topic-a', title: 'Active' },
+      { id: 'background', type: 'route', url: '/app/chat?topicId=topic-a', title: 'Background' }
     ]
 
-    expect(findClosableConversationTabIds(tabs, 'active', appId, [key])).toEqual(['background'])
+    expect(findClosableConversationTabIds(tabs, 'active', 'assistants', ['topic-a'])).toEqual(['background'])
   })
 
   it('returns an empty list when only the active tab matches', () => {
@@ -88,6 +70,6 @@ describe('useCloseConversationTabs', () => {
     rerender()
 
     expect(result.current).toBe(first)
-    expect(() => result.current('agents', ['session-a'])).not.toThrow()
+    expect(() => result.current('assistants', ['topic-a'])).not.toThrow()
   })
 })

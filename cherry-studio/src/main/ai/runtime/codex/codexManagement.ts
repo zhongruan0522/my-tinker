@@ -21,6 +21,6 @@ async function withCodexManagement<T>(
   operation: (client: CodexProbeClient) => T | Promise<T>
 ) {
   const signal = AbortSignal.timeout(30_000)
-  const launch = await resolveCodexLaunch(config, cwd, signal, 'models')
+  const launch = await resolveCodexLaunch(config, cwd, signal)
   return withCodexAppServer(launch, codexProcessHost, signal, operation)
 }

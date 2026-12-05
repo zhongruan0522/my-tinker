@@ -27,7 +27,6 @@ export interface ProjectionRowReader {
 export type MessageTextChange = {
   messageId: string
   partId: string
-  turnOrigin?: NonNullable<CherryUIMessage['metadata']>['turnOrigin']
 } & (
   | { type: 'text-open'; afterTextPartId?: string }
   | ({ type: 'text-append'; offset: number } & Pick<Extract<LivePartPatch, { type: 'part-append' }>, 'text'>)
@@ -83,7 +82,7 @@ export interface Citation {
 
 /**
  * Load-all pagination handle for the multi-select "select all" action.
- * Topic/agent history is cursor-paginated server-side, so select-all must
+ * Topic history is cursor-paginated server-side, so select-all must
  * page to the end (parts resident) before it can apply and export.
  */
 export interface MessageListSelectAllPagination {

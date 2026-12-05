@@ -16,7 +16,6 @@
  * - data-video (video blocks)
  * - data-compact (compact/summary blocks)
  * - data-compaction-anchor (timeline anchor for completed runtime compaction)
- * - data-agent-task-event (Claude Agent SDK task lifecycle event)
  * - data-knowledge-scope (knowledge bases available to this user turn)
  * - data-clear (context boundary marker)
  * - data-code (code blocks)
@@ -26,7 +25,6 @@
 import * as z from 'zod'
 
 import type { CompactionAnchorData } from '@shared/ai/compaction'
-import type { LocalAgentPlan } from '@shared/ai/localAgent'
 import { type AbsoluteFilePath, AbsoluteFilePathSchema, type FileType, FileTypeSchema } from '@shared/types/file'
 
 import type { SerializedError } from '../../types/error'
@@ -67,33 +65,6 @@ export interface CompactPartData {
 /** Compaction anchor data — marks where a runtime context compaction completed. */
 export type CompactionAnchorPartData = CompactionAnchorData
 
-/** Claude Agent SDK task lifecycle event data. Hidden inline state consumed by agent status panels. */
-export interface AgentTaskEventPartData {
-  event: 'started' | 'progress' | 'updated' | 'notification'
-  taskId: string
-  toolUseId?: string
-  status?: 'pending' | 'in_progress' | 'completed' | 'stopped' | 'error'
-  title?: string
-  activeText?: string
-  description?: string
-  summary?: string
-  subagentType?: string
-  taskType?: string
-  workflowName?: string
-  prompt?: string
-  lastToolName?: string
-  outputFile?: string
-  error?: string
-  /** Per-task edge authority for whether this task has detached from its spawning turn. */
-  isBackgrounded?: boolean
-  skipTranscript?: boolean
-  usage?: {
-    totalTokens?: number
-    toolUses?: number
-    durationMs?: number
-  }
-}
-
 /** Knowledge scope captured on a user message. Hidden from both the transcript and the model. */
 export interface KnowledgeScopePartData {
   baseIds: string[]
@@ -101,9 +72,6 @@ export interface KnowledgeScopePartData {
 
 /** Context boundary marker. Hidden from both the transcript and the model. */
 export type ClearPartData = Record<string, never>
-
-/** The runtime could not resume the prior CLI conversation and continued on a fresh one. */
-export type ConversationResetPartData = Record<string, never>
 
 /** Code data — replaces CodeBlock */
 export interface CodePartData {
@@ -139,17 +107,11 @@ export type RetryPartData = z.infer<typeof RetryPartDataSchema>
  * Used with `useChat({ dataPartSchemas })` to enable type-safe custom parts.
  */
 export type CherryDataPartTypes = {
-  'acp-content': { content: unknown; reasoning: boolean; messageId?: string }
-  'agent-plan': LocalAgentPlan
-  'imported-status': { status: string }
   error: ErrorPartData
   translation: TranslationPartData
   video: VideoPartData
   compact: CompactPartData
   'compaction-anchor': CompactionAnchorPartData
-  'conversation-reset': ConversationResetPartData
-  'agent-task-event': AgentTaskEventPartData
-  'agent-session-fork': { sourceSessionId: string }
   'knowledge-scope': KnowledgeScopePartData
   clear: ClearPartData
   code: CodePartData
@@ -184,8 +146,6 @@ export interface CherryToolMeta {
   transport?: string
   /** Tool name (used by approval bridge before the part has been finalized). */
   toolName?: string
-  /** Runtime-neutral subagent linkage: the spawning tool call this part nests under. */
-  parentToolCallId?: string
   /** MCP / builtin tool identity. Matches `ToolType` consumed by `toolResponse.ts`. */
   tool?: {
     serverId?: string
@@ -229,8 +189,6 @@ export interface CherryFileMeta {
    * `chat_message_file_ref` rows after migration.
    */
   fileEntryId?: string
-  /** Previously persisted workspace copy; retained only for existing message references. */
-  workingFileEntryId?: string
   /** Upload-time integrity metadata for the managed attachment. */
   remoteAttachment?: { sha256: string; byteLength: number }
   /** Composer file token association identity. Not a path, filename, or file storage id. */
@@ -329,7 +287,6 @@ export const CherryToolMetaSchema: z.ZodType<CherryToolMeta> = z.object({
 })
 
 export const CherryFileMetaSchema: z.ZodType<CherryFileMeta> = z.object({
-  workingFileEntryId: z.string().optional(),
   fileEntryId: z.string().optional(),
   remoteAttachment: z
     .object({ sha256: z.string().regex(/^[a-f0-9]{64}$/), byteLength: z.number().int().nonnegative() })

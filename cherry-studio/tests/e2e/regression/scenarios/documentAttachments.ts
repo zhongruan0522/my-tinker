@@ -146,7 +146,7 @@ export async function documentAttachments(app: RegressionApp, page: Page, testIn
             try {
               await window.api.ipcApi.request('trash.assistant.delete_permanently', { assistantId, deleteTopics: true })
             } catch {
-              // Unsettled topic work can prevent assistant deletion.
+              // Unsettled topic activity can prevent assistant deletion.
             }
           }
         } finally {

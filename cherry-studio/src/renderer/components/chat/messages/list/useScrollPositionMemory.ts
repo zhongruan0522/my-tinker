@@ -1,10 +1,8 @@
 /**
- * Per-topic / per-session scroll position memory for the message list.
+ * Per-topic scroll position memory for the message list.
  *
- * Switching topics (regular chat keys `ChatMain` by `topic.id`) and switching
- * agent sessions (`AgentChatSessionCenter` is keyed by `sessionSnapshot.id`)
- * both REMOUNT the virtualizer. Without memory, every remount lands on the
- * first message.
+ * Switching topics (chat keys `ChatMain` by `topic.id`) REMOUNTs the
+ * virtualizer. Without memory, every remount lands on the first message.
  *
  * Design (kept declarative): the heavy lifting is two pure functions —
  *   - `computeScrollAnchor` derives WHAT to persist from the scroll state;
@@ -91,7 +89,7 @@ export function resolveRestoreTarget(
 }
 
 export interface ScrollPositionMemoryInputs {
-  /** Topic id the list is showing (agent sessions use their derived topic id). */
+  /** Topic id the list is showing. */
   topicId: string | undefined
   /** Number of (data) items currently in the list. */
   itemCount: number

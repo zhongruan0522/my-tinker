@@ -31,11 +31,9 @@ export interface McpToolResponse extends Omit<BaseToolResponse, 'tool'> {
   // gemini tool call id might be undefined
   toolCallId?: string
   toolUseId?: string
-  parentToolUseId?: string
 }
 
 export interface NormalToolResponse extends Omit<BaseToolResponse, 'tool'> {
   tool: BaseTool
   toolCallId: string
-  parentToolUseId?: string
 }

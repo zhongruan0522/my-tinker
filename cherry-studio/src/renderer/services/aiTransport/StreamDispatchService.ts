@@ -37,7 +37,7 @@ class StreamDispatchService {
     let result: StreamDispatchResult
     try {
       const ack = await ipcApi.request('ai.stream.open', request)
-      if (ack.mode === 'blocked') toast.error(getStreamBlockedMessage(ack))
+      if (ack.mode === 'blocked') toast.error(getStreamBlockedMessage())
       result = { ok: true, topicId, ack }
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error))

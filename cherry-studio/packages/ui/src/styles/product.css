@@ -73,7 +73,7 @@
    *
    * `--composer-surface` covers EVERY `ComposerSurface` instance on purpose —
    * hence the domain-free name — so the painting prompt bar lifts off its page
-   * the same way the chat and agent composers do.
+   * the same way the chat composer does.
    *
    * `--chat-message-well-solid` is the tone `--chat-message-well` resolves to over the
    * rails in a normal window. Image exports need a concrete fill and have no

@@ -8,12 +8,9 @@ import {
   useOptionalMessageRenderConfig
 } from '@renderer/components/chat/messages/MessageListProvider'
 import { AppMarkdown, MarkdownHostProvider } from '@renderer/components/markdown'
-import type { FileLocation } from '@renderer/types/fileLocation'
 import { removeSvgEmptyLines } from '@renderer/utils/formats'
 import { openFileTarget } from '@renderer/utils/openFileTarget'
 import { isWin } from '@renderer/utils/platform'
-import { AbsoluteFilePathSchema } from '@shared/types/file'
-import { toFileUrl } from '@shared/utils/file'
 
 import type { ChatMarkdownProps } from './ChatMarkdown'
 import { ChatMarkdownRenderProvider } from './ChatMarkdownRenderContext'
@@ -60,60 +57,19 @@ const ChatMarkdownRuntime: FC<ChatMarkdownProps> = ({
     [components]
   )
   const remarkPlugins = inlineHtmlPreviewMode ? HTML_ARTIFACT_REMARK_PLUGINS : undefined
-  // Host file openers own path resolution; relative paths without a workspace are rejected.
+  // The host file opener owns path resolution; relative paths are rejected.
   // Surfaces without a file opener retain link hardening.
   const openFilePath = useMemo(
     () =>
-      actions?.openArtifactFile || actions?.openPath
-        ? (path: string, location?: FileLocation) =>
-            openFileTarget(
-              path,
-              {
-                openArtifactFile: actions.openArtifactFile,
-                openPath: actions.openPath,
-                isDirectory: actions.isDirectory,
-                onError: () => actions.notifyError?.(t('chat.input.tools.open_file_error', { path }))
-              },
-              location
-            )
+      actions?.openPath
+        ? (path: string) =>
+            openFileTarget(path, {
+              openPath: actions.openPath,
+              onError: () => actions.notifyError?.(t('chat.input.tools.open_file_error', { path }))
+            })
         : undefined,
     [actions, t]
   )
-
-  const resolveImageSrc = useMemo(() => {
-    const resolvePath = actions?.resolvePath
-    if (!resolvePath) return undefined
-    return (src: string): string | null => {
-      if (!src || src.trim() !== src || /^[/?#]|^[a-z][a-z0-9+.-]*:|[\\\p{Cc}]|%2f|%5c/iu.test(src)) {
-        return src
-      }
-      const relativePath = src.replace(/[?#].*$/, '')
-      let decodedPath: string
-      try {
-        decodedPath = decodeURIComponent(relativePath)
-      } catch {
-        return null
-      }
-      if (
-        !decodedPath ||
-        decodedPath === '.' ||
-        decodedPath.startsWith('/') ||
-        decodedPath.endsWith('/') ||
-        decodedPath.includes('\\') ||
-        decodedPath.split('/').some((segment) => segment === '..')
-      ) {
-        return null
-      }
-      try {
-        const parsedPath = AbsoluteFilePathSchema.safeParse(resolvePath(decodedPath))
-        if (!parsedPath.success) return null
-        const fragment = src.includes('#') ? src.slice(src.indexOf('#')) : ''
-        return `${toFileUrl(parsedPath.data)}${fragment}`
-      } catch {
-        return null
-      }
-    }
-  }, [actions?.resolvePath])
 
   return (
     <ChatMarkdownRenderProvider
@@ -124,7 +80,6 @@ const ChatMarkdownRuntime: FC<ChatMarkdownProps> = ({
       openFilePath={openFilePath}>
       <MarkdownHostProvider
         openFilePath={openFilePath}
-        resolveImageSrc={resolveImageSrc}
         openExternalUrl={actions?.openExternalUrl}
         copyRichContent={actions?.copyRichContent}
         exportTableAsExcel={actions?.exportTableAsExcel}

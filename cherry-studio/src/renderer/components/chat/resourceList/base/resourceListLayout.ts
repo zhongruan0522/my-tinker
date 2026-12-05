@@ -85,8 +85,8 @@ export const RESOURCE_LIST_SELECTED_ROW_CLASS =
 export const RESOURCE_LIST_LABEL_CLASS = 'font-normal text-[13px] leading-5'
 
 /**
- * Fade-out title treatment for topic/session rows and group headers (agent /
- * assistant / workdir names), replacing the ellipsis: a
+ * Fade-out title treatment for topic rows and group headers (assistant
+ * names), replacing the ellipsis: a
  * SINGLE constant 16px mask band hugging the title's right edge. mask-image
  * cannot transition, so it is never swapped — in-flow trailing siblings (e.g.
  * the awaiting-approval badge) keep flex space so the fade hugs them at rest,

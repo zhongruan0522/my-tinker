@@ -108,7 +108,7 @@ vi.mock('react-i18next', async (importOriginal) => {
 vi.mock('@renderer/utils/routeTitle', async () => {
   const actual = await vi.importActual<typeof RouteTitle>('@renderer/utils/routeTitle')
   const titles: Record<string, Record<string, string>> = {
-    '/app/agents': { en: 'Agent', zh: '代理' },
+    '/app/notes': { en: 'Notes', zh: '笔记' },
     '/app/chat': { en: 'Chat', zh: '聊天' },
     '/app/files': { en: 'Files', zh: '文件' },
     '/app/launchpad': { en: 'Launchpad', zh: '启动台' }
@@ -140,7 +140,7 @@ function TabTitleWriter() {
   useEffect(() => {
     if (didUpdateRef.current) return
     didUpdateRef.current = true
-    updateTab('home', { title: 'Session title', icon: 'icon:spark' })
+    updateTab('home', { title: 'Topic title', icon: 'icon:spark' })
   }, [updateTab])
 
   return <div data-testid="home-title">{tabs.find((tab) => tab.id === 'home')?.title}</div>
@@ -315,7 +315,7 @@ function ErrorRecoveryNavigationControls() {
         type="button"
         disabled={!settingsTab}
         onClick={() => {
-          if (settingsTab) closeTabs([settingsTab.id], 'agent-session')
+          if (settingsTab) closeTabs([settingsTab.id], 'topic')
         }}>
         Back from settings
       </button>
@@ -346,11 +346,11 @@ function CloseHomeAfterSecondTabOpens() {
   useEffect(() => {
     if (didOpenRef.current) return
     didOpenRef.current = true
-    openTab('/app/agents', { id: 'agents', forceNew: true })
+    openTab('/app/notes', { id: 'notes', forceNew: true })
   }, [openTab])
 
   useEffect(() => {
-    if (didCloseRef.current || !tabs.some((tab) => tab.id === 'agents')) return
+    if (didCloseRef.current || !tabs.some((tab) => tab.id === 'notes')) return
     didCloseRef.current = true
     closeTab('home')
   }, [closeTab, tabs])
@@ -494,10 +494,10 @@ describe('TabsProvider', () => {
     render(
       <TabsProvider
         initialDefaultTab={{
-          id: 'agent-session',
+          id: 'topic',
           type: 'route',
-          url: '/app/agents?agentId=cherry-support&sessionId=session-1',
-          title: 'Support session',
+          url: '/app/chat?topicId=topic-1',
+          title: 'Support topic',
           lastAccessTime: 0,
           isDormant: false
         }}
@@ -508,18 +508,14 @@ describe('TabsProvider', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open recovery settings' }))
 
-    await waitFor(() => expect(screen.getByTestId('recovery-active-tab')).not.toHaveTextContent('agent-session'))
-    expect(screen.getByTestId('recovery-tabs')).toHaveTextContent(
-      'agent-session=/app/agents?agentId=cherry-support&sessionId=session-1'
-    )
+    await waitFor(() => expect(screen.getByTestId('recovery-active-tab')).not.toHaveTextContent('topic'))
+    expect(screen.getByTestId('recovery-tabs')).toHaveTextContent('topic=/app/chat?topicId=topic-1')
     expect(screen.getByTestId('recovery-tabs')).toHaveTextContent('/settings/provider?id=openai')
 
     await user.click(screen.getByRole('button', { name: 'Back from settings' }))
 
-    await waitFor(() => expect(screen.getByTestId('recovery-active-tab')).toHaveTextContent('agent-session'))
-    expect(screen.getByTestId('recovery-tabs')).toHaveTextContent(
-      'agent-session=/app/agents?agentId=cherry-support&sessionId=session-1'
-    )
+    await waitFor(() => expect(screen.getByTestId('recovery-active-tab')).toHaveTextContent('topic'))
+    expect(screen.getByTestId('recovery-tabs')).toHaveTextContent('topic=/app/chat?topicId=topic-1')
     expect(screen.getByTestId('recovery-tabs')).not.toHaveTextContent('/settings/provider')
   })
 
@@ -554,7 +550,7 @@ describe('TabsProvider', () => {
         initialDefaultTab={{
           id: 'home',
           type: 'route',
-          url: '/app/agents',
+          url: '/app/chat?topicId=topic-1',
           title: '',
           lastAccessTime: Date.now(),
           isDormant: false
@@ -564,7 +560,7 @@ describe('TabsProvider', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('home-title')).toHaveTextContent('Session title'))
+    await waitFor(() => expect(screen.getByTestId('home-title')).toHaveTextContent('Topic title'))
   })
 
   it('refreshes localized route tab titles when the app language changes', async () => {
@@ -849,10 +845,10 @@ describe('TabsProvider', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('tab-ids')).toHaveTextContent('agents'))
-    expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/agents')
+    await waitFor(() => expect(screen.getByTestId('tab-ids')).toHaveTextContent('notes'))
+    expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/notes')
     expect(screen.getByTestId('tab-urls')).not.toHaveTextContent('/app/launchpad')
-    expect(screen.getByTestId('active-tab-id')).toHaveTextContent('agents')
+    expect(screen.getByTestId('active-tab-id')).toHaveTextContent('notes')
   })
 
   it('creates a second tab for an already-open URL when forceNew is set', async () => {
@@ -912,7 +908,7 @@ describe('TabsProvider session restore', () => {
 
   it('restores the persisted session and keeps only the active tab awake', async () => {
     const tabA: Tab = { id: 'a', type: 'route', url: '/app/chat', title: '', lastAccessTime: 1, isDormant: false }
-    const tabB: Tab = { id: 'b', type: 'route', url: '/app/agents', title: '', lastAccessTime: 2, isDormant: false }
+    const tabB: Tab = { id: 'b', type: 'route', url: '/app/notes', title: '', lastAccessTime: 2, isDormant: false }
     normalTabsValue = [tabA, tabB]
     activeTabIdValue = 'b'
 
@@ -933,7 +929,7 @@ describe('TabsProvider session restore', () => {
     // Active id points at a tab that no longer exists in either the pinned or normal set. The
     // resolved active tab (first normal tab) must still be awake, or AppShell renders no TabRouter.
     const tabA: Tab = { id: 'a', type: 'route', url: '/app/chat', title: '', lastAccessTime: 1, isDormant: false }
-    const tabB: Tab = { id: 'b', type: 'route', url: '/app/agents', title: '', lastAccessTime: 2, isDormant: false }
+    const tabB: Tab = { id: 'b', type: 'route', url: '/app/notes', title: '', lastAccessTime: 2, isDormant: false }
     normalTabsValue = [tabA, tabB]
     activeTabIdValue = 'ghost'
 

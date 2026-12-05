@@ -423,7 +423,7 @@ describe('TopicService', () => {
       await dbh.db.insert(topicTable).values({ id: 't1', name: 'T1', orderKey: 'a0', createdAt: 1, updatedAt: 1 })
       await dbh.db.insert(pinTable).values({
         id: 'pin-other',
-        entityType: 'session',
+        entityType: 'assistant',
         entityId: 't1', // accidentally same id, different namespace
         orderKey: 'a0',
         createdAt: 1,

@@ -23,78 +23,78 @@ import { useWindowScopedPersistCache } from '../useWindowScopedPersistCache'
 describe('useWindowScopedPersistCache', () => {
   beforeEach(() => {
     installCacheApiMock()
-    cacheService.setPersist('ui.agent.session.expansion.agent', null)
-    cacheService.delete('ui.window.agent.session.expansion.agent')
+    cacheService.setPersist('ui.topic.expansion.assistant', null)
+    cacheService.delete('ui.window.chat.topic.expansion.assistant')
     windowFrameMock.mode = 'embedded'
   })
 
   it('reads and writes the persisted key in the embedded main window', () => {
-    cacheService.setPersist('ui.agent.session.expansion.agent', ['session:agent:a'])
+    cacheService.setPersist('ui.topic.expansion.assistant', ['assistant:a'])
 
     const { result } = renderHook(() =>
-      useWindowScopedPersistCache('ui.agent.session.expansion.agent', 'ui.window.agent.session.expansion.agent')
+      useWindowScopedPersistCache('ui.topic.expansion.assistant', 'ui.window.chat.topic.expansion.assistant')
     )
 
-    expect(result.current[0]).toEqual(['session:agent:a'])
+    expect(result.current[0]).toEqual(['assistant:a'])
 
-    act(() => result.current[1](['session:agent:b']))
+    act(() => result.current[1](['assistant:b']))
 
-    expect(cacheService.getPersist('ui.agent.session.expansion.agent')).toEqual(['session:agent:b'])
+    expect(cacheService.getPersist('ui.topic.expansion.assistant')).toEqual(['assistant:b'])
   })
 
   it('seeds the renderer-local key from the persisted value in a detached window', () => {
     windowFrameMock.mode = 'window'
-    cacheService.setPersist('ui.agent.session.expansion.agent', ['session:agent:a'])
+    cacheService.setPersist('ui.topic.expansion.assistant', ['assistant:a'])
 
     const { result } = renderHook(() =>
-      useWindowScopedPersistCache('ui.agent.session.expansion.agent', 'ui.window.agent.session.expansion.agent')
+      useWindowScopedPersistCache('ui.topic.expansion.assistant', 'ui.window.chat.topic.expansion.assistant')
     )
 
-    expect(result.current[0]).toEqual(['session:agent:a'])
-    expect(cacheService.get('ui.window.agent.session.expansion.agent')).toEqual(['session:agent:a'])
+    expect(result.current[0]).toEqual(['assistant:a'])
+    expect(cacheService.get('ui.window.chat.topic.expansion.assistant')).toEqual(['assistant:a'])
   })
 
   it('keeps detached writes out of the persisted key', () => {
     windowFrameMock.mode = 'window'
 
     const { result } = renderHook(() =>
-      useWindowScopedPersistCache('ui.agent.session.expansion.agent', 'ui.window.agent.session.expansion.agent')
+      useWindowScopedPersistCache('ui.topic.expansion.assistant', 'ui.window.chat.topic.expansion.assistant')
     )
 
-    act(() => result.current[1](['session:agent:b']))
+    act(() => result.current[1](['assistant:b']))
 
-    expect(cacheService.get('ui.window.agent.session.expansion.agent')).toEqual(['session:agent:b'])
-    expect(cacheService.getPersist('ui.agent.session.expansion.agent')).toBeNull()
+    expect(cacheService.get('ui.window.chat.topic.expansion.assistant')).toEqual(['assistant:b'])
+    expect(cacheService.getPersist('ui.topic.expansion.assistant')).toBeNull()
   })
 
   it('ignores later persisted broadcasts once the detached window has its own value', () => {
     windowFrameMock.mode = 'window'
-    cacheService.setPersist('ui.agent.session.expansion.agent', ['session:agent:a'])
+    cacheService.setPersist('ui.topic.expansion.assistant', ['assistant:a'])
 
     const { result } = renderHook(() =>
-      useWindowScopedPersistCache('ui.agent.session.expansion.agent', 'ui.window.agent.session.expansion.agent')
+      useWindowScopedPersistCache('ui.topic.expansion.assistant', 'ui.window.chat.topic.expansion.assistant')
     )
 
-    act(() => result.current[1](['session:agent:b']))
+    act(() => result.current[1](['assistant:b']))
 
     // Another window writes the persisted key; the detached value must not follow.
-    act(() => cacheService.setPersist('ui.agent.session.expansion.agent', ['session:agent:c']))
+    act(() => cacheService.setPersist('ui.topic.expansion.assistant', ['assistant:c']))
 
-    expect(result.current[0]).toEqual(['session:agent:b'])
+    expect(result.current[0]).toEqual(['assistant:b'])
   })
 
   it('keeps a seeded null detached value when another window broadcasts a persisted update', () => {
     windowFrameMock.mode = 'window'
 
     const { result } = renderHook(() =>
-      useWindowScopedPersistCache('ui.agent.session.expansion.agent', 'ui.window.agent.session.expansion.agent')
+      useWindowScopedPersistCache('ui.topic.expansion.assistant', 'ui.window.chat.topic.expansion.assistant')
     )
 
     // The persist side holds the schema default null: the seeding effect writes that null into
     // the window tier, so the present key keeps a later broadcast from re-seeding the value.
     expect(result.current[0]).toBeNull()
 
-    act(() => cacheService.setPersist('ui.agent.session.expansion.agent', ['session:agent:x']))
+    act(() => cacheService.setPersist('ui.topic.expansion.assistant', ['assistant:x']))
 
     expect(result.current[0]).toBeNull()
   })

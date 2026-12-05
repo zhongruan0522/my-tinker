@@ -15,7 +15,7 @@ describe('JobScheduleService', () => {
   describe('create', () => {
     it('writes singleton sentinel "" when name is undefined', async () => {
       const snap = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         trigger: baseTrigger,
         jobInputTemplate: { foo: 'bar' },
         catchUpPolicy: { kind: 'skip-missed' }
@@ -31,7 +31,7 @@ describe('JobScheduleService', () => {
 
     it('writes the supplied name when one is provided', async () => {
       const snap = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'nightly-report',
         trigger: baseTrigger,
         jobInputTemplate: {},
@@ -45,7 +45,7 @@ describe('JobScheduleService', () => {
 
     it('throws SCHEDULE_SINGLETON_EXISTS when creating a second unnamed schedule for the same type', async () => {
       jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         trigger: baseTrigger,
         jobInputTemplate: {},
         catchUpPolicy: { kind: 'skip-missed' }
@@ -53,7 +53,7 @@ describe('JobScheduleService', () => {
 
       expect(() =>
         jobScheduleService.create({
-          type: 'agent.task',
+          type: 'sample.task',
           trigger: baseTrigger,
           jobInputTemplate: {},
           catchUpPolicy: { kind: 'skip-missed' }
@@ -63,7 +63,7 @@ describe('JobScheduleService', () => {
 
     it('throws SCHEDULE_NAME_CONFLICT when (type, name) collides', async () => {
       jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'morning-digest',
         trigger: baseTrigger,
         jobInputTemplate: {},
@@ -72,7 +72,7 @@ describe('JobScheduleService', () => {
 
       expect(() =>
         jobScheduleService.create({
-          type: 'agent.task',
+          type: 'sample.task',
           name: 'morning-digest',
           trigger: baseTrigger,
           jobInputTemplate: {},
@@ -84,7 +84,7 @@ describe('JobScheduleService', () => {
     it('throws SCHEDULE_NAME_INVALID when name starts with reserved "__" prefix', async () => {
       expect(() =>
         jobScheduleService.create({
-          type: 'agent.task',
+          type: 'sample.task',
           name: '__system',
           trigger: baseTrigger,
           jobInputTemplate: {},
@@ -96,7 +96,7 @@ describe('JobScheduleService', () => {
     it('throws SCHEDULE_NAME_INVALID when name contains a control character', async () => {
       expect(() =>
         jobScheduleService.create({
-          type: 'agent.task',
+          type: 'sample.task',
           name: 'has\ttab',
           trigger: baseTrigger,
           jobInputTemplate: {},
@@ -107,7 +107,7 @@ describe('JobScheduleService', () => {
 
     it('allows different types to each have their own singleton', async () => {
       const a = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         trigger: baseTrigger,
         jobInputTemplate: {},
         catchUpPolicy: { kind: 'skip-missed' }
@@ -126,7 +126,7 @@ describe('JobScheduleService', () => {
   describe('update', () => {
     it('renames a schedule when patch.name is set to a valid value', async () => {
       const snap = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'old-name',
         trigger: baseTrigger,
         jobInputTemplate: {},
@@ -139,14 +139,14 @@ describe('JobScheduleService', () => {
 
     it('throws SCHEDULE_NAME_CONFLICT when patch.name collides with an existing row', async () => {
       jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'first',
         trigger: baseTrigger,
         jobInputTemplate: {},
         catchUpPolicy: { kind: 'skip-missed' }
       })
       const second = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'second',
         trigger: baseTrigger,
         jobInputTemplate: {},
@@ -160,7 +160,7 @@ describe('JobScheduleService', () => {
 
     it('throws SCHEDULE_NAME_INVALID when patch.name violates the atom schema', async () => {
       const snap = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'valid-name',
         trigger: baseTrigger,
         jobInputTemplate: {},
@@ -179,7 +179,7 @@ describe('JobScheduleService', () => {
 
     it('clears the name back to singleton when patch.name is explicitly null', async () => {
       const snap = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'will-be-cleared',
         trigger: baseTrigger,
         jobInputTemplate: {},
@@ -197,32 +197,32 @@ describe('JobScheduleService', () => {
   describe('getByTypeAndName', () => {
     it('returns the singleton row when called with name=""', async () => {
       const snap = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         trigger: baseTrigger,
         jobInputTemplate: {},
         catchUpPolicy: { kind: 'skip-missed' }
       })
 
-      const found = jobScheduleService.getByTypeAndName('agent.task', '')
+      const found = jobScheduleService.getByTypeAndName('sample.task', '')
       expect(found?.id).toBe(snap.id)
       expect(found?.name).toBeNull()
     })
 
     it('returns the named row when called with the matching name', async () => {
       const snap = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'nightly',
         trigger: baseTrigger,
         jobInputTemplate: {},
         catchUpPolicy: { kind: 'skip-missed' }
       })
 
-      const found = jobScheduleService.getByTypeAndName('agent.task', 'nightly')
+      const found = jobScheduleService.getByTypeAndName('sample.task', 'nightly')
       expect(found?.id).toBe(snap.id)
     })
 
     it('returns null when no row matches', async () => {
-      const found = jobScheduleService.getByTypeAndName('agent.task', 'missing')
+      const found = jobScheduleService.getByTypeAndName('sample.task', 'missing')
       expect(found).toBeNull()
     })
   })
@@ -230,27 +230,27 @@ describe('JobScheduleService', () => {
   describe('listNamesForType', () => {
     it('returns user-visible names and filters out the singleton sentinel', async () => {
       jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         trigger: baseTrigger,
         jobInputTemplate: {},
         catchUpPolicy: { kind: 'skip-missed' }
       })
       jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'morning',
         trigger: baseTrigger,
         jobInputTemplate: {},
         catchUpPolicy: { kind: 'skip-missed' }
       })
       jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'evening',
         trigger: baseTrigger,
         jobInputTemplate: {},
         catchUpPolicy: { kind: 'skip-missed' }
       })
 
-      const names = jobScheduleService.listNamesForType('agent.task')
+      const names = jobScheduleService.listNamesForType('sample.task')
       expect(names).toEqual(expect.arrayContaining(['morning', 'evening']))
       expect(names).toHaveLength(2)
       expect(names).not.toContain('')
@@ -265,7 +265,7 @@ describe('JobScheduleService', () => {
   describe('nextRun invariants', () => {
     it('clears a due time when the trigger is replaced', () => {
       const schedule = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'replace-trigger',
         trigger: baseTrigger,
         jobInputTemplate: {},
@@ -280,7 +280,7 @@ describe('JobScheduleService', () => {
 
     it('clears a due time when the schedule is disabled', () => {
       const schedule = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'disable-schedule',
         trigger: baseTrigger,
         jobInputTemplate: {},
@@ -295,7 +295,7 @@ describe('JobScheduleService', () => {
 
     it('projects legacy disabled rows with a stale due time as nextRun=null', () => {
       const schedule = jobScheduleService.create({
-        type: 'agent.task',
+        type: 'sample.task',
         name: 'legacy-disabled',
         trigger: baseTrigger,
         jobInputTemplate: {},

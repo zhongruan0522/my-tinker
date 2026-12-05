@@ -1,7 +1,7 @@
 /**
  * Knowledge citation views — the side-panel row (`KnowledgeCitationCard`) and
  * the inline tooltip body (`KnowledgeCitationHoverContent`) for a citation
- * backed by a knowledge-base document (memory citations reuse the card).
+ * backed by a knowledge-base document.
  * Unlike web citations there is no URL to open — the views show the source
  * document title and the matched snippet.
  */

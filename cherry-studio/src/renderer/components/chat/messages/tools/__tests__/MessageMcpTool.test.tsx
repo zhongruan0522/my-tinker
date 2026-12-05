@@ -41,7 +41,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, fallback?: string | { count: number }) => {
       if (key === 'message.tools.linksOmitted' && typeof fallback === 'object') return `Omitted: ${fallback.count}`
-      if (key === 'agent.toolPermission.decisionDenied') return 'Denied'
+      if (key === 'chat.tool_approval.decisionDenied') return 'Denied'
       return typeof fallback === 'string' ? fallback : key
     }
   }),
@@ -172,7 +172,7 @@ describe('MessageMcpTool', () => {
     })
   })
 
-  it('shows an image and its summary from a completed Agent MCP part without result metadata', async () => {
+  it('shows an image and its summary from a completed MCP part without result metadata', async () => {
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jT9sAAAAASUVORK5CYII='
     const toolResponse = buildToolResponseFromPart({
       type: 'dynamic-tool',

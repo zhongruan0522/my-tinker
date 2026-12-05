@@ -73,9 +73,9 @@ describe('default QuickPanel filtering', () => {
 describe('default QuickPanel sorting', () => {
   it('ranks exact, slash-command, prefix, label-substring, alias, description, and fallback matches in order', () => {
     const descriptionItem: QuickPanelListItem = {
-      label: 'session-cleanup',
+      label: 'context-cleanup',
       description: 'compact context before archiving',
-      filterText: 'session-cleanup compact context before archiving',
+      filterText: 'context-cleanup compact context before archiving',
       icon: 'icon'
     }
     const aliasSubstringItem: QuickPanelListItem = {
@@ -122,7 +122,7 @@ describe('default QuickPanel sorting', () => {
       'compact-notes',
       'my-compact-tool',
       'Cleanup',
-      'session-cleanup',
+      'context-cleanup',
       '压缩上下文'
     ])
   })

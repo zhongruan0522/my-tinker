@@ -183,7 +183,7 @@ export function useTopicMessages(
   const fetchOnMount = options?.fetchOnMount ?? enabled
   const [messageNavigation] = usePreference('chat.message.navigation_mode')
   // `limit` is part of the SWR infinite key, so toggling the preference
-  // mid-session swaps to a fresh cache entry instead of mixing page sizes.
+  // mid-conversation swaps to a fresh cache entry instead of mixing page sizes.
   const pageSize = messageNavigation === 'anchor' ? ANCHOR_RAIL_PAGE_SIZE : PAGE_SIZE
   // Load-all mode (multi-select "select all"): auto-paginate to the oldest
   // page — same pattern as `useTopics({ loadAll: true })`. `loadNext` is

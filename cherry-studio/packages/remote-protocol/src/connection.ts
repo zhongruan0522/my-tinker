@@ -8,17 +8,8 @@ import { opaqueId, timestamp, unicodeText } from './values'
 
 export const remoteLimits = Object.freeze({
   recordBytes: 65_536,
-  eventBatchBytes: 16_384,
-  contentBytes: 24_576,
-  pageItems: 100,
   inFlightRequests: 16,
   batchEntries: 16,
-  unackedBytes: 262_144,
-  queuedBytes: 1_048_576,
-  subscriptions: 8,
-  replayBytes: 8_388_608,
-  replayMs: 300_000,
-  globalReplayBytes: 67_108_864,
   checkpointMs: 300_000,
   globalCheckpointBytes: 33_554_432,
   heartbeatMs: 20_000,
@@ -46,12 +37,6 @@ export function connectionMethods<A extends z.ZodType>(authorization: A) {
       protocolSupportSchema,
       z.looseObject({
         protocolVersion: z.number().int().positive(),
-        agentSessionModelSelection: z.boolean().optional(),
-        agentAttachmentSelections: z.boolean().optional(),
-        agentUploadChecksum: z.literal('sha256').optional(),
-        agentUploadsVersion: z.number().int().positive().optional(),
-        agentFailureVersion: z.number().int().positive().optional(),
-        agentMessageSummariesVersion: z.number().int().positive().optional(),
         connectionEndpointsVersion: z.number().int().positive().optional(),
         limits: z.record(z.string(), z.number().int().positive()),
         heartbeatMs: z.number().int().positive()

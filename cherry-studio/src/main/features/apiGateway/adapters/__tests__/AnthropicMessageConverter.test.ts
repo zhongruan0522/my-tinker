@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { ENDPOINT_TYPE, type Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 
-import { appendInternalAgentContinuation } from '../../utils/agentContinuation'
 import { AnthropicMessageConverter } from '../converters/AnthropicMessageConverter'
 
 const converter = new AnthropicMessageConverter()
@@ -64,9 +63,7 @@ describe('AnthropicMessageConverter.toUIMessages', () => {
     expect(msgs[3]).toMatchObject({ parts: [{ type: 'text', text: 'On it.' }] })
   })
 
-  // A trailing inline system message left as an assistant turn makes the request look like an
-  // assistant prefill, which `appendInternalAgentContinuation` answers by injecting a synthetic
-  // "continue with the original user request" turn on any sample where one lands last.
+  // A trailing inline system message must not be mapped onto the assistant turn ahead of it.
   it('leaves a trailing inline system message out of the assistant tail', () => {
     const msgs = converter.toUIMessages(
       params({
@@ -100,24 +97,6 @@ describe('AnthropicMessageConverter.toUIMessages', () => {
       parts: [{ type: 'text', text: 'The following MCP servers are still connecting: context' }]
     })
     expect(msgs[3]).toMatchObject({ parts: [{ type: 'text', text: 'New agent types are now available.' }] })
-  })
-
-  it('gives the agent continuation nothing to answer after a mid-session harness update', () => {
-    // The reported repeat-reply loop: an `api_system` message arriving at the tail became a
-    // text-only assistant turn, which the continuation then answered with a synthetic user
-    // turn, making the model redo the original request once per harness update.
-    const msgs = converter.toUIMessages(
-      params({
-        messages: [
-          { role: 'user', content: 'summarize the doc' },
-          { role: 'assistant', content: [{ type: 'tool_use', id: 'c1', name: 'Bash', input: {} }] },
-          { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'ok' }] },
-          { role: 'system', content: 'The following MCP servers are still connecting: context' }
-        ] as MessageCreateParams['messages']
-      })
-    )
-
-    expect(appendInternalAgentContinuation(msgs)).toBe(msgs)
   })
 
   it('converts text + base64 image blocks into text and file parts', () => {
@@ -414,7 +393,7 @@ describe('AnthropicMessageConverter.toAiSdkTools', () => {
 
   it('returns undefined when every tool is a schema-less server tool', () => {
     // Claude Code's ToolSearch declaration reaches the gateway on every tool-enabled
-    // Agent turn; forwarding it to a non-Anthropic provider is not possible (#18643).
+    // turn of that client; forwarding it to a non-Anthropic provider is not possible (#18643).
     const tools = converter.toAiSdkTools(
       params({ tools: [{ type: 'tool_search_tool_regex_20251119', name: 'tool_search_tool_regex' }] as never })
     )

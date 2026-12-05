@@ -12,20 +12,8 @@ export const catalogueReport = [
   '```html\n<!doctype html>\n<html><head><title>Catalogue readiness</title></head>\n<body><main><h1>Catalogue ready for review</h1><ul><li>24 packages verified</li><li>2 references attached</li></ul></main></body></html>\n```'
 ].join('\n\n')
 
-export function conversationParts(origin: string, attachment: string, forkSource: string) {
+export function conversationParts(origin: string, attachment: string) {
   const data = {
-    'acp-content': {
-      type: 'data-acp-content',
-      data: {
-        content: { type: 'resource', resource: { uri: origin + '/inventory.txt', text: 'Fixture inventory' } },
-        reasoning: false
-      }
-    },
-    'agent-plan': {
-      type: 'data-agent-plan',
-      data: { entries: [{ content: 'Review inventory', priority: 'medium', status: 'completed' }] }
-    },
-    'imported-status': { type: 'data-imported-status', data: { status: 'interrupted' } },
     error: { type: 'data-error', data: { name: 'Error', message: 'Fixture provider connection closed' } },
     translation: { type: 'data-translation', data: { content: '翻译示例：已核对所有目录。', targetLanguage: 'zh-CN' } },
     video: { type: 'data-video', data: { url: origin + '/sample.mp4' } },
@@ -36,12 +24,6 @@ export function conversationParts(origin: string, attachment: string, forkSource
     'compaction-anchor': {
       type: 'data-compaction-anchor',
       data: { status: 'done', phase: 'in-loop', preTokens: 60_000, postTokens: 19_000, foldedCount: 18 }
-    },
-    'conversation-reset': { type: 'data-conversation-reset', data: {} },
-    'agent-session-fork': { type: 'data-agent-session-fork', data: { sourceSessionId: forkSource } },
-    'agent-task-event': {
-      type: 'data-agent-task-event',
-      data: { event: 'notification', status: 'completed', taskId: 'fixture-task', title: 'Fixture background task' }
     },
     'knowledge-scope': { type: 'data-knowledge-scope', data: { baseIds: [] } },
     clear: { type: 'data-clear', data: {} },
@@ -67,61 +49,6 @@ export function conversationParts(origin: string, attachment: string, forkSource
     'The expected rate is $r=n/t$.'
   ].join('\n\n')
   const tools: CherryMessagePart[] = [
-    {
-      type: 'tool-Bash',
-      toolCallId: 'catalogue-shell',
-      state: 'output-available',
-      input: { command: 'find ./packages -maxdepth 2 -type f' },
-      output: Array.from({ length: 400 }, (_, i) => `packages/module-${i}/index.ts`).join('\n')
-    },
-    {
-      type: 'tool-Read',
-      toolCallId: 'catalogue-read',
-      state: 'output-available',
-      input: { file_path: attachment },
-      output: 'Read fixture inventory.'
-    },
-    {
-      type: 'tool-Edit',
-      toolCallId: 'catalogue-edit',
-      state: 'output-available',
-      input: {
-        file_path: attachment,
-        old_string: 'state: pending\nowner: inventory',
-        new_string: 'state: verified\nowner: inventory\nreviewed: true'
-      },
-      output: 'Updated fixture inventory.'
-    },
-    {
-      type: 'tool-Glob',
-      toolCallId: 'catalogue-glob',
-      state: 'output-available',
-      input: { pattern: 'packages/**/*.ts' },
-      output: Array.from({ length: 180 }, (_, index) => `/workspace/packages/app-${index}/index.ts`).join('\n')
-    },
-    {
-      type: 'tool-Grep',
-      toolCallId: 'catalogue-grep',
-      state: 'output-available',
-      input: { pattern: 'export const', path: '/workspace/packages' },
-      output: Array.from(
-        { length: 120 },
-        (_, index) => `/workspace/packages/app-${index}/index.ts:1:export const enabled = true`
-      ).join('\n')
-    },
-    {
-      type: 'tool-TodoWrite',
-      toolCallId: 'catalogue-plan',
-      state: 'output-available',
-      input: {
-        todos: [
-          { content: 'Inventory packages', status: 'completed' },
-          { content: 'Review index files', status: 'in_progress' },
-          { content: 'Prepare the summary', status: 'pending' }
-        ]
-      },
-      output: 'Updated the fixture plan.'
-    },
     {
       type: 'tool-web_search',
       toolCallId: 'catalogue-web-search',
@@ -207,9 +134,8 @@ export function conversationParts(origin: string, attachment: string, forkSource
       }
     ],
     [data.compact, data['compaction-anchor']],
-    [data['conversation-reset'], data['agent-session-fork']],
-    [data['imported-status'], data.error],
-    [data['agent-task-event'], data['knowledge-scope'], data['agent-plan'], data['acp-content']]
+    [data.error],
+    [data['knowledge-scope']]
   ]
   return { history, clear: data.clear, code }
 }

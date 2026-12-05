@@ -4,14 +4,14 @@ import { useMutation } from '@data/hooks/useDataApi'
 import { loggerService } from '@logger'
 import { useInvalidateSkills, useSkillCatalog } from '@renderer/hooks/useSkills'
 import { ipcApi } from '@renderer/ipc'
-import type { InstalledSkill } from '@shared/data/types/agent'
+import type { InstalledSkill } from '@shared/data/api/schemas/skills'
 import type { SkillCatalogEntry } from '@shared/types/skill'
 
 import type { ResourceAdapter, ResourceListQuery, ResourceListResult } from './types'
 
 const logger = loggerService.withContext('SkillAdapter')
 
-/** Catalog reads include filesystem scope via IPC; per-agent lists remain SQLite-backed. */
+/** Catalog reads include filesystem scope via IPC. */
 function useSkillList(query?: ResourceListQuery): ResourceListResult<SkillCatalogEntry> {
   return useSkillCatalog(query?.search, query?.enabled !== false)
 }
@@ -35,10 +35,7 @@ function unwrapSkillResult<T>(
   throw new Error(typeof result.error === 'string' ? result.error : fallbackMessage)
 }
 
-/**
- * Per-skill library mutations. Agent-scoped enablement remains owned by the
- * agent form and is saved via PATCH /agents.
- */
+/** Per-skill library mutations. */
 export function useSkillMutationsById(id: string) {
   const invalidate = useInvalidateSkills()
   const path = `/skills/${id}` as const

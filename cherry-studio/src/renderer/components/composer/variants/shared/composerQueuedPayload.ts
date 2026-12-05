@@ -10,14 +10,9 @@ import { getComposerTokenIds } from './composerTokens'
 interface BuildComposerQueuedPayloadOptions {
   /** Files currently held by the composer; filtered down to those still present as draft tokens. */
   files: ComposerAttachment[]
-  /** Maps a file to its composer token id (variant-specific namespace). */
+  /** Maps a file to its composer token id. */
   fileTokenId: (file: ComposerAttachment) => string
-  /**
-   * When true, textual content is required even when files are attached.
-   * When false, a file-only draft is allowed.
-   */
-  requireText?: boolean
-  /** Variant-specific extra payload fields (chat: `mentionedModels` + `reasoningEffort`). */
+  /** Extra payload fields (`mentionedModels` + `reasoningEffort`). */
   extra?: (tokenIds: Set<string>, attachedFiles: ComposerAttachment[]) => Partial<ComposerQueuedMessagePayload>
 }
 
@@ -25,12 +20,12 @@ interface BuildComposerQueuedPayloadOptions {
  * Shared spine for turning a serialized composer draft into a queued message payload:
  * trims boundary blank lines, filters attached files by the draft's token ids, and
  * builds the text part. The attachments are carried as-is; the `FileEntry` + file
- * parts are created at send time via `buildFilePartsForAttachments`. Variant-specific
+ * parts are created at send time via `buildFilePartsForAttachments`. The chat-specific
  * fields are layered on via `extra`.
  */
 export function buildComposerQueuedPayload(
   draft: ComposerSerializedDraft,
-  { files, fileTokenId, requireText = false, extra }: BuildComposerQueuedPayloadOptions
+  { files, fileTokenId, extra }: BuildComposerQueuedPayloadOptions
 ): ComposerQueuedMessagePayload | null {
   const normalizedDraft = trimComposerDraftBoundaryBlankLines(draft)
   const hasText = normalizedDraft.text.trim().length > 0
@@ -38,7 +33,7 @@ export function buildComposerQueuedPayload(
   const tokenIds = getComposerTokenIds(normalizedDraft.tokens)
   const attachedFiles = files.filter((file) => tokenIds.has(fileTokenId(file)))
   if (hasUnsyncedComposerAttachments(files, attachedFiles)) return null
-  if (requireText ? !hasText : !hasText && attachedFiles.length === 0) return null
+  if (!hasText && attachedFiles.length === 0) return null
 
   const userMessageParts = createComposerUserMessageParts(normalizedDraft)
 

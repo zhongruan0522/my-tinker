@@ -38,7 +38,7 @@ export const useApiGateway = () => {
 
   // Tracks an in-flight start/stop/restart command (for button spinners) AND the
   // initial shared-cache hydration window. Starts `true` until the shared cache is
-  // ready, so consumers (e.g. AgentPage) don't transiently read the default
+  // ready, so consumers don't transiently read the default
   // `running=false` and flash a "server stopped" screen before Main's value arrives.
   const [apiGatewayLoading, setApiGatewayLoading] = useState(() => !cacheService.isSharedCacheReady())
 

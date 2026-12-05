@@ -13,11 +13,6 @@
  */
 import type { ApiImplementation } from '@shared/data/api/types'
 
-import { agentChannelHandlers } from './agentChannels'
-import { agentHandlers } from './agents'
-import { agentSessionMessageHandlers } from './agentSessionMessages'
-import { agentSessionHandlers } from './agentSessions'
-import { agentWorkspaceHandlers } from './agentWorkspaces'
 import { aiUsageRecordHandlers } from './aiUsageRecords'
 import { apiGatewayPairedDeviceHandlers } from './apiGatewayPairedDevices'
 import { archiveHandlers } from './archives'
@@ -54,11 +49,9 @@ import { translateHandlers } from './translate'
  */
 export const apiHandlers: ApiImplementation = {
   ...apiGatewayPairedDeviceHandlers,
-  ...agentHandlers,
   ...artifactHandlers,
   ...archiveHandlers,
   ...assistantHandlers,
-  ...agentChannelHandlers,
   ...browserVisitHandlers,
   ...diagnosticReportHandlers,
   ...topicHandlers,
@@ -67,8 +60,6 @@ export const apiHandlers: ApiImplementation = {
   ...modelHandlers,
   ...paintingHandlers,
   ...providerHandlers,
-  ...agentSessionHandlers,
-  ...agentSessionMessageHandlers,
   ...skillHandlers,
   ...knowledgeHandlers,
   ...translateHandlers,
@@ -80,7 +71,6 @@ export const apiHandlers: ApiImplementation = {
   ...groupHandlers,
   ...pinHandlers,
   ...promptHandlers,
-  ...agentWorkspaceHandlers,
   ...jobHandlers,
   ...searchHandlers,
   ...aiUsageRecordHandlers

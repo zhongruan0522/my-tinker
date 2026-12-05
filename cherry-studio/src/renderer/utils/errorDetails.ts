@@ -3,8 +3,8 @@
  *
  * This module sits on every window's first-screen graph through the fatal
  * fallbacks (ErrorBoundary / WindowFatalFallback / RouteErrorFallback), so it
- * must never import the heavy error-classification bucket (zod, axios, ai,
- * agent schemas) — that lives in `./error`. Guarded by import-graph probes in
+ * must never import the heavy error-classification bucket (zod, axios, ai) —
+ * that lives in `./error`. Guarded by import-graph probes in
  * `__tests__/errorDetails.test.ts`.
  */
 export function getErrorDetails(err: any, seen = new WeakSet()): any {

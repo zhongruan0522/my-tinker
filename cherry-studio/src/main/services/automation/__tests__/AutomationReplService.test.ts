@@ -4,10 +4,9 @@ import { application } from '@application'
 import { BaseService } from '@main/core/lifecycle'
 import type { UtilityProcessRequestOptions } from '@main/core/utilityProcess/types'
 
-import { ComputerUseApproval } from '../../ComputerUseApproval'
 import { AutomationReplService } from '../AutomationReplService'
 
-const owner = { kind: 'topic' as const, sessionId: 'topic', ownerId: 'assistant', label: 'Conversation' }
+const owner = { topicId: 'topic', ownerId: 'assistant' }
 let service: AutomationReplService
 let effects: number
 let leases: number
@@ -63,7 +62,6 @@ beforeEach(async () => {
     }
   }
   vi.spyOn(application, 'get').mockImplementation(((name: string) => {
-    if (name === 'ComputerUseService') return { approvals: new ComputerUseApproval(() => {}) }
     if (name === 'UtilityProcessManager') return manager
     if (name === 'BrowserSessionService') return browser
     return get(name as Parameters<typeof get>[0])
@@ -81,7 +79,7 @@ const code = JSON.stringify({ name: 'getAXState', args: {} })
 
 describe('automation run authority', () => {
   it('delivers the bundled API on first binding and restores it on an explicit documentation request', async () => {
-    const run = service.beginRun(owner, 'run', () => ({ browser: true, computer: false }))
+    const run = service.beginRun(owner, 'run', () => ({ browser: true }))
     const first = await run.execute(JSON.stringify({ name: 'getTab' }))
     expect(first.content).toEqual(
       expect.arrayContaining([
@@ -99,44 +97,22 @@ describe('automation run authority', () => {
     )
   })
 
-  it.each(['browser', 'computer'] as const)(
-    'emits neutral common rules and only the enabled %s API on documentation()',
-    async (domain) => {
-      const disabled = domain === 'browser' ? 'computer' : 'browser'
-      const run = service.beginRun(owner, 'run', () => ({
-        browser: domain === 'browser',
-        computer: domain === 'computer'
-      }))
-      const result = await run.execute(JSON.stringify({ domain, name: 'documentation' }))
-      expect(result.isError).not.toBe(true)
-      const texts = result.content.flatMap((part) => (part.type === 'text' ? [part.text] : []))
-      const common = texts.find((text) => text.startsWith('# Automation REPL'))
-      expect(common).toBeDefined()
-      for (const capability of ['browser', 'computer']) {
-        expect(common).not.toContain(`${capability}.documentation()`)
-        expect(common).not.toContain(`${capability === 'browser' ? 'browser.getTab(' : 'computer.getApp('}`)
-        expect(common).not.toContain(`cherry-${capability}`)
-      }
-      expect(texts.some((text) => text.includes(`${domain}.documentation()`))).toBe(true)
-      expect(texts.some((text) => text.includes(`${disabled}.documentation()`))).toBe(false)
-      const denied = await run.execute(JSON.stringify({ domain: disabled, name: 'documentation' }))
-      expect(denied.isError).toBe(true)
-      expect(denied.structuredContent).toMatchObject({
-        execution: {
-          events: [
-            expect.objectContaining({
-              domain: disabled,
-              error: expect.objectContaining({ code: 'CAPABILITY_UNAVAILABLE' })
-            })
-          ]
-        }
-      })
-    }
-  )
+  it('emits neutral common rules and the browser API on documentation()', async () => {
+    const run = service.beginRun(owner, 'run', () => ({ browser: true }))
+    const result = await run.execute(JSON.stringify({ name: 'documentation' }))
+    expect(result.isError).not.toBe(true)
+    const texts = result.content.flatMap((part) => (part.type === 'text' ? [part.text] : []))
+    const common = texts.find((text) => text.startsWith('# Automation REPL'))
+    expect(common).toBeDefined()
+    expect(common).not.toContain('browser.documentation()')
+    expect(common).not.toContain('browser.getTab(')
+    expect(common).not.toContain('cherry-browser')
+    expect(texts.some((text) => text.includes('browser.documentation()'))).toBe(true)
+  })
 
   it('preserves completed input separately from a later failed observation without replay', async () => {
     failingOperation = 'getAXState'
-    const run = service.beginRun(owner, 'run', () => ({ browser: true, computer: false }))
+    const run = service.beginRun(owner, 'run', () => ({ browser: true }))
     const result = await run.execute(
       JSON.stringify([
         { name: 'click', args: { ref: 'button' }, target: 'tab-1' },
@@ -164,7 +140,7 @@ describe('automation run authority', () => {
 
   it('releases live control when the kernel fails and reports cleared bindings', async () => {
     crashAfterDispatch = true
-    const run = service.beginRun(owner, 'run', () => ({ browser: true, computer: false }))
+    const run = service.beginRun(owner, 'run', () => ({ browser: true }))
     const result = await run.execute(code)
     expect(result.structuredContent).toMatchObject({ replContext: { state: 'cleared', bindings: [] } })
     expect(leases).toBe(0)
@@ -173,7 +149,7 @@ describe('automation run authority', () => {
 
   it('does not widen a run grant when a capability is enabled later', async () => {
     let enabled = false
-    const run = service.beginRun(owner, 'run', () => ({ browser: enabled, computer: false }))
+    const run = service.beginRun(owner, 'run', () => ({ browser: enabled }))
     enabled = true
     expect((await run.execute(code)).isError).toBe(true)
     expect(effects).toBe(0)
@@ -182,7 +158,7 @@ describe('automation run authority', () => {
 
   it('rechecks revocation and rejects calls retained after a run ends', async () => {
     let enabled = true
-    const run = service.beginRun(owner, 'run', () => ({ browser: enabled, computer: false }))
+    const run = service.beginRun(owner, 'run', () => ({ browser: enabled }))
     expect((await run.execute(code)).isError).not.toBe(true)
     const staleCall = lastCall!
     expect(effects).toBe(1)
@@ -196,7 +172,7 @@ describe('automation run authority', () => {
   })
 
   it('queues sibling chat runs until the previous response releases exclusive control', async () => {
-    const access = () => ({ browser: true, computer: false })
+    const access = () => ({ browser: true })
     const first = await service.acquireRun(owner, 'model-1', access)
     await first.execute(code)
     let admitted = false
@@ -219,7 +195,7 @@ describe('automation run authority', () => {
   })
 
   it('cancels queued admission without interrupting the active sibling or blocking a later one', async () => {
-    const access = () => ({ browser: true, computer: false })
+    const access = () => ({ browser: true })
     const first = await service.acquireRun(owner, 'model-1', access)
     await first.execute(code)
     const abort = new AbortController()
@@ -238,9 +214,9 @@ describe('automation run authority', () => {
   })
 
   it('does not widen capabilities while a sibling waits for admission', async () => {
-    const first = service.beginRun(owner, 'model-1', () => ({ browser: true, computer: false }))
+    const first = service.beginRun(owner, 'model-1', () => ({ browser: true }))
     let enabled = false
-    const pending = service.acquireRun(owner, 'model-2', () => ({ browser: enabled, computer: false }))
+    const pending = service.acquireRun(owner, 'model-2', () => ({ browser: enabled }))
     enabled = true
     await first.finish()
     const second = await pending
@@ -250,7 +226,7 @@ describe('automation run authority', () => {
   })
 
   it('rejects waiting siblings when their conversation closes', async () => {
-    const access = () => ({ browser: true, computer: false })
+    const access = () => ({ browser: true })
     const first = service.beginRun(owner, 'model-1', access)
     await first.execute(code)
     const pending = service.acquireRun(owner, 'model-2', access)
@@ -262,7 +238,7 @@ describe('automation run authority', () => {
   })
 
   it('prevents overlapping runs and releases the previous lease before a later turn', async () => {
-    const access = () => ({ browser: true, computer: false })
+    const access = () => ({ browser: true })
     const first = service.beginRun(owner, 'first', access)
     expect(() => service.beginRun(owner, 'overlap', access)).toThrow('active automation run')
     await first.execute(code)
@@ -279,7 +255,6 @@ describe('automation run authority', () => {
   it('allows read operations and blocks mutating browser actions when browserReadOnly is enabled', async () => {
     const run = service.beginRun(owner, 'readonly-run', () => ({
       browser: true,
-      computer: false,
       browserReadOnly: true
     }))
 

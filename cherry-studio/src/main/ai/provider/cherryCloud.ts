@@ -21,7 +21,6 @@ const UNSAFE_FORWARD_HEADERS = new Set([
   'transfer-encoding',
   'upgrade',
   'x-api-key',
-  'x-cherry-agent-session-id',
   'x-cherry-fast-mode',
   'x-cherry-internal-request-token',
   'x-cherry-internal-usage-token'

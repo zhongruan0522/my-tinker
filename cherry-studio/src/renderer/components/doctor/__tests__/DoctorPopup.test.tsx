@@ -18,8 +18,6 @@ const mocks = vi.hoisted(() => ({
     'settings.doctor.checks.skipped': 'Skipped because {{check}} did not complete',
     'settings.doctor.checks.provider-api-key-present.title': 'Default provider API key',
     'settings.doctor.checks.provider-model.title': 'Provider model',
-    'settings.doctor.summary.fixed': 'Fixed: {{count}}',
-    'settings.doctor.summary.needs_attention': 'Needs attention: {{count}}',
     'settings.doctor.summary.problems': '{{count}} items need attention',
     'settings.doctor.summary.progress': '{{completed}} of {{total}} completed',
     'settings.doctor.summary.running_basic': 'Running quick basic checks…',
@@ -345,7 +343,6 @@ describe('DoctorPopup', () => {
     expect(
       within(checks).getByRole('button', { name: /Default provider API key.*settings\.doctor\.status\.pending/ })
     ).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'settings.doctor.advanced.title' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'settings.doctor.actions.cancel_run' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'settings.doctor.actions.more' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'settings.doctor.actions.run_network' })).toBeDisabled()
@@ -511,7 +508,6 @@ describe('DoctorPopup', () => {
     expect(within(checks).getByText('This check could not be completed')).toBeVisible()
     await user.click(skippedCheck)
     expect(within(checks).getByText('Skipped because Provider model did not complete')).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'settings.doctor.advanced.title' })).not.toBeInTheDocument()
     expect(screen.queryByText('2.0.0')).not.toBeInTheDocument()
     expect(screen.queryByText('/Users/local/CherryStudio')).not.toBeInTheDocument()
 

@@ -13,9 +13,9 @@ steps mentioned later in this file (they apply to Claude Code / Claude.ai, not h
 
 **To create a new skill, write it straight into Cherry's managed skills directory:**
 
-1. Resolve the directory once by running `echo "$CHERRY_STUDIO_SKILLS_DIR"` in Bash.
-   That folder is Cherry's managed skill library.
-2. Create `$CHERRY_STUDIO_SKILLS_DIR/<skill-folder-name>/` and write `SKILL.md` plus any
+1. The directory is the `Skills` folder inside the `Data` folder of Cherry Studio's user
+   data directory.
+2. Create `<skills directory>/<skill-folder-name>/` and write `SKILL.md` plus any
    supporting files (`scripts/`, `references/`, `assets/`) into it with your normal file
    tools.
 3. That's it. Cherry's skill sync detects the new directory, registers it in the catalog,

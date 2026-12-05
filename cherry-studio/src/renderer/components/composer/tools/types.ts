@@ -8,11 +8,7 @@ import type {
 } from '@renderer/components/composer/toolLauncher'
 import type { Assistant } from '@renderer/types/assistant'
 import { TopicType } from '@renderer/types/topic'
-import type { LocalAgentConfigOption, LocalAgentSelection, LocalAgentSessionView } from '@shared/ai/localAgent'
-import type { SlashCommand } from '@shared/ai/slashCommands'
-import type { AgentType } from '@shared/data/types/agent'
 import type { Model } from '@shared/data/types/model'
-import type { AbsoluteFilePath } from '@shared/types/file'
 
 import type { ComposerSerializedToken } from '../tokens'
 import type { ComposerToolContextValue } from './ComposerToolProvider'
@@ -57,30 +53,8 @@ export interface ToolDependencies {
 
 export interface ToolContext {
   scope: ComposerToolScope
-  /** Absent in Agent Session scope — Sessions have an `agentId` (see `session`), not an assistant row. */
   assistant?: Assistant
   model?: Model
-  // Session data for Agent Session scope (only available when scope is TopicType.Session).
-  // Note: config fields (model/instructions/...) live on the parent agent — fetch via
-  // useAgent(session.agentId). agentType drives the builtin slash command fallback; slashCommands
-  // carries the live SDK catalog (custom commands included) when the runtime has reported it.
-  session?: {
-    agentId?: string
-    sessionId?: string
-    agentType?: AgentType
-    tools?: Array<{ id: string; name: string; type: string; description?: string }>
-    accessiblePaths?: readonly AbsoluteFilePath[]
-    slashCommands?: (SlashCommand & { builtin?: boolean; aliases?: readonly string[] })[]
-    /** Knowledge bases statically bound to the Agent. */
-    knowledgeBaseIds?: readonly string[]
-    localPermission?: Pick<LocalAgentSessionView, 'providerId' | 'presetId'> & {
-      mode?: LocalAgentSelection
-      options?: LocalAgentConfigOption[]
-      connecting?: boolean
-      unavailable?: boolean
-      disabled?: boolean
-    }
-  }
 }
 
 export interface ToolLauncherApi {

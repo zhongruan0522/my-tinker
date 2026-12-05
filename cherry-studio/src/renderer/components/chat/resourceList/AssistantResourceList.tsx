@@ -346,7 +346,7 @@ export function AssistantResourceList({
   })
 
   const openAssistantEditor = useCallback((assistantId: string) => {
-    setEditDialogTarget({ kind: 'assistant', id: assistantId })
+    setEditDialogTarget({ id: assistantId })
   }, [])
 
   const handleToggleAssistantPin = useCallback(
@@ -573,12 +573,11 @@ export function AssistantResourceList({
         if (permanent) {
           await permanentDeletePopup.show({
             kind: 'owner',
-            type: 'assistant',
             name: assistantName,
             action: performDelete
           })
         } else {
-          await deleteConversationOwnerPopup.show({ type: 'assistant', action: performDelete })
+          await deleteConversationOwnerPopup.show({ action: performDelete })
         }
       } finally {
         deleteAssistantPromptLockRef.current = false
@@ -733,7 +732,6 @@ export function AssistantResourceList({
     <>
       <ResourceEntityRail
         active={dataEnabled}
-        variant="assistant"
         items={items}
         selectedId={selectedId}
         selectedClickId={manageAssistantsActive ? null : activeAssistantEntityId}

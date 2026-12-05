@@ -287,7 +287,6 @@ describe('ProviderApiOptionsDrawer', () => {
     render(<ProviderApiOptionsDrawer providerId="openai" open onClose={vi.fn()} />)
 
     expect(screen.queryByLabelText('settings.provider.api.options.developer_role.label')).not.toBeInTheDocument()
-    expect(screen.queryByText('settings.openai.title')).not.toBeInTheDocument()
     expect(
       screen.queryByLabelText('settings.provider.api.options.anthropic_cache.token_threshold')
     ).not.toBeInTheDocument()

@@ -49,26 +49,26 @@ describe('renderer CacheService equality semantics', () => {
     it('skips subscriber notification when object value has same content (new reference)', async () => {
       const service = await createService()
       const sub = vi.fn()
-      const key = 'agent.session.waiting_id_map'
+      const key = 'message.ui.message-1'
 
-      service.set(key, { a: true, b: false })
+      service.set(key, { foldSelected: true })
       service.subscribe(key, sub)
       sub.mockClear()
 
-      service.set(key, { a: true, b: false }) // new reference, same content
+      service.set(key, { foldSelected: true }) // new reference, same content
       expect(sub).not.toHaveBeenCalled()
     })
 
     it('notifies subscribers when content actually changes', async () => {
       const service = await createService()
       const sub = vi.fn()
-      const key = 'agent.session.waiting_id_map'
+      const key = 'message.ui.message-1'
 
-      service.set(key, { a: true })
+      service.set(key, { foldSelected: true, useful: true })
       service.subscribe(key, sub)
       sub.mockClear()
 
-      service.set(key, { a: true, b: false })
+      service.set(key, { foldSelected: true })
       expect(sub).toHaveBeenCalledTimes(1)
     })
   })
@@ -101,7 +101,7 @@ describe('renderer CacheService equality semantics', () => {
     it('rehydrates remembered browser pages after a renderer reload', async () => {
       const persisted = localStorage.getItem('cs_cache_persist')
       const service = await createService()
-      const urls = { 'standalone:persist:agent-browser': 'https://remembered.test/path?q=1#section' }
+      const urls = { 'topic:one': 'https://remembered.test/path?q=1#section' }
       try {
         service.setPersist('ui.browser.last_urls', urls)
         service.cleanup()

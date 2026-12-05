@@ -1,6 +1,7 @@
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
 import { LocalAgentIcon } from '@renderer/components/icons/LocalAgentIcon'
-import type { LocalAgentModelOption } from '@renderer/hooks/agent/useLocalAgentModelSelection'
+
+import type { LocalAgentModelOption } from './types'
 
 export function LocalAgentModelAvatar({
   model,

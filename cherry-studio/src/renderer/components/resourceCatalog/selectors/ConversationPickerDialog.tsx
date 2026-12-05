@@ -55,7 +55,7 @@ export type ConversationPickerCreateRow = {
   tag?: string
 }
 
-/** A fixed "create new" row pinned at the top of the list (e.g. "New assistant" / "New agent"). */
+/** A fixed "create new" row pinned at the top of the list (e.g. "New assistant"). */
 export type ConversationPickerCreateAction = {
   row: (query: string) => ConversationPickerCreateRow
   onSelect: (query: string) => void

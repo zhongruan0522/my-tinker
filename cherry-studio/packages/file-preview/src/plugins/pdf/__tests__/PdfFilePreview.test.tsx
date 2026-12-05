@@ -277,17 +277,16 @@ const resources: { readPdfResource: typeof mocks.readResource; createWorker?: (k
 }
 let previewOptions: PreviewOptions | undefined
 
-const filePath = '/tmp/workspace/paper.pdf'
+const filePath = '/tmp/project/paper.pdf'
 let initialDataTheme: string | null
 let themeBackground: string
 
-function renderPreview(refreshKey = 0, size = 1024, onSelectionReference?: (reference: unknown) => void) {
+function renderPreview(refreshKey = 0, size = 1024) {
   return render(
     <PdfFilePreview
       sourceId={filePath}
       fileName="paper.pdf"
       document={previewTestDocument(size, 1, mocks.unusedRead, refreshKey)}
-      onSelection={onSelectionReference as never}
     />,
     {
       wrapper: ({ children }) => (
@@ -304,26 +303,6 @@ function renderPreview(refreshKey = 0, size = 1024, onSelectionReference?: (refe
       )
     }
   )
-}
-
-/** Mounts a page the way pdf.js's PDFViewer would, and returns it for clicking. */
-function renderPage(pageNumber: string | null): HTMLDivElement {
-  const viewer = screen.getByTestId('pdfjs-viewer')
-  const page = document.createElement('div')
-  page.className = 'page'
-  if (pageNumber !== null) page.setAttribute('data-page-number', pageNumber)
-  page.textContent = 'rendered page'
-  viewer.appendChild(page)
-  return page
-}
-
-/** The <a href> pdf.js's annotation layer renders for a link annotation. */
-function renderLinkAnnotation(page: HTMLDivElement): HTMLAnchorElement {
-  const link = document.createElement('a')
-  link.href = 'https://example.com/'
-  link.textContent = 'ref'
-  page.appendChild(link)
-  return link
 }
 
 async function flushPdfEffects() {
@@ -351,228 +330,6 @@ function observePdfResize() {
 }
 
 describe('PdfFilePreview', () => {
-  it('reports the clicked page as a reference with the page text as excerpt, and marks it as picked', async () => {
-    mocks.pdfDocument.getPage.mockResolvedValue({
-      getTextContent: async () => ({
-        items: [{ str: 'results were' }, { str: 'reproduced' }, { type: 'endOfContent' }]
-      })
-    })
-    const onSelectionReference = vi.fn()
-    renderPreview(0, 1024, onSelectionReference)
-    await act(flushPdfEffects)
-    await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-    const page = renderPage('3')
-
-    fireEvent.click(page)
-
-    await waitFor(() =>
-      expect(onSelectionReference).toHaveBeenLastCalledWith({
-        sourceId: filePath,
-        anchor: { format: 'pdf', page: 3 },
-        excerpt: 'results were reproduced',
-        revision: JSON.stringify({ size: 1024, mtimeMs: 1 })
-      })
-    )
-    expect(mocks.pdfDocument.getPage).toHaveBeenCalledWith(3)
-    expect(page).toHaveAttribute('data-pdf-picked', 'true')
-    expect(screen.getByTestId('pdfjs-viewer-container')).toHaveAttribute('data-picker', 'true')
-  })
-
-  it('clears the pick on a second click and reports null outside any page', async () => {
-    mocks.pdfDocument.getPage.mockResolvedValue({ getTextContent: async () => ({ items: [{ str: 'page text' }] }) })
-    const onSelectionReference = vi.fn()
-    renderPreview(0, 1024, onSelectionReference)
-    await act(flushPdfEffects)
-    await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-    const page = renderPage('2')
-    const chrome = renderPage(null)
-
-    fireEvent.click(page)
-    await waitFor(() => expect(page).toHaveAttribute('data-pdf-picked', 'true'))
-    fireEvent.click(page)
-    expect(page).not.toHaveAttribute('data-pdf-picked')
-    expect(onSelectionReference).toHaveBeenLastCalledWith(null)
-
-    fireEvent.click(chrome)
-    expect(onSelectionReference).toHaveBeenLastCalledWith(null)
-  })
-
-  it("empties the held reference before the new page's text arrives", async () => {
-    mocks.pdfDocument.getPage.mockImplementation(async (pageNumber: number) => ({
-      getTextContent: async () => ({ items: [{ str: `page ${pageNumber} text` }] })
-    }))
-    const onSelectionReference = vi.fn()
-    renderPreview(0, 1024, onSelectionReference)
-    await act(flushPdfEffects)
-    await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-    const firstPage = renderPage('1')
-    const secondPage = renderPage('2')
-
-    fireEvent.click(firstPage)
-    await waitFor(() =>
-      expect(onSelectionReference).toHaveBeenLastCalledWith(
-        expect.objectContaining({ anchor: { format: 'pdf', page: 1 } })
-      )
-    )
-
-    // Nothing is awaited between the click and these assertions, so the page-text microtasks have
-    // not run: that is the window in which the host must already hold nothing.
-    fireEvent.click(secondPage)
-
-    expect(onSelectionReference).toHaveBeenLastCalledWith(null)
-    expect(secondPage).toHaveAttribute('data-pdf-picked', 'true')
-    expect(firstPage).not.toHaveAttribute('data-pdf-picked')
-
-    await act(flushPdfEffects)
-
-    expect(onSelectionReference).toHaveBeenLastCalledWith(
-      expect.objectContaining({ anchor: { format: 'pdf', page: 2 }, excerpt: 'page 2 text' })
-    )
-  })
-
-  it('keeps the pick and its marker across a viewer rebuild, and still clears on the next click', async () => {
-    mocks.pdfDocument.getPage.mockResolvedValue({ getTextContent: async () => ({ items: [{ str: 'page text' }] }) })
-    const onSelectionReference = vi.fn()
-    renderPreview(0, 1024, onSelectionReference)
-    await act(flushPdfEffects)
-    await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-    const page = renderPage('2')
-
-    fireEvent.click(page)
-    await waitFor(() =>
-      expect(onSelectionReference).toHaveBeenLastCalledWith(
-        expect.objectContaining({ anchor: { format: 'pdf', page: 2 } })
-      )
-    )
-    const callsWhenPicked = onSelectionReference.mock.calls.length
-
-    // Replacing the viewer's children is what pdf.js does when it re-renders its page list: the pick must
-    // survive the rebuild, and the rebuild must report nothing.
-    screen.getByTestId('pdfjs-viewer').replaceChildren()
-    const rebuilt = renderPage('2')
-
-    await waitFor(() => expect(rebuilt).toHaveAttribute('data-pdf-picked', 'true'))
-    expect(onSelectionReference).toHaveBeenCalledTimes(callsWhenPicked)
-
-    fireEvent.click(rebuilt)
-
-    expect(rebuilt).not.toHaveAttribute('data-pdf-picked')
-    expect(onSelectionReference).toHaveBeenLastCalledWith(null)
-  })
-
-  it('does not mark a page whose text is empty and reports null', async () => {
-    mocks.pdfDocument.getPage.mockResolvedValue({ getTextContent: async () => ({ items: [] }) })
-    const onSelectionReference = vi.fn()
-    renderPreview(0, 1024, onSelectionReference)
-    await act(flushPdfEffects)
-    await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-    const page = renderPage('1')
-
-    fireEvent.click(page)
-
-    await waitFor(() => expect(onSelectionReference).toHaveBeenLastCalledWith(null))
-    await waitFor(() =>
-      expect(screen.getByTestId('pdfjs-viewer').querySelector('[data-pdf-picked]')).not.toBeInTheDocument()
-    )
-  })
-
-  it.each(['unmount', 'document replacement'] as const)(
-    'does not report a pick whose text arrives after %s',
-    async (phase) => {
-      const user = userEvent.setup()
-      let resolveText: (value: { items: Array<{ str: string }> }) => void = () => {}
-      mocks.pdfDocument.getPage.mockResolvedValue({
-        getTextContent: () =>
-          new Promise((resolve) => {
-            resolveText = resolve
-          })
-      })
-      const onSelectionReference = vi.fn()
-      const view = renderPreview(0, 1024, onSelectionReference)
-      await act(flushPdfEffects)
-      await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-      const page = renderPage('2')
-
-      await user.click(page)
-      await act(flushPdfEffects)
-      const callsBeforeUnmount = onSelectionReference.mock.calls.length
-
-      if (phase === 'unmount') view.unmount()
-      else
-        view.rerender(
-          <PdfFilePreview
-            sourceId={filePath}
-            fileName="paper.pdf"
-            document={previewTestDocument(1024, 2, mocks.unusedRead, 1)}
-            onSelection={onSelectionReference}
-          />
-        )
-      resolveText({ items: [{ str: 'late text' }] })
-      await act(flushPdfEffects)
-
-      expect(onSelectionReference).not.toHaveBeenCalledWith(expect.objectContaining({ excerpt: 'late text' }))
-      expect(onSelectionReference).toHaveBeenCalledTimes(callsBeforeUnmount)
-    }
-  )
-
-  it('prevents a link annotation from navigating when the click is a pick', async () => {
-    mocks.pdfDocument.getPage.mockResolvedValue({ getTextContent: async () => ({ items: [{ str: 'page text' }] }) })
-    const onSelectionReference = vi.fn()
-    renderPreview(0, 1024, onSelectionReference)
-    await act(flushPdfEffects)
-    await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-    const link = renderLinkAnnotation(renderPage('1'))
-
-    let observed: boolean | undefined
-    // jsdom logs "Not implemented: navigation" for an unprevented <a href> click, so observe
-    // defaultPrevented at document and cancel it ourselves before jsdom gets there.
-    const observe = (event: Event) => {
-      observed = event.defaultPrevented
-      event.preventDefault()
-    }
-    document.addEventListener('click', observe)
-    try {
-      fireEvent.click(link)
-    } finally {
-      document.removeEventListener('click', observe)
-    }
-
-    expect(observed).toBe(true)
-    await waitFor(() =>
-      expect(onSelectionReference).toHaveBeenLastCalledWith(
-        expect.objectContaining({ anchor: { format: 'pdf', page: 1 } })
-      )
-    )
-
-    cleanup()
-    renderPreview(0, 1024, undefined)
-    await act(flushPdfEffects)
-    await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-    const plainLink = renderLinkAnnotation(renderPage('1'))
-
-    document.addEventListener('click', observe)
-    try {
-      fireEvent.click(plainLink)
-    } finally {
-      document.removeEventListener('click', observe)
-    }
-
-    expect(observed).toBe(false)
-  })
-
-  it('does not mark the viewer or react to clicks when the host is not capturing', async () => {
-    renderPreview(0, 1024, undefined)
-    await act(flushPdfEffects)
-    await waitFor(() => expect(screen.getByTestId('pdfjs-viewer-container')).toBeInTheDocument())
-    const page = renderPage('1')
-
-    fireEvent.click(page)
-
-    expect(mocks.pdfDocument.getPage).not.toHaveBeenCalled()
-    expect(screen.getByTestId('pdfjs-viewer-container')).not.toHaveAttribute('data-picker')
-    expect(page).not.toHaveAttribute('data-pdf-picked')
-  })
-
   beforeEach(() => {
     previewOptions = undefined
     mocks.initialScale = 1
@@ -1217,40 +974,6 @@ describe('PdfFilePreview', () => {
     expect(pinch.defaultPrevented).toBe(false)
     expect(abortSignal.aborted).toBe(true)
   })
-
-  it('clears a picked page on same-source refresh so the first new click selects it', async () => {
-    const user = userEvent.setup()
-    mocks.pdfDocument.getPage.mockResolvedValue({ getTextContent: async () => ({ items: [{ str: 'page text' }] }) })
-    const onSelection = vi.fn()
-    const view = renderPreview(0, 1024, onSelection)
-    await act(flushPdfEffects)
-    await user.click(renderPage('2'))
-    await waitFor(() =>
-      expect(onSelection).toHaveBeenLastCalledWith(expect.objectContaining({ anchor: { format: 'pdf', page: 2 } }))
-    )
-    view.rerender(
-      <PdfFilePreview
-        sourceId={filePath}
-        fileName="paper.pdf"
-        document={previewTestDocument(1024, 2, mocks.unusedRead, 1)}
-        onSelection={onSelection}
-      />
-    )
-    await waitFor(() => expect(mocks.viewerInstances).toHaveLength(2))
-    const page = renderPage('2')
-    await act(flushPdfEffects)
-    expect(page).not.toHaveAttribute('data-pdf-picked')
-    await user.click(page)
-    await waitFor(() =>
-      expect(onSelection).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          revision: JSON.stringify({ size: 1024, mtimeMs: 2 }),
-          anchor: { format: 'pdf', page: 2 }
-        })
-      )
-    )
-  })
-
   it('keeps the restored position when Activity hides a viewer waiting for its first page', async () => {
     const user = userEvent.setup()
     const first = previewTestDocument(1024, 1, mocks.unusedRead, 0)

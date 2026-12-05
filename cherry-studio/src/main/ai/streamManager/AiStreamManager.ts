@@ -2,11 +2,9 @@ import { randomUUID } from 'node:crypto'
 
 import { context as otelContext, type Span, SpanStatusCode, trace } from '@opentelemetry/api'
 import { isToolUIPart, type UIMessageChunk } from 'ai'
-import { omit } from 'es-toolkit'
 
 import { application } from '@application'
 import { cloneObservationValue } from '@cherrystudio/agent-runtime'
-import type { TokenUsageSource } from '@cherrystudio/analytics-client'
 import { loggerService } from '@logger'
 import { CHAT_STREAM_IDLE_TIMEOUT_MS } from '@main/ai/constants'
 import { logAiFailure } from '@main/ai/errorReporting'
@@ -25,14 +23,11 @@ import {
   Phase,
   ServicePhase
 } from '@main/core/lifecycle'
-import { agentSessionMessageService } from '@main/data/services/AgentSessionMessageService'
 import type { SourceSnapshot } from '@main/data/services/AiUsageRecordService'
 import { messageService } from '@main/data/services/MessageService'
 import { topicNamingService } from '@main/services/TopicNamingService'
 import { isAbortError } from '@main/utils/error'
-import { projectAgentNonTextPart } from '@main/utils/messageOutputProjection'
 import { StreamIdleTimeoutError, withIdleTimeout } from '@main/utils/withIdleTimeout'
-import { extractAgentContextId, extractAgentSessionId, isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import { toExecutionFailure } from '@shared/ai/executionFailure'
 import type { ExecutionId } from '@shared/ai/executionIdentity'
 import type { MessageProjectionUpdate, MessageProjectionView } from '@shared/ai/messageProjection'
@@ -44,10 +39,10 @@ import type {
   AiStreamDetachRequest,
   AiStreamOpenResponse
 } from '@shared/ai/transport'
-import { aiStreamAdmissionReasons, isDeferredToolOutput, toolResultValue } from '@shared/ai/transport'
+import { aiStreamAdmissionReasons } from '@shared/ai/transport'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import type { CherryMessagePart } from '@shared/data/types/message'
-import type { MessageRuntimeSpan, MessageRuntimeTiming } from '@shared/data/types/message'
+import type { MessageRuntimeTiming } from '@shared/data/types/message'
 import type { ServiceTierSelection, UniqueModelId } from '@shared/data/types/model'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 import type { SerializedError } from '@shared/types/error'
@@ -55,13 +50,7 @@ import { KeyedMutex } from '@shared/utils/async'
 
 import type { AiRequestOptions, AsInProcess } from '../AiService'
 import { applyTurnOutputAttributes } from '../observability'
-import type {
-  AiStreamRequest,
-  ApprovalRequestedEvent,
-  CallOverrides,
-  ContextOwner,
-  InProcessUsageContext
-} from '../types'
+import type { AiStreamRequest, ApprovalRequestedEvent, CallOverrides, ContextOwner } from '../types'
 import { AiStreamAdmissionError, type LiveExecutionChangeAdmission, type LiveExecutionChangeIntent } from './admission'
 import { buildCompactReplay, mergeDeltaPayload, splitDeltaPayload } from './buildCompactReplay'
 import { dispatchStreamRequest, type MainDispatchRequest } from './context/dispatch'
@@ -71,7 +60,6 @@ import type { StreamLifecycle } from './lifecycle/StreamLifecycle'
 import { TerminalPersistenceError } from './listeners/PersistenceListener'
 import { isRendererListener, WebContentsListener } from './listeners/WebContentsListener'
 import { MessageRuntimeTimingCollector } from './MessageRuntimeTimingCollector'
-import { materializeAgentMessage, pipeMessageStream } from './pipeMessageStream'
 import { pipeStreamLoop } from './pipeStreamLoop'
 import { projectStreamChunkPayloadForRenderer, projectStreamMessageForRenderer } from './rendererPayload'
 import { TopicMessageProjection } from './TopicMessageProjection'
@@ -137,9 +125,6 @@ function withResolvedApprovals(message: CherryUIMessage, exec: StreamExecution):
 const logger = loggerService.withContext('AiStreamManager')
 type ManagedAiStreamRequest = AiStreamRequest & {
   requestOptions?: AsInProcess<AiStreamRequest>['requestOptions']
-  taskIds?: readonly string[]
-  usageContext?: InProcessUsageContext
-  tokenUsageSource?: TokenUsageSource
   resolvedModel?: AsInProcess<AiStreamRequest>['resolvedModel']
 }
 
@@ -207,17 +192,6 @@ export interface SendResult {
   mode: 'started' | 'injected'
   /** Runtime identities launched by this call or currently streaming when it attached. */
   activeExecutions: ActiveExecution[]
-}
-
-export interface StartRuntimeTurnInput {
-  taskIds?: readonly string[]
-  topicId: string
-  modelId: ExecutionId
-  request: ManagedAiStreamRequest
-  runtimeTimingSeed?: MessageRuntimeTiming
-  listeners: StreamListener[]
-  rootSpan?: Span
-  abortController?: AbortController
 }
 
 // ── Inspection snapshots ────────────────────────────────────────────
@@ -405,7 +379,6 @@ export class AiStreamManager extends BaseService {
   private readonly _onConversationUnsuccessful = new Emitter<ConversationUnsuccessfulEvent>()
   public readonly onConversationUnsuccessful = this._onConversationUnsuccessful.event
   private readonly activeStreams = new Map<string, ActiveStream>()
-  private readonly completedBatchTasks = new Map<string, Set<string>>()
   private readonly failedCompletionAttempts = new Map<string, Set<number>>()
   private readonly projections = new Map<string, TopicMessageProjection>()
   private readonly projectionSubscriptions = new ProjectionSubscriptions()
@@ -497,8 +470,8 @@ export class AiStreamManager extends BaseService {
   private readonly config: AiStreamManagerConfig
   private nextStreamTurnSequence = 0
   private nextExecutionAttemptSequence = 0
-  /** Per-topic FIFO of steer user-message ids persisted while a turn was live. Chat's analogue of
-   *  the agent runtime's `pendingTurns`; drained one continuation turn at a time. */
+  /** Per-topic FIFO of steer user-message ids persisted while a turn was live; drained one
+   *  continuation turn at a time. */
   private readonly pendingSteers = new Map<
     string,
     Array<{
@@ -508,8 +481,7 @@ export class AiStreamManager extends BaseService {
       fastMode: boolean
     }>
   >()
-  /** Topics whose steer continuation is mid-launch — dedups `scheduleNextChatTurn`, mirroring the
-   *  agent runtime's explicit launch state. */
+  /** Topics whose steer continuation is mid-launch — dedups `scheduleNextChatTurn`. */
   private readonly startingNextChatTopicIds = new Set<string>()
   /** Write-quiesce holds (backup restore). Quiesced ⇔ non-empty. Distinct from the BaseService
    *  lifecycle pause — this never touches service state. See `pause()`. */
@@ -518,7 +490,7 @@ export class AiStreamManager extends BaseService {
    *  first async admission gap can yield to pause/drain, then removed after stream handoff. */
   private readonly inFlightDispatches = new Map<Promise<AiStreamOpenResponse>, string>()
   /** Terminal persistence listeners currently writing by topic. Unlike `hasLiveStream`, this remains
-   *  true after terminal status is published and clears before runtime/renderer terminal listeners run. */
+   *  true after terminal status is published and clears before terminal listeners run. */
   private readonly terminalPersistenceCounts = new Map<string, number>()
   /** Terminal dispatches still running by topic (counted, so multi-model siblings settle together).
    *  Admission waits on it so a follow-up cannot evict a stream before its terminal lifecycle ran. */
@@ -582,7 +554,7 @@ export class AiStreamManager extends BaseService {
     await this.reconciled
     return this.withDispatchLock(req.topicId, async () => {
       // A renderer submit can land while the previous turn's terminal dispatch is still running;
-      // admitting now would evict that stream before its terminal lifecycle ran (see startAgentSessionRun).
+      // admitting now would evict that stream before its terminal lifecycle ran.
       await this.whenTerminalDispatchSettled(req.topicId)
 
       // Write-quiesce admission gate, re-checked under the lock so a pause landing while this
@@ -610,36 +582,33 @@ export class AiStreamManager extends BaseService {
   /**
    * Run `fn` under the per-topic dispatch lock. The sole accessor of `dispatchLock`,
    * so every dispatch entry point serialises through one place: `dispatch()` (the chat
-   * `ai.stream.open` + approval-continue paths) and `startAgentSessionRun` (scheduler /
-   * channel-inbound agent-session runs), which can't use `dispatch()` because it carries
-   * extra listeners. Holding the same per-topic lock around their `hasLiveStream →
-   * prepareDispatch → send` window stops two runs on one topic from both seeing "no live
-   * stream" and orphaning a PENDING placeholder.
+   * `ai.stream.open` + approval-continue paths) and `abortAndDrain`, which holds a topic's
+   * admission window closed until its aborted stream has settled. Holding one per-topic lock
+   * across `hasLiveStream → prepareDispatch → send` stops two dispatches on one topic from
+   * both seeing "no live stream" and orphaning a PENDING placeholder.
    */
   withDispatchLock<T>(topicId: string, fn: () => Promise<T>): Promise<T> {
     return this.dispatchLock.runExclusive(topicId, fn)
   }
 
   // ── Write quiesce (backup restore) ───────────────────────────────
-  // Contract shared with JobManager / AgentSessionRuntimeService / ChannelManager
-  // (issues #16849/#16850): pause() gates new-turn ADMISSION (before prepareDispatch
-  // writes rows) so a restore snapshot sees no new `agent_session_message`/`message`
-  // writes; drainInFlight() awaits everything already writing. Prompt streams
-  // (translate / API gateway / topic naming) carry no persistence listener and are
-  // neither gated nor drained. `AiService.embedMany` never routes through this
-  // manager, so embeddings stay available while quiesced.
+  // Contract shared with JobManager (issues #16849/#16850): pause() gates new-turn ADMISSION
+  // (before prepareDispatch writes rows) so a restore snapshot sees no new `message` writes;
+  // drainInFlight() awaits everything already writing. Prompt streams (translate / API gateway /
+  // topic naming) carry no persistence listener and are neither gated nor drained.
+  // `AiService.embedMany` never routes through this manager, so embeddings stay available while
+  // quiesced.
 
-  /** True while any write-quiesce hold is live. Public because `startAgentSessionRun` gates on it. */
+  /** True while any write-quiesce hold is live. */
   get isWriteQuiesced(): boolean {
     return this.pauseHolds.size > 0
   }
 
   /**
-   * Pause new-turn admission: `dispatch()` returns `{mode:'blocked', reason:'paused'}` and
-   * `startAgentSessionRun` throws while any hold is live; queued steer continuations are
-   * suppressed (not consumed). In-flight streams keep running until drained. There is
-   * deliberately NO resume(): dispose your own hold; the last disposal re-kicks suppressed
-   * continuations. A dropped hold fails closed (paused until relaunch).
+   * Pause new-turn admission: `dispatch()` returns `{mode:'blocked', reason:'paused'}` while any
+   * hold is live; queued steer continuations are suppressed (not consumed). In-flight streams keep
+   * running until drained. There is deliberately NO resume(): dispose your own hold; the last
+   * disposal re-kicks suppressed continuations. A dropped hold fails closed (paused until relaunch).
    */
   pause(reason?: string): Disposable {
     const token = Symbol(reason ?? 'ai-stream-manager-pause')
@@ -662,7 +631,7 @@ export class AiStreamManager extends BaseService {
    * are NOT aborted (the restore orchestrator decides — aborting would settle terminal rows
    * into the snapshot). Wait-set: gate-admitted dispatches until they hand off to the stream
    * registry, live executions of streams that carry a `persistence:*` listener, in-flight
-   * steer-continuation launches, and the detached topic/session naming writes
+   * steer-continuation launches, and the detached topic naming writes
    * (`TopicNamingService.inFlightWrites()` — spawned `void` from PersistenceListener, so a
    * stream's loopPromise settles before they land). The set can GROW one step while draining
    * (an admitted dispatch opens a stream, a settling loop spawns a naming write, or a
@@ -714,27 +683,11 @@ export class AiStreamManager extends BaseService {
     }
   }
 
-  /** Advisory pre-flight enumeration for the restore orchestrator. Read-only, in-memory. */
-  listActiveWork(): Array<{ id: string; summary: string }> {
-    const work: Array<{ id: string; summary: string }> = []
-    for (const [topicId, stream] of this.activeStreams) {
-      if (!isLiveStatus(stream.status)) continue
-      work.push({ id: topicId, summary: `stream:${stream.status} execs=${stream.executions.size}` })
-    }
-    for (const topicId of new Set(this.inFlightDispatches.values())) {
-      work.push({ id: `dispatch:${topicId}`, summary: 'stream dispatch admitting' })
-    }
-    for (const topicId of this.inFlightChatContinuations.keys()) {
-      work.push({ id: `chat-continuation:${topicId}`, summary: 'steer continuation launching' })
-    }
-    return work
-  }
-
   private drainWaitSet(): Array<[Promise<unknown>, string]> {
     const entries: Array<[Promise<unknown>, string]> = []
     for (const [topicId, stream] of this.activeStreams) {
       // Only streams that persist are waited on. That's listener-derived, not lifecycle-derived:
-      // a chunks-only prompt stream (API gateway, orphan translate) is excluded, while a
+      // a chunks-only prompt stream (API gateway, orphan translate) is excluded.
       const persistent = [...stream.listeners.keys()].some((id) => id.startsWith('persistence:'))
       if (!persistent) continue
       for (const exec of stream.executions.values()) entries.push([exec.loopPromise, topicId])
@@ -806,7 +759,6 @@ export class AiStreamManager extends BaseService {
   }
 
   protected onDestroy(): void {
-    this.completedBatchTasks.clear()
     this.failedCompletionAttempts.clear()
     this.projectionSubscriptions.dispose()
     for (const projection of this.projections.values()) projection.dispose()
@@ -965,9 +917,8 @@ export class AiStreamManager extends BaseService {
     }
 
     if (existing && isLiveStatus(existing.status)) {
-      // Live topic → inject: a chat steer (busy submit) or an agent-session follow-up was already
-      // persisted/enqueued by its provider; just attach the new subscriber to the running stream
-      // (those legitimate producers reach here with `models.length === 0`).
+      // Live topic → inject: a chat steer (busy submit) was already persisted by its provider; just
+      // attach the new subscriber to the running stream (it reaches here with `models.length === 0`).
       //
       // A NON-EMPTY `models` here means a PREPARED turn (e.g. an approval `continue-conversation`)
       // reached a live topic because a concurrent submit started a turn between the caller's liveness
@@ -987,15 +938,11 @@ export class AiStreamManager extends BaseService {
       }
     }
 
-    // Enqueue-only dispatch with no live stream to attach to. Two legitimate producers reach here,
-    // both with the user row already persisted/enqueued, so there's nothing to START — no-op instead
-    // of throwing (and keep any grace-period stream available for late renderer reads):
-    //   1. an agent-session follow-up landing in the inter-turn drain window (`isSessionBusy` true
-    //      while the settled stream is terminal-in-grace, so `hasLiveStream` is false); the runtime's
-    //      `pendingTurns` opens the next turn.
-    //   2. a chat steer whose live stream went terminal between `prepareDispatch` and here (the race
-    //      `enqueuePendingSteer` handles); the steer continuation is chained separately.
-    // Do NOT re-add a throw for chat — case 2 is reachable and correct.
+    // Enqueue-only dispatch with no live stream to attach to: a chat steer whose live stream went
+    // terminal between `prepareDispatch` and here (the race `enqueuePendingSteer` handles). Its user
+    // row is already persisted and the continuation is chained separately, so there's nothing to
+    // START — no-op instead of throwing (and keep any grace-period stream available for late
+    // renderer reads).
     if (input.models.length === 0) {
       for (const listener of input.listeners) this.addListener(input.topicId, listener)
       logger.debug('send(): empty models with no live stream — enqueue-only, nothing to start', {
@@ -1035,8 +982,7 @@ export class AiStreamManager extends BaseService {
       status: 'pending',
       isMultiModel,
       lifecycle: input.lifecycle ?? this.chatLifecycle,
-      isPersistentConversation: input.isPersistentConversation === true,
-      hasTaskResultOwner: input.listeners.some((listener) => listener.ownsTaskResult)
+      isPersistentConversation: input.isPersistentConversation === true
     }
     this.activeStreams.set(input.topicId, stream)
     if (stream.lifecycle !== promptStreamLifecycle) {
@@ -1084,10 +1030,6 @@ export class AiStreamManager extends BaseService {
     fastMode?: boolean
     /** Idle-chunk timeout (ms); resets per chunk. Inherits `CHAT_STREAM_IDLE_TIMEOUT_MS` (120 min) when omitted. */
     idleTimeoutMs?: number
-    /** In-process agent correlation for gateway-owned provider-request records. */
-    usageContext?: InProcessUsageContext
-    /** Trusted in-process classification for remote token analytics. */
-    tokenUsageSource?: TokenUsageSource
     source?: SourceSnapshot | null
     /** Per-request retry limit; `0` also disables model fallback. */
     maxRetries?: number
@@ -1100,11 +1042,7 @@ export class AiStreamManager extends BaseService {
         : [{ id: 'prompt-user', role: 'user', parts: [{ type: 'text', text: input.prompt ?? '' }] }]
 
     const request: ManagedAiStreamRequest = {
-      // A trusted Agent SDK call belongs to its agent session; anything else is its own conversation.
-      conversation: {
-        id: input.usageContext ? input.usageContext.agentSessionId : input.streamId,
-        topicId: input.streamId
-      },
+      conversation: { id: input.streamId, topicId: input.streamId },
       trigger: 'submit-message',
       uniqueModelId: input.uniqueModelId,
       ...(input.resolvedModel ? { resolvedModel: input.resolvedModel } : {}),
@@ -1117,8 +1055,6 @@ export class AiStreamManager extends BaseService {
       reasoningEffort: input.reasoningEffort,
       serviceTier: input.serviceTier,
       fastMode: input.fastMode,
-      ...(input.usageContext ? { usageContext: input.usageContext } : {}),
-      ...(input.tokenUsageSource ? { tokenUsageSource: input.tokenUsageSource } : {}),
       source: input.source,
       ...(input.idleTimeoutMs !== undefined || input.maxRetries !== undefined || input.onModelTransportFailure
         ? {
@@ -1136,59 +1072,6 @@ export class AiStreamManager extends BaseService {
       listeners: Array.isArray(input.listener) ? input.listener : [input.listener],
       lifecycle: promptStreamLifecycle
     })
-  }
-
-  startRuntimeTurn(input: StartRuntimeTurnInput): SendResult {
-    const existing = this.activeStreams.get(input.topicId)
-    const carriedListeners = existing
-      ? [...existing.listeners.values()].filter(
-          (listener) => !listener.id.startsWith('persistence:') && !listener.id.startsWith('agent-runtime:')
-        )
-      : []
-
-    if (existing) this.evictStream(input.topicId)
-
-    return this.send({
-      topicId: input.topicId,
-      models: [
-        {
-          modelId: input.modelId,
-          request: input.taskIds ? { ...input.request, taskIds: input.taskIds } : input.request,
-          runtimeTimingSeed: input.runtimeTimingSeed,
-          rootSpan: input.rootSpan,
-          abortController: input.abortController
-        }
-      ],
-      listeners: [...carriedListeners, ...input.listeners],
-      isPersistentConversation: true
-    })
-  }
-
-  /**
-   * Detach one runtime execution that has produced nothing yet (prompt not admitted, or admitted but
-   * queued behind a runtime-started turn) without terminalizing its reserved assistant row. The
-   * runtime closes the upstream stream immediately after this call, then waits for the returned
-   * promise before opening the receive-only generation that preempted it.
-   */
-  async suspendUnadmittedRuntimeTurn(topicId: string): Promise<void> {
-    const stream = this.activeStreams.get(topicId)
-    if (!stream || !isLiveStatus(stream.status)) return
-
-    for (const id of stream.listeners.keys()) {
-      if (id.startsWith('persistence:') || id.startsWith('agent-runtime:')) {
-        stream.listeners.delete(id)
-      }
-    }
-
-    await Promise.allSettled([...stream.executions.values()].map((execution) => execution.loopPromise))
-  }
-
-  /** Captures the existing reply's loop; a replacement execution is outside this barrier. */
-  async drainRuntimeReply(topicId: string, messageId: string): Promise<void> {
-    const execution = [...(this.activeStreams.get(topicId)?.executions.values() ?? [])].find(
-      (candidate) => candidate.anchorMessageId === messageId
-    )
-    await execution?.loopPromise
   }
 
   /**
@@ -1262,8 +1145,7 @@ export class AiStreamManager extends BaseService {
     }
     return this.admitLiveExecutionChange(topicId, intent)
   }
-
-  /** Whether any chat or agent turn is still able to write persisted stream state. */
+  /** Whether any chat turn is still able to write persisted stream state. */
   hasLiveStreams(): boolean {
     for (const stream of this.activeStreams.values()) {
       if (isLiveStatus(stream.status)) return true
@@ -1271,26 +1153,10 @@ export class AiStreamManager extends BaseService {
     return false
   }
 
-  pauseRuntimeTurn(topicId: string, reason: string): boolean {
-    const stream = this.activeStreams.get(topicId)
-    if (!stream || !isLiveStatus(stream.status)) return false
-
-    logger.info('Pausing runtime stream turn', { topicId, reason })
-    for (const exec of stream.executions.values()) {
-      if (exec.status === 'streaming') {
-        exec.status = 'aborted'
-        exec.abortController.abort(reason)
-      }
-    }
-    stream.status = 'aborted'
-    return true
-  }
-
   // ── Public: steer (mid-flight follow-up on chat topics) ───────────
-  // Chat mirrors the agent runtime's enqueue + chain-next-turn: a busy submit
-  // persists the user message and enqueues it here; the running turn yields at
-  // the next step boundary (see `hasPendingSteer`) and `onExecutionDone` chains
-  // a `steer-continuation` to answer it.
+  // A busy submit persists the user message and enqueues it here; the running turn yields at
+  // the next step boundary (see `hasPendingSteer`) and `onExecutionDone` chains a
+  // `steer-continuation` to answer it.
 
   /** True iff this chat topic has a queued steer. Read by the steer-yield stop condition so the
    *  running turn stops at the next safe step boundary. */
@@ -1299,7 +1165,7 @@ export class AiStreamManager extends BaseService {
   }
 
   /** Enqueue a steer user message (already persisted by the provider). If the topic settled before
-   *  this landed, start the continuation immediately. Mirrors `AgentSessionRuntimeService.enqueueUserMessage`. */
+   *  this landed, start the continuation immediately. */
   enqueuePendingSteer(
     topicId: string,
     userMessageId: string,
@@ -1348,15 +1214,6 @@ export class AiStreamManager extends BaseService {
 
   // ── Public: listener management ───────────────────────────────────
 
-  getInteractionWindow(topicId: string): string | undefined {
-    const listeners = this.activeStreams.get(topicId)?.listeners.values()
-    if (!listeners) return undefined
-    for (const listener of listeners) {
-      if (listener.isAlive() && listener.windowId) return listener.windowId
-    }
-    return undefined
-  }
-
   addListener(topicId: string, listener: StreamListener): boolean {
     const stream = this.activeStreams.get(topicId)
     if (!stream) return false
@@ -1369,10 +1226,6 @@ export class AiStreamManager extends BaseService {
       for (const chunk of exec.buffer) {
         listener.onChunk(chunk.chunk, chunk.executionId, chunk.anchorMessageId, chunk.attemptId, chunk.sequence)
       }
-      if (listener.content && exec.sourceKind) {
-        const message = exec.readMessage?.() ?? exec.finalMessage
-        if (message) listener.content.snapshot(message, exec.sourceKind)
-      }
     }
     return true
   }
@@ -1383,7 +1236,7 @@ export class AiStreamManager extends BaseService {
   }
 
   /**
-   * Clear a live runtime tool approval as soon as the user responds, before the
+   * Clear a live tool approval as soon as the user responds, before the
    * tool's eventual output chunk arrives. Returns whether a tracked approval changed.
    */
   resolveToolApproval(topicId: string, toolCallId: string, approvalId: string, approved: boolean): boolean {
@@ -1406,9 +1259,7 @@ export class AiStreamManager extends BaseService {
       } else {
         this.onChunk(topicId, exec.modelId, { type: 'tool-output-denied', toolCallId }, exec)
       }
-      if (exec.sourceKind === 'messages') {
-        this.projections.get(topicId)?.refreshAgentMessage(exec.modelId, exec.attemptId)
-      } else if (exec.finalMessage) {
+      if (exec.finalMessage) {
         exec.finalMessage = withResolvedApprovals(exec.finalMessage, exec)
         this.projections.get(topicId)?.accumulate(exec.modelId, exec.attemptId, exec.finalMessage)
       }
@@ -1441,30 +1292,12 @@ export class AiStreamManager extends BaseService {
     return changed
   }
 
-  addCompletedRuntimeSpan(topicId: string, assistantMessageId: string, span: MessageRuntimeSpan): boolean {
-    const stream = this.activeStreams.get(topicId)
-    if (!stream) return false
-    const execution = [...stream.executions.values()].find(
-      (candidate) => candidate.anchorMessageId === assistantMessageId
-    )
-    if (!execution) return false
-    execution.runtimeTiming.addCompletedSpan(span)
-    return true
-  }
-
   // ── Public: abort ─────────────────────────────────────────────────
 
   /** Abort all executions in a topic. */
   abort(topicId: string, reason: string): void {
     const stream = this.activeStreams.get(topicId)
-    if (!stream || !isLiveStatus(stream.status)) {
-      if (isAgentSessionTopic(topicId)) {
-        application
-          .get('AgentSessionRuntimeService')
-          .abortPendingTurn(extractAgentSessionId(topicId), reason, extractAgentContextId(topicId))
-      }
-      return
-    }
+    if (!stream || !isLiveStatus(stream.status)) return
     logger.info('Aborting stream', { topicId, reason })
     for (const exec of stream.executions.values()) {
       if (exec.status === 'streaming') {
@@ -1484,35 +1317,8 @@ export class AiStreamManager extends BaseService {
       beforeAbort?.()
       const stream = this.activeStreams.get(topicId)
       const loopPromises = stream ? [...stream.executions.values()].map((execution) => execution.loopPromise) : []
-      const drainedLoops = new Set(loopPromises)
-
       this.abort(topicId, reason)
       await Promise.allSettled(loopPromises)
-
-      if (isAgentSessionTopic(topicId)) {
-        const runtimeClosing = application
-          .get('AgentSessionRuntimeService')
-          .stopSession(extractAgentSessionId(topicId), reason, extractAgentContextId(topicId))
-        const drainReplacementLoops = async (): Promise<void> => {
-          for (;;) {
-            const replacement = this.activeStreams.get(topicId)
-            const replacementLoops = replacement
-              ? [...replacement.executions.values()]
-                  .map((execution) => execution.loopPromise)
-                  .filter((loopPromise) => !drainedLoops.has(loopPromise))
-              : []
-            if (replacementLoops.length === 0) return
-
-            replacementLoops.forEach((loopPromise) => drainedLoops.add(loopPromise))
-            this.abort(topicId, reason)
-            await Promise.allSettled(replacementLoops)
-          }
-        }
-
-        await drainReplacementLoops()
-        await runtimeClosing
-        await drainReplacementLoops()
-      }
     })
   }
 
@@ -1686,25 +1492,9 @@ export class AiStreamManager extends BaseService {
     // steer stays queued for the continuation the user's Approve dispatches. Broadcast this exec's
     // done with isTopicDone=false when chaining (the bubble finalises, the topic stays busy), skip the
     // terminal lifecycle, and start the continuation with the carried renderer listeners.
-    // Agent sessions chain their own follow-ups (terminal listener -> markTurnTerminal -> startNextTurn):
-    // when the runtime will continue this topic, keep the stream alive so the next turn reaches the
-    // carried renderer listeners, but let the runtime drive the continuation.
-    const chatChaining = stream.status === 'done' && this.hasPendingSteer(topicId)
-    const agentChaining =
-      topicDone &&
-      !chatChaining &&
-      stream.status === 'done' &&
-      isAgentSessionTopic(topicId) &&
-      application.get('AgentSessionRuntimeService').willContinueTopic(topicId)
-    const chaining = chatChaining || agentChaining
+    const chaining = stream.status === 'done' && this.hasPendingSteer(topicId)
 
     if (topicDone && stream.status === 'done' && stream.isPersistentConversation) {
-      const tasks = this.completedBatchTasks.get(topicId) ?? new Set<string>()
-      for (const execution of stream.executions.values()) {
-        for (const taskId of execution.taskIds ?? [stream.turnId]) tasks.add(taskId)
-      }
-      this.completedBatchTasks.set(topicId, tasks)
-      stream.completedTaskCount = tasks.size
       stream.completionFailed = this.failedCompletionAttempts.has(topicId)
     }
 
@@ -1717,8 +1507,8 @@ export class AiStreamManager extends BaseService {
       // the current stream generation only; a stale callback must not touch it.
       if (this.activeStreams.get(topicId) !== stream) return
 
-      if (chatChaining) this.scheduleNextChatTurn(topicId)
-      else if (topicDone && !chaining) {
+      if (chaining) this.scheduleNextChatTurn(topicId)
+      else if (topicDone) {
         // A sibling errored/aborted (this exec finished clean but the topic didn't): drop the queue,
         // matching onExecutionError/onExecutionPaused. A clean 'done' or an approval-park keeps it.
         if (stream.status === 'error' || stream.status === 'aborted') this.dropPendingSteers(topicId, stream.status)
@@ -1736,7 +1526,7 @@ export class AiStreamManager extends BaseService {
     const exec = stream.executions.get(modelId)
     if (!exec || (expectedExecution && exec !== expectedExecution) || exec.status !== 'aborted') return
 
-    // Mixed done/aborted topics resolve to done, but cancelled work cannot complete a notification batch.
+    // Mixed done/aborted topics resolve to done, but a cancelled turn must not raise a completion notification.
     this.markCompletionFailed(topicId, exec.attemptId)
     stream.completionFailed = true
 
@@ -1814,7 +1604,6 @@ export class AiStreamManager extends BaseService {
     const result: StreamErrorResult = {
       error,
       finalMessage,
-      userMessageId: exec.userMessageId,
       status: 'error',
       modelId: exec.modelId,
       attemptId: exec.attemptId,
@@ -1847,7 +1636,6 @@ export class AiStreamManager extends BaseService {
    *  user rows stay in history as dangling messages the user can resend; surfacing those orphaned
    *  rows in the renderer is the renderer slice's responsibility, not handled here. */
   private dropPendingSteers(topicId: string, reason: 'aborted' | 'error'): void {
-    this.completedBatchTasks.delete(topicId)
     this.failedCompletionAttempts.delete(topicId)
     const dropped = this.pendingSteers.get(topicId)
     if (dropped?.length) {
@@ -1877,7 +1665,6 @@ export class AiStreamManager extends BaseService {
       status: 'error',
       modelId,
       attemptId: exec?.attemptId,
-      userMessageId: exec?.userMessageId,
       ...(isTopicDone ? { topicAttemptWatermark: this.getTopicAttemptWatermark(stream) } : {}),
       anchorMessageId: exec?.anchorMessageId,
       isTopicDone
@@ -1890,41 +1677,6 @@ export class AiStreamManager extends BaseService {
         logger.warn('broadcastTopicError listener threw', { topicId, err })
       }
     }
-  }
-
-  /**
-   * Settle a topic stream that a chaining turn kept alive (`isTopicDone=false`, terminal lifecycle
-   * skipped) when the agent runtime's queued continuation could NOT be launched — e.g. its drain
-   * re-check found the agent model deleted. `broadcastTopicError` alone only notifies current
-   * subscribers: it leaves the held stream in `activeStreams` with its terminal lifecycle un-run, so
-   * the cross-window status cache stays `streaming` and a re-attaching window still sees the stale
-   * prior turn as live. Surface the error to transport subscribers (persistence skipped — the
-   * continuation turn never opened), write the terminal status, and run the terminal lifecycle so the
-   * status cache settles and the stream is evicted. Mirrors the chat path's `failChatContinuation`.
-   */
-  terminateHeldTopicStream(topicId: string, modelId: ExecutionId | undefined, error: SerializedError): void {
-    const stream = this.activeStreams.get(topicId)
-    if (!stream) return
-    const exec = modelId ? stream.executions.get(modelId) : undefined
-    const result: StreamErrorResult = {
-      error,
-      status: 'error',
-      modelId,
-      attemptId: exec?.attemptId,
-      topicAttemptWatermark: this.getTopicAttemptWatermark(stream),
-      anchorMessageId: exec?.anchorMessageId,
-      isTopicDone: true
-    }
-    for (const listener of stream.listeners.values()) {
-      if (listener.id.startsWith('persistence:')) continue
-      try {
-        void listener.onError(result)
-      } catch (err) {
-        logger.warn('terminateHeldTopicStream listener threw', { topicId, err })
-      }
-    }
-    stream.status = 'error'
-    this.runTerminalLifecycle(stream)
   }
 
   /** Counts a terminal dispatch in flight for the topic; the returned release settles the topic once every
@@ -1961,7 +1713,6 @@ export class AiStreamManager extends BaseService {
     stream.terminalLifecyclePending = false
     stream.lifecycle.onTerminal(stream)
     if (stream.status !== 'awaiting-approval') {
-      this.completedBatchTasks.delete(stream.topicId)
       this.failedCompletionAttempts.delete(stream.topicId)
     }
     stream.lifecycle.cleanup(stream, () => {
@@ -1972,7 +1723,7 @@ export class AiStreamManager extends BaseService {
     })
   }
 
-  /** Drain-dedup + microtask defer for the steer continuation. Mirrors `scheduleNextTurn`.
+  /** Drain-dedup + microtask defer for the steer continuation.
    *  The launch promise is registered into `inFlightChatContinuations` SYNCHRONOUSLY — the
    *  caller runs inside a settling loopPromise, so a drain that just awaited that loop must
    *  see the pending launch on its next collect, not miss it behind the microtask. */
@@ -1996,7 +1747,7 @@ export class AiStreamManager extends BaseService {
   /**
    * Open a fresh assistant turn answering the head of the steer queue. Carries the finished turn's
    * renderer listeners forward so the continuation streams to the same windows; persistence/trace
-   * listeners are rebuilt by `prepareDispatch`. Mirrors `AgentSessionRuntimeService.startNextTurn`.
+   * listeners are rebuilt by `prepareDispatch`.
    */
   private async startNextChatTurn(topicId: string): Promise<void> {
     // Write-quiesce: suppress the launch before consuming the queue head — the steer stays
@@ -2041,7 +1792,7 @@ export class AiStreamManager extends BaseService {
       // `onExecutionDone`'s chaining path already skipped the terminal lifecycle and we evicted the
       // prior stream, so the topic would otherwise stay `streaming` forever (Stop becomes a no-op,
       // every window spins). Surface the failure and write a terminal status. Don't re-queue — a
-      // retry just re-fails, mirroring the agent runtime's `startNextTurn` failure path.
+      // retry just re-fails.
       logger.error('Chat steer continuation failed to launch', { topicId, userMessageId, error })
       if (previous) this.failChatContinuation(previous, carried, serializeError(error))
       return
@@ -2055,8 +1806,7 @@ export class AiStreamManager extends BaseService {
    * A queued steer continuation could not be launched after the prior turn was already evicted.
    * Surface the error to the carried renderer windows and write a terminal status so the topic's
    * status cache drops out of `streaming`; drop the rest of the queue (its rows stay resendable).
-   * Persistence listeners are skipped — they belong to a turn that never opened. Mirrors the agent
-   * runtime's `broadcastTopicError` + terminal mark.
+   * Persistence listeners are skipped — they belong to a turn that never opened.
    */
   private failChatContinuation(previous: ActiveStream, carried: StreamListener[], error: SerializedError): void {
     const result: StreamErrorResult = {
@@ -2098,7 +1848,7 @@ export class AiStreamManager extends BaseService {
         bufferedChunkCount: exec.buffer.length,
         droppedChunks: exec.droppedChunks,
         siblingsGroupId: exec.siblingsGroupId,
-        finalMessage: exec.readMessage?.() ?? exec.finalMessage,
+        finalMessage: exec.finalMessage,
         timings: { ...exec.timings }
       })
     }
@@ -2133,7 +1883,7 @@ export class AiStreamManager extends BaseService {
       const finalMessages: Partial<Record<ExecutionId, CherryUIMessage>> = {}
       let firstFinalMessage: CherryUIMessage | undefined
       for (const exec of stream.executions.values()) {
-        const message = exec.readMessage?.() ?? exec.finalMessage
+        const message = exec.finalMessage
         if (!message) continue
         const finalMessage = projectStreamMessageForRenderer(req.topicId, message)
         finalMessages[exec.modelId] = finalMessage
@@ -2197,8 +1947,7 @@ export class AiStreamManager extends BaseService {
   getDeferredToolOutput(
     topicId: string,
     toolCallId: string,
-    messageId?: string,
-    partId?: string
+    messageId?: string
   ): { found: true; output: unknown } | { found: false } {
     const stream = this.activeStreams.get(topicId)
     if (!stream) return { found: false }
@@ -2207,24 +1956,6 @@ export class AiStreamManager extends BaseService {
       if (exec.persistence?.status === 'saved') continue
       if (messageId && messageId !== exec.anchorMessageId && messageId !== exec.finalMessage?.id) continue
       const acceptedId = messageId ?? exec.anchorMessageId ?? exec.finalMessage?.id
-      if (exec.sourceKind === 'messages') {
-        const message = exec.readMessage?.() ?? exec.finalMessage
-        const part = partId
-          ? message?.parts[message.partIds?.indexOf(partId) ?? -1]
-          : message?.parts.find((part) => isToolUIPart(part) && part.toolCallId === toolCallId)
-        if (
-          !part ||
-          !isToolUIPart(part) ||
-          part.toolCallId !== toolCallId ||
-          (part.state !== 'output-available' && part.state !== 'output-error')
-        )
-          continue
-        const output = toolResultValue(part)
-        if (isDeferredToolOutput(output)) continue
-        if (part.state === 'output-error') return { found: true, output }
-        const accepted = acceptedId && exec.acceptedToolResults?.get(acceptedId, toolCallId)
-        return accepted && accepted.found ? accepted : { found: true, output }
-      }
       const accepted = acceptedId && exec.acceptedToolResults?.get(acceptedId, toolCallId)
       if (accepted && accepted.found) return accepted
       if (exec.deferredOutputs?.has(toolCallId)) {
@@ -2253,14 +1984,8 @@ export class AiStreamManager extends BaseService {
   ): StreamExecution {
     // `loopPromise` is overwritten right after launch; initialise to a resolved sentinel
     // so the `exec` object reference is stable inside the arrow function below.
-    const userTaskId = request.messages?.findLast((message) => message.role === 'user')?.id
     const exec: StreamExecution = {
       modelId,
-      taskIds: request.taskIds ?? (userTaskId ? [userTaskId] : undefined),
-      userMessageId:
-        request.runtime?.kind === 'agent-session'
-          ? request.messages?.findLast((message) => message.role === 'user')?.id
-          : undefined,
       attemptId: ++this.nextExecutionAttemptSequence,
       anchorMessageId: request.messageId,
       seedFromEmpty,
@@ -2302,33 +2027,19 @@ export class AiStreamManager extends BaseService {
   ): Promise<void> {
     const aiService = application.get('AiService')
     const signal = exec.abortController.signal
-    const notifyContent = (active: ActiveStream, deliver: (sink: NonNullable<StreamListener['content']>) => void) => {
-      for (const [id, listener] of active.listeners) {
-        if (!listener.isAlive()) {
-          active.listeners.delete(id)
-          continue
-        }
-        try {
-          if (listener.content) deliver(listener.content)
-        } catch (err) {
-          logger.warn('Content listener threw', { topicId, listenerId: id, err })
-        }
-      }
-    }
     const finishToolApproval = (toolCallId: string) => {
       exec.pendingApprovalToolCallIds?.delete(toolCallId)
       exec.runtimeTiming.finishApproval({ toolCallId })
     }
     const publishMessage = (message: CherryUIMessage) => {
       const current = withResolvedApprovals(withCompactionAnchors(message, exec), exec)
-      if (exec.sourceKind !== 'messages') exec.finalMessage = current
+      exec.finalMessage = current
       this.projections.get(topicId)?.accumulate(modelId, exec.attemptId, current)
       const active = this.activeStreams.get(topicId)
       if (!active || active.executions.get(modelId) !== exec) return
       const hadPending = !!exec.pendingApprovalToolCallIds?.size
       for (const part of message.parts) if (hasToolOutcome(part)) finishToolApproval(part.toolCallId)
       if (hadPending && !exec.pendingApprovalToolCallIds?.size) active.lifecycle.onApprovalPendingChanged(active)
-      notifyContent(active, (sink) => sink.snapshot(current, source.kind))
     }
 
     let source: AiStreamSource
@@ -2377,74 +2088,20 @@ export class AiStreamManager extends BaseService {
       return
     }
 
-    exec.sourceKind = source.kind
-
     // Idle-chunk timer; on timeout aborts `exec.abortController`, which the
     // upstream AI SDK request is already wired to. Caller override via
     // `requestOptions.timeout`; otherwise `CHAT_STREAM_IDLE_TIMEOUT_MS`.
     const timeoutMs = request.requestOptions?.timeout ?? CHAT_STREAM_IDLE_TIMEOUT_MS
-    let result: Awaited<ReturnType<typeof pipeStreamLoop>>
-    if (source.kind === 'messages') {
-      const { stream, idle } = withIdleTimeout(source.stream, exec.abortController, timeoutMs)
-      const initial = omit(ensureTerminalFinalMessage(exec), ['parts', 'partIds'])
-      let header = initial
-      exec.readMessage = () =>
-        withResolvedApprovals(withCompactionAnchors(materializeAgentMessage(header, source.readParts()), exec), exec)
-      this.projections
-        .get(topicId)
-        ?.readAgentFrom(modelId, exec.attemptId, () => exec.readMessage?.() ?? exec.finalMessage)
-      const resetIdle = () =>
-        idle.reset(exec.pendingApprovalToolCallIds?.size ? this.config.approvalIdleTimeoutMs : timeoutMs)
-      result = await pipeMessageStream(
-        { ...source, stream },
-        signal,
-        initial,
-        (message) => {
-          publishMessage(message)
-          resetIdle()
-        },
-        (chunk, metadata) => {
-          this.onChunk(topicId, modelId, chunk, exec)
-          if (metadata) {
-            header = { ...header, metadata }
-            this.projections.get(topicId)?.refreshAgentMessage(modelId, exec.attemptId)
-          }
-          resetIdle()
-        },
-        (change) => {
-          resetIdle()
-          const active = this.activeStreams.get(topicId)
-          const projection = this.projections.get(topicId)
-          if (change.type === 'part-put' && change.terminalPatch) {
-            projection?.relayAgentPart(modelId, exec.attemptId, change.terminalPatch)
-          } else if (change.type === 'part-put' || change.type === 'part-add') {
-            const { patch, ref } = projectAgentNonTextPart(topicId, change)
-            projection?.relayAgentPart(modelId, exec.attemptId, patch)
-            if (ref) projection?.invalidateToolResults([ref])
-            const hadPending = !!exec.pendingApprovalToolCallIds?.size
-            const { part } = change
-            if (hasToolOutcome(part)) finishToolApproval(part.toolCallId)
-            if (active && hadPending && !exec.pendingApprovalToolCallIds?.size)
-              active.lifecycle.onApprovalPendingChanged(active)
-          } else projection?.relayAgentPart(modelId, exec.attemptId, change)
-          if (active?.executions.get(modelId) === exec) notifyContent(active, (sink) => sink.part(change))
-        }
-      )
-      if (result.finalMessage)
-        exec.finalMessage = withResolvedApprovals(withCompactionAnchors(result.finalMessage, exec), exec)
-      exec.readMessage = undefined
-    } else {
-      const { stream: idleStream, idle } = withIdleTimeout(source.stream, exec.abortController, timeoutMs)
-      const lastIncoming = request.messages?.at(-1)
-      result = await pipeStreamLoop(withReasoningTimingMetadata(idleStream), signal, {
-        onChunk: (chunk) => {
-          this.onChunk(topicId, modelId, chunk, exec)
-          if (exec.pendingApprovalToolCallIds?.size) idle.reset(this.config.approvalIdleTimeoutMs)
-        },
-        accumulatorSeed: lastIncoming?.role === 'assistant' ? (lastIncoming as CherryUIMessage) : undefined,
-        onAccumulatedSnapshot: publishMessage
-      })
-    }
+    const { stream: idleStream, idle } = withIdleTimeout(source.stream, exec.abortController, timeoutMs)
+    const lastIncoming = request.messages?.at(-1)
+    const result = await pipeStreamLoop(withReasoningTimingMetadata(idleStream), signal, {
+      onChunk: (chunk) => {
+        this.onChunk(topicId, modelId, chunk, exec)
+        if (exec.pendingApprovalToolCallIds?.size) idle.reset(this.config.approvalIdleTimeoutMs)
+      },
+      accumulatorSeed: lastIncoming?.role === 'assistant' ? (lastIncoming as CherryUIMessage) : undefined,
+      onAccumulatedSnapshot: publishMessage
+    })
 
     exec.timings.completedAt = result.broadcastCompletedAt
 
@@ -2532,7 +2189,6 @@ export class AiStreamManager extends BaseService {
   private async broadcastExecutionDone(stream: ActiveStream, exec: StreamExecution, isTopicDone = true): Promise<void> {
     const result: StreamDoneResult = {
       finalMessage: exec.finalMessage,
-      userMessageId: exec.userMessageId,
       status: 'success',
       modelId: exec.modelId,
       attemptId: exec.attemptId,
@@ -2557,7 +2213,6 @@ export class AiStreamManager extends BaseService {
       finalMessage: exec.finalMessage,
       status: 'paused',
       reason: typeof exec.abortController.signal.reason === 'string' ? exec.abortController.signal.reason : undefined,
-      userMessageId: exec.userMessageId,
       modelId: exec.modelId,
       attemptId: exec.attemptId,
       ...(isTopicDone ? { topicAttemptWatermark: this.getTopicAttemptWatermark(stream) } : {}),
@@ -2575,7 +2230,7 @@ export class AiStreamManager extends BaseService {
     exec: StreamExecution,
     result: StreamDoneResult | StreamPausedResult | StreamErrorResult
   ): void {
-    if (!stream.isPersistentConversation || stream.hasTaskResultOwner) return
+    if (!stream.isPersistentConversation) return
     const failure = result.persistence?.status === 'failed' ? result.persistence.failure : undefined
     if (!failure && result.status !== 'error' && result.status !== 'paused') return
     const reason: unknown = exec.abortController.signal.reason
@@ -2615,8 +2270,8 @@ export class AiStreamManager extends BaseService {
   }
 
   /**
-   * Skips dead listeners and isolates throws. Persistence finishes before renderer/runtime
-   * notification, while cleanup work remains last.
+   * Skips dead listeners and isolates throws. Persistence finishes before renderer notification,
+   * while cleanup work remains last.
    */
   private async dispatchToListeners(
     stream: ActiveStream,
@@ -2679,23 +2334,6 @@ export class AiStreamManager extends BaseService {
     if (exec.persistence?.status === 'saved') {
       exec.acceptedToolResults?.clear()
       exec.deferredOutputs?.clear()
-      if (exec.sourceKind === 'messages' && isAgentSessionTopic(stream.topicId) && exec.finalMessage) {
-        const header = omit(exec.finalMessage, ['parts', 'partIds'])
-        const sessionId = extractAgentSessionId(stream.topicId)
-        const messageId = exec.persistence.message.messageId
-        exec.finalMessage = undefined
-        exec.readMessage = () => {
-          try {
-            return materializeAgentMessage(
-              header,
-              agentSessionMessageService.getStoredMessageParts(sessionId, messageId)
-            )
-          } catch (error) {
-            if (!isDataApiNotFoundError(error)) throw error
-            return materializeAgentMessage(header, [])
-          }
-        }
-      }
     }
     for (const id of dead) stream.listeners.delete(id)
   }

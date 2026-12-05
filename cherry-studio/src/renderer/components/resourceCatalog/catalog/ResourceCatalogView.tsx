@@ -2,12 +2,11 @@ import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 're
 import { useTranslation } from 'react-i18next'
 
 import { Alert, Button } from '@cherrystudio/ui'
-import { archiveAgentSessionsPopup } from '@renderer/components/chat/archiveAgentSessionsPopup'
 import { ResourceDeleteConfirmDialog } from '@renderer/components/resourceCatalog/dialogs/delete'
 import { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import type { ResourceItem, ResourceType } from '@renderer/types/resourceCatalog'
 import { cn } from '@renderer/utils/style'
-import type { InstalledSkill } from '@shared/data/types/agent'
+import type { InstalledSkill } from '@shared/types/skill'
 
 import { ResourceGrid } from './ResourceGrid'
 
@@ -15,14 +14,12 @@ const ResourceCatalogDialogs = lazy(() =>
   import('./ResourceCatalogDialogs').then((module) => ({ default: module.ResourceCatalogDialogs }))
 )
 
-type ResourceCatalogViewType = Extract<ResourceType, 'assistant' | 'agent' | 'skill'>
+type ResourceCatalogViewType = Extract<ResourceType, 'assistant' | 'skill'>
 
 export type ResourceCatalogViewProps = {
   className?: string
   onOpenAssistantChat?: (assistantId: string) => void
-  onOpenAgentChat?: (agentId: string) => void
   onOpenSkill?: (skill: InstalledSkill) => void
-  onLaunchSkill?: (skill: InstalledSkill) => Promise<void>
   resourceType: ResourceCatalogViewType
   toolbarLeading?: ReactNode
   /** `settings` swaps the full-bleed toolbar for a settings page header (title + add button + search row). */
@@ -37,9 +34,7 @@ export type ResourceCatalogViewProps = {
 export function ResourceCatalogView({
   className,
   onOpenAssistantChat,
-  onOpenAgentChat,
   onOpenSkill,
-  onLaunchSkill,
   resourceType,
   toolbarLeading,
   variant = 'library',
@@ -51,9 +46,7 @@ export function ResourceCatalogView({
 }: ResourceCatalogViewProps) {
   const { t } = useTranslation()
   const { resourceError, refetch, gridProps, dialogs } = useResourceCatalogController(resourceType, {
-    onOpenSkill,
-    onLaunchSkill,
-    onConfirmArchiveAgentSessions: (agentName, action) => archiveAgentSessionsPopup.show({ agentName, t, action })
+    onOpenSkill
   })
   const hasActiveDialog = Boolean(
     dialogs.assistantImportOpen ||
@@ -129,7 +122,6 @@ export function ResourceCatalogView({
           <ResourceCatalogDialogs
             dialogs={dialogs}
             onOpenAssistantChat={onOpenAssistantChat}
-            onOpenAgentChat={onOpenAgentChat}
             onRefetch={refetch}
             resourceType={resourceType}
           />

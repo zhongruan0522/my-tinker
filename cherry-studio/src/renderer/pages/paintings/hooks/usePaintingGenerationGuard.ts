@@ -25,7 +25,7 @@ export function usePaintingGenerationGuard({ painting, ensureCurrentCatalog }: U
   const { provider } = usePaintingProviderRuntime(providerId)
 
   const validateBeforeGenerate = useCallback(async (): Promise<PaintingGenerationGuardResult> => {
-    // Keyless-permissive: no API-key pre-check (consistent with chat/agent) — a
+    // Keyless-permissive: no API-key pre-check (consistent with chat) — a
     // provider that needs a key fails naturally at request time. Enablement is
     // still enforced; PaintingModelSelector does not pre-block when disabled.
     if (!provider.isEnabled) {

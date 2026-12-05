@@ -9,11 +9,11 @@ import * as z from 'zod'
 
 import { ReasoningEffortOptionSchema } from '@shared/types/aiSdk'
 
-import { AgentLanguageSchema } from './agentLanguage'
 import { ContextSettingsOverrideSchema } from './contextSettings'
 import { FileEntryIdSchema } from './file'
 import { GroupIdSchema } from './group'
 import { ReasoningSummarySchema, ServiceTierSelectionSchema, UniqueModelIdSchema } from './model'
+import { ReplyLanguageSchema } from './replyLanguage'
 
 // ============================================================================
 // Sub-Schemas
@@ -32,13 +32,13 @@ export type McpMode = z.infer<typeof McpModeSchema>
 export const DEFAULT_MCP_MODE: McpMode = 'manual'
 
 /**
- * Reply language of an Assistant, with the same choices as an Agent's. Absent means `off`, so Assistants saved
- * before this setting keep replying unconstrained; `inherit` follows the global `agent.language` preference.
+ * Reply language of an Assistant. Absent means `off`, so Assistants saved before this setting keep replying
+ * unconstrained; `inherit` follows the global `assistant.language` preference.
  */
 export const AssistantReplyLanguageSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('inherit') }),
   z.object({ mode: z.literal('off') }),
-  z.object({ mode: z.literal('custom'), language: AgentLanguageSchema })
+  z.object({ mode: z.literal('custom'), language: ReplyLanguageSchema })
 ])
 export type AssistantReplyLanguage = z.infer<typeof AssistantReplyLanguageSchema>
 

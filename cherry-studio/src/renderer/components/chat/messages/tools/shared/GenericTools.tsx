@@ -40,7 +40,7 @@ export function SkeletonValue({
   return <>{fallback ?? ''}</>
 }
 
-// 纯字符串输入工具 (Task, Bash, Search)
+// 纯字符串输入工具
 export function StringInputTool({
   input,
   label,

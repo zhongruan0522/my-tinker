@@ -5,20 +5,12 @@ import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import type * as assistantCatalog from '@renderer/hooks/useAssistantCatalogPresets'
 import { Route as MarketplaceRoute } from '@renderer/routes/app/marketplace'
 import type { MarketplaceSkill } from '@shared/types/skillMarketplace'
 
 const marketplaceState = vi.hoisted(() => ({ data: [] as MarketplaceSkill[] }))
 
 vi.mock('@cherrystudio/ui', async (importOriginal) => importOriginal())
-vi.mock('@renderer/hooks/useAgentCatalogPresets', () => ({
-  useAgentCatalogPresets: () => ({ items: [], isLoading: false })
-}))
-vi.mock('@renderer/hooks/useAssistantCatalogPresets', async (importOriginal) => ({
-  ...(await importOriginal<typeof assistantCatalog>()),
-  useAssistantCatalogPresets: () => ({ presets: [], isLoading: false })
-}))
 vi.mock('@renderer/hooks/useBuiltinMcpCatalog', () => ({
   useBuiltinMcpCatalog: () => ({ presets: [], mcpServers: [], adding: new Set(), isLoading: false })
 }))

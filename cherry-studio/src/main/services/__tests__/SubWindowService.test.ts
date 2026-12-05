@@ -202,8 +202,8 @@ describe('SubWindowService', () => {
 
       svc.createWindow({
         id: 'tab-3',
-        url: 'cherry://agent',
-        title: 'Agent',
+        url: 'cherry://example',
+        title: 'Example',
         type: 'webview',
         isPinned: true
       })
@@ -211,8 +211,8 @@ describe('SubWindowService', () => {
       const { args } = lastOpenCall()
       expect(args.initData).toEqual({
         tabId: 'tab-3',
-        url: 'cherry://agent',
-        title: 'Agent',
+        url: 'cherry://example',
+        title: 'Example',
         type: 'webview',
         isPinned: true
       })

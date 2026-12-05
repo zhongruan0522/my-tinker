@@ -6,7 +6,7 @@ import { useChatBottomOverlayInset } from '@renderer/components/chat/layout/Chat
 import { isEmoji } from '@renderer/utils/naming'
 
 export interface ConversationGreetingProps {
-  /** Assistant / agent avatar — an emoji glyph or an image URL. */
+  /** Assistant avatar — an emoji glyph or an image URL. */
   avatar?: string
   avatarIcon?: ReactNode
   /** Saved emoji shown when an image `avatar` fails to load. */
@@ -15,7 +15,7 @@ export interface ConversationGreetingProps {
 }
 
 /**
- * Welcome state for an empty conversation (chat or agent session).
+ * Welcome state for an empty conversation.
  *
  * Deliberately distinct from `EmptyState` (no-data): this is an invitation to
  * begin, so it leads with the assistant's own avatar and a warm greeting rather

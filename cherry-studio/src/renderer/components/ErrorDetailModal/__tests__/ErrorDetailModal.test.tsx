@@ -1,4 +1,3 @@
-import { MockUseDataApiUtils } from '@test-mocks/renderer/useDataApi'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
@@ -96,7 +95,6 @@ const skippedResult: DoctorCheckResult = {
 const chatSubject = { kind: 'chat' as const, providerId: 'deepseek', modelId: 'deepseek-v4-flash' }
 
 const mocks = vi.hoisted(() => ({
-  agentState: undefined as unknown,
   cacheReady: true,
   diagnoseError: vi.fn(),
   doctorState: { status: 'idle' } as DoctorState,
@@ -116,7 +114,6 @@ const translations: Record<string, string> = {
   'error.diagnostic_report.action': 'Report a problem',
   'error.diagnostic_report.location': 'Location',
   'error.diagnostic_report.locations.home': 'Home conversation',
-  'error.diagnostic_report.locations.work': 'Work conversation',
   'error.diagnostics.action_required': 'Action required',
   'error.diagnostics.action_required_tag': 'Needs action',
   'error.diagnostics.back_to_overview': 'Back to diagnostic overview',
@@ -144,7 +141,6 @@ const translations: Record<string, string> = {
   'settings.doctor.actions.run_basic': 'Quick basic checks',
   'settings.doctor.actions.report_problem': 'Report a problem',
   'settings.doctor.actions.rerun': 'Run checks again',
-  'settings.doctor.agent.title': 'AI consultation',
   'settings.doctor.checks.config-boot-config-valid.detail.invalid_keys':
     'Some startup settings are not recognized or valid.',
   'settings.doctor.checks.config-boot-config-valid.title': 'Startup configuration',
@@ -195,7 +191,7 @@ vi.mock('@data/CacheService', () => ({
 }))
 
 vi.mock('@data/hooks/useCache', () => ({
-  useSharedCacheValue: (key: string) => (key.startsWith('doctor.agent.') ? mocks.agentState : mocks.doctorState)
+  useSharedCacheValue: () => mocks.doctorState
 }))
 
 vi.mock('@logger', () => ({
@@ -320,7 +316,6 @@ describe('ErrorDetailContent diagnostics', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.agentState = undefined
     mocks.cacheReady = true
     mocks.doctorState = { status: 'idle' }
     mocks.diagnoseError.mockResolvedValue(aiDiagnosis)
@@ -375,15 +370,6 @@ describe('ErrorDetailContent diagnostics', () => {
     expect(writeText).toHaveBeenCalledWith(
       ['Error name: ProviderError', 'Error message: failed', 'Stack: private stack'].join('\n')
     )
-  })
-
-  it('titles Agent basic information as a work conversation', () => {
-    renderErrorDetailContent({
-      diagnosticReport: { location: 'agent' },
-      error: providerError
-    })
-
-    expect(screen.getByRole('region', { name: 'Work conversation' })).toBeInTheDocument()
   })
 
   it('returns from nested error details through the localized header action without unmounting diagnostics', async () => {
@@ -441,7 +427,7 @@ describe('ErrorDetailContent diagnostics', () => {
     act(() => {
       showErrorDetailPopup({
         subject: { kind: 'global' },
-        diagnosticReport: { location: 'Agent conversation' },
+        diagnosticReport: { location: 'home' },
         error: providerError
       })
     })
@@ -754,7 +740,7 @@ describe('ErrorDetailContent diagnostics', () => {
       }
     ])
     renderErrorDetailContent({
-      diagnosticReport: { location: 'Agent conversation' },
+      diagnosticReport: { location: 'Translation page' },
       error: providerError,
       onOpenDiagnosticReport
     })
@@ -766,7 +752,7 @@ describe('ErrorDetailContent diagnostics', () => {
 
     const description = onOpenDiagnosticReport.mock.calls[0][0]
     expect(description).toContain('Error message: ProviderError: failed')
-    expect(description).toContain('Location: Agent conversation')
+    expect(description).toContain('Location: Translation page')
     expect(description).not.toContain('private Doctor evidence')
     expect(description).not.toContain('private stack')
     expect(mocks.diagnoseError).not.toHaveBeenCalled()
@@ -782,41 +768,7 @@ describe('ErrorDetailContent diagnostics', () => {
     expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument()
   })
 
-  it('hides the direct 503 report but still opens AI consultation and its report handoff', async () => {
-    const user = userEvent.setup()
-    const onOpenDiagnosticReport = vi.fn()
-    MockUseDataApiUtils.mockQueryData('/models', [])
-    mocks.agentState = {
-      status: 'completed',
-      runId: 'agent-run-1',
-      scope: 'global',
-      reportRunId: 'report-1',
-      sessionId: 'session-1',
-      modelId: 'openai::gpt-5',
-      startedAt: '2026-10-12T00:00:00.000Z',
-      text: '',
-      toolCalls: [],
-      proposals: [],
-      changes: []
-    }
-    renderErrorDetailContent({
-      diagnosticReport: { location: 'home' },
-      error: upstreamServerError,
-      onOpenDiagnosticReport
-    })
-
-    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'AI consultation' }))
-
-    const consultation = await screen.findByRole('dialog', { name: /AI consultation/ })
-    await user.click(within(consultation).getByRole('button', { name: 'Report a problem' }))
-
-    expect(onOpenDiagnosticReport).toHaveBeenCalledOnce()
-    expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Error message: AI_APICallError: Service Unavailable')
-    expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Location: Home conversation')
-  })
-
-  it('shows neither report nor AI consultation for a 503 error without a diagnostic subject', () => {
+  it('hides the report action for a 503 error without a diagnostic subject', () => {
     renderErrorDetailContent({
       subject: undefined,
       diagnosticReport: { location: 'home' },
@@ -825,7 +777,6 @@ describe('ErrorDetailContent diagnostics', () => {
     })
 
     expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'AI consultation' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -869,7 +820,7 @@ describe('ErrorDetailContent diagnostics', () => {
     act(() => {
       showErrorDetailPopup({
         subject: { kind: 'global' },
-        incident: { topicId: 'errored-conversation', messageId: 'errored-message' },
+        chatTopicId: 'errored-conversation',
         diagnosticReport: { location: 'Home conversation' },
         error: providerError
       })

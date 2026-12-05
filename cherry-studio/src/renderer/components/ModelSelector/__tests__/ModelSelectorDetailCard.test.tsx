@@ -164,12 +164,12 @@ describe('ModelSelectorDetailCard', () => {
       <ModelSelectorDetailCard
         item={makeItem(model)}
         provider={provider}
-        description="Limited-time free, available only in the Work module">
+        description="Limited-time free for new accounts">
         <button type="button">GPT-4o mini</button>
       </ModelSelectorDetailCard>
     )
 
-    expect(screen.getByText('Limited-time free, available only in the Work module')).toBeInTheDocument()
+    expect(screen.getByText('Limited-time free for new accounts')).toBeInTheDocument()
   })
 
   it('renders numeric zero descriptions', () => {

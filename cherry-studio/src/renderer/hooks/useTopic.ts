@@ -526,10 +526,9 @@ export interface UseActiveTopicOptions {
 }
 
 export function useActiveTopic({ initialTopic, activeTopicId, setActiveTopicId }: UseActiveTopicOptions) {
-  // Resolve the active topic by id (like `useActiveSession`) rather than scanning the
-  // loadAll `/topics` list. The entry route chooses the id without waiting for topic
-  // history pagination; this hook then loads only that active row while the rail keeps
-  // its own loadAll source.
+  // Resolve the active topic by id rather than scanning the loadAll `/topics` list. The
+  // entry route chooses the id without waiting for topic history pagination; this hook
+  // then loads only that active row while the rail keeps its own loadAll source.
   const {
     topic: apiActiveTopic,
     isLoading: isActiveTopicQueryLoading,
@@ -568,9 +567,8 @@ export function useActiveTopic({ initialTopic, activeTopicId, setActiveTopicId }
   }, [activeTopicId, isNotFound, pendingTopic, queryTopic])
 
   // Where the active topic resolved from. 'query' = persisted (fetched by id);
-  // 'pending' = optimistic / temporary topic not yet persisted. Mirrors
-  // `useActiveSession`'s `sessionSource` so callers can gate "last used" writes
-  // to persisted topics only.
+  // 'pending' = optimistic / temporary topic not yet persisted. Callers use it to
+  // gate "last used" writes to persisted topics only.
   const topicSource: ActiveTopicSource = useMemo(() => {
     if (!activeTopic) return 'none'
     if (queryTopic?.id === activeTopic.id) return 'query'
@@ -601,8 +599,8 @@ export function useActiveTopic({ initialTopic, activeTopicId, setActiveTopicId }
     }
   }, [activeTopic])
 
-  // Mirror `useActiveSession`: once the topic resolves (from the by-id query or the
-  // pending fallback) we are no longer loading, even while a background revalidation runs.
+  // Once the topic resolves (from the by-id query or the pending fallback) we are no
+  // longer loading, even while a background revalidation runs.
   const isLoading = !activeTopic && isActiveTopicQueryLoading
   return { activeTopic, setActiveTopic, clearActiveTopic, isLoading, error, topicSource }
 }

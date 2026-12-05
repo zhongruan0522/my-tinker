@@ -107,7 +107,7 @@ describe('validation selection', () => {
     ['packages/agent-runtime-pi-durable/src/runtime.ts', ['agent-runtime-pi-durable']],
     ['packages/agent-runtime-claude-code/src/runtime.ts', ['agent-runtime-claude-code']],
     ['packages/ai-sdk-provider/src/model.ts', ['ai-sdk-provider', 'aiCore', 'main', 'renderer']],
-    ['packages/remote-protocol/src/agent.ts', ['remote-protocol', 'remote-transport', 'main', 'renderer']],
+    ['packages/remote-protocol/src/connection.ts', ['remote-protocol', 'remote-transport', 'main', 'renderer']],
     ['packages/remote-transport/src/socket.ts', ['remote-transport', 'main', 'renderer']],
     ['native/system-speech/src/SystemSpeechNativeClient.ts', ['system-speech', 'main', 'preload']],
     ['packages/ui/src/button.tsx', ['ui', 'file-preview', 'renderer']],
@@ -115,7 +115,7 @@ describe('validation selection', () => {
     ['packages/web-search/src/providers/tavily.ts', ['web-search', 'shared', 'main', 'preload', 'renderer']],
     ['packages/provider-registry/src/index.ts', ['provider-registry', 'shared', 'main', 'renderer']],
     ['src/preload/types.d.ts', ['preload', 'main', 'renderer']],
-    ['src/shared/types/agent.ts', ['main', 'renderer', 'scripts']]
+    ['src/shared/types/shortcut.ts', ['main', 'renderer', 'scripts']]
   ])('includes own and consumer tests for %s', (file, projects) => {
     expect(createPlan([file]).projects).toEqual(expect.arrayContaining(projects))
   })

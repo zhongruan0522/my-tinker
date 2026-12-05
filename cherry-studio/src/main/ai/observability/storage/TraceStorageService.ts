@@ -14,34 +14,27 @@ import type { TraceDataCursor, TraceDataResult } from '@shared/data/types/trace'
 import { IpcChannel } from '@shared/IpcChannel'
 
 import { convertSpanToSpanEntity } from '../core/spanConvert'
-import { estimateTraceValueBytes } from './traceSize'
 import { TraceSpanStore } from './TraceSpanStore'
 import type { TraceStore } from './TraceStore'
 
 const logger = loggerService.withContext('TraceStorageService')
 
-// Claude Code's OTLP log events (raw API bodies, tool I/O, prompts) stream in every ~1s DURING a
-// turn, but the span they reference is only exported when it ENDS — so events routinely arrive
-// before their span. Buffer such orphans (bounded) and drain them once the span lands, instead of
-// dropping them and losing the rich per-span detail. Caps keep a span that never arrives from
-// growing memory without bound; the oldest buffered span is evicted first (Map insertion order).
-const MAX_PENDING_EVENT_SPANS = 1000
-const MAX_PENDING_EVENTS_PER_SPAN = 200
-// A single OTLP request can carry ~10 MiB of decompressed plaintext (raw request/response bodies,
-// tool I/O), so the count caps above don't bound memory — one buffered span could hold megabytes.
-// Cap the total retained bytes too and evict oldest-first until under budget.
-const MAX_PENDING_EVENT_BYTES = 16 * 1024 * 1024
-
-// A container trace flushes every turn of a session to the SAME file, so without retention the file
+// A container trace flushes every turn of a topic to the SAME file, so without retention the file
 // grows without bound — and every viewer resync parses the whole of it into the main-process heap,
 // the IPC payload AND the renderer's node map. Cap retained history per trace file, dropping the
 // oldest spans first. Soft cap: the spans a flush is currently writing are always kept, so a file
 // can exceed the budget by one flush and is trimmed back on the next.
 const MAX_TRACE_FILE_BYTES = 8 * 1024 * 1024
 
-// Byte proxy for a buffered event. `.length` counts UTF-16 units, not exact bytes, but it tracks
-// event size closely enough to bound the buffer; must be deterministic so add/remove accounting stays
-// balanced. ponytail: JSON.stringify estimate, swap for a byte-exact measure only if the cap proves loose.
+// A stored span can carry many events with large payloads (a measured span reached ~1.5k events /
+// ~20 MiB), which is then parsed into the main heap, structure-cloned over IPC and retained by the
+// renderer whole — so cap what a single stored span keeps. Held well under MAX_TRACE_FILE_BYTES so
+// one span cannot consume the entire file budget on its own.
+const MAX_SPAN_EVENTS = 200
+const MAX_SPAN_EVENT_BYTES = 2 * 1024 * 1024
+
+// Byte proxy for an event. `.length` counts UTF-16 units, not exact bytes, but it tracks event size
+// closely enough to enforce the per-span cap.
 function estimateEventBytes(event: TimedEvent): number {
   try {
     return JSON.stringify(event).length
@@ -50,41 +43,12 @@ function estimateEventBytes(event: TimedEvent): number {
   }
 }
 
-// The MAX_PENDING_* caps above bound only the ORPHAN buffer: once a span is stored, events were
-// appended to it without any limit, and Claude Code streams them for the whole turn. A measured span
-// reached ~1.5k events / ~20 MiB, which is then parsed into the main heap, structure-cloned over IPC
-// and retained by the renderer whole — so cap what a single stored span keeps. Held well under
-// MAX_TRACE_FILE_BYTES so one span cannot consume the entire file budget on its own.
-const MAX_SPAN_EVENTS = 200
-const MAX_SPAN_EVENT_BYTES = 2 * 1024 * 1024
-
-function sumEventBytes(events: TimedEvent[]): number {
-  let total = 0
-  for (const event of events) total += estimateEventBytes(event)
-  return total
-}
-
 /**
- * Trim `events` to the retention budget, dropping oldest first. `bytes` is the caller's running
- * total for the whole array; the trimmed total is returned so an appending caller never has to
- * re-measure what it already retains. An event larger than the byte budget is dropped: trace detail
- * is best-effort and must not defeat the memory bound by itself.
+ * Trim `events` to the retention budget, dropping oldest first. An event larger than the byte budget
+ * is dropped: trace detail is best-effort and must not defeat the memory bound by itself.
  */
-function capSpanEvents(events: TimedEvent[], bytes: number): { events: TimedEvent[]; bytes: number } {
-  let dropped = 0
-  let retained = bytes
-  while (
-    events.length - dropped > 0 &&
-    (events.length - dropped > MAX_SPAN_EVENTS || retained > MAX_SPAN_EVENT_BYTES)
-  ) {
-    retained -= estimateEventBytes(events[dropped])
-    dropped++
-  }
-  return { events: dropped > 0 ? events.slice(dropped) : events, bytes: Math.max(0, retained) }
-}
-
-function capSpanEventArray(events: TimedEvent[] | undefined): { events: TimedEvent[] | undefined; bytes: number } {
-  if (!events || events.length === 0) return { events, bytes: 0 }
+function capSpanEvents(events: TimedEvent[] | undefined): TimedEvent[] | undefined {
+  if (!events || events.length === 0) return events
   const retained: TimedEvent[] = []
   let bytes = 0
   for (const event of events) {
@@ -93,7 +57,15 @@ function capSpanEventArray(events: TimedEvent[] | undefined): { events: TimedEve
     retained.push(event)
     bytes += eventBytes
   }
-  return capSpanEvents(retained, bytes)
+  let dropped = 0
+  while (
+    retained.length - dropped > 0 &&
+    (retained.length - dropped > MAX_SPAN_EVENTS || bytes > MAX_SPAN_EVENT_BYTES)
+  ) {
+    bytes -= estimateEventBytes(retained[dropped])
+    dropped++
+  }
+  return dropped > 0 ? retained.slice(dropped) : retained
 }
 
 /** Union spans by id; `overrides` (e.g. the live, fresher copy) wins over `base` (e.g. the history file). */
@@ -105,9 +77,9 @@ function mergeSpansById(base: SpanEntity[], overrides: SpanEntity[]): SpanEntity
 }
 
 /**
- * Map a `topicId`/`traceId` to a single safe filesystem segment. `:` (as in agent-session
- * topicIds) and the other Windows-illegal characters would make `fs.mkdir` fail with ENOENT on
- * NTFS, so percent-encode `%` plus `<>:"/\|?*` and C0 controls. Safe ids pass through unchanged.
+ * Map a `topicId`/`traceId` to a single safe filesystem segment. Windows-illegal characters
+ * (`:` and the like) would make `fs.mkdir` fail with ENOENT on NTFS, so percent-encode `%` plus
+ * `<>:"/\|?*` and C0 controls. Safe ids pass through unchanged.
  * Histories written before this encoding stay readable via the legacy-path fallback in the
  * readers and are carried forward into the encoded file on the next flush.
  */
@@ -125,15 +97,6 @@ function encodeTraceSegment(value: string): string {
 @ServicePhase(Phase.WhenReady)
 export class TraceStorageService extends BaseService implements TraceStore, Activatable {
   private readonly store = new TraceSpanStore()
-  // Orphan OTLP log events keyed by the span id they reference, awaiting that span's arrival.
-  private readonly pendingEvents = new Map<string, TimedEvent[]>()
-  // Running estimate of bytes retained across all pendingEvents, kept in sync on buffer/evict/drain.
-  private pendingEventBytes = 0
-  // Retained-event byte total per stored span. Claude Code delivers one OTLP batch as a separate
-  // addSpanEvent call per event, so re-measuring the retained window on each append would be
-  // quadratic in the events a span receives. Weakly keyed: an entry dies with the span it measures,
-  // so store eviction and flush clearing need no bookkeeping here. A miss just re-measures once.
-  private readonly spanEventBytes = new WeakMap<SpanEntity, number>()
 
   protected async onInit() {
     this.registerIpcHandlers()
@@ -163,7 +126,6 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
    */
   async onDeactivate() {
     this.store.clear()
-    this.clearPendingEvents()
   }
 
   private registerIpcHandlers() {
@@ -180,7 +142,6 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
     this.applyTraceMeta(spanEntity)
     this.store.setSpan(spanEntity)
     this.updateModelName(spanEntity)
-    this.drainPendingEvents(spanEntity.id)
   }
 
   endSpan: (span: ReadableSpan) => void = (span: ReadableSpan) => {
@@ -211,12 +172,10 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
 
   clear: () => void = () => {
     this.store.clear()
-    this.clearPendingEvents()
   }
 
   async cleanLocalData() {
     this.store.clear()
-    this.clearPendingEvents()
     try {
       await fs.rm(this.traceRootDir(), { recursive: true, force: true })
     } catch (err) {
@@ -239,9 +198,9 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
   setTopicId(traceId: string, topicId: string): void {
     if (!this.isActivated) return
     this.store.registerTraceMeta(traceId, { topicId })
-    // Backfill spans stored before this trace's topic was known — e.g. spans a prewarmed warm query
-    // exported before the live connection reached prepareTrace(). Without this they keep an undefined
-    // topicId and stay invisible to getSpans()/flushTrace(), which both filter on topicId === query.
+    // Backfill spans stored before this trace's topic was known — e.g. spans exported before the turn
+    // registered its trace meta. Without this they keep an undefined topicId and stay invisible to
+    // getSpans()/flushTrace(), which both filter on topicId === query.
     for (const span of this.store.getSpans({ traceId })) {
       if (span.topicId) continue
       span.topicId = topicId
@@ -255,109 +214,20 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
     this.applyTraceMeta(entity)
     const existing = this.store.getSpan(entity.id)
     if (existing) {
-      // Preserve events already on the span (incl. orphan log events drained earlier): a later
-      // /v1/traces export carrying empty/partial events must not drop them. Merge into the incoming
-      // entity, which is the object ultimately stored (updateModelName re-sets it after updateEntity).
+      // Preserve events already on the span: a later update carrying empty/partial events must not
+      // drop them. Merge into the incoming entity, which is the object ultimately stored
+      // (updateModelName re-sets it after updateEntity).
       this.setRetainedEvents(entity, this.mergeEvents(existing.events, entity.events))
-      // updateEntity copies onto `existing`, so its cached retained-byte total is now stale.
-      this.spanEventBytes.delete(existing)
       this.updateEntity(entity)
     } else {
       this.setRetainedEvents(entity, entity.events)
       this.addEntity(entity)
     }
     this.updateModelName(entity)
-    // Claude Code spans land here via /v1/traces; attach any log events that arrived first.
-    this.drainPendingEvents(entity.id)
-  }
-
-  /**
-   * Append a single OTel event to an in-memory span. Used by `LocalTraceWindowSink`
-   * to deliver Claude Code OTLP log events that arrive separately from their parent span.
-   *
-   * The event's span may not be stored yet (it arrives mid-turn; the span is exported on end), so a
-   * miss buffers the event for later draining (see {@link drainPendingEvents}) instead of dropping it.
-   */
-  addSpanEvent(_traceId: string, spanId: string, event: TimedEvent): void {
-    if (!this.isActivated) return
-    const span = this.store.getSpan(spanId)
-    if (!span) {
-      this.bufferPendingEvent(spanId, event)
-      return
-    }
-    this.appendEventsToSpan(span, [event])
-  }
-
-  private appendEventsToSpan(span: SpanEntity, events: TimedEvent[]): void {
-    if (events.length === 0) return
-    const incoming = capSpanEventArray(events)
-    if (!incoming.events || incoming.events.length === 0) return
-    const existing = Array.isArray(span.events) ? span.events : []
-    const before = this.spanEventBytes.get(span) ?? sumEventBytes(existing)
-    const combined = [...existing, ...incoming.events]
-    const trimmed = capSpanEvents(combined, before + incoming.bytes)
-    span.events = trimmed.events
-    this.spanEventBytes.set(span, trimmed.bytes)
-    // The span object is already stored and was mutated in place, so report the size delta rather
-    // than re-inserting it — setSpan would re-measure the whole span on every log event.
-    const removed = combined.slice(0, combined.length - trimmed.events.length)
-    const delta =
-      incoming.events.reduce((sum, event) => sum + estimateTraceValueBytes(event), 0) -
-      removed.reduce((sum, event) => sum + estimateTraceValueBytes(event), 0)
-    this.store.touchSpan(span.id, delta)
   }
 
   private setRetainedEvents(span: SpanEntity, events: TimedEvent[] | undefined): void {
-    const retained = capSpanEventArray(events)
-    span.events = retained.events
-    this.spanEventBytes.set(span, retained.bytes)
-  }
-
-  private bufferPendingEvent(spanId: string, event: TimedEvent): void {
-    let events = this.pendingEvents.get(spanId)
-    if (!events) {
-      // Evict the oldest buffered span (insertion order) once over the span-count cap.
-      if (this.pendingEvents.size >= MAX_PENDING_EVENT_SPANS) this.evictOldestPendingSpan()
-      events = []
-      this.pendingEvents.set(spanId, events)
-    }
-    if (events.length >= MAX_PENDING_EVENTS_PER_SPAN) return
-    events.push(event)
-    this.pendingEventBytes += estimateEventBytes(event)
-    // Evict oldest buffered spans until retained plaintext fits the byte budget. A single oversized
-    // orphan is dropped too: it may never receive a parent span and cannot be allowed to pin memory.
-    while (this.pendingEventBytes > MAX_PENDING_EVENT_BYTES && this.pendingEvents.size > 0) {
-      this.evictOldestPendingSpan()
-    }
-  }
-
-  private evictOldestPendingSpan(): void {
-    const oldest = this.pendingEvents.keys().next().value
-    if (oldest !== undefined) this.removePendingSpan(oldest)
-  }
-
-  /** Remove a span's buffered events, keeping pendingEventBytes balanced. Returns the removed events. */
-  private removePendingSpan(spanId: string): TimedEvent[] | undefined {
-    const events = this.pendingEvents.get(spanId)
-    if (!events) return undefined
-    this.pendingEvents.delete(spanId)
-    for (const event of events) this.pendingEventBytes -= estimateEventBytes(event)
-    if (this.pendingEventBytes < 0) this.pendingEventBytes = 0
-    return events
-  }
-
-  private clearPendingEvents(): void {
-    this.pendingEvents.clear()
-    this.pendingEventBytes = 0
-  }
-
-  /** Drain buffered orphan events onto a span that has just been stored. No-op when none buffered. */
-  private drainPendingEvents(spanId: string): void {
-    const events = this.removePendingSpan(spanId)
-    if (!events) return
-    const span = this.store.getSpan(spanId)
-    if (!span) return
-    this.appendEventsToSpan(span, events)
+    span.events = capSpanEvents(events)
   }
 
   /**
@@ -369,8 +239,7 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
   async getSpans(topicId: string, traceId: string) {
     const live = this.store.getSpans({ topicId, traceId })
     const history = await this.getHistoryData(topicId, traceId)
-    // Return OTel-faithful spans merged across history + live; display-only re-parenting of warm
-    // claude_code spans under their owning ai.turn is done in the renderer trace viewer.
+    // Return OTel-faithful spans merged across history + live.
     return mergeSpansById(history, live)
   }
 
@@ -467,7 +336,7 @@ export class TraceStorageService extends BaseService implements TraceStore, Acti
   }
 
   /**
-   * Union span events by name+time, preserving existing (incl. log-derived) events. The caller sends
+   * Union span events by name+time, preserving existing events. The caller sends
    * the result through the same retention path used by new and ended spans, so no storage entry point
    * can bypass the per-span cap.
    */

@@ -40,14 +40,6 @@ type ImageDownloadOptions = {
   onHttpError?: (host: string, status: number) => void
 }
 
-/** Pre-downloaded, base64-encoded file attachment. */
-export type FileAttachment = {
-  filename: string // original filename, e.g. 'report.pdf'
-  data: string // base64-encoded file bytes
-  media_type: string // MIME type, e.g. 'application/pdf', 'text/plain'
-  size: number // raw byte size (before base64 encoding)
-}
-
 /** Maximum file size we'll download (100 MB). */
 export const MAX_FILE_SIZE_BYTES = 100 * MB
 
@@ -255,50 +247,6 @@ export async function downloadImageAsBase64(
     return { data: buffer.toString('base64'), media_type: mediaType }
   } catch {
     logger.warn('Failed to fetch image', { host })
-    return null
-  }
-}
-
-/**
- * Download a file URL via Electron's net.fetch and return base64-encoded data.
- * Enforces MAX_FILE_SIZE_BYTES. Returns null on failure or if the file is too large.
- */
-export async function downloadFileAsBase64(url: string, filename: string): Promise<FileAttachment | null> {
-  try {
-    // Reject non-http(s) schemes and local/private hosts before fetching (SSRF guard).
-    const response = await net.fetch(sanitizeRemoteUrl(url))
-    if (!response.ok) {
-      logger.warn('Failed to download file', { url, filename, status: response.status })
-      return null
-    }
-
-    const contentLength = response.headers.get('content-length')
-    if (contentLength && parseInt(contentLength, 10) > MAX_FILE_SIZE_BYTES) {
-      logger.warn('File too large, skipping download', { filename, size: contentLength })
-      return null
-    }
-
-    const buffer = Buffer.from(await response.arrayBuffer())
-    if (buffer.length > MAX_FILE_SIZE_BYTES) {
-      logger.warn('File too large after download', { filename, size: buffer.length })
-      return null
-    }
-
-    const contentType = response.headers.get('content-type') || 'application/octet-stream'
-    const mediaType = contentType.split(';')[0].trim()
-
-    return {
-      filename,
-      data: buffer.toString('base64'),
-      media_type: mediaType,
-      size: buffer.length
-    }
-  } catch (error) {
-    logger.warn('Failed to fetch file', {
-      url,
-      filename,
-      error: error instanceof Error ? error.message : String(error)
-    })
     return null
   }
 }

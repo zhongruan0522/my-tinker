@@ -2,7 +2,6 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { seedSessionRoot } from '@test-helpers/db'
 import { resolveMigrationsPath } from '@test-helpers/db/internal/migrationsPath'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
@@ -59,14 +58,6 @@ describe('applyMigrations over a populated database', () => {
   let tempDir: string
   let sqlite: Database.Database
   let db: DbType
-
-  function insertPrePartStorageRoot(sessionId: string) {
-    sqlite
-      .prepare(`INSERT INTO agent_session_message
-      (id, session_id, role, data, status, created_at, updated_at)
-      VALUES (?, ?, 'root', '{}', 'success', 1, 1)`)
-      .run(`${sessionId}-root`, sessionId)
-  }
 
   beforeEach(() => {
     tempDir = mkdtempSync(join(tmpdir(), 'cs-migrate-populated-'))
@@ -127,7 +118,7 @@ describe('applyMigrations over a populated database', () => {
     expect(String(sqlite.pragma('integrity_check', { simple: true }))).toBe('ok')
   })
 
-  it('preserves legacy paired devices and creates durable receipts with device cascade', () => {
+  it('preserves legacy paired devices', () => {
     sqlite.pragma('foreign_keys = ON')
     applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0025_remote-access'))
     const insertDevice = sqlite.prepare(`INSERT INTO api_gateway_paired_device
@@ -143,33 +134,10 @@ describe('applyMigrations over a populated database', () => {
         created_at: 1000,
         updated_at: 2000,
         peer_identity: null,
-        configuration_grant_id: null,
-        agent_grant_id: null
+        configuration_grant_id: null
       }))
     )
-    const insertReceipt = sqlite.prepare(`INSERT INTO remote_command
-      (device_id, grant_id, command_id, method, identity_digest, status, session_id, execution_id,
-       result, error, admitted_at, created_at, updated_at)
-      VALUES (?, ?, 'command', 'agent.messages.send', 'digest', 'applied', 'session', 'execution',
-              '{"executionId":"execution"}', NULL, 1000, 1000, 2000)`)
-    insertReceipt.run('phone', 'previous-grant')
-    insertReceipt.run('phone', 'current-grant')
-    insertReceipt.run('tablet', 'current-grant')
-    const owned = sqlite.prepare('SELECT * FROM remote_command ORDER BY device_id, grant_id').all() as Array<{
-      device_id: string
-    }>
-
-    applyMigrations(db, resolveMigrationsPath())
-    applyMigrations(db, resolveMigrationsPath())
-
-    expect(sqlite.prepare('SELECT * FROM remote_command ORDER BY device_id, grant_id').all()).toEqual(owned)
-    expect(sqlite.pragma('foreign_key_check')).toEqual([])
     expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1)
-    expect(() => insertReceipt.run('deleted-device', 'old-grant')).toThrow('FOREIGN KEY constraint failed')
-    sqlite.prepare("DELETE FROM api_gateway_paired_device WHERE id = 'phone'").run()
-    expect(sqlite.prepare('SELECT * FROM remote_command').all()).toEqual(
-      owned.filter((row) => row.device_id === 'tablet')
-    )
     expect(sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
   })
 
@@ -210,71 +178,6 @@ describe('applyMigrations over a populated database', () => {
       )
       .run('44444444-4444-7444-8444-444444444444', '11111111-1111-7111-8111-111111111111', now, now)
   }
-
-  it('classifies only proven heartbeat sessions while preserving conversation data', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0024_lying_shatterstar'))
-    const now = Date.now()
-    sqlite
-      .prepare(`INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at)
-      VALUES ('workspace', 'Workspace', '/tmp/heartbeat-migration', 'user', 'a0', ?, ?)`)
-      .run(now, now)
-    const insertSession = sqlite.prepare(`INSERT INTO agent_session
-      (id, name, workspace_id, order_key, last_activity_at, created_at, updated_at)
-      VALUES (?, ?, 'workspace', ?, ?, ?, ?)`)
-    for (const id of ['heartbeat', 'ordinary', 'unknown', 'shared', 'unlinked']) {
-      insertSession.run(id, 'heartbeat', id, now, now, now)
-    }
-    sqlite
-      .prepare(`INSERT INTO agent_session_message (id, session_id, role, data, status, created_at, updated_at)
-      VALUES ('message', 'heartbeat', 'assistant', ?, 'success', ?, ?)`)
-      .run(JSON.stringify({ parts: [{ type: 'text', text: 'kept result' }] }), now, now)
-    sqlite
-      .prepare(`INSERT INTO job_schedule
-      (id, type, name, trigger, job_input_template, catch_up_policy, created_at, updated_at)
-      VALUES ('heartbeat-schedule', 'agent.task', 'heartbeat_agent-1', ?, ?, ?, ?, ?)`)
-      .run(
-        JSON.stringify({ kind: 'interval', ms: 60_000 }),
-        JSON.stringify({ agentId: 'agent-1', prompt: '__heartbeat__' }),
-        JSON.stringify({ kind: 'skip-missed' }),
-        now,
-        now
-      )
-    const insertJob = sqlite.prepare(`INSERT INTO job
-      (id, type, status, queue, schedule_id, scheduled_at, input, metadata, created_at, updated_at)
-      VALUES (?, 'agent.task', 'completed', 'agent', ?, ?, ?, ?, ?, ?)`)
-    for (const [id, sessionId, prompt, scheduleId] of [
-      ['heartbeat-run', 'heartbeat', '__heartbeat__', 'heartbeat-schedule'],
-      ['ordinary-run', 'ordinary', 'summarize', null],
-      ['shared-heartbeat', 'shared', '__heartbeat__', 'heartbeat-schedule'],
-      ['shared-ordinary', 'shared', 'summarize', null],
-      ['unlinked-heartbeat', 'unlinked', '__heartbeat__', null]
-    ]) {
-      insertJob.run(id, scheduleId, now, JSON.stringify({ prompt }), JSON.stringify({ sessionId }), now, now)
-    }
-
-    applyMigrations(db, resolveMigrationsPath())
-
-    expect(sqlite.prepare('SELECT id, type FROM agent_session ORDER BY id').all()).toEqual([
-      { id: 'heartbeat', type: 'background' },
-      { id: 'ordinary', type: 'conversation' },
-      { id: 'shared', type: 'conversation' },
-      { id: 'unknown', type: 'conversation' },
-      { id: 'unlinked', type: 'conversation' }
-    ])
-    expect(sqlite.prepare('SELECT session_id, data FROM agent_session_message').get()).toEqual({
-      session_id: 'heartbeat',
-      data: '{}'
-    })
-    expect(sqlite.prepare('SELECT session_id, payload FROM agent_session_message_part').all()).toEqual([
-      { session_id: 'heartbeat', payload: JSON.stringify({ type: 'text', text: 'kept result' }) }
-    ])
-    sqlite.prepare('DELETE FROM job').run()
-    applyMigrations(db, resolveMigrationsPath())
-    expect(sqlite.prepare("SELECT type FROM agent_session WHERE id = 'heartbeat'").get()).toEqual({
-      type: 'background'
-    })
-    expect(sqlite.pragma('foreign_key_check')).toEqual([])
-  })
 
   it('widens the mcp_server install_source check to accept ai_assisted without dropping servers', () => {
     applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0019_colorful_gladiator'))
@@ -341,7 +244,6 @@ describe('applyMigrations over a populated database', () => {
        VALUES (?, ?, 'invocation', 1, 'openai', 'gpt-4o', ?, ?, ?, 'language', 'key-1', 'explicit', ?, ?)`
     )
     insert.run('99999999-9999-7999-8999-999999999999', 'req-assistant', 'assistant', 'asst-1', 'Chat', 120, now)
-    insert.run('aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa', 'req-agent', 'agent', 'agent-1', 'Agent', 340, now)
 
     applyMigrations(db, resolveMigrationsPath())
 
@@ -354,7 +256,6 @@ describe('applyMigrations over a populated database', () => {
         )
         .all()
     ).toEqual([
-      { request_id: 'req-agent', source_type: 'agent', source_name: 'Agent', model_id: 'gpt-4o', total_tokens: 340 },
       {
         request_id: 'req-assistant',
         source_type: 'assistant',
@@ -433,77 +334,6 @@ describe('applyMigrations over a populated database', () => {
     ])
     const columns = sqlite.pragma('table_info(user_provider)') as Array<{ name: string }>
     expect(columns.some(({ name }) => name === 'api_features')).toBe(false)
-  })
-
-  it('quarantines legacy channel sessions without changing conversation history', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0011_rare_vertigo'))
-    const now = Date.now()
-    sqlite
-      .prepare(
-        `INSERT INTO agent
-           (id, type, name, instructions, order_key, created_at, updated_at)
-         VALUES ('agent-channel-migration', 'claude-code', 'Agent', '', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_workspace
-           (id, name, path, type, order_key, created_at, updated_at)
-         VALUES ('workspace-channel-migration', 'Workspace', '/tmp/channel-migration', 'user', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    for (const [index, sessionId] of ['session-shared', 'session-unique'].entries()) {
-      sqlite
-        .prepare(
-          `INSERT INTO agent_session
-             (id, agent_id, name, workspace_id, order_key, last_activity_at, created_at, updated_at)
-           VALUES (?, 'agent-channel-migration', ?, 'workspace-channel-migration', ?, ?, ?, ?)`
-        )
-        .run(sessionId, sessionId, `a${index}`, now, now, now)
-      sqlite
-        .prepare(
-          `INSERT INTO agent_session_message
-             (id, session_id, role, data, status, created_at, updated_at)
-           VALUES (?, ?, 'user', '{"parts":[{"type":"text","text":"private history"}]}', 'success', ?, ?)`
-        )
-        .run(`message-${index}`, sessionId, now, now)
-    }
-
-    const insertChannel = sqlite.prepare(
-      `INSERT INTO agent_channel
-         (id, type, name, agent_id, session_id, workspace, config, created_at, updated_at)
-       VALUES (?, 'feishu', ?, 'agent-channel-migration', ?, '{"type":"system"}', '{}', ?, ?)`
-    )
-    insertChannel.run('channel-stale', 'Stale', 'session-shared', now, now - 10)
-    insertChannel.run('channel-recent', 'Recent', 'session-shared', now, now)
-    insertChannel.run('channel-unique', 'Unique', 'session-unique', now, now)
-
-    applyMigrations(db, resolveMigrationsPath())
-
-    expect(
-      sqlite
-        .prepare(
-          `SELECT session_id, channel_id, conversation_id, is_active
-           FROM agent_channel_session ORDER BY session_id`
-        )
-        .all()
-    ).toEqual([
-      {
-        session_id: 'session-shared',
-        channel_id: 'channel-recent',
-        conversation_id: null,
-        is_active: 0
-      },
-      {
-        session_id: 'session-unique',
-        channel_id: 'channel-unique',
-        conversation_id: null,
-        is_active: 0
-      }
-    ])
-    expect(sqlite.prepare("SELECT count(*) AS count FROM agent_session_message WHERE role != 'root'").get()).toEqual({
-      count: 2
-    })
   })
 
   it('preserves every file_entry row and its references across the cleanup_policy recreate', () => {
@@ -768,287 +598,9 @@ describe('applyMigrations over a populated database', () => {
     ])
   })
 
-  it('backfills durable refs for agent-session attachments imported after schema migrations', () => {
-    // The one-shot v1 -> v2 importer runs after schema migrations. In particular,
-    // 0006 has already attempted its populated-table backfill before AgentsMigrator
-    // inserts these messages, so the boot seeder must close that ordering gap.
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0042_agent_history_artifacts_and_mcp'))
-    const now = Date.now()
-    const fileEntryId = '77777777-7777-7777-8777-777777777777'
-    const messageId = '88888888-8888-4888-8888-888888888888'
-
-    sqlite
-      .prepare(
-        `INSERT INTO file_entry
-          (id, origin, name, ext, size, external_path, cleanup_policy, created_at, updated_at, deleted_at)
-         VALUES (?, 'internal', 'report', 'pdf', 12, NULL, 'manual', ?, ?, NULL)`
-      )
-      .run(fileEntryId, now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO app_state (key, value, description, created_at, updated_at)
-         VALUES ('migration_v2_status', ?, NULL, ?, ?)`
-      )
-      .run(
-        JSON.stringify({ status: 'completed', completedAt: now + 1, version: '2.0.0', error: null }),
-        now + 1,
-        now + 1
-      )
-    sqlite
-      .prepare(
-        `INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at)
-         VALUES ('workspace-attachment-migrate', 'Workspace', '/tmp/attachment-migrate', 'user', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session (id, name, workspace_id, order_key, last_activity_at, created_at, updated_at)
-         VALUES ('session-attachment-migrate', 'Session', 'workspace-attachment-migrate', 'a0', ?, ?, ?)`
-      )
-      .run(now, now, now)
-
-    const filePart = {
-      type: 'file',
-      url: 'file:///old/location/report.pdf',
-      mediaType: 'application/pdf',
-      filename: 'report.pdf',
-      providerMetadata: { cherry: { fileEntryId } }
-    }
-    const missingPart = {
-      ...filePart,
-      filename: 'missing.pdf',
-      providerMetadata: { cherry: { fileEntryId: '99999999-9999-7999-8999-999999999999' } }
-    }
-    insertPrePartStorageRoot('session-attachment-migrate')
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session_message
-          (id, session_id, parent_id, role, data, searchable_text, status, created_at, updated_at)
-         VALUES (?, 'session-attachment-migrate', (SELECT id FROM agent_session_message WHERE session_id = 'session-attachment-migrate' AND role = 'root'), 'user', ?, '', 'success', ?, ?)`
-      )
-      .run(messageId, JSON.stringify({ parts: [filePart, filePart, missingPart] }), now, now)
-
-    expect(sqlite.prepare(`SELECT count(*) AS count FROM agent_session_message_file_ref`).get()).toEqual({ count: 0 })
-    applyMigrations(db, resolveMigrationsPath())
-    new LegacyFileCleanupPolicySeeder().run(db)
-
-    const refs = sqlite
-      .prepare(
-        `SELECT id, file_entry_id, source_id, role
-         FROM agent_session_message_file_ref
-         ORDER BY file_entry_id`
-      )
-      .all() as Array<{ id: string; file_entry_id: string; source_id: string; role: string }>
-    expect(refs).toHaveLength(1)
-    expect(refs[0]).toMatchObject({ file_entry_id: fileEntryId, source_id: messageId, role: 'attachment' })
-    expect(refs[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-    expect(sqlite.prepare(`SELECT cleanup_policy FROM file_entry WHERE id = ?`).get(fileEntryId)).toEqual({
-      cleanup_policy: 'delete_when_unreferenced'
-    })
-    expect(sqlite.pragma('foreign_key_check')).toEqual([])
-  })
-
-  it('does not backfill agent attachments when the source message changed after migration', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0042_agent_history_artifacts_and_mcp'))
-    const now = Date.now()
-    const completedAt = now + 1
-    const fileEntryId = '56565656-5656-4565-8565-565656565656'
-    const messageId = '67676767-6767-4676-8676-676767676767'
-
-    sqlite
-      .prepare(
-        `INSERT INTO file_entry
-          (id, origin, name, ext, size, external_path, cleanup_policy, created_at, updated_at, deleted_at)
-         VALUES (?, 'internal', 'updated-agent-report', 'pdf', 12, NULL, 'manual', ?, ?, NULL)`
-      )
-      .run(fileEntryId, now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO app_state (key, value, description, created_at, updated_at)
-         VALUES ('migration_v2_status', ?, NULL, ?, ?)`
-      )
-      .run(
-        JSON.stringify({ status: 'completed', completedAt, version: '2.0.0', error: null }),
-        completedAt,
-        completedAt
-      )
-    sqlite
-      .prepare(
-        `INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at)
-         VALUES ('workspace-agent-updated', 'Workspace', '/tmp/agent-updated', 'user', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session (id, name, workspace_id, order_key, last_activity_at, created_at, updated_at)
-         VALUES ('session-agent-updated', 'Session', 'workspace-agent-updated', 'a0', ?, ?, ?)`
-      )
-      .run(now, now, now)
-    insertPrePartStorageRoot('session-agent-updated')
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session_message
-          (id, session_id, parent_id, role, data, searchable_text, status, created_at, updated_at)
-         VALUES (?, 'session-agent-updated', (SELECT id FROM agent_session_message WHERE session_id = 'session-agent-updated' AND role = 'root'), 'user', ?, '', 'success', ?, ?)`
-      )
-      .run(
-        messageId,
-        JSON.stringify({
-          parts: [{ type: 'file', providerMetadata: { cherry: { fileEntryId } } }]
-        }),
-        now,
-        completedAt + 1
-      )
-
-    applyMigrations(db, resolveMigrationsPath())
-    new LegacyFileCleanupPolicySeeder().run(db)
-
-    expect(sqlite.prepare(`SELECT count(*) AS count FROM agent_session_message_file_ref`).get()).toEqual({ count: 0 })
-    expect(sqlite.prepare(`SELECT cleanup_policy FROM file_entry WHERE id = ?`).get(fileEntryId)).toEqual({
-      cleanup_policy: 'manual'
-    })
-  })
-
-  it('does not classify an existing agent ref as legacy when its message was created after migration', () => {
-    applyMigrations(db, resolveMigrationsPath())
-    const completedAt = Date.now() + 1
-    const fileEntryId = '78787878-7878-4787-8787-787878787878'
-    const messageId = '89898989-8989-4898-8989-898989898989'
-    const refId = '9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a'
-
-    sqlite
-      .prepare(
-        `INSERT INTO file_entry
-          (id, origin, name, ext, size, external_path, cleanup_policy, created_at, updated_at, deleted_at)
-         VALUES (?, 'internal', 'post-boundary-agent', 'pdf', 12, NULL, 'manual', ?, ?, NULL)`
-      )
-      .run(fileEntryId, completedAt - 1, completedAt - 1)
-    sqlite
-      .prepare(
-        `INSERT INTO app_state (key, value, description, created_at, updated_at)
-         VALUES ('migration_v2_status', ?, NULL, ?, ?)`
-      )
-      .run(
-        JSON.stringify({ status: 'completed', completedAt, version: '2.0.0', error: null }),
-        completedAt,
-        completedAt
-      )
-    sqlite
-      .prepare(
-        `INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at)
-         VALUES ('workspace-agent-existing-ref', 'Workspace', '/tmp/agent-existing-ref', 'user', 'a0', ?, ?)`
-      )
-      .run(completedAt + 10, completedAt + 10)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session (id, name, workspace_id, order_key, last_activity_at, created_at, updated_at)
-         VALUES ('session-agent-existing-ref', 'Session', 'workspace-agent-existing-ref', 'a0', ?, ?, ?)`
-      )
-      .run(completedAt + 10, completedAt + 10, completedAt + 10)
-    seedSessionRoot(db, 'session-agent-existing-ref')
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session_message
-          (id, session_id, parent_id, role, data, searchable_text, status, created_at, updated_at)
-         VALUES (?, 'session-agent-existing-ref', (SELECT id FROM agent_session_message WHERE session_id = 'session-agent-existing-ref' AND role = 'root'), 'user', ?, '', 'success', ?, ?)`
-      )
-      .run(messageId, JSON.stringify({ parts: [] }), completedAt + 10, completedAt + 10)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session_message_file_ref
-          (id, file_entry_id, source_id, role, created_at, updated_at)
-         VALUES (?, ?, ?, 'attachment', ?, ?)`
-      )
-      .run(refId, fileEntryId, messageId, completedAt - 1, completedAt - 1)
-
-    new LegacyFileCleanupPolicySeeder().run(db)
-
-    expect(sqlite.prepare(`SELECT cleanup_policy FROM file_entry WHERE id = ?`).get(fileEntryId)).toEqual({
-      cleanup_policy: 'manual'
-    })
-  })
-
-  it('rolls back the agent reference backfill when the coupled cleanup-policy update fails', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0042_agent_history_artifacts_and_mcp'))
-    const now = Date.now()
-    const fileEntryId = '12121212-1212-7121-8121-121212121212'
-    const messageId = '34343434-3434-4343-8343-343434343434'
-
-    sqlite
-      .prepare(
-        `INSERT INTO file_entry
-          (id, origin, name, ext, size, external_path, cleanup_policy, created_at, updated_at, deleted_at)
-         VALUES (?, 'internal', 'rollback-report', 'pdf', 12, NULL, 'manual', ?, ?, NULL)`
-      )
-      .run(fileEntryId, now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO app_state (key, value, description, created_at, updated_at)
-         VALUES ('migration_v2_status', ?, NULL, ?, ?)`
-      )
-      .run(
-        JSON.stringify({ status: 'completed', completedAt: now + 1, version: '2.0.0', error: null }),
-        now + 1,
-        now + 1
-      )
-    sqlite
-      .prepare(
-        `INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at)
-         VALUES ('workspace-cleanup-rollback', 'Workspace', '/tmp/cleanup-rollback', 'user', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session (id, name, workspace_id, order_key, last_activity_at, created_at, updated_at)
-         VALUES ('session-cleanup-rollback', 'Session', 'workspace-cleanup-rollback', 'a0', ?, ?, ?)`
-      )
-      .run(now, now, now)
-    insertPrePartStorageRoot('session-cleanup-rollback')
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session_message
-          (id, session_id, parent_id, role, data, searchable_text, status, created_at, updated_at)
-         VALUES (?, 'session-cleanup-rollback', (SELECT id FROM agent_session_message WHERE session_id = 'session-cleanup-rollback' AND role = 'root'), 'user', ?, '', 'success', ?, ?)`
-      )
-      .run(
-        messageId,
-        JSON.stringify({
-          parts: [
-            {
-              type: 'file',
-              providerMetadata: { cherry: { fileEntryId } }
-            }
-          ]
-        }),
-        now,
-        now
-      )
-    applyMigrations(db, resolveMigrationsPath())
-    sqlite.exec(`
-      CREATE TRIGGER reject_cleanup_policy_update
-      BEFORE UPDATE OF cleanup_policy ON file_entry
-      WHEN NEW.id = '${fileEntryId}'
-      BEGIN
-        SELECT RAISE(ABORT, 'forced cleanup-policy failure');
-      END;
-    `)
-
-    expect(() => new LegacyFileCleanupPolicySeeder().run(db)).toThrow()
-    expect(sqlite.prepare(`SELECT count(*) AS count FROM agent_session_message_file_ref`).get()).toEqual({ count: 0 })
-    expect(sqlite.prepare(`SELECT cleanup_policy FROM file_entry WHERE id = ?`).get(fileEntryId)).toEqual({
-      cleanup_policy: 'manual'
-    })
-  })
-
-  it('enables existing skills globally without changing per-agent preferences', () => {
+  it('enables existing skills globally', () => {
     applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0008_abnormal_may_parker'))
     const now = Date.now()
-    sqlite
-      .prepare(
-        `INSERT INTO agent (id, type, name, instructions, order_key, created_at, updated_at)
-         VALUES ('agent-skill-migrate', 'claude-code', 'Agent', '', 'a0', ?, ?)`
-      )
-      .run(now, now)
     sqlite
       .prepare(
         `INSERT INTO agent_global_skill
@@ -1056,19 +608,10 @@ describe('applyMigrations over a populated database', () => {
          VALUES ('skill-migrate', 'Skill', 'skill', 'local', '[]', 'hash', 0, ?, ?)`
       )
       .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_skill (agent_id, skill_id, is_enabled, created_at, updated_at)
-         VALUES ('agent-skill-migrate', 'skill-migrate', 1, ?, ?)`
-      )
-      .run(now, now)
 
     applyMigrations(db, resolveMigrationsPath())
 
     expect(sqlite.prepare(`SELECT is_enabled FROM agent_global_skill WHERE id = 'skill-migrate'`).get()).toEqual({
-      is_enabled: 1
-    })
-    expect(sqlite.prepare(`SELECT is_enabled FROM agent_skill WHERE skill_id = 'skill-migrate'`).get()).toEqual({
       is_enabled: 1
     })
     expect(sqlite.pragma('foreign_key_check')).toEqual([])
@@ -1136,100 +679,13 @@ describe('applyMigrations over a populated database', () => {
     expect(sqlite.pragma('foreign_key_check')).toEqual([])
   })
 
-  it('moves legacy sticky session pointers into the constrained relation', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0005_slow_obadiah_stane'))
-    const now = Date.now()
-    sqlite
-      .prepare(
-        `INSERT INTO agent (id, type, name, instructions, order_key, created_at, updated_at)
-         VALUES ('agent-task-migrate', 'claude-code', 'Agent', '', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at)
-         VALUES ('workspace-task-migrate', 'Workspace', '/tmp/task-migrate', 'user', 'a0', ?, ?)`
-      )
-      .run(now, now)
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session (id, agent_id, name, workspace_id, order_key, created_at, updated_at)
-         VALUES ('session-task-migrate', 'agent-task-migrate', 'Session', 'workspace-task-migrate', 'a0', ?, ?)`
-      )
-      .run(now, now)
-
-    const legacyReuse = JSON.stringify({ reuse: { enabled: true, sessionId: 'session-task-migrate', revision: 3 } })
-    const template = JSON.stringify({ agentId: 'agent-task-migrate', prompt: 'test', timeoutMinutes: 0 })
-    const trigger = JSON.stringify({ kind: 'interval', ms: 60_000 })
-    const catchUpPolicy = JSON.stringify({ kind: 'skip-missed' })
-    for (const [id, name, updatedAt] of [
-      ['schedule-old', 'old', now],
-      ['schedule-new', 'new', now + 1]
-    ]) {
-      sqlite
-        .prepare(
-          `INSERT INTO job_schedule
-            (id, type, name, trigger, job_input_template, enabled, catch_up_policy, metadata, created_at, updated_at)
-           VALUES (?, 'agent.task', ?, ?, ?, 0, ?, ?, ?, ?)`
-        )
-        .run(id, name, trigger, template, catchUpPolicy, legacyReuse, now, updatedAt)
-    }
-
-    // JSON columns predate shape validation and can contain hand-edited or
-    // damaged text. One corrupt schedule must not brick the whole upgrade.
-    sqlite
-      .prepare(
-        `INSERT INTO job_schedule
-          (id, type, name, trigger, job_input_template, enabled, catch_up_policy, metadata, created_at, updated_at)
-         VALUES ('schedule-bad-template', 'agent.task', 'bad-template', ?, '{broken', 0, ?, ?, ?, ?)`
-      )
-      .run(trigger, catchUpPolicy, legacyReuse, now, now + 2)
-    sqlite
-      .prepare(
-        `INSERT INTO job_schedule
-          (id, type, name, trigger, job_input_template, enabled, catch_up_policy, metadata, created_at, updated_at)
-         VALUES ('schedule-bad-metadata', 'agent.task', 'bad-metadata', ?, ?, 0, ?, '{broken', ?, ?)`
-      )
-      .run(trigger, template, catchUpPolicy, now, now + 3)
-
-    applyMigrations(db, resolveMigrationsPath())
-
-    expect(sqlite.prepare(`SELECT task_id FROM agent_session WHERE id = 'session-task-migrate'`).get()).toEqual({
-      task_id: 'schedule-new'
-    })
-    const metadata = sqlite
-      .prepare(`SELECT id, metadata FROM job_schedule WHERE id IN ('schedule-old', 'schedule-new') ORDER BY id`)
-      .all() as Array<{ id: string; metadata: string }>
-    expect(metadata.map((row) => JSON.parse(row.metadata))).toEqual([
-      { reuse: { enabled: true, revision: 3 } },
-      { reuse: { enabled: true, revision: 3 } }
-    ])
-
-    // Each task selects at most one reuse target; clearing that selection
-    // lets schedule deletion detach ownership without deleting the session.
-    expect(() =>
-      sqlite
-        .prepare(
-          `INSERT INTO agent_session (id, agent_id, name, workspace_id, task_id, is_task_reuse_target, order_key, last_activity_at, created_at, updated_at)
-           VALUES ('session-duplicate-binding', 'agent-task-migrate', 'Duplicate', 'workspace-task-migrate', 'schedule-new', 1, 'a1', 1, ?, ?)`
-        )
-        .run(now, now)
-    ).toThrow(/UNIQUE/i)
-    sqlite.prepare(`UPDATE agent_session SET is_task_reuse_target = 0 WHERE task_id = 'schedule-new'`).run()
-    sqlite.prepare(`DELETE FROM job_schedule WHERE id = 'schedule-new'`).run()
-    expect(sqlite.prepare(`SELECT task_id FROM agent_session WHERE id = 'session-task-migrate'`).get()).toEqual({
-      task_id: null
-    })
-    expect(sqlite.pragma('foreign_key_check')).toEqual([])
-  })
-
   it('backfills cancel_requested_at from updated_at only for cancel-requested job rows', () => {
     applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0020_wooden_fat_cobra'))
     const now = Date.now()
     const insert = sqlite.prepare(
       `INSERT INTO job
         (id, type, status, priority, queue, scheduled_at, started_at, finished_at, attempt, max_attempts, input, cancel_requested, metadata, created_at, updated_at)
-       VALUES (?, 'agent.task', ?, 0, 'agent.task', ?, ?, ?, 0, 1, '{}', ?, '{}', ?, ?)`
+       VALUES (?, 'trash.purge', ?, 0, 'trash.purge', ?, ?, ?, 0, 1, '{}', ?, '{}', ?, ?)`
     )
     // Leftover cancel-requested running row: the cancel tx was its last write,
     // so updated_at approximates the request time the new column records.
@@ -1256,39 +712,6 @@ describe('applyMigrations over a populated database', () => {
     // forward past it once a later migration exists, and the NOT NULL
     // last_activity_at recreate would reject the seed rows below.
     applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0007_flimsy_mentor'))
-
-    sqlite
-      .prepare(
-        `INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at)
-         VALUES ('workspace-activity', 'Workspace', '/tmp/activity', 'user', 'a0', 100, 100)`
-      )
-      .run()
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session (id, name, workspace_id, order_key, created_at, updated_at)
-         VALUES ('session-activity', 'Session', 'workspace-activity', 'a0', 100, 1000)`
-      )
-      .run()
-    for (const row of [
-      ['asm-user', 'user', 'success', 250, 900],
-      ['asm-assistant', 'assistant', 'success', 350, 650],
-      ['asm-pending', 'assistant', 'pending', 400, 1200],
-      ['asm-system', 'system', 'success', 950, 950]
-    ] as const) {
-      sqlite
-        .prepare(
-          `INSERT INTO agent_session_message
-            (id, session_id, role, data, searchable_text, status, created_at, updated_at)
-           VALUES (?, 'session-activity', ?, '{"parts":[]}', '', ?, ?, ?)`
-        )
-        .run(...row)
-    }
-    sqlite
-      .prepare(
-        `INSERT INTO agent_session (id, name, workspace_id, order_key, created_at, updated_at)
-         VALUES ('session-empty-activity', 'Empty Session', 'workspace-activity', 'a1', 125, 1000)`
-      )
-      .run()
 
     sqlite
       .prepare(
@@ -1346,12 +769,6 @@ describe('applyMigrations over a populated database', () => {
     expect(sqlite.prepare(`SELECT last_activity_at FROM topic WHERE id = 'topic-activity'`).get()).toEqual({
       last_activity_at: 700
     })
-    expect(sqlite.prepare(`SELECT last_activity_at FROM agent_session WHERE id = 'session-activity'`).get()).toEqual({
-      last_activity_at: 650
-    })
-    expect(
-      sqlite.prepare(`SELECT last_activity_at FROM agent_session WHERE id = 'session-empty-activity'`).get()
-    ).toEqual({ last_activity_at: 125 })
     expect(sqlite.prepare(`SELECT last_activity_at FROM topic WHERE id = 'topic-empty-activity'`).get()).toEqual({
       last_activity_at: 125
     })
@@ -1361,13 +778,6 @@ describe('applyMigrations over a populated database', () => {
     expect(sqlite.prepare(`SELECT count(*) AS count FROM message WHERE topic_id = 'topic-activity'`).get()).toEqual({
       count: 6
     })
-    expect(
-      sqlite
-        .prepare(
-          `SELECT count(*) AS count FROM agent_session_message WHERE session_id = 'session-activity' AND role != 'root'`
-        )
-        .get()
-    ).toEqual({ count: 4 })
     expect(sqlite.pragma('foreign_key_check')).toEqual([])
     expect(String(sqlite.pragma('integrity_check', { simple: true }))).toBe('ok')
   })
@@ -1488,23 +898,825 @@ describe('applyMigrations over a populated database', () => {
     expect(sqlite.pragma('foreign_key_check')).toEqual([])
     expect(sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
   })
-  it('migrates populated agent avatar ownership and message references', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0037_agent_avatar'))
-    sqlite.exec(`INSERT INTO agent (id, type, name, instructions, order_key, created_at, updated_at) VALUES ('agent', 'claude-code', 'Agent', '', 'a0', 1, 1);
-      INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at) VALUES ('ws', 'Workspace', '/tmp/ws', 'user', 'a0', 1, 1);
-      INSERT INTO agent_session (id, agent_id, name, workspace_id, order_key, last_activity_at, created_at, updated_at) VALUES ('session', 'agent', 'Session', 'ws', 'a0', 1, 1, 1);
-      INSERT INTO agent_session_message (id, session_id, role, data, status, created_at, updated_at) VALUES ('message', 'session', 'assistant', '{"parts":[]}', 'success', 1, 1);
-      INSERT INTO file_entry (id, origin, name, ext, size, cleanup_policy, created_at, updated_at) VALUES ('file', 'internal', 'image', 'webp', 3, 'delete_when_unreferenced', 1, 1);
-      INSERT INTO agent_session_message_file_ref (id, file_entry_id, source_id, role, created_at, updated_at) VALUES ('attachment', 'file', 'message', 'attachment', 1, 1);`)
-    applyMigrations(db, resolveMigrationsPath())
-    expect(sqlite.prepare('SELECT role FROM agent_session_message_file_ref').all()).toEqual([{ role: 'attachment' }])
-    sqlite.exec(`INSERT INTO agent_avatar_file_ref (id, file_entry_id, source_id, created_at, updated_at) VALUES ('slot', 'file', 'agent', 1, 1);
-      INSERT INTO agent_session_message_file_ref (id, file_entry_id, source_id, role, created_at, updated_at) VALUES ('author', 'file', 'message', 'author_avatar', 1, 1);`)
-    expect(() =>
-      sqlite.exec(
-        "INSERT INTO agent_avatar_file_ref (id, file_entry_id, source_id, created_at, updated_at) VALUES ('duplicate', 'file', 'agent', 1, 1)"
-      )
-    ).toThrow(/UNIQUE/)
+
+  /** The tables the chain drops, plus the full-text index of agent session messages and its shadow tables. */
+  const droppedTables = [
+    'agent',
+    'agent_avatar_file_ref',
+    'agent_channel',
+    'agent_channel_session',
+    'agent_channel_task',
+    'agent_knowledge_base',
+    'agent_mcp_server',
+    'agent_provider',
+    'agent_provider_binding',
+    'agent_runtime_backend',
+    'agent_session',
+    'agent_session_context',
+    'agent_session_message',
+    'agent_session_message_file_ref',
+    'agent_session_message_part',
+    'agent_session_tool_output',
+    'agent_skill',
+    'agent_workspace',
+    'remote_command',
+    'agent_session_message_fts',
+    'agent_session_message_fts_config',
+    'agent_session_message_fts_data',
+    'agent_session_message_fts_docsize',
+    'agent_session_message_fts_idx'
+  ]
+
+  function schemaObjectNames(type: string): Array<{ name: string; tbl_name: string }> {
+    return sqlite
+      .prepare("SELECT name, tbl_name FROM sqlite_master WHERE type = ? AND name NOT LIKE 'sqlite_%' ORDER BY name")
+      .all(type) as Array<{ name: string; tbl_name: string }>
+  }
+
+  /** Every row of every table as sorted text, so two states of one database can be compared. */
+  function databaseRows(): Record<string, string[]> {
+    return Object.fromEntries(
+      schemaObjectNames('table').map(({ name }) => [
+        name,
+        sqlite
+          .prepare('SELECT * FROM "' + name + '"')
+          .all()
+          .map((row) => JSON.stringify(row))
+          .sort()
+      ])
+    )
+  }
+
+  /** Runs one INSERT per row. */
+  function insertRows(sql: string, rows: readonly (readonly unknown[])[]): void {
+    const statement = sqlite.prepare(sql)
+    for (const row of rows) statement.run(...row)
+  }
+
+  /** Brings the database to the baseline of migration 0044, where foreign keys are enforced while it is seeded. */
+  function useAgentProviderStorageBaseline(): void {
+    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0044_agent_provider_storage'))
+    sqlite.pragma('foreign_keys = ON')
+  }
+
+  /** No row may point at a missing row, and running the chain again must leave every row as it is. */
+  function expectHealthyMigratedDatabase(): void {
+    expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1)
     expect(sqlite.pragma('foreign_key_check')).toEqual([])
+    expect(sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
+    const once = databaseRows()
+    applyMigrations(db, resolveMigrationsPath())
+    expect(databaseRows()).toEqual(once)
+  }
+
+  it('keeps chat, job, pin, tag, group, notification and state rows while dropping the agent tables', () => {
+    useAgentProviderStorageBaseline()
+    const now = Date.now()
+    // Every database the app has started holds the triggers that feed the index of agent session messages.
+    sqlite.exec(`CREATE TRIGGER agent_session_message_ai AFTER INSERT ON agent_session_message BEGIN
+  UPDATE agent_session_message SET fts_rowid = (SELECT COALESCE(MAX(fts_rowid), 0) + 1 FROM agent_session_message) WHERE id = NEW.id;
+  INSERT INTO agent_session_message_fts(rowid, searchable_text)
+  SELECT fts_rowid, searchable_text FROM agent_session_message WHERE id = NEW.id;
+END;
+CREATE TRIGGER agent_session_message_ad AFTER DELETE ON agent_session_message BEGIN
+  INSERT INTO agent_session_message_fts(agent_session_message_fts, rowid, searchable_text)
+  VALUES ('delete', OLD.fts_rowid, OLD.searchable_text);
+END;
+CREATE TRIGGER agent_session_message_au AFTER UPDATE OF searchable_text ON agent_session_message
+WHEN OLD.searchable_text IS NOT NEW.searchable_text BEGIN
+  INSERT INTO agent_session_message_fts(agent_session_message_fts, rowid, searchable_text)
+  VALUES ('delete', OLD.fts_rowid, OLD.searchable_text);
+  INSERT INTO agent_session_message_fts(rowid, searchable_text) VALUES (NEW.fts_rowid, NEW.searchable_text);
+END`)
+    const insertUsage = `INSERT INTO ai_usage_record
+      (id, request_id, record_kind, request_count, message_kind, message_id, provider_id, model_id,
+       source_type, source_id, source_name, modality, api_key_attribution, total_tokens, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'language', 'unknown', ?, ?)`
+    const insertNotification = `INSERT INTO notification_record
+      (id, event_key, category, kind, title, message, created_at, read_at, target)
+      VALUES (?, ?, 'system', 'task-result', ?, ?, ?, ?, ?)`
+    const insertSchedule = `INSERT INTO job_schedule
+      (id, type, name, trigger, job_input_template, catch_up_policy, created_at, updated_at)
+      VALUES (?, ?, ?, ?, '{}', ?, ?, ?)`
+    const insertJob = `INSERT INTO job
+      (id, type, status, queue, schedule_id, scheduled_at, finished_at, input, created_at, updated_at)
+      VALUES (?, ?, 'completed', ?, ?, ?, ?, '{}', ?, ?)`
+    const insertFileRef = `INSERT INTO job_file_ref (id, file_entry_id, source_id, role, created_at, updated_at)
+      VALUES (?, 'file-job', ?, 'input', ?, ?)`
+    const insertGroup =
+      'INSERT INTO "group" (id, entity_type, name, order_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+    const insertTag = 'INSERT INTO tag (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)'
+    const insertEntityTag =
+      'INSERT INTO entity_tag (entity_type, entity_id, tag_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+    const insertPin =
+      'INSERT INTO pin (id, entity_type, entity_id, order_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+    const insertState = 'INSERT INTO app_state (key, value, created_at, updated_at) VALUES (?, ?, ?, ?)'
+    const interval = JSON.stringify({ kind: 'interval', ms: 60_000 })
+    const skipMissed = JSON.stringify({ kind: 'skip-missed' })
+
+    // Rows that stay.
+    insertRows(
+      `INSERT INTO file_entry (id, origin, name, ext, size, created_at, updated_at)
+      VALUES (?, 'internal', ?, 'png', 12, ?, ?)`,
+      [
+        ['file-artifact', 'output', now, now],
+        ['file-job', 'input', now, now]
+      ]
+    )
+    insertRows(insertGroup, [
+      ['group-assistant', 'assistant', 'Work', 'a0', now, now],
+      ['group-knowledge', 'knowledge', 'Papers', 'a1', now, now],
+      ['group-topic', 'topic', 'Trips', 'a2', now, now]
+    ])
+    insertRows(
+      `INSERT INTO assistant (id, name, emoji, settings, group_id, order_key, created_at, updated_at)
+      VALUES ('assistant-1', 'Author', '👩🏽‍💻', '{}', 'group-assistant', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO knowledge_base
+      (id, name, order_key, group_id, status, chunk_size, chunk_overlap, created_at, updated_at)
+      VALUES ('knowledge-1', 'Manuals', 'a0', 'group-knowledge', 'completed', 1000, 200, ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO topic (id, name, assistant_id, order_key, last_activity_at, created_at, updated_at)
+      VALUES ('topic-1', 'History', 'assistant-1', 'a0', ?, ?, ?)`,
+      [[now, now, now]]
+    )
+    insertRows(
+      `INSERT INTO artifact (id, topic_id, file_entry_id, title, size, reported_at)
+      VALUES ('artifact-topic', 'topic-1', 'file-artifact', 'output.png', 12, ?)`,
+      [[now]]
+    )
+    insertRows(insertUsage, [
+      [
+        'usage-chat',
+        'request-chat',
+        'invocation',
+        1,
+        'chat',
+        'chat-message-1',
+        'openai',
+        'gpt-4o',
+        'assistant',
+        'assistant-1',
+        'Author',
+        120,
+        now
+      ],
+      [
+        'usage-mini-app',
+        'request-mini-app',
+        'invocation',
+        1,
+        null,
+        null,
+        'openai',
+        'gpt-4o',
+        'mini-app',
+        'com.example.alpha',
+        'Alpha',
+        90,
+        now
+      ],
+      [
+        'usage-legacy-chat',
+        'request-legacy-chat',
+        'legacy-aggregate',
+        3,
+        'chat',
+        'chat-message-1',
+        null,
+        null,
+        null,
+        null,
+        null,
+        300,
+        now
+      ]
+    ])
+    insertRows(
+      `INSERT INTO prompt (id, title, content, visibility, order_key, created_at, updated_at)
+      VALUES ('prompt-1', 'Style', 'Be brief', 'global', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO prompt_binding (prompt_id, target_type, target_id, order_key, created_at, updated_at)
+      VALUES ('prompt-1', 'assistant', 'assistant-1', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO api_gateway_paired_device
+      (id, name, platform, created_at, updated_at, peer_identity, configuration_grant_id, agent_grant_id)
+      VALUES ('phone', 'Phone', 'ios', ?, ?, NULL, 'grant-config', 'grant-agent')`,
+      [[now, now]]
+    )
+    insertRows(insertSchedule, [['schedule-trash', 'trash.purge', '', interval, skipMissed, now, now]])
+    insertRows(insertJob, [['job-trash', 'trash.purge', 'trash.purge', 'schedule-trash', now, now, now, now]])
+    insertRows(insertFileRef, [['ref-trash', 'job-trash', now, now]])
+    insertRows(insertTag, [
+      ['tag-shared', 'shared', now, now],
+      ['tag-work', 'work', now, now],
+      ['tag-unused', 'later', now, now]
+    ])
+    insertRows(insertEntityTag, [
+      ['assistant', 'assistant-1', 'tag-shared', now, now],
+      ['assistant', 'assistant-1', 'tag-work', now, now]
+    ])
+    insertRows(insertPin, [
+      ['pin-topic', 'topic', 'topic-1', 'a0', now, now],
+      ['pin-assistant', 'assistant', 'assistant-1', 'a1', now, now]
+    ])
+    insertRows(insertNotification, [
+      [
+        'notification-topic',
+        'task-result:["assistant","result-1"]',
+        'Reply ready',
+        'Author replied',
+        now,
+        null,
+        JSON.stringify({ kind: 'conversation', conversationType: 'assistant', conversationId: 'topic-1' })
+      ],
+      [
+        'notification-usage',
+        'usage-budget',
+        'Budget',
+        '80% used',
+        now,
+        now,
+        JSON.stringify({ kind: 'settings', tab: 'usage' })
+      ],
+      ['notification-release', 'release-1.2.0', 'Release', '1.2.0', now, null, null]
+    ])
+    insertRows(insertState, [
+      ['seedRunner:bootstrapCompleted', '{"completedAt":1}', now, now],
+      ['seed:preference', '{"version":"1"}', now, now],
+      ['artifact:past-outputs:v2', '{"completedAt":1}', now, now],
+      ['notification:consumed:task-result:["assistant","result-1"]', 'true', now, now]
+    ])
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        ['agent.skills.external_export.enabled', 'false', now, now],
+        ['app.browser.agent_control.enabled', 'true', now, now],
+        ['feature.code_cli.agent_order', '["cursor","claude-code"]', now, now],
+        ['app.language', '"zh-CN"', now, now]
+      ]
+    )
+    const keptSql = [
+      'SELECT id, topic_id, file_entry_id, title, size, reported_at FROM artifact ORDER BY id',
+      'SELECT * FROM ai_usage_record ORDER BY id',
+      'SELECT * FROM prompt_binding ORDER BY target_id',
+      'SELECT id, name, platform, created_at, updated_at, peer_identity, configuration_grant_id FROM api_gateway_paired_device ORDER BY id',
+      'SELECT * FROM job_schedule ORDER BY id',
+      'SELECT * FROM job ORDER BY id',
+      'SELECT * FROM job_file_ref ORDER BY id',
+      'SELECT * FROM pin ORDER BY id',
+      'SELECT * FROM tag ORDER BY id',
+      'SELECT * FROM entity_tag ORDER BY entity_type, entity_id, tag_id',
+      'SELECT * FROM "group" ORDER BY id',
+      'SELECT * FROM notification_record ORDER BY id',
+      'SELECT * FROM preference ORDER BY key',
+      'SELECT * FROM app_state ORDER BY key'
+    ]
+    const keptRows = (): unknown[][] => keptSql.map((sql) => sqlite.prepare(sql).all())
+    const before = keptRows()
+    const tablesBefore = schemaObjectNames('table').map(({ name }) => name)
+
+    // Rows of agents and scheduled tasks.
+    insertRows(
+      `INSERT INTO agent_workspace (id, name, path, type, order_key, created_at, updated_at)
+      VALUES ('workspace-1', 'Research', '/tmp/research', 'user', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO agent (id, type, name, instructions, order_key, created_at, updated_at)
+      VALUES ('agent-1', 'primary', 'Researcher', '', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO agent_session (id, agent_id, name, workspace_id, order_key, last_activity_at, created_at, updated_at)
+      VALUES ('session-1', 'agent-1', 'Notes', 'workspace-1', 'a0', ?, ?, ?)`,
+      [[now, now, now]]
+    )
+    insertRows(
+      `INSERT INTO agent_session_message (id, session_id, role, data, searchable_text, status, created_at, updated_at)
+      VALUES ('agent-message-1', 'session-1', 'root', '{"parts":[]}', 'agent output', 'success', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO artifact (id, agent_id, session_id, path, title, size, reported_at)
+      VALUES ('artifact-session', 'agent-1', 'session-1', '/tmp/research/output.png', 'output.png', 12, ?)`,
+      [[now]]
+    )
+    insertRows(insertUsage, [
+      [
+        'usage-agent-session',
+        'request-agent-session',
+        'invocation',
+        1,
+        'agent-session',
+        'agent-message-1',
+        'openai',
+        'gpt-4o',
+        'agent',
+        'agent-1',
+        'Researcher',
+        300,
+        now
+      ],
+      [
+        'usage-agent-source',
+        'request-agent-source',
+        'invocation',
+        1,
+        null,
+        null,
+        'openai',
+        'gpt-4o',
+        'agent',
+        'agent-1',
+        'Researcher',
+        400,
+        now
+      ],
+      [
+        'usage-local-runtime',
+        'request-local-runtime',
+        'invocation',
+        1,
+        null,
+        null,
+        'local-agent:kilo',
+        'kilo',
+        null,
+        null,
+        null,
+        500,
+        now
+      ],
+      [
+        'usage-legacy-agent-session',
+        'request-legacy-agent-session',
+        'legacy-aggregate',
+        2,
+        'agent-session',
+        'agent-message-1',
+        null,
+        null,
+        'agent',
+        'agent-1',
+        'Researcher',
+        600,
+        now
+      ]
+    ])
+    insertRows(
+      `INSERT INTO prompt_binding (prompt_id, target_type, target_id, order_key, created_at, updated_at)
+      VALUES ('prompt-1', 'agent', 'agent-1', 'a1', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(insertSchedule, [['schedule-task', 'agent.task', 'daily-report', interval, skipMissed, now, now]])
+    insertRows(insertJob, [
+      ['job-task', 'agent.task', 'agent:agent-1', 'schedule-task', now, now, now, now],
+      ['job-task-unscheduled', 'agent.task', 'agent:agent-1', null, now, now, now, now]
+    ])
+    insertRows(insertFileRef, [['ref-task', 'job-task', now, now]])
+    insertRows(insertPin, [
+      ['pin-agent', 'agent', 'agent-1', 'a2', now, now],
+      ['pin-session', 'session', 'session-1', 'a3', now, now],
+      ['pin-workspace', 'workspace', 'workspace-1', 'a4', now, now]
+    ])
+    insertRows(insertTag, [['tag-agent', 'agent only', now, now]])
+    insertRows(insertEntityTag, [
+      ['agent', 'agent-1', 'tag-agent', now, now],
+      ['session', 'session-1', 'tag-agent', now, now],
+      ['agent', 'agent-1', 'tag-shared', now, now]
+    ])
+    insertRows(insertGroup, [
+      ['group-agent', 'agent', 'Research', 'a3', now, now],
+      ['group-session', 'session', 'Notes', 'a4', now, now],
+      ['group-workspace', 'workspace', 'Workspaces', 'a5', now, now]
+    ])
+    insertRows(
+      `INSERT INTO assistant (id, name, emoji, settings, group_id, order_key, created_at, updated_at)
+      VALUES ('assistant-2', 'Stray', '🧪', '{}', 'group-agent', 'a1', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO knowledge_base
+      (id, name, order_key, group_id, status, chunk_size, chunk_overlap, created_at, updated_at)
+      VALUES ('knowledge-2', 'Notes', 'a1', 'group-session', 'completed', 1000, 200, ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(insertNotification, [
+      [
+        'notification-task',
+        'task-result:["scheduled-task","result-2"]',
+        'Task failed',
+        'daily-report failed',
+        now,
+        null,
+        JSON.stringify({ kind: 'scheduled-task', taskId: 'schedule-task', runId: 'job-task' })
+      ],
+      [
+        'notification-agent',
+        'task-result:["agent","result-3"]',
+        'Reply ready',
+        'Researcher replied',
+        now,
+        null,
+        JSON.stringify({ kind: 'conversation', conversationType: 'agent', conversationId: 'session-1' })
+      ]
+    ])
+    insertRows(
+      insertState,
+      [
+        'agent-import:operation:operation-1',
+        'agent-import:latest:claude-code',
+        'conversation-import:session:session-1',
+        'conversation-import:message:session-1:message-1',
+        'agent-runtime-migration:session-1',
+        'artifact:past-outputs:relocated:workspace-1',
+        'notification:consumed:task-result:["scheduled-task","result-2"]',
+        'notification:consumed:task-result:["agent","result-3"]',
+        'seed:retiredAgentRuntime',
+        'seed:agentSessionContext',
+        'seed:agentSessionMessageTree',
+        'seed:cherryAssistant',
+        'seed:cherryAssistantInstructionsUpgrade',
+        'seed:cherrySupport',
+        'seed:scheduled-tasks-shortcut'
+      ].map((key) => [key, '{}', now, now])
+    )
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        ['agent.session.display_mode', '"agent"', now, now],
+        ['shortcut.agent.workspace.open', '{"binding":["CommandOrControl","O"],"enabled":true}', now, now]
+      ]
+    )
+    expect(sqlite.prepare('SELECT count(*) AS count FROM agent_session_message_fts').get()).toEqual({ count: 1 })
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(keptRows()).toEqual(before)
+    expect(schemaObjectNames('table').map(({ name }) => name)).toEqual(
+      tablesBefore.filter((name) => !droppedTables.includes(name))
+    )
+    // No index, trigger or view belongs to a dropped table any more.
+    expect(
+      ['index', 'trigger', 'view']
+        .flatMap((type) => schemaObjectNames(type).map(({ tbl_name }) => tbl_name))
+        .filter((table) => droppedTables.includes(table))
+    ).toEqual([])
+    // An assistant or knowledge base grouped with an agent, an agent session or an agent workspace has no group.
+    expect(sqlite.prepare('SELECT id, group_id FROM assistant ORDER BY id').all()).toEqual([
+      { id: 'assistant-1', group_id: 'group-assistant' },
+      { id: 'assistant-2', group_id: null }
+    ])
+    expect(sqlite.prepare('SELECT id, group_id FROM knowledge_base ORDER BY id').all()).toEqual([
+      { id: 'knowledge-1', group_id: 'group-knowledge' },
+      { id: 'knowledge-2', group_id: null }
+    ])
+    const columns = (table: string) =>
+      (sqlite.pragma('table_info(' + table + ')') as Array<{ name: string }>).map(({ name }) => name)
+    expect(columns('artifact')).toEqual(['id', 'topic_id', 'file_entry_id', 'title', 'size', 'reported_at'])
+    expect(columns('api_gateway_paired_device')).toEqual([
+      'id',
+      'name',
+      'platform',
+      'created_at',
+      'updated_at',
+      'peer_identity',
+      'configuration_grant_id'
+    ])
+    expectHealthyMigratedDatabase()
+  })
+
+  it('rewrites the preferences of agents and scheduled tasks to the current keys and value shapes', () => {
+    useAgentProviderStorageBaseline()
+    const now = Date.now()
+    const insertPreference = sqlite.prepare(`INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`)
+    const put = (key: string, value: unknown): void => {
+      insertPreference.run(key, JSON.stringify(value), now, now)
+    }
+    const shortcut = (providerId: string, resourceId: string) => ({
+      type: 'shortcut',
+      id: `sidebar-shortcut:${providerId}:${resourceId}`,
+      target: { kind: 'resource', locator: { providerId, resourceId } }
+    })
+    put('agent.skills.external_export.enabled', false)
+    put('app.browser.agent_control.enabled', true)
+    put('feature.code_cli.agent_order', ['cursor', 'claude-code'])
+    put('app.language', null)
+    const kept = sqlite.prepare('SELECT * FROM preference ORDER BY key').all()
+
+    for (const [key, value] of Object.entries({
+      'agent.commit_attribution.enabled': true,
+      'agent.details.sections': [{ id: 'workspace', visible: true }],
+      'agent.icon_type': 'emoji',
+      'agent.input.suggestions.enabled': true,
+      'agent.input.toolbar.pinned_tools': ['skills'],
+      'agent.session.display_mode': 'agent',
+      'agent.session.position': 'left',
+      'agent.session.sort': { by: 'lastActivityAt', direction: 'desc' },
+      'app.computer_use.agent_control.enabled': true,
+      'app.computer_use.agent_control.global_input': false,
+      'app.computer_use.approved_apps': ['com.example.app'],
+      'chat.input.steer_shortcut': { binding: ['CommandOrControl', 'Enter'], enabled: true },
+      'feature.agent.file_pane.auto_save': true,
+      'feature.agent.file_pane.indent_guides': true,
+      'feature.agent.file_pane.scroll_past_end': false,
+      'feature.agent.file_pane.show_whitespace': false,
+      'feature.agent.file_pane.tab_indent': true,
+      'feature.agent.file_pane.tab_size': 2,
+      'feature.agent.file_pane.tree_position': 'left',
+      'feature.agent.file_pane.word_wrap': true,
+      'shortcut.agent.workspace.open': { binding: ['CommandOrControl', 'O'], enabled: true }
+    })) {
+      put(key, value)
+    }
+    put('agent.language', '日本語')
+    put('ui.sidebar_shortcut', [
+      shortcut('core.app', 'agents'),
+      shortcut('core.app', 'assistants'),
+      { type: 'app', id: 'paintings' },
+      { type: 'agent', id: 'agent-1', fallbackLabel: 'Research' },
+      { ...shortcut('core.agent', 'agent-1'), fallbackLabel: 'Research' },
+      shortcut('core.app', 'scheduled_tasks'),
+      { type: 'app', id: 'scheduled_tasks' },
+      shortcut('core.agent-session', 'session-1'),
+      { ...shortcut('core.topic', 'topic-1'), fallbackLabel: 'History' },
+      { type: 'assistant', id: 'assistant-1' }
+    ])
+    put('ui.launchpad.app_order', ['agents', 'paintings', 'scheduled_tasks', 'knowledge'])
+    put('ui.sidebar.favorites', [
+      { type: 'app', id: 'agents' },
+      { type: 'app', id: 'paintings' },
+      { type: 'agent', id: 'agent-1' },
+      { type: 'assistant', id: 'assistant-1' },
+      { type: 'app', id: 'scheduled_tasks' },
+      { type: 'mini_app', id: 'com.example.alpha' }
+    ])
+    const search = {
+      id: 'search',
+      name: 'selection.action.builtin.search',
+      enabled: true,
+      isBuiltIn: true,
+      searchEngine: 'Google|https://www.google.com/search?q={{queryString}}'
+    }
+    put('feature.selection.action_items', [
+      {
+        id: 'translate',
+        name: 'selection.action.builtin.translate',
+        enabled: true,
+        isBuiltIn: true,
+        icon: 'languages'
+      },
+      {
+        id: 'ask-agent',
+        name: 'selection.action.builtin.ask_agent',
+        enabled: true,
+        isBuiltIn: true,
+        icon: 'bot',
+        agentId: 'agent-1'
+      },
+      search,
+      {
+        id: 'custom-agent',
+        name: 'Draft a plan',
+        enabled: true,
+        isBuiltIn: false,
+        runner: 'agent',
+        prompt: 'Draft a plan for {{text}}',
+        agentId: 'agent-1',
+        agentWorkspace: { type: 'user', workspaceId: 'workspace-1' }
+      },
+      {
+        id: 'custom-assistant',
+        name: 'Summarize',
+        enabled: false,
+        isBuiltIn: false,
+        runner: 'assistant',
+        prompt: 'Summarize {{text}}',
+        assistantId: 'assistant-1',
+        agentId: 'agent-1',
+        agentWorkspace: { type: 'system' }
+      }
+    ])
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    const value = (key: string) =>
+      (sqlite.prepare("SELECT value FROM preference WHERE scope = 'default' AND key = ?").get(key) as { value: string })
+        .value
+    expect(sqlite.prepare('SELECT key FROM preference ORDER BY key').all()).toEqual(
+      [
+        'agent.skills.external_export.enabled',
+        'app.browser.agent_control.enabled',
+        'app.language',
+        'assistant.language',
+        'feature.code_cli.agent_order',
+        'feature.selection.action_items',
+        'ui.launchpad.app_order',
+        'ui.sidebar.favorites',
+        'ui.sidebar_shortcut'
+      ].map((key) => ({ key }))
+    )
+    expect(
+      sqlite
+        .prepare('SELECT * FROM preference WHERE key IN (?, ?, ?, ?) ORDER BY key')
+        .all(
+          'agent.skills.external_export.enabled',
+          'app.browser.agent_control.enabled',
+          'feature.code_cli.agent_order',
+          'app.language'
+        )
+    ).toEqual(kept)
+    expect(value('assistant.language')).toBe('"日本語"')
+    expect(JSON.parse(value('ui.sidebar_shortcut'))).toEqual([
+      shortcut('core.app', 'assistants'),
+      { type: 'app', id: 'paintings' },
+      { ...shortcut('core.topic', 'topic-1'), fallbackLabel: 'History' },
+      { type: 'assistant', id: 'assistant-1' }
+    ])
+    expect(value('ui.launchpad.app_order')).toBe('["paintings","knowledge"]')
+    expect(JSON.parse(value('ui.sidebar.favorites'))).toEqual([
+      { type: 'app', id: 'paintings' },
+      { type: 'assistant', id: 'assistant-1' },
+      { type: 'mini_app', id: 'com.example.alpha' }
+    ])
+    expect(JSON.parse(value('feature.selection.action_items'))).toEqual([
+      {
+        id: 'translate',
+        name: 'selection.action.builtin.translate',
+        enabled: true,
+        isBuiltIn: true,
+        icon: 'languages'
+      },
+      search,
+      {
+        id: 'custom-assistant',
+        name: 'Summarize',
+        enabled: false,
+        isBuiltIn: false,
+        runner: 'assistant',
+        prompt: 'Summarize {{text}}',
+        assistantId: 'assistant-1'
+      }
+    ])
+    expectHealthyMigratedDatabase()
+  })
+
+  it('keeps the stored reply language when the 0044 baseline already has assistant.language', () => {
+    useAgentProviderStorageBaseline()
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        ['agent.language', '"日本語"', now, now],
+        ['assistant.language', '"English"', now, now]
+      ]
+    )
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(sqlite.prepare('SELECT * FROM preference').all()).toEqual([
+      { scope: 'default', key: 'assistant.language', value: '"English"', created_at: now, updated_at: now }
+    ])
+    expectHealthyMigratedDatabase()
+  })
+
+  it('keeps the entries that are not objects when it rewrites a preference array', () => {
+    useAgentProviderStorageBaseline()
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        [
+          'ui.sidebar_shortcut',
+          JSON.stringify([
+            'pinned',
+            {
+              type: 'shortcut',
+              target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'agents' } }
+            },
+            { type: 'assistant', id: 'assistant-1' },
+            null
+          ]),
+          now,
+          now
+        ],
+        ['ui.launchpad.app_order', JSON.stringify(['agents', 'paintings', null]), now, now],
+        [
+          'feature.selection.action_items',
+          JSON.stringify([{ id: 'ask-agent', isBuiltIn: true }, null, 'ask-agent']),
+          now,
+          now
+        ]
+      ]
+    )
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    const value = (key: string) =>
+      (sqlite.prepare("SELECT value FROM preference WHERE scope = 'default' AND key = ?").get(key) as { value: string })
+        .value
+    expect(JSON.parse(value('ui.sidebar_shortcut'))).toEqual(['pinned', { type: 'assistant', id: 'assistant-1' }, null])
+    expect(JSON.parse(value('ui.launchpad.app_order'))).toEqual(['paintings', null])
+    expect(JSON.parse(value('feature.selection.action_items'))).toEqual([null, 'ask-agent'])
+    expectHealthyMigratedDatabase()
+  })
+
+  it('leaves preference values that are not JSON arrays and notification targets that are not JSON as they are', () => {
+    useAgentProviderStorageBaseline()
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        ['feature.selection.action_items', '{"id":"ask-agent","isBuiltIn":true}', now, now],
+        ['ui.launchpad.app_order', '{"agents":true}', now, now],
+        ['ui.sidebar.favorites', null, now, now],
+        ['ui.sidebar_shortcut', '"agents"', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO notification_record (id, event_key, category, kind, title, message, created_at, target)
+      VALUES (?, ?, 'system', 'notice', 'Title', 'Message', ?, ?)`,
+      [
+        ['notification-1', 'event-1', now, null],
+        ['notification-2', 'event-2', now, 'not json']
+      ]
+    )
+    const preferences = () => sqlite.prepare('SELECT * FROM preference ORDER BY key').all()
+    const notifications = () => sqlite.prepare('SELECT * FROM notification_record ORDER BY id').all()
+    const preferencesBefore = preferences()
+    const notificationsBefore = notifications()
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(preferences()).toEqual(preferencesBefore)
+    expect(notifications()).toEqual(notificationsBefore)
+    expectHealthyMigratedDatabase()
+  })
+
+  it('enforces the artifact, ai_usage_record and prompt_binding constraints after upgrading from 0044', () => {
+    useAgentProviderStorageBaseline()
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO file_entry (id, origin, name, ext, size, created_at, updated_at)
+      VALUES ('file-1', 'internal', 'output', 'png', 12, ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO assistant (id, name, emoji, settings, order_key, created_at, updated_at)
+      VALUES ('assistant-1', 'Author', '👩🏽‍💻', '{}', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO topic (id, name, assistant_id, order_key, last_activity_at, created_at, updated_at)
+      VALUES ('topic-1', 'History', 'assistant-1', 'a0', ?, ?, ?)`,
+      [[now, now, now]]
+    )
+    insertRows(
+      `INSERT INTO prompt (id, title, content, visibility, order_key, created_at, updated_at)
+      VALUES ('prompt-1', 'Style', 'Be brief', 'global', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    applyMigrations(db, resolveMigrationsPath())
+
+    const artifact = sqlite.prepare(`INSERT INTO artifact (id, topic_id, file_entry_id, title, size, reported_at)
+      VALUES (?, ?, ?, ?, ?, ?)`)
+    expect(() => artifact.run('artifact-1', 'topic-1', 'file-1', 'output.png', 12, now)).not.toThrow()
+    expect(() => artifact.run('artifact-2', null, 'file-1', 'output.png', 12, now)).toThrow(
+      'NOT NULL constraint failed: artifact.topic_id'
+    )
+    expect(() => artifact.run('artifact-3', 'missing-topic', 'file-1', 'output.png', 12, now)).toThrow(
+      'FOREIGN KEY constraint failed'
+    )
+    const usage = sqlite.prepare(`INSERT INTO ai_usage_record
+      (id, request_id, record_kind, request_count, message_kind, message_id, provider_id, model_id,
+       source_type, source_id, modality, api_key_attribution, created_at)
+      VALUES (?, 'request', 'invocation', 1, ?, 'message-1', 'openai', 'gpt-4o', ?, 'source-1', 'language', 'unknown', ?)`)
+    expect(() => usage.run('usage-1', 'chat', 'assistant', now)).not.toThrow()
+    expect(() => usage.run('usage-2', 'agent-session', 'assistant', now)).toThrow(
+      'CHECK constraint failed: ai_usage_record_message_kind_check'
+    )
+    expect(() => usage.run('usage-3', 'chat', 'agent', now)).toThrow(
+      'CHECK constraint failed: ai_usage_record_source_type_check'
+    )
+    const binding =
+      sqlite.prepare(`INSERT INTO prompt_binding (prompt_id, target_type, target_id, order_key, created_at, updated_at)
+      VALUES ('prompt-1', ?, 'target-1', 'a0', ?, ?)`)
+    expect(() => binding.run('assistant', now, now)).not.toThrow()
+    expect(() => binding.run('agent', now, now)).toThrow('CHECK constraint failed: prompt_binding_target_type_check')
   })
 })

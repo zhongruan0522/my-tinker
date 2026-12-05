@@ -18,7 +18,7 @@ const logger = loggerService.withContext('BrowserGuestRegistry')
 
 export interface BrowserGuestContext {
   ownerId: string
-  sessionId: string
+  topicId: string
 }
 
 export interface BrowserGuestTarget extends BrowserGuestContext {
@@ -40,19 +40,14 @@ export class BrowserGuestRegistry implements Disposable {
 
   constructor(
     private readonly resolveOwner: (id: string) => string,
-    readonly scope: 'agent' | 'topic',
     private readonly claims = new Map<WebContents, BrowserGuestTarget>()
   ) {}
 
-  attach(sessionId: string, webviewId: number, senderId: WindowId | null, pageId = sessionId): { tabId: string } {
-    const ownerId = this.getOwner(sessionId)
+  attach(topicId: string, webviewId: number, senderId: WindowId | null, pageId = topicId): { tabId: string } {
+    const ownerId = this.getOwner(topicId)
     const window = senderId ? application.get('WindowManager').getWindow(senderId) : undefined
     const guest = webContents.fromId(webviewId)
-    const profiles = [
-      WebviewSecurityProfile.AgentBrowser,
-      WebviewSecurityProfile.AgentDevPreview,
-      WebviewSecurityProfile.AgentHtmlArtifact
-    ]
+    const profiles = [WebviewSecurityProfile.Browser, WebviewSecurityProfile.HtmlFile]
     if (
       !ownerId ||
       !senderId ||
@@ -66,8 +61,8 @@ export class BrowserGuestRegistry implements Disposable {
       throw new BrowserSessionError('not_allowed')
     }
     const existing = this.targets.get(pageId)
-    if (existing && existing.sessionId !== sessionId) throw new BrowserSessionError('not_allowed')
-    if ([...this.targets.values()].some((target) => target.sessionId === sessionId && target.windowId !== senderId))
+    if (existing && existing.topicId !== topicId) throw new BrowserSessionError('not_allowed')
+    if ([...this.targets.values()].some((target) => target.topicId === topicId && target.windowId !== senderId))
       throw new BrowserSessionError('not_allowed')
     if (existing?.guest === guest && existing.windowId === senderId && !existing.abort.signal.aborted)
       return { tabId: existing.tabId }
@@ -78,7 +73,7 @@ export class BrowserGuestRegistry implements Disposable {
     const tabId = randomUUID()
     const abort = new AbortController()
     const cursor = new BrowserCursor(
-      { sessionId, tabId, scope: this.scope },
+      { topicId, tabId },
       (state) => {
         try {
           application.get('IpcApiService').send(senderId, 'browser.cursor.state', state)
@@ -113,8 +108,7 @@ export class BrowserGuestRegistry implements Disposable {
     const reportExecution = (executing: boolean) => {
       if (!window.isDestroyed())
         application.get('IpcApiService').send(senderId, 'browser.page.execution', {
-          sessionId,
-          scope: this.scope,
+          topicId,
           pageId,
           tabId,
           executing,
@@ -155,7 +149,7 @@ export class BrowserGuestRegistry implements Disposable {
     this.targets.set(pageId, {
       pageId,
       ownerId,
-      sessionId,
+      topicId,
       tabId,
       guest,
       windowId: senderId,
@@ -170,8 +164,8 @@ export class BrowserGuestRegistry implements Disposable {
     return { tabId }
   }
 
-  getCursor(sessionId: string, tabId: string, senderId: WindowId | null): BrowserCursor | undefined {
-    const target = [...this.targets.values()].find((item) => item.sessionId === sessionId && item.tabId === tabId)
+  getCursor(topicId: string, tabId: string, senderId: WindowId | null): BrowserCursor | undefined {
+    const target = [...this.targets.values()].find((item) => item.topicId === topicId && item.tabId === tabId)
     if (!target || target.tabId !== tabId || target.abort.signal.aborted) return undefined
     if (target.windowId !== senderId) throw new BrowserSessionError('not_allowed')
     return target.cursor
@@ -201,8 +195,7 @@ export class BrowserGuestRegistry implements Disposable {
       signal.addEventListener('abort', onAbort, { once: true })
       try {
         application.get('IpcApiService').send(target.windowId, 'browser.input.focus_requested', {
-          sessionId: target.sessionId,
-          scope: this.scope,
+          topicId: target.topicId,
           tabId: target.tabId,
           requestId,
           expiresAt
@@ -216,14 +209,14 @@ export class BrowserGuestRegistry implements Disposable {
   }
 
   inputFocused(
-    sessionId: string,
+    topicId: string,
     tabId: string,
     requestId: string,
     status: InputFor<'browser.input.focused'>['status'],
     senderId: WindowId | null
   ): void {
     const pending = this.pendingFocus.get(requestId)
-    if (!pending || pending.target !== this.getPageTarget(sessionId, tabId) || pending.target.tabId !== tabId) return
+    if (!pending || pending.target !== this.getPageTarget(topicId, tabId) || pending.target.tabId !== tabId) return
     if (pending.target.windowId !== senderId) throw new BrowserSessionError('not_allowed')
     pending.finish(status === 'unavailable' ? new BrowserSessionError('not_found') : undefined)
   }
@@ -232,7 +225,7 @@ export class BrowserGuestRegistry implements Disposable {
     const target = [...this.targets.values()].find((target) => target.guest === guest)
     if (!target) return false
     if (
-      guest.session !== session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser)) ||
+      guest.session !== session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser)) ||
       details.postBody
     ) {
       target.popupBlocked = true
@@ -246,8 +239,7 @@ export class BrowserGuestRegistry implements Disposable {
       return true
     }
     application.get('IpcApiService').send(target.windowId, 'browser.guest.ensure_requested', {
-      sessionId: target.sessionId,
-      scope: this.scope,
+      topicId: target.topicId,
       pageId: randomUUID(),
       url,
       action: 'create',
@@ -256,32 +248,31 @@ export class BrowserGuestRegistry implements Disposable {
     return true
   }
 
-  detach(sessionId: string, tabId: string, senderId: WindowId | null): void {
-    const target = [...this.targets.values()].find((item) => item.sessionId === sessionId && item.tabId === tabId)
+  detach(topicId: string, tabId: string, senderId: WindowId | null): void {
+    const target = [...this.targets.values()].find((item) => item.topicId === topicId && item.tabId === tabId)
     if (!target || target.tabId !== tabId) return
     if (target.windowId !== senderId) throw new BrowserSessionError('not_allowed')
     target.abort.abort(new BrowserSessionError('not_found'))
   }
 
-  private getOwner(sessionId: string): string {
+  private getOwner(topicId: string): string {
     try {
-      return this.resolveOwner(sessionId)
+      return this.resolveOwner(topicId)
     } catch (error) {
       if (isDataApiNotFoundError(error)) throw new BrowserSessionError('not_allowed')
       throw error
     }
   }
 
-  private getPageTarget(sessionId: string, tabId: string): BrowserGuestTarget | undefined {
-    return [...this.targets.values()].find((target) => target.sessionId === sessionId && target.tabId === tabId)
+  private getPageTarget(topicId: string, tabId: string): BrowserGuestTarget | undefined {
+    return [...this.targets.values()].find((target) => target.topicId === topicId && target.tabId === tabId)
   }
 
   list(context: BrowserGuestContext): BrowserGuestTarget[] {
-    const ownerId = this.getOwner(context.sessionId)
+    const ownerId = this.getOwner(context.topicId)
     if (ownerId !== context.ownerId) throw new BrowserSessionError('not_allowed')
     return [...this.targets.values()].filter((target) => {
-      if (target.sessionId !== context.sessionId || target.guest.isDestroyed() || target.abort.signal.aborted)
-        return false
+      if (target.topicId !== context.topicId || target.guest.isDestroyed() || target.abort.signal.aborted) return false
       target.ownerId = ownerId
       return true
     })
@@ -308,7 +299,7 @@ export class BrowserGuestRegistry implements Disposable {
     if (options.pageId && !existing && !options.newTab) throw new BrowserSessionError('not_found')
     const isFile = url?.startsWith('file:')
     const expectedSession = session.fromPartition(
-      getWebviewPartition(isFile ? WebviewSecurityProfile.AgentHtmlArtifact : WebviewSecurityProfile.AgentBrowser)
+      getWebviewPartition(isFile ? WebviewSecurityProfile.HtmlFile : WebviewSecurityProfile.Browser)
     )
     const matches = (target: BrowserGuestTarget) =>
       !url || (target.guest.session === expectedSession && (!isFile || target.guest.getURL() === url))
@@ -340,8 +331,7 @@ export class BrowserGuestRegistry implements Disposable {
       try {
         abort.throwIfAborted()
         application.get('IpcApiService').broadcast('browser.guest.ensure_requested', {
-          sessionId: context.sessionId,
-          scope: this.scope,
+          topicId: context.topicId,
           pageId,
           action: existing ? 'navigate' : 'create',
           url: isFile ? url : url ? 'about:blank' : undefined,

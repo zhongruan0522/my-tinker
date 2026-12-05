@@ -893,7 +893,7 @@ describe('McpRuntimeService.restartServer (issue #16242)', () => {
   })
 
   // listTools is cache-only, so a failed restart must clear the shared tools cache —
-  // otherwise the old config's tools would stay visible to agents/chat forever.
+  // otherwise the old config's tools would stay visible to callers forever.
   it('clears the shared tools cache and does not refresh when restart fails', async () => {
     const service = new McpRuntimeService()
     vi.spyOn(service as any, 'getOrCreateConnection').mockRejectedValue(new Error('bad config'))

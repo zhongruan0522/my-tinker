@@ -110,8 +110,6 @@ export const skillHandlers: IpcHandlersFor<typeof skillRequestSchemas> = {
       (error) => describeLocalImportFailure(error, 'directory')
     ),
   'skill.list_catalog': (query) => skillService.listCatalog(query),
-  'skill.list_local': ({ workdir }) =>
-    toSkillResult(() => skillService.listLocal(workdir), 'Failed to list local plugins'),
   'skill.reconcile': (input) => {
     if ('externalExportsOnly' in input) return skillService.syncExternalExports()
     return input.skillId ? skillService.reconcileSkill(input.skillId) : skillService.reconcileSkills()

@@ -13,8 +13,7 @@ describe('diagnostic source budget selection', () => {
       kind: 'chatRecords',
       latestAt: 20,
       messageId: 'newer',
-      messageRecord: { archiveName: 'chats/messages.jsonl', bytes: 5, key: 'message:newer' },
-      source: 'normal-chat'
+      messageRecord: { archiveName: 'chats/messages.jsonl', bytes: 5, key: 'message:newer' }
     }
     const older: ChatRecordCandidate = {
       contextId: '1',
@@ -23,8 +22,7 @@ describe('diagnostic source budget selection', () => {
       kind: 'chatRecords',
       latestAt: 10,
       messageId: 'older',
-      messageRecord: { archiveName: 'chats/messages.jsonl', bytes: 5, key: 'message:older' },
-      source: 'normal-chat'
+      messageRecord: { archiveName: 'chats/messages.jsonl', bytes: 5, key: 'message:older' }
     }
     const selector = createDiagnosticBudgetSelector(20)
 

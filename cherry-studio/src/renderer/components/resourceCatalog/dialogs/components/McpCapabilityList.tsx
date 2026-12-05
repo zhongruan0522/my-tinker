@@ -26,20 +26,18 @@ const serverIcon = (
 )
 
 /**
- * MCP servers bound to an Assistant or Agent. Featured marketplace servers that need no
+ * MCP servers bound to an Assistant. Featured marketplace servers that need no
  * configuration are listed too; switching one on installs it and binds the new server.
  */
 export function McpCapabilityList({
   selectedIds,
   onSelectedIdsChange,
-  onFeaturedInstall,
   emptyLabel,
   portalContainer,
   disabled = false
 }: {
   selectedIds: readonly string[]
   onSelectedIdsChange: (ids: string[]) => void
-  onFeaturedInstall?: (install: Promise<McpServer>) => Promise<void>
   emptyLabel: ReactNode
   portalContainer: HTMLElement | null
   disabled?: boolean
@@ -65,11 +63,7 @@ export function McpCapabilityList({
   const install = async (preset: McpServerPreset) => {
     try {
       const install = catalog.installFeatured(preset)
-      if (onFeaturedInstall) {
-        await onFeaturedInstall(install)
-      } else {
-        bind([(await install).id])
-      }
+      bind([(await install).id])
     } catch (error) {
       toast.error(formatErrorMessageWithPrefix(error, t('settings.mcp.addError')))
     }

@@ -853,10 +853,10 @@ describe('useChatWriteActions — fork and resend', () => {
   it('rejects edit-and-resend when stream open is blocked', async () => {
     const cache = makeCache()
     vi.mocked(cache.createSiblingTrigger).mockResolvedValueOnce(createForkedUser() as never)
-    streamOpen.mockResolvedValueOnce({ mode: 'blocked', message: 'blocked' })
+    streamOpen.mockResolvedValueOnce({ mode: 'blocked', reason: 'paused' })
     const { actions } = renderActions([uiMsg('u1', 'user', 'vroot')], cache)
 
-    await expect(actions.forkAndResend('u1', [{ type: 'text', text: 'edited' }] as any)).rejects.toThrow('blocked')
+    await expect(actions.forkAndResend('u1', [{ type: 'text', text: 'edited' }] as any)).rejects.toThrow()
   })
 })
 
@@ -941,14 +941,14 @@ describe.each([
 
   it('rejects a blocked open without final seeding or handing off', async () => {
     const { invoke, seedReservedMessages, scrollToBottom } = setup()
-    const open = deferred<{ mode: 'blocked'; message: string }>()
+    const open = deferred<{ mode: 'blocked'; reason: 'paused' }>()
     streamOpen.mockImplementationOnce(() => open.promise)
     const request = invoke()
-    const rejection = expect(request).rejects.toThrow('blocked')
+    const rejection = expect(request).rejects.toThrow()
     await vi.waitFor(() => expect(streamOpen).toHaveBeenCalledOnce())
     expect(scrollToBottom).not.toHaveBeenCalled()
 
-    open.resolve({ mode: 'blocked', message: 'blocked' })
+    open.resolve({ mode: 'blocked', reason: 'paused' })
     await rejection
     expect(seedReservedMessages).toHaveBeenCalledTimes(firstSeeds)
     expect(scrollToBottom).not.toHaveBeenCalled()

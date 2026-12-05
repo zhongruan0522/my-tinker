@@ -55,27 +55,18 @@ export const ClickableFilePath = memo(function ClickableFilePath({
     () => parseInlineFileTarget(path, { preserveWrappingPunctuation }),
     [path, preserveWrappingPunctuation]
   )
-  const unresolvedTargetPath = target.path
   const actions = useOptionalMessageListActions()
-  const resolvePath = actions?.resolvePath
-  const targetPath = useMemo(
-    () => resolvePath?.(unresolvedTargetPath) ?? unresolvedTargetPath,
-    [resolvePath, unresolvedTargetPath]
-  )
+  const targetPath = target.path
   const openFilePreviewTab = useOptionalOpenFilePreviewTab()
   const sourceLine = line != null && Number.isInteger(line) && line > 0 ? line : undefined
   const resolvedLocation = useMemo(
     () => (target.location ? { ...target.location } : sourceLine ? { line: sourceLine } : undefined),
     [sourceLine, target.location]
   )
-  const openArtifactFile = interactive ? actions?.openArtifactFile : undefined
   const openPath = interactive ? actions?.openPath : undefined
-  const isDirectory = interactive ? actions?.isDirectory : undefined
   const notifyError = actions?.notifyError
   const hasAbsoluteTargetPath = AbsoluteFilePathSchema.safeParse(targetPath).success
-  const canOpen = Boolean(
-    openArtifactFile || openPath || (interactive && resolvedLocation && openFilePreviewTab && hasAbsoluteTargetPath)
-  )
+  const canOpen = Boolean(openPath || (interactive && resolvedLocation && openFilePreviewTab && hasAbsoluteTargetPath))
   const { isLoading, targets, openTarget } = useExternalOpenTargets(targetPath, 'file', {
     enabled: canOpen && hasAbsoluteTargetPath && actionsMenuOpen
   })
@@ -137,8 +128,6 @@ export const ClickableFilePath = memo(function ClickableFilePath({
     async (e?: React.MouseEvent | React.KeyboardEvent) => {
       if (!canOpen) return
       e?.stopPropagation()
-      // Each action takes the unresolved path and resolves it itself — the pane and `isDirectory`
-      // against the workspace, `openPath` in main. `targetPath` is left for the menu and the toast.
       const openSourcePreview =
         resolvedLocation && openFilePreviewTab
           ? () => {
@@ -146,28 +135,16 @@ export const ClickableFilePath = memo(function ClickableFilePath({
             }
           : undefined
       await openFileTarget(
-        unresolvedTargetPath,
+        targetPath,
         {
-          openArtifactFile: openArtifactFile ?? openSourcePreview,
+          openFilePreview: openSourcePreview,
           openPath,
-          isDirectory,
           onError: () => notifyError?.(t('chat.input.tools.open_file_error', { path: targetPath }))
         },
         resolvedLocation
       )
     },
-    [
-      canOpen,
-      isDirectory,
-      notifyError,
-      openArtifactFile,
-      openFilePreviewTab,
-      openPath,
-      resolvedLocation,
-      t,
-      targetPath,
-      unresolvedTargetPath
-    ]
+    [canOpen, notifyError, openFilePreviewTab, openPath, resolvedLocation, t, targetPath]
   )
 
   const handleKeyDown = useCallback(
@@ -232,7 +209,7 @@ export const ClickableFilePath = memo(function ClickableFilePath({
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => void handleCopy(false)}>
-            <ContextMenuItemContent icon={<Copy />}>{t('agent.preview_pane.copy_path')}</ContextMenuItemContent>
+            <ContextMenuItemContent icon={<Copy />}>{t('common.copy_path')}</ContextMenuItemContent>
           </ContextMenuItem>
           {metadata?.kind === 'file' && (
             <>

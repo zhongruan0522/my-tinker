@@ -26,7 +26,7 @@ describe('SidebarShortcutService', () => {
       'ui.sidebar_shortcut': []
     })
     const service = new SidebarShortcutService(preferences)
-    const target = createSidebarShortcutTarget('core.agent', 'agent-1')
+    const target = createSidebarShortcutTarget('core.assistant', 'assistant-1')
 
     await service.setPinned(target, true)
 
@@ -39,10 +39,10 @@ describe('SidebarShortcutService', () => {
   it('keeps repeated stale add intents pinned and repeated remove intents unpinned', async () => {
     const harness = createClient()
     const service = new SidebarShortcutService(harness.client)
-    const target = createSidebarShortcutTarget('core.agent', 'agent-1')
-    await Promise.all([service.setPinned(target, true, 'Agent'), service.setPinned(target, true, 'Agent')])
+    const target = createSidebarShortcutTarget('core.assistant', 'assistant-1')
+    await Promise.all([service.setPinned(target, true, 'Assistant'), service.setPinned(target, true, 'Assistant')])
     expect(harness.current()).toEqual([
-      { type: 'shortcut', id: createSidebarShortcutId(target), target, fallbackLabel: 'Agent' }
+      { type: 'shortcut', id: createSidebarShortcutId(target), target, fallbackLabel: 'Assistant' }
     ])
     await Promise.all([service.setPinned(target, false), service.setPinned(target, false)])
     expect(harness.current()).toEqual([])
@@ -50,13 +50,13 @@ describe('SidebarShortcutService', () => {
   it('serializes concurrent semantic mutations against the latest preference value', async () => {
     const harness = createClient()
     const service = new SidebarShortcutService(harness.client)
-    const agent = createSidebarShortcutTarget('core.agent', 'agent-1')
+    const topic = createSidebarShortcutTarget('core.topic', 'topic-1')
     const assistant = createSidebarShortcutTarget('core.assistant', 'assistant-1')
 
-    await Promise.all([service.setPinned(agent, true, 'Agent'), service.setPinned(assistant, true, 'Assistant')])
+    await Promise.all([service.setPinned(topic, true, 'Topic'), service.setPinned(assistant, true, 'Assistant')])
 
     expect(harness.current().map((item) => item.id)).toEqual([
-      createSidebarShortcutId(agent),
+      createSidebarShortcutId(topic),
       createSidebarShortcutId(assistant)
     ])
   })
@@ -78,7 +78,7 @@ describe('SidebarShortcutService', () => {
     const harness = createClient()
     harness.set.mockRejectedValueOnce(new Error('write failed'))
     const service = new SidebarShortcutService(harness.client)
-    const failed = service.setPinned(createSidebarShortcutTarget('core.agent', 'agent-1'), true)
+    const failed = service.setPinned(createSidebarShortcutTarget('core.topic', 'topic-1'), true)
     const nextTarget = createSidebarShortcutTarget('core.assistant', 'assistant-1')
     const next = service.setPinned(nextTarget, true)
 

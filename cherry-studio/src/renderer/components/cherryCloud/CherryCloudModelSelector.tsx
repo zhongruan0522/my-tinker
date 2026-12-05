@@ -74,7 +74,7 @@ export function CherryCloudModelSelector(props: CherryCloudModelSelectorProps) {
     forUtilityTask = false,
     ...selectorProps
   } = props
-  const { filter, includeAgentOnlyModels } = props
+  const { filter } = props
   const [internalOpen, setInternalOpen] = useState(false)
   const open = props.open ?? internalOpen
   const [activated, setActivated] = useState(open)
@@ -92,13 +92,11 @@ export function CherryCloudModelSelector(props: CherryCloudModelSelectorProps) {
     setCherryAIPinned
   } = useCherryCloudModelSelectorPolicy({
     enabled,
-    includeAgentOnlyModels: includeAgentOnlyModels,
-    filter: filter,
+    filter,
     prioritizedProviderIds: props.prioritizedProviderIds
   })
   const { offers, paidPlan, canOfferSubscription, signedOut } = useCherryCloudModelSelectorOffers(
     enabled,
-    includeAgentOnlyModels ?? false,
     offerFilter,
     showSubscriptionOffers
   )
@@ -169,10 +167,7 @@ export function CherryCloudModelSelector(props: CherryCloudModelSelectorProps) {
       ? []
       : offers.flatMap(({ kind, offer, modelId, tags: capabilityTags }) => {
           const owned = models.some(
-            (model) =>
-              model.id === modelId &&
-              !isModelHidden(model, includeAgentOnlyModels ?? false) &&
-              (filter?.(model, provider) ?? true)
+            (model) => model.id === modelId && !isModelHidden(model, false) && (filter?.(model, provider) ?? true)
           )
           if (owned) return []
           const row = lockedRows[kind]
@@ -215,28 +210,14 @@ export function CherryCloudModelSelector(props: CherryCloudModelSelectorProps) {
               priority: row.priority,
               onAction: () => {
                 if (kind === 'sign_in') {
-                  void signInForModel(modelId, includeAgentOnlyModels ?? false).then(
-                    (model) => model && selectAfterSignInRef.current(model)
-                  )
+                  void signInForModel(modelId).then((model) => model && selectAfterSignInRef.current(model))
                 } else if (kind === 'amd') void openAmdRegistration(offer.id)
                 else void startCherryCloudSubscription('selector_locked_row', { modelId })
               }
             }
           ]
         })
-  }, [
-    isAvailabilityReady,
-    isModelHidden,
-    models,
-    offers,
-    open,
-    signedOut,
-    filter,
-    includeAgentOnlyModels,
-    provider,
-    amdStatus,
-    t
-  ])
+  }, [isAvailabilityReady, isModelHidden, models, offers, open, signedOut, filter, provider, amdStatus, t])
   const pinLabel = t(isCherryAIPinned ? 'selector.common.unpin' : 'selector.common.pin')
   const composition = {
     getModelPresentation: presentModel,

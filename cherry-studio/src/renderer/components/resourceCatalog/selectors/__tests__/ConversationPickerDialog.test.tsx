@@ -32,9 +32,9 @@ const ITEMS: ConversationPickerItem[] = [
     icon: <span className="text-base leading-none">🧑‍💼</span>
   },
   {
-    id: 'agent:build',
-    name: 'Build Agent',
-    searchText: 'runs tasks',
+    id: 'catalog:coder',
+    name: 'Code Reviewer',
+    searchText: 'reviews code',
     icon: <span className="text-base leading-none">🤖</span>
   }
 ]
@@ -150,7 +150,7 @@ describe('ConversationPickerDialog', () => {
     expect(searchInput).toHaveValue('roadmap')
     expect(screen.getByText('Product Manager')).toBeInTheDocument()
     expect(screen.queryByText('Alpha Assistant')).not.toBeInTheDocument()
-    expect(screen.queryByText('Build Agent')).not.toBeInTheDocument()
+    expect(screen.queryByText('Code Reviewer')).not.toBeInTheDocument()
 
     fireEvent.change(searchInput, { target: { value: 'alpha' } })
 

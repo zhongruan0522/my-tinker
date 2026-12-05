@@ -31,7 +31,7 @@ import { loggerService } from '@logger'
 const logger = loggerService.withContext('file/tree/gitignore')
 
 /**
- * Default exclusions applied to every workspace — VCS / build artifacts /
+ * Default exclusions applied to every tree root — VCS / build artifacts /
  * OS metadata files. Patterns follow gitignore syntax (trailing `/`
  * means "directory only"). User `.gitignore` rules are applied **after**
  * these so a deliberate `!node_modules` etc. still wins.

@@ -1,5 +1,6 @@
-import type { LocalAgentModelOption } from '@renderer/hooks/agent/useLocalAgentModelSelection'
 import { getSearchMatchScore } from '@renderer/utils/model'
+
+import type { LocalAgentModelOption } from './types'
 
 type ModelEntry = { key: string; label: string; model?: LocalAgentModelOption; score: number }
 type ModelGroup = { key: string; label: string; entries: ModelEntry[] }

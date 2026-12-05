@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { parse } from 'yaml'
 
 import { BaseService } from '@main/core/lifecycle'
-import { t } from '@main/i18n'
 import type * as ProcessRunner from '@main/utils/processRunner'
 import type { Model } from '@shared/data/types/model'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
@@ -187,11 +186,11 @@ describe('DeepSeekHarnessService', () => {
       headless: { path: '/mock/home/.dsh/profiles/headless/cordis.patch.yml', written: 'written headless profile' }
     })
     mocks.rollbackConfig.mockResolvedValue(true)
-    mocks.gatewayCreateScoped.mockImplementation(async ({ agentSessionId }) => ({
+    mocks.gatewayCreateScoped.mockResolvedValue({
       baseUrl: 'http://127.0.0.1:45555',
-      apiKey: `test-key-${agentSessionId}`,
+      apiKey: 'test-key',
       dispose: vi.fn()
-    }))
+    })
     mocks.gatewayStart.mockResolvedValue(undefined)
     mocks.gatewayEnsureKey.mockResolvedValue('gateway-key')
     mocks.gatewayGetConfig.mockReturnValue({ host: '127.0.0.1', port: 23333 })
@@ -460,52 +459,6 @@ describe('DeepSeekHarnessService', () => {
       await expect(readFile(path.join(home, '.credentials.yaml'))).rejects.toMatchObject({ code: 'ENOENT' })
       expect(mocks.gatewayStart).not.toHaveBeenCalled()
       expect(mocks.gatewayEnsureKey).not.toHaveBeenCalled()
-    })
-  })
-
-  it('gives concurrent ACP sessions their own gateway credential and patch, leaving the DSH home unchanged', async () => {
-    await withGatewayHome(async ({ home }) => {
-      const service = new DeepSeekHarnessService()
-      await service.selectGatewayModel(startInput.uniqueModelId)
-      const [first, second] = await Promise.all([service.prepareAgent('first'), service.prepareAgent('second')])
-      expect(first?.gateway?.env.CHERRY_DSH_GATEWAY_API_KEY).toBe('test-key-first')
-      expect(second?.gateway?.env.CHERRY_DSH_GATEWAY_API_KEY).toBe('test-key-second')
-      expect(first?.gateway?.patchPath).not.toBe(second?.gateway?.patchPath)
-      expect(mocks.gatewayCreateScoped.mock.calls.map(([scope]) => scope)).toEqual(
-        ['first', 'second'].map((agentSessionId) => ({
-          paths: ['/v1/chat/completions'],
-          model: 'anthropic:claude-sonnet',
-          agentSessionId
-        }))
-      )
-      for (const launch of [first, second]) {
-        expect(launch?.nativeModel).toBe(JSON.stringify([route, 'anthropic:claude-sonnet']))
-        const overlay = await readFile(launch!.gateway!.patchPath, 'utf8')
-        expect(overlay).not.toContain(launch!.gateway!.env.CHERRY_DSH_GATEWAY_API_KEY)
-        expect(parse(overlay)).toEqual([
-          { id: 'acp', config: { provider: route, model: 'anthropic:claude-sonnet' } },
-          {
-            id: 'llm-pi-ai',
-            config: {
-              providers: {
-                'another-route': { api: 'openai-responses', baseURL: 'https://example.org' },
-                [route]: expect.objectContaining({
-                  baseURL: 'http://127.0.0.1:45555/v1',
-                  apiKeyEnv: 'CHERRY_DSH_GATEWAY_API_KEY',
-                  models: [expect.objectContaining({ id: 'anthropic:claude-sonnet' })]
-                })
-              }
-            }
-          }
-        ])
-      }
-      expect(await readFile(path.join(home, 'cordis.patch.yml'), 'utf8')).toBe(USER_PROFILE)
-      await first!.gateway!.dispose()
-      await expect(readFile(first!.gateway!.patchPath)).rejects.toMatchObject({ code: 'ENOENT' })
-      await expect(readFile(second!.gateway!.patchPath)).resolves.toBeDefined()
-      await second!.gateway!.dispose()
-
-      await expect(service.prepareAgent()).rejects.toThrow(t('deepseek_harness.gateway_requires_default_profile'))
     })
   })
 

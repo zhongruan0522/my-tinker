@@ -14,11 +14,9 @@ import {
 } from '@renderer/hooks/resourceCatalog'
 import { useCloseConversationTabs } from '@renderer/hooks/tab'
 import { useExitPresence } from '@renderer/hooks/useExitPresence'
-import { ipcApi } from '@renderer/ipc'
 import { restoreRecycleBinUndoGroup, showRecycleBinUndo } from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
-import { isAgentNotFoundError, isAgentSessionNotFoundError } from '@shared/ipc/errors/ai'
 import { isTrashTargetNotFoundError, isTrashTopicBusyError } from '@shared/ipc/errors/trash'
 
 const logger = loggerService.withContext('ResourceDeleteConfirmDialog')
@@ -30,8 +28,8 @@ interface Props {
 
 /**
  * Delete confirmation for library resources. Dispatches the destructive
- * action by `resource.type` — assistants and agents go through their
- * domain owner, while skills retain their IPC-backed uninstall behavior.
+ * action by `resource.type` — assistants go through their domain owner,
+ * while skills retain their IPC-backed uninstall behavior.
  */
 export const ResourceDeleteConfirmDialog: FC<Props> = ({ resource, onClose }) => {
   const { value: retainedResource } = useExitPresence(resource)
@@ -52,7 +50,6 @@ const DeleteDialogBody: FC<{ resource: ResourceItem; open: boolean; onClose: () 
   onClose
 }) => {
   if (resource.type === 'assistant') return <AssistantDeleteDialog resource={resource} open={open} onClose={onClose} />
-  if (resource.type === 'agent') return <AgentDeleteDialog resource={resource} open={open} onClose={onClose} />
   if (resource.type === 'skill') return <SkillDeleteDialog resource={resource} open={open} onClose={onClose} />
   return <PromptDeleteDialog resource={resource} open={open} onClose={onClose} />
 }
@@ -130,69 +127,6 @@ const AssistantDeleteDialog: FC<{
   return <ConversationOwnerDeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={onDelete} />
 }
 
-const AgentDeleteDialog: FC<{
-  resource: Extract<ResourceItem, { type: 'agent' }>
-  open: boolean
-  onClose: () => void
-}> = ({ resource, open, onClose }) => {
-  const { t } = useTranslation()
-  const invalidate = useInvalidateCache()
-  const closeConversationTabs = useCloseConversationTabs()
-  const restoreAgent = useCallback((agentId: string) => ipcApi.request('ai.agent.restore', { agentId }), [])
-  const restoreSession = useCallback(
-    (sessionId: string) => ipcApi.request('ai.agent.session.restore', { sessionId }),
-    []
-  )
-  const refreshAffected = useCallback(async () => {
-    const outcomes = await Promise.allSettled(['/agents', '/agents/*', '/agent-sessions'].map((key) => invalidate(key)))
-    for (const outcome of outcomes) {
-      if (outcome.status === 'rejected') {
-        logger.warn('Failed to refresh Agent resources after catalog deletion', { err: outcome.reason })
-      }
-    }
-  }, [invalidate])
-  const onDelete = useCallback(
-    async (deleteSessions: boolean) => {
-      const result = await ipcApi.request('ai.agent.delete', {
-        agentId: resource.id,
-        deleteSessions
-      })
-      await refreshAffected()
-      if (!result.deleted) {
-        toast.info(t('recycle_bin.already_moved'))
-        return
-      }
-
-      const deletedSessionIds = result.deletedSessionIds ?? []
-      if (deletedSessionIds.length > 0) closeConversationTabs('agents', deletedSessionIds)
-      showRecycleBinUndo({
-        itemName: resource.name,
-        title: t('common.archived', { name: resource.name }),
-        description: t('agent.archive.related_resources'),
-        onUndo: () =>
-          restoreRecycleBinUndoGroup({
-            primary: {
-              id: resource.id,
-              restore: (id) => restoreAgent(id),
-              isNotFound: isAgentNotFoundError,
-              getActive: (id) => dataApiService.get(`/agents/${id}`)
-            },
-            related: {
-              ids: deletedSessionIds,
-              restore: restoreSession,
-              getActive: (id) => dataApiService.get(`/agent-sessions/${id}`),
-              isNotFound: isAgentSessionNotFoundError
-            },
-            refresh: refreshAffected
-          })
-      })
-    },
-    [closeConversationTabs, refreshAffected, resource.id, resource.name, restoreAgent, restoreSession, t]
-  )
-
-  return <ConversationOwnerDeleteDialogContent resource={resource} open={open} onClose={onClose} onDelete={onDelete} />
-}
-
 const SkillDeleteDialog: FC<{
   resource: Extract<ResourceItem, { type: 'skill' }>
   open: boolean
@@ -254,7 +188,7 @@ const DeleteDialogContent: FC<{
 }
 
 const ConversationOwnerDeleteDialogContent: FC<{
-  resource: Extract<ResourceItem, { type: 'agent' | 'assistant' }>
+  resource: Extract<ResourceItem, { type: 'assistant' }>
   onClose: () => void
   onDelete: (deleteChildren: boolean) => Promise<void>
   open: boolean
@@ -284,8 +218,6 @@ const ConversationOwnerDeleteDialogContent: FC<{
   return (
     <DeleteConversationOwnerConfirmDialog
       key={`${resource.type}:${resource.id}`}
-      type={resource.type}
-
       open={open}
       pending={pending}
       onOpenChange={(open) => {

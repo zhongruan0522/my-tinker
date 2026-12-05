@@ -33,9 +33,9 @@ export function ErrorBasicInformation({
   onViewDetails,
   viewDetailsButtonRef
 }: ErrorBasicInformationProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const location = diagnosticReport?.location ?? diagnosisContext?.errorSource
-  const locationLabel = location?.trim() ? resolveDiagnosticReportLocation(t, location, i18n.language) : undefined
+  const locationLabel = location?.trim() ? resolveDiagnosticReportLocation(t, location) : undefined
   const labels = {
     errorMessage: t('error.message'),
     location: t('error.diagnostic_report.location'),

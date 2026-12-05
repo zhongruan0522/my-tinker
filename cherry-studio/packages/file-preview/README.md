@@ -1,7 +1,7 @@
 # File preview
 
 Portable React DOM previews for PDF, DOCX, PPTX, XLSX, RTF and images (including SVG).
-The package owns rendering, controls, structural selections, workers and translations.
+The package owns rendering, controls, workers and translations.
 Hosts own file access, permissions, navigation, external opening and logging.
 HTML, Markdown and source-code previews remain in the desktop application.
 
@@ -49,29 +49,15 @@ reading state while opening a fresh document. Formats preserve zoom, page, scrol
 worksheet and image transforms as applicable, and clamp positions to shorter content.
 A different source ID or format starts a new preview. The previous document still
 closes on refresh; obsolete reads and parsing results cannot overwrite retained
-content or publish selections or terminal errors for the replacement session.
-Closing and reopening a preview does not persist reading
-history. Hosts must clear any held selection when requesting a refresh.
-
-`onSelection` reports `{ sourceId, revision, anchor, excerpt }`, or `null` when a
-pick is cleared. Anchors use worksheet A1 ranges, body paragraph ordinals, PDF pages
-and PPTX slides. The host owns held selections across refreshes and file switches.
-`revision` is opaque to the package and only distinguishes document versions. Hosts
-map selections back to their own file identity; the package never parses it.
-Excerpts use NFC normalization, collapse the shared JavaScript/Python whitespace set
-to single spaces, and trim both ends. They are limited to 2000 UTF-16 code units,
-without splitting a surrogate pair; an empty normalized excerpt produces `null`.
-Callback references are stabilized inside `Preview`, so inline callbacks do not
-reopen documents or repeat a selection notification merely because the host rendered.
+content or publish terminal errors for the replacement session.
+Closing and reopening a preview does not persist reading history.
 
 DOCX text supports native selection and copying with Ctrl+C (Cmd+C on macOS),
-including across paragraphs. Copying uses the browser selection, not the normalized
-or length-limited reference excerpt. While paragraph picking is enabled, ending a
-text drag preserves the existing paragraph pick; a plain click still picks or clears it.
+including across paragraphs.
 
 Recognized `source.mediaType` values take precedence over the filename extension;
 missing or unrecognized media types fall back to the extension. `supportsPreview`
-and `canSelectPreview` accept the same optional media type as their second argument.
+accepts the same optional media type as its second argument.
 
 `onDiagnostic` is the logging channel for engine warnings and errors. A terminal
 failure emits one diagnostic and calls `onError` once for that session; `onError`
@@ -221,7 +207,7 @@ Root overrides win over the packaged values, and PDF observes this same root for
 | Property | Used for |
 | --- | --- |
 | `--background`, `--foreground` | Surfaces and text |
-| `--primary` | Picks, focus and active controls |
+| `--primary` | Selections, focus and active controls |
 | `--muted`, `--muted-foreground` | Secondary surfaces, icons and labels |
 | `--border`, `--border-subtle`, `--ring` | Dividers, outlines and focus rings |
 | `--file-preview-toolbar-button-size` | Toolbar button size, default `1.75rem` |
@@ -234,9 +220,8 @@ images using rtf.js. Documents use a white canvas in both themes to retain autho
 foreground and highlight colors. HTTP, HTTPS and mail links open only on user action;
 other links remain plain text. External image imports are not loaded.
 
-Rendering is a flowing document preview, not a page-faithful Word layout. RTF does not
-provide structural selection references. Parsing runs synchronously within the lazy
-format module, subject to the 10 MiB source limit. The bundled rtf.js patch rejects
+Rendering is a flowing document preview, not a page-faithful Word layout. Parsing runs
+synchronously within the lazy format module, subject to the 10 MiB source limit. The bundled rtf.js patch rejects
 truncated documents, consumes binary image payloads, and restores the default font
 on character resets. Literal bytes, hexadecimal escapes and escaped symbols share
 one code-page decoder; Unicode controls remain decoded text. Raw double-byte trail

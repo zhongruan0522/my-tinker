@@ -37,7 +37,7 @@ vi.mock('react-i18next', () => ({
 const renderPreview = () =>
   render(
     <MermaidFilePreview
-      filePath={'/ws/flow.mmd' as AbsoluteFilePath}
+      filePath={'/data/flow.mmd' as AbsoluteFilePath}
       fileName="flow.mmd"
       metadata={{ size: 24, modifiedAt: 1 }}
       refreshKey={0}

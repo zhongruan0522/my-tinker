@@ -19,9 +19,8 @@ type ComposerPrefillOptions = {
 }
 
 /**
- * Puts `text` into the composer of the conversation `topicId` (an Assistant topic id, or an Agent
- * session's topic id). A non-empty draft is replaced only after the user confirms, unless they chose
- * not to be asked again.
+ * Puts `text` into the composer of the conversation `topicId`. A non-empty draft is replaced only
+ * after the user confirms, unless they chose not to be asked again.
  */
 export function requestComposerPrefill(topicId: string, text: string) {
   pendingPrefills.set(topicId, text)

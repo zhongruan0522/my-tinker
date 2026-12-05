@@ -39,31 +39,6 @@ const GROUPS: readonly { value: OutputsGroup; label: string }[] = [
   { value: 'earlier', label: 'chat.profile_pane.outputs.group.earlier' }
 ]
 
-/** Everything the Agent reported as a deliverable; a click opens it in the Files pane. */
-export function AgentOutputs({ agentId, onOpen }: { agentId: string; onOpen?: (path: string) => void }) {
-  const [filter, setFilter] = useState<OutputsFilter>('all')
-  const { data, error, refetch } = useQuery('/agents/:agentId/artifacts', {
-    params: { agentId },
-    query: filter === 'all' ? {} : { kind: filter },
-    // Keeps the list in place while another kind loads.
-    swrOptions: { keepPreviousData: true }
-  })
-  useDataChange('/agents/:agentId/artifacts', () => void refetch(), { routeParams: { agentId } })
-
-  return (
-    <OutputsList
-      list={data}
-      failed={Boolean(error) && !data}
-      onRetry={() => void refetch()}
-      filter={filter}
-      onFilterChange={setFilter}
-      emptyHint="chat.profile_pane.outputs.empty.agent"
-      untitledSource="agent.session.new"
-      onOpen={onOpen ? (item) => item.path && onOpen(item.path) : undefined}
-    />
-  )
-}
-
 /** Images the Assistant generated in its topics; a click previews the image. */
 export function AssistantOutputs({ assistantId }: { assistantId: string }) {
   const [filter, setFilter] = useState<OutputsFilter>('all')
@@ -83,9 +58,6 @@ export function AssistantOutputs({ assistantId }: { assistantId: string }) {
       onRetry={() => void refetch()}
       filter={filter}
       onFilterChange={setFilter}
-      emptyHint="chat.profile_pane.outputs.empty.assistant"
-      untitledSource="chat.default.topic.name"
-      onOpen={previewImage}
     />
   )
 }
@@ -107,20 +79,13 @@ function OutputsList({
   failed,
   onRetry,
   filter,
-  onFilterChange,
-  emptyHint,
-  untitledSource,
-  onOpen
+  onFilterChange
 }: {
   list?: ArtifactList
   failed: boolean
   onRetry: () => void
   filter: OutputsFilter
   onFilterChange: (filter: OutputsFilter) => void
-  emptyHint: string
-  /** What the source conversation is called before it has a name. */
-  untitledSource: string
-  onOpen?: (item: ArtifactEntity) => void
 }) {
   const { t, i18n } = useTranslation()
   const missing = useMissingOutputs(list?.items ?? [])
@@ -152,7 +117,7 @@ function OutputsList({
     )
   }
 
-  if (!list.counts.all) return <OutputsEmpty hint={t(emptyHint)} />
+  if (!list.counts.all) return <OutputsEmpty hint={t('chat.profile_pane.outputs.empty.assistant')} />
 
   const now = new Date()
   const firstDayOfWeek = getLocaleFirstDayOfWeek(i18n.language)
@@ -192,8 +157,6 @@ function OutputsList({
                 item={item}
                 time={formatTime(new Date(item.reportedAt), group.value, now, i18n.language)}
                 unavailable={missing.has(item.id)}
-                untitledSource={untitledSource}
-                onOpen={onOpen}
               />
             ))}
           </ProfilePaneSection>
@@ -203,27 +166,13 @@ function OutputsList({
   )
 }
 
-function OutputRow({
-  item,
-  time,
-  unavailable,
-  untitledSource,
-  onOpen
-}: {
-  item: ArtifactEntity
-  time: string
-  unavailable: boolean
-  untitledSource: string
-  onOpen?: (item: ArtifactEntity) => void
-}) {
+function OutputRow({ item, time, unavailable }: { item: ArtifactEntity; time: string; unavailable: boolean }) {
   const { t } = useTranslation()
-  const extension = getExtension(item.path ?? item.title)
-  // A page reads by its title; a file or media item is known by its file name.
-  const name = item.kind !== 'page' && item.path ? getBaseName(item.path) : item.title
+  const extension = getExtension(item.title)
   const meta = unavailable
     ? t('chat.profile_pane.outputs.unavailable')
     : item.kind === 'page'
-      ? t('chat.profile_pane.outputs.page_meta', { source: item.sourceName || t(untitledSource) })
+      ? t('chat.profile_pane.outputs.page_meta', { source: item.sourceName || t('chat.default.topic.name') })
       : [extension.toUpperCase() || t('chat.input.tools.file_type.file'), item.size && formatFileSize(item.size)]
           .filter(Boolean)
           .join(' · ')
@@ -231,14 +180,14 @@ function OutputRow({
   return (
     <button
       type="button"
-      disabled={unavailable || !onOpen}
-      onClick={() => onOpen?.(item)}
-      title={[item.title, item.path].filter(Boolean).join('\n')}
+      disabled={unavailable}
+      onClick={() => previewImage(item)}
+      title={item.title}
       className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring disabled:hover:bg-transparent">
       <OutputThumb kind={item.kind} extension={extension} />
       <span className={cn('flex min-w-0 flex-1 flex-col', unavailable && 'opacity-50')}>
         <span className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-[13px] text-foreground leading-[18px]">{name}</span>
+          <span className="truncate text-[13px] text-foreground leading-[18px]">{item.title}</span>
           <span className="shrink-0 text-[11px] text-foreground-tertiary">{time}</span>
         </span>
         <span className="truncate text-[11px] text-muted-foreground leading-4">{meta}</span>
@@ -265,7 +214,7 @@ function OutputThumb({ kind, extension }: { kind: ArtifactKind; extension: strin
   )
 }
 
-/** Managed files may be checked without visiting model-supplied paths. */
+/** Outputs whose managed file no longer exists. */
 function useMissingOutputs(items: readonly ArtifactEntity[]): ReadonlySet<string> {
   const handles = items.flatMap((item): { key: string; handle: FileHandle }[] => {
     const entryId = FileEntryIdSchema.safeParse(item.fileEntryId)
@@ -278,14 +227,9 @@ function useMissingOutputs(items: readonly ArtifactEntity[]): ReadonlySet<string
   return new Set(data ? Object.keys(data).filter((key) => data[key] === null) : [])
 }
 
-function getBaseName(filePath: string): string {
-  return filePath.split(/[\\/]/).at(-1) ?? filePath
-}
-
 function getExtension(name: string): string {
-  const base = getBaseName(name)
-  const dot = base.lastIndexOf('.')
-  return dot > 0 ? base.slice(dot + 1).toLowerCase() : ''
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
 function groupOf(date: Date, now: Date, firstDayOfWeek: number): OutputsGroup {

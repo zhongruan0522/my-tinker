@@ -167,7 +167,7 @@ describe('systemHandlers', () => {
   it('shell.open_path delegates to the file entry point that validates the path', async () => {
     await systemHandlers['system.shell.open_path']('/tmp/foo', ctx('w1'))
 
-    expect(openRequestPathMock).toHaveBeenCalledExactlyOnceWith('/tmp/foo', undefined, {
+    expect(openRequestPathMock).toHaveBeenCalledExactlyOnceWith('/tmp/foo', {
       channel: 'system.shell.open_path'
     })
     expect(openPathMock).not.toHaveBeenCalled()

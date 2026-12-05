@@ -317,30 +317,9 @@ The gateway then calls the same main-only resolver used by Standard Chat.
 
 After mapping, the request uses the normal `buildAgentOptions → Agent → AI SDK adapter` path.
 
-## Agent Session and Claude Agent SDK
+## Claude Agent SDK
 
-Agent Session uses the same composer snapshot but does not use AI SDK `providerOptions`:
-
-1. `AgentComposer` writes `reasoningEffort` into the queued message payload.
-2. IPC carries it in `BeginAgentSessionTurnInput`.
-3. Main resolves an Anthropic invocation.
-4. The Claude Agent SDK `query()` call receives native `Options.effort` and `Options.thinking`.
-
-`sendReasoning` is an AI SDK Anthropic option and is ignored on this path. The effort type includes Claude's
-supported `xhigh` value.
-
-Reasoning selection is connection/spawn-frozen state and participates in the query rebuild signature:
-
-- prewarm uses `default`;
-- the same selection reuses the current Query;
-- a changed selection rebuilds before the next turn;
-- a busy message with the current selection may use native redirect/steer;
-- a busy message with a different selection is queued for the next turn, then runs after rebuild.
-
-Pending turns store the selection beside the user message. The deprecated token-only
-`setMaxThinkingTokens` mechanism is not used.
-
-When Claude Code runs through the internal gateway, the Claude SDK still sends Anthropic-native fields. The gateway
+When Claude Code runs through the internal gateway, the Claude Agent SDK still sends Anthropic-native fields. The gateway
 normalizes them and applies the destination provider profile.
 
 ## Adding or changing reasoning support
@@ -382,4 +361,3 @@ normalizes them and applies the destination provider profile.
 - Profile output loses to assistant custom parameters, which lose to call overrides.
 - The emission encoder contains no model/provider detection.
 - API Gateway and Standard Chat use the same resolver.
-- Agent Session rebuilds before applying a changed connection-frozen selection.

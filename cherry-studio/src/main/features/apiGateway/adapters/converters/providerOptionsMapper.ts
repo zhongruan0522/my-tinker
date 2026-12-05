@@ -163,7 +163,7 @@ export function mapAnthropicThinkingToProviderOptions(
   }
   // Ollama's ChatHandler 400s when `think` is true for a model that lacks
   // thinking capability. The SDK default ({type:'adaptive'}) would map to
-  // think:true, breaking agent mode for non-thinking models. Only emit think
+  // think:true, which Ollama rejects for non-thinking models. Only emit think
   // when the user explicitly enabled thinking or set a reasoning effort.
   if (endpointType === ENDPOINT_TYPE.OLLAMA_CHAT) {
     if (config?.type !== 'disabled' && effort == null && config?.type !== 'enabled') return undefined

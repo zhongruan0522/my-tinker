@@ -25,6 +25,6 @@ export async function checkProviderEnabled(provider: PaintingProviderRuntime): P
   }
 
   // Keyless-permissive: return whatever key exists (possibly empty) and let the
-  // request fail naturally if the provider requires one — consistent with chat/agent.
+  // request fail naturally if the provider requires one — consistent with chat.
   return provider.getApiKey()
 }

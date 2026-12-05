@@ -1,5 +1,5 @@
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import type { Browser, Page } from '@playwright/test'
 import { chromium } from '@playwright/test'
@@ -44,14 +44,7 @@ export class RegressionApp {
     readonly caseId: string,
     private readonly embeddingConfig?: EmbeddingProviderConfig
   ) {
-    const paths = getRunPaths(runDirectory)
-    this.paths = { ...paths, workspace: join(paths.workspace, `agent-workspace-${caseId}`) }
-    mkdirSync(this.paths.workspace, { recursive: true })
-    copyFileSync(join(paths.workspace, 'TASK.md'), join(this.paths.workspace, 'TASK.md'))
-  }
-
-  get workspaceName(): string {
-    return basename(this.paths.workspace)
+    this.paths = getRunPaths(runDirectory)
   }
 
   fixturesPath(...segments: string[]): string {

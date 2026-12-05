@@ -5,8 +5,6 @@ import type { ComponentLogger, Logger } from '@libp2p/interface'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer } from 'ws'
 
-import { uploadTransferLimits } from '@cherrystudio/remote-protocol'
-
 import {
   acceptSecureChannel,
   connectSecureChannel,
@@ -15,11 +13,12 @@ import {
   createNativeNoiseCrypto,
   RemoteSocketStream
 } from '../src/index'
+import { connectionBufferBytes } from '../src/records'
 
 const silent = (): Logger => Object.assign(() => {}, { error() {}, trace() {}, enabled: false, newScope: silent })
 const logger: ComponentLogger = { forComponent: silent }
 
-it('carries encrypted JSON and MiB records without exposing plaintext', async () => {
+it('carries encrypted JSON records without exposing plaintext', async () => {
   const server = new WebSocketServer({ port: 0, host: '127.0.0.1', maxPayload: 65_536, perMessageDeflate: false })
   await once(server, 'listening')
   const address = server.address()
@@ -59,22 +58,6 @@ it('carries encrypted JSON and MiB records without exposing plaintext', async ()
     expect(Buffer.concat(packets).includes(Buffer.from('机密🌍'))).toBe(false)
     await host.write({ jsonrpc: '2.0', id: 'request', result: { nonce: 'ok' } })
     expect(await client.read(options.signal)).toMatchObject({ result: { nonce: 'ok' } })
-    {
-      const chunk = {
-        kind: 'upload',
-        requestId: 'r',
-        uploadId: 'u',
-        writerEpoch: '1',
-        offset: '0',
-        bytes: native.randomBytes(1024 * 1024)
-      }
-      await client.write(chunk)
-      const received = (await host.read(options.signal)) as typeof chunk
-      expect(Buffer.from(received.bytes).equals(chunk.bytes)).toBe(true)
-      expect(packets.every((packet) => packet.length <= 65536)).toBe(true)
-      await host.write({ jsonrpc: '2.0', method: 'ack', params: { committedOffset: '1048576' } })
-      expect(await client.read(options.signal)).toMatchObject({ params: { committedOffset: '1048576' } })
-    }
     await Promise.all([client.close(), host.close()])
   } finally {
     socket.terminate()
@@ -108,7 +91,7 @@ describe('RemoteSocketStream backpressure', () => {
     const stream = new RemoteSocketStream(socket, silent(), 'outbound')
     const aborted = vi.fn()
     stream.addEventListener('close', aborted)
-    socket.bufferedAmount = uploadTransferLimits.queuedBytes - 10
+    socket.bufferedAmount = connectionBufferBytes - 10
 
     stream.send(new Uint8Array(100))
     await vi.advanceTimersByTimeAsync(1000)
@@ -129,7 +112,7 @@ describe('RemoteSocketStream backpressure', () => {
     const stream = new RemoteSocketStream(socket, silent(), 'outbound')
     const closed = vi.fn()
     stream.addEventListener('close', closed)
-    socket.bufferedAmount = uploadTransferLimits.queuedBytes
+    socket.bufferedAmount = connectionBufferBytes
 
     stream.send(new Uint8Array(100))
     await vi.advanceTimersByTimeAsync(10 * 60_000)

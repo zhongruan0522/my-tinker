@@ -120,21 +120,6 @@ export class TraceSpanStore {
     this.enforceSpanLimit()
   }
 
-  /**
-   * Record that an already-stored span mutated in place, shifting its retained size by `deltaBytes`.
-   * Claude Code delivers one OTLP batch as a separate call per log event, so the appending caller
-   * reports the delta it already computed rather than making the store re-measure the whole span on
-   * every event — which would be quadratic in the events a span receives.
-   */
-  touchSpan(spanId: string, deltaBytes: number): void {
-    const span = this.spans.get(spanId)
-    if (!span) return
-    this.spanRevisions.set(spanId, this.nextRevision())
-    if (span.traceId) this.traceOrder.set(span.traceId, this.orderSeq++)
-    this.trackBytes(spanId, (this.spanBytes.get(spanId) ?? 0) + deltaBytes)
-    this.enforceSpanLimit()
-  }
-
   deleteSpan(spanId: string): void {
     const span = this.spans.get(spanId)
     if (!span) return

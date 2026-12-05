@@ -15,7 +15,7 @@ const RELATIVE_EXPLICIT_PATH_PATTERN = new RegExp(
 const HOME_RELATIVE_FILE_PATH_PATTERN = new RegExp(
   String.raw`^~[/\\](?:${PATH_SEGMENT_PATTERN}[/\\])*${PATH_SEGMENT_PATTERN}/?$`
 )
-const WORKSPACE_RELATIVE_FILE_PATH_PATTERN = new RegExp(
+const NESTED_RELATIVE_FILE_PATH_PATTERN = new RegExp(
   String.raw`^(?:${RELATIVE_SEGMENT_PATTERN}[/\\])+${RELATIVE_SEGMENT_PATTERN}\.[^/\\\`"'<>|.]+$`
 )
 const INLINE_FILE_PATH_LOCATION_PATTERN = /(?::(\d+)(?::(\d+))?|#L(\d+)(?:-L(\d+))?)$/
@@ -85,12 +85,12 @@ export const resolveInlineFilePath = (value: string, options: { preserveWrapping
 export function isInlineFilePath(value: string, platform?: 'posix' | 'windows'): boolean {
   const normalizedPath = normalizeInlineFilePath(value)
   const resolvedPath = resolveInlineFilePath(value)
-  const isWorkspaceRelative =
-    !URI_SCHEME_PATTERN.test(normalizedPath) && WORKSPACE_RELATIVE_FILE_PATH_PATTERN.test(normalizedPath)
+  const isNestedRelative =
+    !URI_SCHEME_PATTERN.test(normalizedPath) && NESTED_RELATIVE_FILE_PATH_PATTERN.test(normalizedPath)
   const isCommonRelative =
     HOME_RELATIVE_FILE_PATH_PATTERN.test(normalizedPath) ||
     RELATIVE_EXPLICIT_PATH_PATTERN.test(normalizedPath) ||
-    isWorkspaceRelative
+    isNestedRelative
 
   if (platform === 'windows') {
     return WINDOWS_DRIVE_INLINE_PATH_PATTERN.test(normalizedPath) || isCommonRelative
@@ -106,7 +106,7 @@ export function isInlineFilePath(value: string, platform?: 'posix' | 'windows'):
 }
 
 /**
- * Parse a markdown link href that targets a workspace file (not a web page) and
+ * Parse a markdown link href that targets a local file (not a web page) and
  * return the decoded filesystem path and source location, or `null` for external links.
  *
  * The markdown link-safety pipeline (defaultUrlTransform + rehype-sanitize +

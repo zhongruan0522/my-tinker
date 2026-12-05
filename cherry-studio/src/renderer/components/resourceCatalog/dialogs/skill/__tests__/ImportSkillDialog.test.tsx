@@ -187,17 +187,15 @@ describe('ImportSkillDialog', () => {
   it('closes after a successful install while keeping the marketplace success toast', async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
-    installFromZip.mockResolvedValue({ id: 'agentic-engineering', name: 'agentic-engineering' })
+    installFromZip.mockResolvedValue({ id: 'code-review', name: 'code-review' })
 
     render(<ImportSkillDialog open onOpenChange={onOpenChange} />)
 
     await user.click(screen.getByRole('button', { name: 'settings.skills.installFromZip' }))
 
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('settings.skills.installSuccess:agentic-engineering')
-    )
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('settings.skills.installSuccess:code-review'))
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(screen.queryByText('settings.skills.installSuccess:agentic-engineering')).not.toBeInTheDocument()
+    expect(screen.queryByText('settings.skills.installSuccess:code-review')).not.toBeInTheDocument()
   })
 
   it('closes only after every selected ZIP installs successfully', async () => {

@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, Check, ChevronRight } from 'lucide-react'
+import { Bell, Check, ChevronRight } from 'lucide-react'
 import { createContext, lazy, Suspense, use, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -59,17 +59,12 @@ function NotificationItem({
   const announcement = record.target?.kind === 'announcement' ? record.target : null
   const announcementUrl = announcement?.url
   const expandable = !!(release || announcement)
-  const Icon = record.target?.kind === 'scheduled-task' ? CalendarClock : notificationCategoryIcons[record.category]
-  const task =
-    record.target?.kind === 'scheduled-task' ||
-    (record.target?.kind === 'conversation' &&
-      (record.kind === 'task-completion' || record.kind === 'queue-completion' || !!record.target.result))
+  const Icon = notificationCategoryIcons[record.category]
+  const task = record.target?.kind === 'conversation' && (record.kind === 'task-completion' || !!record.target.result)
   const resultStatus = record.target?.result?.status ?? 'succeeded'
   const replyPreview =
     (record.target?.kind === 'conversation' ? record.target.replyPreview : undefined) ??
-    (record.kind === 'task-completion' || record.kind === 'queue-completion'
-      ? record.message.split('\n').slice(1).join('\n').trim()
-      : record.message.trim())
+    (record.kind === 'task-completion' ? record.message.split('\n').slice(1).join('\n').trim() : record.message.trim())
   const showReplyPreview =
     task && record.target?.kind === 'conversation' && resultStatus === 'succeeded' && !!replyPreview
   const resultLabels = {
@@ -153,9 +148,7 @@ function NotificationItem({
                 className="text-xs text-muted-foreground">
                 {timeLabel}
               </time>
-              {(!task || record.target?.kind === 'scheduled-task') && (
-                <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-              )}
+              {!task && <Icon aria-hidden="true" className="size-3.5 shrink-0" />}
             </span>
           </span>
         </Button>

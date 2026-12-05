@@ -97,9 +97,9 @@ describe('toFileUrl', () => {
   })
 
   // A `\` in a POSIX filename is not a directory separator. Folding it first
-  // makes the URL name `/workspace/clip/part.mp4` instead of `clip\part.mp4`.
+  // makes the URL name `/data/clip/part.mp4` instead of `clip\part.mp4`.
   it('percent-encodes a backslash that belongs to a POSIX filename', () => {
-    expect(toFileUrl('/workspace/clip\\part.mp4' as AbsoluteFilePath)).toBe('file:///workspace/clip%5Cpart.mp4')
+    expect(toFileUrl('/data/clip\\part.mp4' as AbsoluteFilePath)).toBe('file:///data/clip%5Cpart.mp4')
   })
 
   it.skipIf(process.platform === 'win32')('reads the POSIX file named with a backslash, not the nested sibling', () => {

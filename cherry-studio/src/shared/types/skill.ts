@@ -151,7 +151,6 @@ export const InstalledSkillSchema = z.object({
   sourceTags: z.array(z.string()).default([]),
   contentHash: z.string(),
   isGlobalEnabled: z.boolean(),
-  isEnabled: z.boolean(),
   /** Whether the skill is projected into ~/.agents/skills for external agents. */
   mirrorEnabled: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -188,7 +187,6 @@ export interface SkillInstallOptions {
 
 export interface SkillToggleOptions {
   skillId: string
-  agentId: string
   isEnabled: boolean
 }
 
@@ -207,14 +205,8 @@ export interface SkillImportSystemOptions {
 export type SkillResult<T> = { success: true; data: T } | { success: false; error: unknown }
 
 // ============================================================================
-// Workspace skill metadata (from .claude/skills)
+// System skill directory metadata (CLI skill roots such as .claude/skills)
 // ============================================================================
-
-export interface LocalSkill {
-  name: string
-  description?: string
-  filename: string
-}
 
 export interface SystemSkillPlacement {
   sourceId: string

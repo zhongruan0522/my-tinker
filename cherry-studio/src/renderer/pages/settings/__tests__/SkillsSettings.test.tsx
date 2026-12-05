@@ -9,10 +9,9 @@ import type { ResourceItem } from '@renderer/types/resourceCatalog'
 
 import { SkillsSettings } from '../SkillsSettings'
 
-const { launchSkillMock, navigateMock, resourceCatalogViewMock, routerState, ipcMock, toastMock } = vi.hoisted(() => ({
+const { navigateMock, resourceCatalogViewMock, routerState, ipcMock, toastMock } = vi.hoisted(() => ({
   ipcMock: vi.fn(),
   toastMock: vi.fn(),
-  launchSkillMock: vi.fn(),
   navigateMock: vi.fn(),
   resourceCatalogViewMock: vi.fn(),
   routerState: { search: {} }
@@ -22,10 +21,6 @@ vi.mock('@renderer/ipc', () => ({ ipcApi: { request: ipcMock } }))
 vi.mock('@renderer/services/toast', () => ({ toast: { error: toastMock } }))
 
 vi.mock('@cherrystudio/ui', () => vi.importActual('@cherrystudio/ui'))
-
-vi.mock('@renderer/hooks/useSkillLauncher', () => ({
-  useSkillLauncher: () => launchSkillMock
-}))
 
 vi.mock('@renderer/components/resourceCatalog/catalog', () => ({
   ResourceCatalogView: (props: ResourceCatalogViewProps) => {

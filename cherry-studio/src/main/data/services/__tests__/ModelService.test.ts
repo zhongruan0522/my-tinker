@@ -9,9 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
 import { REASONING_FORMAT_PROFILES } from '@cherrystudio/provider-registry'
-import { agentTable } from '@data/db/schemas/agent'
-import { agentSessionTable } from '@data/db/schemas/agentSession'
-import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import { knowledgeBaseTable } from '@data/db/schemas/knowledge'
 import { pinTable } from '@data/db/schemas/pin'
 import { userModelTable } from '@data/db/schemas/userModel'
@@ -2076,9 +2073,8 @@ describe('ModelService.getNamesByUniqueIdsTx', () => {
 /**
  * Seeders run inside `DbService.onInit()`, where `getDb()` still throws. A `*Tx`
  * read that reaches for the service singleton instead of its own transaction
- * therefore aborts startup (v2.0.11 shipped exactly that: the Cherry Support
- * seeder could not create the built-in Agent). Edition availability must be
- * decided from columns the caller's own query already returned.
+ * therefore aborts startup. Edition availability must be decided from columns
+ * the caller's own query already returned.
  */
 describe('ModelService — transaction-scoped reads never re-enter DbService', () => {
   const dbh = setupTestDatabase()
@@ -2154,7 +2150,7 @@ describe('ModelService.delete', () => {
     expect(notifyDataApiDataChangeMock).toHaveBeenCalledWith([{ endpoint: '/pins', kind: 'membership' }])
   })
 
-  it('publishes model membership and affected session effects when a session override model is deleted', async () => {
+  it('publishes model membership when a model is deleted', async () => {
     await dbh.db.insert(userProviderTable).values(providerRow('openai', 'OpenAI'))
     const targetModelId = createUniqueModelId('openai', 'gpt-4o')
     const siblingModelId = createUniqueModelId('openai', 'gpt-4o-mini')
@@ -2164,23 +2160,13 @@ describe('ModelService.delete', () => {
         modelRow('openai', 'gpt-4o', { id: targetModelId, name: 'GPT-4o' }),
         modelRow('openai', 'gpt-4o-mini', { id: siblingModelId, name: 'GPT-4o mini' })
       ])
-    await dbh.db
-      .insert(agentWorkspaceTable)
-      .values({ id: 'ws-model-delete', name: 'W', path: '/tmp/ws-model-delete', orderKey: 'a0' })
-    await dbh.db.insert(agentSessionTable).values([
-      { id: 'session-target', name: '', workspaceId: 'ws-model-delete', model: targetModelId, orderKey: 'a0' },
-      { id: 'session-sibling', name: '', workspaceId: 'ws-model-delete', model: siblingModelId, orderKey: 'a1' }
-    ])
     notifyDataApiDataChangeMock.mockClear()
 
     modelService.delete('openai', 'gpt-4o')
 
     expect(notifyDataApiDataChangeMock).toHaveBeenCalledWith([
-      { endpoint: '/models', kind: 'membership', entityIds: [targetModelId] },
-      { endpoint: '/agent-sessions/:sessionId', entityIds: ['session-target'] }
+      { endpoint: '/models', kind: 'membership', entityIds: [targetModelId] }
     ])
-    const [session] = await dbh.db.select().from(agentSessionTable).where(eq(agentSessionTable.id, 'session-target'))
-    expect(session.model).toBeNull()
   })
 
   it('throws NOT_FOUND for non-existent model', async () => {
@@ -2292,34 +2278,6 @@ describe('ModelService.delete', () => {
     } finally {
       prefGet.mockImplementation(originalGet)
     }
-  })
-})
-
-describe('ModelService — deleting a model an agent runs on', () => {
-  const dbh = setupTestDatabase()
-  const modelId = createUniqueModelId('openai', 'gpt-4o')
-
-  it.each([
-    ['delete', () => modelService.delete('openai', 'gpt-4o')],
-    ['bulkDelete', () => modelService.bulkDelete([{ providerId: 'openai', modelId: 'gpt-4o' }])],
-    ['reconcileForProvider', () => modelService.reconcileForProvider('openai', { toAdd: [], toRemove: [modelId] })]
-  ])('%s notifies live agent reads', async (_, deleteModel) => {
-    await dbh.db.insert(userProviderTable).values(providerRow('openai', 'OpenAI'))
-    // Preset-backed, so reconcile removes it instead of keeping it as a custom model.
-    await dbh.db.insert(userModelTable).values(modelRow('openai', 'gpt-4o', { id: modelId, presetModelId: 'gpt-4o' }))
-    await dbh.db
-      .insert(agentTable)
-      .values({ id: 'agent-1', type: 'claude-code', name: 'Agent', instructions: '', model: modelId, orderKey: 'a0' })
-    notifyDataApiDataChangeMock.mockClear()
-
-    deleteModel()
-
-    const [agent] = await dbh.db.select().from(agentTable)
-    expect(agent.model).toBeNull()
-    expect(notifyDataApiDataChangeMock).toHaveBeenCalledWith([
-      { endpoint: '/agents', kind: 'projection' },
-      { endpoint: '/agents/:agentId' }
-    ])
   })
 })
 
@@ -2689,11 +2647,11 @@ describe('ModelService.reconcileForProvider', () => {
     }
   )
 
-  it('publishes model membership and affected session effects when reconcile deletes a session override model', async () => {
+  it('publishes model membership when reconcile deletes a preset-backed model', async () => {
     await dbh.db.insert(userProviderTable).values(providerRow('openai', 'OpenAI'))
     const targetModelId = createUniqueModelId('openai', 'gpt-4o')
     const siblingModelId = createUniqueModelId('openai', 'gpt-4o-mini')
-    // The override target must be preset-backed: reconcile removals only delete
+    // The target must be preset-backed: reconcile removals only delete
     // managed-list rows, not fully custom ones.
     await dbh.db
       .insert(userModelTable)
@@ -2701,41 +2659,15 @@ describe('ModelService.reconcileForProvider', () => {
         modelRow('openai', 'gpt-4o', { id: targetModelId, name: 'GPT-4o', presetModelId: 'gpt-4o' }),
         modelRow('openai', 'gpt-4o-mini', { id: siblingModelId, name: 'GPT-4o mini' })
       ])
-    await dbh.db
-      .insert(agentWorkspaceTable)
-      .values({ id: 'ws-reconcile-fx', name: 'W', path: '/tmp/ws-reconcile-fx', orderKey: 'a0' })
-    await dbh.db.insert(agentSessionTable).values([
-      {
-        id: 'session-reconcile-target',
-        name: '',
-        workspaceId: 'ws-reconcile-fx',
-        model: targetModelId,
-        orderKey: 'a0'
-      },
-      {
-        id: 'session-reconcile-sibling',
-        name: '',
-        workspaceId: 'ws-reconcile-fx',
-        model: siblingModelId,
-        orderKey: 'a1'
-      }
-    ])
     notifyDataApiDataChangeMock.mockClear()
 
     modelService.reconcileForProvider('openai', { toAdd: [], toRemove: [targetModelId] })
 
-    // Call 1 is the pin purge; call 2 carries the model removal and the
-    // FK-cleared session overrides so every window refetches.
+    // Call 1 is the pin purge; call 2 carries the model removal.
     expect(notifyDataApiDataChangeMock).toHaveBeenNthCalledWith(1, [{ endpoint: '/pins', kind: 'membership' }])
     expect(notifyDataApiDataChangeMock).toHaveBeenNthCalledWith(2, [
-      { endpoint: '/models', kind: 'membership', entityIds: [targetModelId] },
-      { endpoint: '/agent-sessions/:sessionId', entityIds: ['session-reconcile-target'] }
+      { endpoint: '/models', kind: 'membership', entityIds: [targetModelId] }
     ])
-    const [session] = await dbh.db
-      .select()
-      .from(agentSessionTable)
-      .where(eq(agentSessionTable.id, 'session-reconcile-target'))
-    expect(session.model).toBeNull()
   })
 
   it('removes only the target provider rows, purges their pins, and chunks large inserts', async () => {

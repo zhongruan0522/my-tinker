@@ -5,8 +5,6 @@ import type { PropsWithChildren } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { previewTestDocument } from '../../../__tests__/previewTestDocument'
-import { SELECTION_EXCERPT_MAX_LENGTH } from '../../../documentAnchor'
-import type { PreviewSelection } from '../../../selection'
 import { createMockWorkbookModel } from '../mockModel'
 import type { ChartModel } from '../renderModel'
 import SpreadsheetFilePreview from '../SpreadsheetFilePreview'
@@ -55,7 +53,6 @@ vi.mock('../XlsxGrid', async () => {
   const MockXlsxGrid = (props: {
     sheet: { name: string; cells: Record<string, unknown> }
     zoom: number
-    pickerActive?: boolean
     onSelectCell?: (info: unknown) => void
     renderChart?: (chart: unknown, container: HTMLElement) => () => void
   }) => {
@@ -78,7 +75,6 @@ vi.mock('../XlsxGrid', async () => {
         data-testid="xlsx-grid"
         data-sheet-name={props.sheet.name}
         data-zoom={props.zoom}
-        data-picker-active={String(Boolean(props.pickerActive))}
         data-has-render-chart={String(Boolean(props.renderChart))}>
         <button type="button" data-testid="grid-select-b6" onClick={() => selectCell('B6')}>
           select B6
@@ -94,9 +90,6 @@ vi.mock('../XlsxGrid', async () => {
           data-testid="grid-select-range"
           onClick={() => props.onSelectCell?.({ ...mocks.rangeSelection, cell: null })}>
           select range
-        </button>
-        <button type="button" data-testid="grid-clear-selection" onClick={() => props.onSelectCell?.(null)}>
-          clear
         </button>
       </div>
     )
@@ -209,13 +202,12 @@ const modelWithoutCharts = () => {
   return model
 }
 
-const renderPanel = (size = 1024, onPreviewSelection?: (reference: PreviewSelection | null) => void) =>
+const renderPanel = (size = 1024) =>
   render(
     <SpreadsheetFilePreview
-      sourceId={'/tmp/workspace/book.xlsx'}
+      sourceId={'/tmp/project/book.xlsx'}
       fileName="book.xlsx"
       document={previewTestDocument(size, 1, unusedRead, 0)}
-      onSelection={onPreviewSelection}
     />
   )
 
@@ -412,116 +404,6 @@ describe('SpreadsheetFilePreview', () => {
     expect(screen.getByTestId('xlsx-preview-status-bar')).toHaveTextContent('A2:D4')
   })
 
-  it('reports a selected range as an xlsx anchor with the range text as its excerpt', () => {
-    setWorkbookState({ status: 'ready', model: modelWithoutCharts() })
-    const onPreviewSelection = vi.fn()
-
-    renderPanel(1024, onPreviewSelection)
-    fireEvent.click(screen.getByTestId('grid-select-range'))
-
-    expect(onPreviewSelection).toHaveBeenLastCalledWith<[PreviewSelection]>({
-      sourceId: '/tmp/workspace/book.xlsx',
-      anchor: { format: 'xlsx', sheet: 'Sales', range: 'A2:D4' },
-      // A2:D4 read row by row. Trailing empty cells of the short last row collapse away with the tabs.
-      excerpt:
-        'Quarter Sales Date Notes Q1 1,250.00 2026-01-15 ' +
-        'Holiday campaign boosted demand, with channel restocking concentrated in late January. Q2 980.50',
-      revision: JSON.stringify({ size: 1024, mtimeMs: 1 })
-    })
-  })
-
-  it('anchors a single-cell selection at that cell', () => {
-    setWorkbookState({ status: 'ready', model: modelWithoutCharts() })
-    const onPreviewSelection = vi.fn()
-
-    renderPanel(1024, onPreviewSelection)
-    fireEvent.click(screen.getByTestId('grid-select-a3'))
-
-    expect(onPreviewSelection).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        anchor: { format: 'xlsx', sheet: 'Sales', range: 'A3' },
-        excerpt: 'Q1'
-      })
-    )
-  })
-
-  it('does not report a range that was selected before capture was enabled', () => {
-    setWorkbookState({ status: 'ready', model: modelWithoutCharts() })
-    const onPreviewSelection = vi.fn()
-    // The grid selects on click whether or not capture is on, so a range picked while browsing is already
-    // there when the picker goes on. Enabling capture must not publish it as a pick the user never made.
-    const panel = (capture?: (reference: PreviewSelection | null) => void) => (
-      <SpreadsheetFilePreview
-        sourceId={'/tmp/workspace/book.xlsx'}
-        fileName="book.xlsx"
-        document={previewTestDocument(1024, 1, unusedRead, 0)}
-        onSelection={capture}
-      />
-    )
-
-    const { rerender } = render(panel())
-    fireEvent.click(screen.getByTestId('grid-select-a3'))
-
-    rerender(panel(onPreviewSelection))
-    expect(onPreviewSelection).not.toHaveBeenCalled()
-
-    // A selection made after capture is on reports as usual.
-    fireEvent.click(screen.getByTestId('grid-select-range'))
-    expect(onPreviewSelection).toHaveBeenLastCalledWith(
-      expect.objectContaining({ anchor: { format: 'xlsx', sheet: 'Sales', range: 'A2:D4' } })
-    )
-
-    // Switching capture off and on again re-arms: the range picked while it was on is not republished.
-    const callsWhileCapturing = onPreviewSelection.mock.calls.length
-    rerender(panel())
-    rerender(panel(onPreviewSelection))
-    expect(onPreviewSelection).toHaveBeenCalledTimes(callsWhileCapturing)
-  })
-
-  it('puts the grid in picker mode exactly while capture is on', () => {
-    setWorkbookState({ status: 'ready', model: modelWithoutCharts() })
-    // The callback's presence is the capture switch, and the grid needs it as a mode flag: picking clears the
-    // selection the user was browsing with and highlights the cell under the pointer.
-    const panel = (capture?: (reference: PreviewSelection | null) => void) => (
-      <SpreadsheetFilePreview
-        sourceId={'/tmp/workspace/book.xlsx'}
-        fileName="book.xlsx"
-        document={previewTestDocument(1024, 1, unusedRead, 0)}
-        onSelection={capture}
-      />
-    )
-
-    const { rerender } = render(panel())
-    expect(screen.getByTestId('xlsx-grid')).toHaveAttribute('data-picker-active', 'false')
-
-    rerender(panel(vi.fn()))
-    expect(screen.getByTestId('xlsx-grid')).toHaveAttribute('data-picker-active', 'true')
-
-    rerender(panel())
-    expect(screen.getByTestId('xlsx-grid')).toHaveAttribute('data-picker-active', 'false')
-  })
-
-  it('reports null when the selection is cleared and when the sheet changes', () => {
-    setWorkbookState({ status: 'ready', model: modelWithoutCharts() })
-    const onPreviewSelection = vi.fn()
-
-    renderPanel(1024, onPreviewSelection)
-
-    fireEvent.click(screen.getByTestId('grid-select-a3'))
-    fireEvent.click(screen.getByTestId('grid-clear-selection'))
-    expect(onPreviewSelection).toHaveBeenLastCalledWith(null)
-
-    fireEvent.click(screen.getByTestId('grid-select-a3'))
-    expect(onPreviewSelection).toHaveBeenLastCalledWith(expect.objectContaining({ anchor: expect.anything() }))
-
-    // Switching sheets invalidates the anchor, since the range is only meaningful inside its own sheet.
-    fireEvent.click(screen.getByRole('tab', { name: 'Notes' }))
-    expect(onPreviewSelection).toHaveBeenLastCalledWith(null)
-    // And never re-labels the old range as belonging to the sheet just switched to, not even for one commit.
-    const anchors = onPreviewSelection.mock.calls.map(([reference]) => (reference as PreviewSelection | null)?.anchor)
-    expect(anchors).not.toContainEqual({ format: 'xlsx', sheet: 'Notes', range: 'A3' })
-  })
-
   it('never renders the previous sheet selection beside the new sheet tabs', () => {
     setWorkbookState({ status: 'ready', model: modelWithoutCharts() })
 
@@ -537,94 +419,5 @@ describe('SpreadsheetFilePreview', () => {
     const framesOnNewSheet = mocks.commitFrames.filter((frame) => frame.sheet === 'Notes')
     expect(framesOnNewSheet.length).toBeGreaterThan(0)
     expect(framesOnNewSheet.map((frame) => frame.statusBar)).toEqual(framesOnNewSheet.map(() => null))
-  })
-
-  it('keeps the text of a range whose leading cells are blank', () => {
-    const model = modelWithoutCharts()
-    const sheet = model.sheets[0]
-    // Separators around blank cells collapse during normalization, so charging the budget for them would
-    // truncate the scan before the text that follows this oversized blank block, leaving an empty excerpt.
-    sheet.rowCount = 5000
-    sheet.colCount = 1
-    sheet.cells = { '4001:1': { text: 'text after the blanks', styleId: 0 } }
-    mocks.rangeSelection = { range: 'A1:A5000', rect: { top: 1, left: 1, bottom: 5000, right: 1 } }
-    setWorkbookState({ status: 'ready', model })
-    const onPreviewSelection = vi.fn()
-
-    renderPanel(1024, onPreviewSelection)
-    fireEvent.click(screen.getByTestId('grid-select-range'))
-
-    const reference = onPreviewSelection.mock.lastCall?.[0] as PreviewSelection
-    expect(reference.excerpt).toBe('text after the blanks')
-  })
-
-  it('keeps the text of a range whose leading cells hold only whitespace', () => {
-    const model = modelWithoutCharts()
-    const sheet = model.sheets[0]
-    // The same case for cells an export blanked with a space: they have text, so a raw-length budget charges
-    // for them, yet none survives normalization — the scan then stops before any real text.
-    sheet.rowCount = 5000
-    sheet.colCount = 1
-    sheet.cells = Object.fromEntries(
-      Array.from({ length: 4000 }, (_, index) => [`${index + 1}:1`, { text: ' ', styleId: 0 }])
-    )
-    sheet.cells['4001:1'] = { text: 'text after the blanks', styleId: 0 }
-    mocks.rangeSelection = { range: 'A1:A5000', rect: { top: 1, left: 1, bottom: 5000, right: 1 } }
-    setWorkbookState({ status: 'ready', model })
-    const onPreviewSelection = vi.fn()
-
-    renderPanel(1024, onPreviewSelection)
-    fireEvent.click(screen.getByTestId('grid-select-range'))
-
-    const reference = onPreviewSelection.mock.lastCall?.[0] as PreviewSelection
-    expect(reference.excerpt).toBe('text after the blanks')
-  })
-
-  it('emits a merged range once, at its master, instead of repeating it per covered cell', () => {
-    const model = modelWithoutCharts()
-    const sheet = model.sheets[0]
-    sheet.rowCount = 2
-    sheet.colCount = 3
-    // ExcelJS reports a merged range's value through every cell it covers, so the sparse table holds the
-    // master's text at all four coordinates of A1:B2.
-    sheet.cells = {
-      '1:1': { text: 'merged title', styleId: 0 },
-      '1:2': { text: 'merged title', styleId: 0 },
-      '2:1': { text: 'merged title', styleId: 0 },
-      '2:2': { text: 'merged title', styleId: 0 },
-      '1:3': { text: 'tail', styleId: 0 }
-    }
-    sheet.merges = [{ top: 1, left: 1, bottom: 2, right: 2 }]
-    mocks.rangeSelection = { range: 'A1:C2', rect: { top: 1, left: 1, bottom: 2, right: 3 } }
-    setWorkbookState({ status: 'ready', model })
-    const onPreviewSelection = vi.fn()
-
-    renderPanel(1024, onPreviewSelection)
-    fireEvent.click(screen.getByTestId('grid-select-range'))
-
-    const reference = onPreviewSelection.mock.lastCall?.[0] as PreviewSelection
-    expect(reference.excerpt.match(/merged title/g)).toHaveLength(1)
-    expect(reference.excerpt).toBe('merged title tail')
-  })
-
-  it('bounds the excerpt scan for a whole-sheet selection instead of walking every empty coordinate', () => {
-    const model = modelWithoutCharts()
-    // A "select all" on a large sheet: the rect is dense (100M coordinates) even though the cell table is sparse.
-    model.sheets[0].rowCount = 200_000
-    model.sheets[0].colCount = 500
-    mocks.rangeSelection = { range: 'A1:SF200000', rect: { top: 1, left: 1, bottom: 200_000, right: 500 } }
-    setWorkbookState({ status: 'ready', model })
-    const onPreviewSelection = vi.fn()
-
-    renderPanel(1024, onPreviewSelection)
-    const startedAt = performance.now()
-    fireEvent.click(screen.getByTestId('grid-select-range'))
-    const elapsed = performance.now() - startedAt
-
-    const reference = onPreviewSelection.mock.lastCall?.[0] as PreviewSelection
-    expect(reference.excerpt).toContain('2026 Sales Summary')
-    expect(reference.excerpt.length).toBeLessThanOrEqual(SELECTION_EXCERPT_MAX_LENGTH)
-    // Building the whole text before truncating would take minutes here; the scan must stop at the budget.
-    expect(elapsed).toBeLessThan(2000)
   })
 })

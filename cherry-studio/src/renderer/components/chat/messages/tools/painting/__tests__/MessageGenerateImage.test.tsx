@@ -47,7 +47,7 @@ function toolResponse(overrides: Partial<NormalToolResponse>): NormalToolRespons
 
 function mcpToolResponse(response: unknown): McpToolResponse {
   return {
-    id: 'tc-agent',
+    id: 'tc-image',
     tool: {
       id: 'cherry-tools__generate_image',
       name: 'generate_image',
@@ -56,7 +56,7 @@ function mcpToolResponse(response: unknown): McpToolResponse {
       serverName: 'cherry-tools',
       inputSchema: { type: 'object', properties: {}, required: [] }
     },
-    toolCallId: 'tc-agent',
+    toolCallId: 'tc-image',
     arguments: { prompt: 'a cat' },
     status: 'done',
     response
@@ -129,7 +129,7 @@ describe('MessageGenerateImageToolTitle', () => {
     expect(screen.queryByRole('button', { name: 'chat.input.use_as_reference' })).not.toBeInTheDocument()
   })
 
-  it('renders agent MCP image blocks without resolving FileEntry paths', () => {
+  it('renders MCP image blocks without resolving FileEntry paths', () => {
     render(
       <MessageGenerateImageToolTitle
         toolResponse={mcpToolResponse({
@@ -230,7 +230,7 @@ describe('MessageGenerateImageToolTitle', () => {
       />
     )
 
-    expect(screen.getByText('agent.toolPermission.decisionDenied')).toBeInTheDocument()
+    expect(screen.getByText('chat.tool_approval.decisionDenied')).toBeInTheDocument()
     expect(screen.getByText('Use the approved image provider instead')).toBeInTheDocument()
     expect(screen.queryByTestId('spinner')).not.toBeInTheDocument()
   })

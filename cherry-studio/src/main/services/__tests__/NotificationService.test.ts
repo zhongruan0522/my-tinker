@@ -3,11 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
 import { notificationHandlers } from '@data/api/handlers/notifications'
-import { jobScheduleTable, jobTable } from '@data/db/schemas/job'
-import { agentTaskService } from '@data/services/AgentTaskService'
 import { aiUsageRecordService } from '@data/services/AiUsageRecordService'
 import { notificationRecordService } from '@data/services/NotificationRecordService'
-import { agentTaskJobHandler } from '@main/ai/agents/agentTaskJobHandler'
 import { AiStreamManager, type ConversationCompletedEvent } from '@main/ai/streamManager'
 import type { ApprovalRequestedEvent } from '@main/ai/types'
 import { createAiUsageCaptureContext } from '@main/ai/utils/usageCapture'
@@ -38,8 +35,6 @@ const NOTIFICATION_PREF_KEYS = [
 ] as const
 
 const mocks = vi.hoisted(() => ({
-  agentSessionGetById: vi.fn(),
-  agentApprovalListener: undefined as ((event: ApprovalRequestedEvent) => void) | undefined,
   applicationGet: vi.fn(),
   broadcastToType: vi.fn(),
   completionListener: undefined as ((event: ConversationCompletedEvent) => void) | undefined,
@@ -71,9 +66,6 @@ vi.mock('@application', async () => {
   const { mockApplicationFactory } = await import('@test-mocks/main/application')
   return mockApplicationFactory()
 })
-vi.mock('@data/services/AgentSessionService', () => ({
-  agentSessionService: { getById: mocks.agentSessionGetById }
-}))
 vi.mock('@data/services/TopicService', async (importOriginal) => {
   await importOriginal()
   return { topicService: { getById: mocks.topicGetById } }
@@ -87,11 +79,8 @@ vi.mock('@main/i18n', () => ({
   t: vi.fn(
     (key: string) =>
       ({
-        'agent.session.new': 'New task',
         'chat.conversation.new': 'New Chat',
-        'notification.action_required.agent': 'Agent needs your input',
         'notification.action_required.assistant': 'Assistant needs your input',
-        'notification.completion.agent': 'Agent task complete',
         'notification.completion.assistant': 'Assistant response complete'
       })[key] ?? key
   )
@@ -150,9 +139,8 @@ function emitCompletion(overrides: Partial<ConversationCompletedEvent> = {}): vo
   })
 }
 
-function emitApproval(overrides: Partial<ApprovalRequestedEvent> = {}, source: 'stream' | 'agent' = 'stream'): void {
-  const listener = source === 'stream' ? mocks.streamApprovalListener : mocks.agentApprovalListener
-  listener?.({
+function emitApproval(overrides: Partial<ApprovalRequestedEvent> = {}): void {
+  mocks.streamApprovalListener?.({
     topicId: 'topic-1',
     approvalId: 'approval-1',
     requestedAt: 200,
@@ -212,7 +200,6 @@ describe('NotificationService', () => {
     mocks.send.mockReset()
     mocks.isActiveInFocusedWindow.mockResolvedValue(false)
     mocks.electronNotifications.length = 0
-    mocks.agentApprovalListener = undefined
     mocks.completionListener = undefined
     mocks.streamApprovalListener = undefined
     notificationPrefListener = undefined
@@ -227,7 +214,6 @@ describe('NotificationService', () => {
       return vi.fn()
     })
     mocks.topicGetById.mockReturnValue({ name: 'Research notes' })
-    mocks.agentSessionGetById.mockReturnValue({ name: 'Refactor project' })
     const originalGet = application.getContainer().get.bind(application.getContainer())
     vi.spyOn(application, 'get').mockImplementation(((name: string) => {
       if (name === 'NotificationService') return service
@@ -240,14 +226,6 @@ describe('NotificationService', () => {
           onConversationUnsuccessful: () => ({ dispose: vi.fn() }),
           onConversationCompleted: (listener: (event: ConversationCompletedEvent) => void) => {
             mocks.completionListener = listener
-            return { dispose: vi.fn() }
-          }
-        }
-      }
-      if (name === 'AgentSessionRuntimeService') {
-        return {
-          onApprovalRequested: (listener: (event: ApprovalRequestedEvent) => void) => {
-            mocks.agentApprovalListener = listener
             return { dispose: vi.fn() }
           }
         }
@@ -886,11 +864,11 @@ describe('NotificationService', () => {
 
   const taskResult = (overrides: Partial<TaskResultNotificationInput> = {}): TaskResultNotificationInput => ({
     resultId: 'run-1',
-    source: 'agent',
+    source: 'assistant',
     status: 'succeeded',
     name: 'Snapshot name',
     finishedAt: Date.now(),
-    target: { kind: 'conversation', conversationType: 'agent', conversationId: 'session-1', messageId: 'message-1' },
+    target: { kind: 'conversation', conversationType: 'assistant', conversationId: 'topic-1', messageId: 'message-1' },
     ...overrides
   })
 
@@ -932,7 +910,7 @@ describe('NotificationService', () => {
     await service.publishTaskResult(
       taskResult({
         status: 'failed',
-        actor: { name: 'Saved agent', emoji: '🤖' },
+        actor: { name: 'Saved assistant', emoji: '🤖' },
         durationMs: 500,
         errorSummary: 'Authorization: Bearer secret-value'
       })
@@ -943,7 +921,7 @@ describe('NotificationService', () => {
     )
     expect(saved.target).toMatchObject({
       messageId: 'message-1',
-      result: { status: 'failed', durationMs: 500, actor: { name: 'Saved agent', emoji: '🤖' } }
+      result: { status: 'failed', durationMs: 500, actor: { name: 'Saved assistant', emoji: '🤖' } }
     })
     expect(saved.target?.result?.errorSummary).not.toContain('secret-value')
     expect(await notificationHandlers['/notifications'].GET({ query: {} })).toMatchObject({ items: [saved] })
@@ -1017,13 +995,13 @@ describe('NotificationService', () => {
     const record = notificationRecordService.list().items[0]
     await activateNotification(record.id)
     expect(mocks.focusOrOpen).toHaveBeenLastCalledWith(
-      { conversationType: 'agent', conversationId: 'session-1' },
-      'Refactor project',
+      { conversationType: 'assistant', conversationId: 'topic-1' },
+      'Research notes',
       null,
       undefined,
       'message-1'
     )
-    mocks.agentSessionGetById.mockImplementation(() => {
+    mocks.topicGetById.mockImplementation(() => {
       throw new Error('deleted')
     })
     await expect(activateNotification(record.id)).rejects.toThrow('notification.center.target_unavailable')
@@ -1032,122 +1010,61 @@ describe('NotificationService', () => {
     expect(notificationRecordService.getById(record.id)).toBeNull()
   })
 
-  it('records a scheduled failure without a conversation and rejects a deleted schedule', async () => {
-    await service.publishTaskResult(
-      taskResult({
-        source: 'scheduled-task',
-        status: 'failed',
-        target: { kind: 'scheduled-task', taskId: 'deleted' },
-        errorSummary: 'Failed before creating a session'
-      })
-    )
-    const record = notificationRecordService.list().items[0]
-    expect(record.target?.result?.errorSummary).toBe('Failed before creating a session')
-    const lookup = vi.spyOn(agentTaskService, 'getTaskById').mockReturnValue(null)
-    await expect(activateNotification(record.id)).rejects.toThrow('notification.center.target_unavailable')
-    expect(lookup).toHaveBeenCalledWith('deleted')
-    expect(mocks.focusOrOpen).not.toHaveBeenCalled()
+  it('reads all notifications only for the entered conversation', () => {
+    const create = (eventKey: string, target: Parameters<typeof notificationRecordService.create>[0]['target']) =>
+      notificationRecordService.create({
+        eventKey,
+        category: 'system',
+        kind: 'task-completion',
+        title: 'Done',
+        message: 'Finished',
+        createdAt: Date.now(),
+        target
+      })!
+    const target = {
+      kind: 'conversation' as const,
+      conversationType: 'assistant' as const,
+      conversationId: 'shared-id',
+      result: { source: 'assistant' as const, status: 'succeeded' as const, name: 'Saved task' }
+    }
+    const matching = Array.from({ length: 55 }, (_, index) => create(`matching:${index}`, target))
+    const otherConversation = create('other-conversation', { ...target, conversationId: 'other-id' })
+    const unrelated = create('unrelated', { kind: 'settings', tab: 'usage' })
+    notificationRecordService.markRead(matching[0].id)
+    const originalReadAt = notificationRecordService.getById(matching[0].id)!.readAt
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000)
+    notificationRecordService.markConversationRead(target)
+    expect(matching.every(({ id }) => notificationRecordService.getById(id)!.readAt !== null)).toBe(true)
+    expect(notificationRecordService.getById(matching[0].id)!.readAt).toBe(originalReadAt)
+    expect(notificationRecordService.unreadCount()).toBe(2)
+    for (const record of [otherConversation, unrelated])
+      expect(notificationRecordService.getById(record.id)!.readAt).toBeNull()
   })
 
-  it.each([false, true])('opens the run that produced the scheduled notification, legacy=%s', async (legacy) => {
-    const runId = 'first-run'
-    await service.publishTaskResult(
-      taskResult({
-        resultId: runId,
-        source: 'scheduled-task',
-        status: 'failed',
-        target: { kind: 'scheduled-task', taskId: 'schedule', ...(legacy ? {} : { runId }) },
-        errorSummary: 'First run failed'
-      })
+  it('omits all completion delivery while viewing the conversation', async () => {
+    mocks.getWindowInfosByType.mockImplementation((type: WindowType) =>
+      type === WindowType.Main ? [mainWindowInfo({ isFocused: true })] : []
     )
-    const record = notificationRecordService.list().items[0]
-    vi.spyOn(agentTaskService, 'getTaskById').mockReturnValue({ id: 'schedule' } as never)
+    mocks.preferenceValues['app.notification.completion_sound.enabled'] = true
+    mocks.isActiveInFocusedWindow.mockResolvedValue(true)
+    const publish = vi.spyOn(service, 'publish')
+    emitCompletion({ topicId: 'conversation-1' })
+    await publish.mock.results[0].value
+    expect(notificationRecordService.list({}).items).toEqual([])
+    expect(notificationRecordService.unreadCount()).toBe(0)
+    expect(mocks.send).not.toHaveBeenCalled()
+    expect(mocks.electronNotifications).toHaveLength(0)
 
-    await activateNotification(record.id)
-
-    expect(mocks.showMainWindow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: `/settings/scheduled-tasks/schedule?notificationId=${record.id}&runId=first-run`
-      })
-    )
+    mocks.isActiveInFocusedWindow.mockResolvedValue(false)
+    emitCompletion({ topicId: 'conversation-1' })
+    await publish.mock.results[1].value
+    expect(notificationRecordService.unreadCount()).toBe(1)
+    expect(notificationRecordService.list({}).items[0].kind).toBe('task-completion')
+    expect(mocks.send.mock.calls.map(([, event]) => event)).toEqual([
+      'notification.completion_sound',
+      'notification.present'
+    ])
   })
-
-  it.each(['assistant', 'agent'] as const)(
-    'reads all notifications only for the entered %s conversation',
-    (conversationType) => {
-      const create = (eventKey: string, target: Parameters<typeof notificationRecordService.create>[0]['target']) =>
-        notificationRecordService.create({
-          eventKey,
-          category: 'system',
-          kind: 'task-completion',
-          title: 'Done',
-          message: 'Finished',
-          createdAt: Date.now(),
-          target
-        })!
-      const target = {
-        kind: 'conversation' as const,
-        conversationType,
-        conversationId: 'shared-id',
-        result: { source: conversationType, status: 'succeeded' as const, name: 'Saved task' }
-      }
-      const matching = Array.from({ length: 55 }, (_, index) => create(`matching:${index}`, target))
-      const otherType = create('other-type', {
-        ...target,
-        conversationType: conversationType === 'agent' ? 'assistant' : 'agent'
-      })
-      const otherConversation = create('other-conversation', { ...target, conversationId: 'other-id' })
-      const unrelated = create('unrelated', { kind: 'settings', tab: 'usage' })
-      notificationRecordService.markRead(matching[0].id)
-      const originalReadAt = notificationRecordService.getById(matching[0].id)!.readAt
-      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000)
-      notificationRecordService.markConversationRead(target)
-      expect(matching.every(({ id }) => notificationRecordService.getById(id)!.readAt !== null)).toBe(true)
-      expect(notificationRecordService.getById(matching[0].id)!.readAt).toBe(originalReadAt)
-      expect(notificationRecordService.unreadCount()).toBe(3)
-      for (const record of [otherType, otherConversation, unrelated])
-        expect(notificationRecordService.getById(record.id)!.readAt).toBeNull()
-    }
-  )
-
-  it.each([
-    ['assistant', 1],
-    ['agent', 1],
-    ['assistant', 3],
-    ['agent', 3]
-  ] as const)(
-    'omits all completion delivery while viewing the %s batch of %i tasks',
-    async (conversationType, completedTaskCount) => {
-      mocks.getWindowInfosByType.mockImplementation((type: WindowType) =>
-        type === WindowType.Main ? [mainWindowInfo({ isFocused: true })] : []
-      )
-      mocks.preferenceValues['app.notification.completion_sound.enabled'] = true
-      mocks.isActiveInFocusedWindow.mockResolvedValue(true)
-      const publish = vi.spyOn(service, 'publish')
-      const completion = {
-        topicId: conversationType === 'agent' ? 'agent-session:conversation-1' : 'conversation-1',
-        completedTaskCount
-      }
-      emitCompletion(completion)
-      await publish.mock.results[0].value
-      expect(notificationRecordService.list({}).items).toEqual([])
-      expect(notificationRecordService.unreadCount()).toBe(0)
-      expect(mocks.send).not.toHaveBeenCalled()
-      expect(mocks.electronNotifications).toHaveLength(0)
-
-      mocks.isActiveInFocusedWindow.mockResolvedValue(false)
-      emitCompletion(completion)
-      await publish.mock.results[1].value
-      expect(notificationRecordService.unreadCount()).toBe(1)
-      expect(notificationRecordService.list({}).items[0].kind).toBe(
-        completedTaskCount > 1 ? 'queue-completion' : 'task-completion'
-      )
-      expect(mocks.send.mock.calls.map(([, event]) => event)).toEqual([
-        'notification.completion_sound',
-        'notification.present'
-      ])
-    }
-  )
 
   it('plays one completion chime and silences the OS notification across multiple windows', () => {
     mocks.preferenceValues['app.notification.completion_sound.enabled'] = true
@@ -1293,8 +1210,6 @@ describe('NotificationService', () => {
 
   it.each([
     ['topic-failure', '403 用户额度不足', false],
-    ['agent-session:quota-failure', '403 用户额度不足', false],
-    ['agent-session:foreground-failure', '403 用户额度不足', true],
     ['topic-auth', '401 Invalid API key', false],
     ['topic-rate-limit', '429 Too many requests', false],
     ['topic-network', 'ECONNRESET connection lost', false],
@@ -1350,120 +1265,6 @@ describe('NotificationService', () => {
       await manager._doDestroy()
     }
   })
-
-  it.each(['skipped', 'running', 'missing-finish', 'stopped-sink'] as const)(
-    'publishes only committed executed outcomes: %s',
-    async (scenario) => {
-      const now = Date.now()
-      dbh.db
-        .insert(jobScheduleTable)
-        .values({
-          id: 'schedule-result',
-          type: 'agent.task',
-          name: 'Daily check',
-          trigger: { kind: 'interval', ms: 60000 },
-          jobInputTemplate: {},
-          catchUpPolicy: { kind: 'skip-missed' }
-        })
-        .run()
-      dbh.db
-        .insert(jobTable)
-        .values({
-          id: 'job-result',
-          type: 'agent.task',
-          status: scenario === 'running' ? 'running' : 'completed',
-          queue: 'agent:a',
-          scheduleId: 'schedule-result',
-          scheduledAt: now - 1000,
-          finishedAt: scenario === 'missing-finish' ? null : now,
-          input: {},
-          output: { kind: scenario === 'skipped' ? 'skipped' : 'executed', result: 'Completed' }
-        })
-        .run()
-      if (scenario === 'stopped-sink') await service._doStop()
-      await agentTaskJobHandler.onSettled?.({
-        jobId: 'job-result',
-        scheduleId: 'schedule-result',
-        type: 'agent.task',
-        status: 'completed',
-        parentId: null,
-        attempt: 0,
-        input: { agentId: 'a', prompt: 'test', timeoutMinutes: 1, reuseRevision: 0 },
-        error: null,
-        metadata: {}
-      })
-      expect(notificationRecordService.list().items).toHaveLength(scenario === 'stopped-sink' ? 1 : 0)
-    }
-  )
-
-  it.each([
-    ['completed', false, {}, 'succeeded'],
-    ['failed', false, {}, 'failed'],
-    ['cancelled', true, {}, 'cancelled'],
-    ['cancelled', false, {}, 'interrupted'],
-    ['failed', false, { taskResultStatus: 'interrupted' }, 'interrupted'],
-    ['failed', false, { taskResultStatus: 'cancelled' }, 'cancelled']
-  ] as const)(
-    'records settled scheduled jobs once: %s / %j / %j',
-    async (status, cancelRequested, metadata, expected) => {
-      const now = Date.now()
-      dbh.db
-        .insert(jobScheduleTable)
-        .values({
-          id: 'schedule-result',
-          type: 'agent.task',
-          name: 'Daily check',
-          trigger: { kind: 'interval', ms: 60000 },
-          jobInputTemplate: {},
-          catchUpPolicy: { kind: 'skip-missed' }
-        })
-        .run()
-      dbh.db
-        .insert(jobTable)
-        .values({
-          id: 'job-result',
-          output: { kind: 'executed', result: 'Completed' },
-          type: 'agent.task',
-          status,
-          queue: 'agent:a',
-          scheduleId: 'schedule-result',
-          scheduledAt: now - 1000,
-          finishedAt: now,
-          input: {},
-          cancelRequested,
-          metadata,
-          error: { code: 'JOB_HANDLER_THREW', message: '403 用户额度不足', retryable: false }
-        })
-        .run()
-      const originalGet = vi.mocked(application.get).getMockImplementation()!
-      vi.mocked(application.get).mockImplementation((name) =>
-        name === 'NotificationService' ? service : originalGet(name)
-      )
-      const event = {
-        jobId: 'job-result',
-        scheduleId: 'schedule-result',
-        type: 'agent.task',
-        status,
-        parentId: null,
-        attempt: 0,
-        input: { agentId: 'a', prompt: 'test', timeoutMinutes: 1, reuseRevision: 0 },
-        error: null,
-        metadata
-      }
-      await agentTaskJobHandler.onSettled?.(event)
-      await agentTaskJobHandler.onSettled?.(event)
-      expect(notificationRecordService.list({}).items).toHaveLength(1)
-      expect(notificationRecordService.list({}).items[0]).toMatchObject({
-        readAt: expected === 'cancelled' ? expect.any(Number) : null,
-        target: {
-          kind: 'scheduled-task',
-          taskId: 'schedule-result',
-          result: { source: 'scheduled-task', status: expected }
-        }
-      })
-      expect(notificationRecordService.list({}).items[0].target?.result).not.toHaveProperty('durationMs')
-    }
-  )
 
   it('warns when committed usage crosses 80 percent once per local day without double-counting cache tokens', async () => {
     await service._doStop()
@@ -1645,52 +1446,6 @@ describe('NotificationService', () => {
     expect(mocks.electronNotifications).toHaveLength(0)
   })
 
-  it('shows a main-owned Agent approval notification and delegates its click to conversation navigation', () => {
-    mocks.getWindowInfosByType.mockImplementation((type: WindowType) =>
-      type === WindowType.Main ? [mainWindowInfo()] : []
-    )
-
-    emitApproval(
-      {
-        topicId: 'agent-session:session-1',
-        approvalId: 'approval-agent'
-      },
-      'agent'
-    )
-
-    expect(mocks.electronNotifications).toHaveLength(1)
-    expect(mocks.electronNotifications[0].options).toMatchObject({
-      body: 'Refactor project'
-    })
-
-    mocks.electronNotifications[0].click?.()
-    expect(mocks.focusOrOpen).toHaveBeenCalledWith(
-      { conversationType: 'agent', conversationId: 'session-1' },
-      'Refactor project'
-    )
-    expect(mocks.broadcastToType).not.toHaveBeenCalled()
-  })
-
-  it('identifies Agent completion and includes its session and last response sentence', () => {
-    emitCompletion({
-      topicId: 'agent-session:session-1',
-      responseText: 'I checked every call site. The refactor is complete.'
-    })
-
-    expect(mocks.electronNotifications[0].options).toEqual({
-      title: 'Agent task complete',
-      body: 'Refactor project\nThe refactor is complete.'
-    })
-    mocks.electronNotifications[0].click?.()
-    expect(mocks.focusOrOpen).toHaveBeenCalledWith(
-      { conversationType: 'agent', conversationId: 'session-1' },
-      'Refactor project',
-      null,
-      undefined,
-      undefined
-    )
-  })
-
   it.each([
     ['已经定位问题。现在可以正常使用了！', '现在可以正常使用了！'],
     ['第一句。最后一句没有句末标点', '最后一句没有句末标点'],
@@ -1712,14 +1467,13 @@ describe('NotificationService', () => {
     })
   })
 
-  it.each([
-    ['topic-1', 'Assistant response complete'],
-    ['agent-session:session-1', 'Agent task complete']
-  ])('uses a generic completion title when %s has no name', (topicId, title) => {
+  it('uses a generic completion title when the conversation has no name', () => {
     mocks.topicGetById.mockReturnValue({ name: '  ' })
-    mocks.agentSessionGetById.mockReturnValue({ name: '' })
-    emitCompletion({ topicId })
-    expect(mocks.electronNotifications[0].options).toEqual({ title, body: 'Here is the final answer.' })
+    emitCompletion()
+    expect(mocks.electronNotifications[0].options).toEqual({
+      title: 'Assistant response complete',
+      body: 'Here is the final answer.'
+    })
     expect(NotificationRecordSchema.parse(notificationRecordService.list({}).items[0]).target).toMatchObject({
       replyPreview: 'Here is the final answer.'
     })
@@ -1737,11 +1491,11 @@ describe('NotificationService', () => {
     mocks.getWindowInfosByType.mockImplementation((type: WindowType) =>
       type === WindowType.Main ? [mainWindowInfo()] : []
     )
-    mocks.agentSessionGetById.mockImplementation(() => {
+    mocks.topicGetById.mockImplementation(() => {
       throw new Error('missing')
     })
 
-    emitCompletion({ topicId: 'agent-session:missing', responseText: undefined })
+    emitCompletion({ topicId: 'missing', responseText: undefined })
 
     expect(mocks.electronNotifications[0].options.body).not.toBe('')
   })
@@ -1903,15 +1657,15 @@ describe('notification result storage compatibility', () => {
         Date.now(),
         target && JSON.stringify(target)
       )
-    const result = { source: 'agent' as const, status: 'failed' as const, name: 'New task' }
+    const result = { source: 'assistant' as const, status: 'failed' as const, name: 'New topic' }
     const created = notificationRecordService.consumeTaskResult('new-result', {
       eventKey: 'new-result',
       category: 'system',
       kind: 'task-result',
       title: 'Failed',
-      message: 'New task',
+      message: 'New topic',
       createdAt: Date.now(),
-      target: { kind: 'conversation', conversationType: 'agent', conversationId: 'new-session', result }
+      target: { kind: 'conversation', conversationType: 'assistant', conversationId: 'new-topic', result }
     })!
     expect(NotificationRecordSchema.parse(notificationRecordService.getById(id))).toMatchObject({
       title: 'Existing',

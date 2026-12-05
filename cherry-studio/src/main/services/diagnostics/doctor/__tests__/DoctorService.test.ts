@@ -1,17 +1,10 @@
 import { resolve } from 'node:path'
 
-import { setupTestDatabase } from '@test-helpers/db'
 import { MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
-import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import { agentTable } from '@data/db/schemas/agent'
-import { agentMcpServerTable } from '@data/db/schemas/assistantRelations'
-import { mcpServerTable } from '@data/db/schemas/mcpServer'
-import { userModelTable } from '@data/db/schemas/userModel'
-import { userProviderTable } from '@data/db/schemas/userProvider'
 import { BaseService } from '@main/core/lifecycle'
 import type { DoctorScopeKey } from '@shared/types/doctor'
 import { doctorStateCacheKey } from '@shared/utils/doctor'
@@ -296,7 +289,6 @@ describe('DoctorService.run', () => {
 })
 
 describe('DoctorService scopes', () => {
-  const dbh = setupTestDatabase()
   const chat = { kind: 'chat', providerId: 'openai', modelId: 'gpt-4o' } as const
 
   it('keeps a contextual run in its own scope, leaving the global report untouched', async () => {
@@ -361,109 +353,25 @@ describe('DoctorService scopes', () => {
     expect(started.report.selectedCheckIds).toEqual(expect.arrayContaining(ids))
   })
 
-  it('diagnoses the real Agent model and MCP membership, and refuses a removed association', async () => {
-    dbh.db.insert(userProviderTable).values({ providerId: 'openai', name: 'OpenAI', orderKey: 'a0' }).run()
-    dbh.db
-      .insert(userModelTable)
-      .values({
-        id: 'openai::gpt-4o',
-        providerId: 'openai',
-        modelId: 'gpt-4o',
-        name: 'GPT-4o',
-        capabilities: [],
-        supportsStreaming: true,
-        orderKey: 'a0'
-      })
-      .run()
-    dbh.db
-      .insert(agentTable)
-      .values({
-        id: 'a1',
-        name: 'Agent',
-        instructions: '',
-        type: 'claude-code',
-        model: 'openai::gpt-4o',
-        orderKey: 'a0'
-      })
-      .run()
-    dbh.db.insert(mcpServerTable).values({ id: 'srv-1', name: 'MCP', isActive: true }).run()
-    dbh.db.insert(agentMcpServerTable).values({ agentId: 'a1', mcpServerId: 'srv-1' }).run()
-    registryMocks.mcpConnectedRun.mockImplementation(async ({ subject }: DoctorContext) => ({
-      status: 'warn',
-      attribution: 'user-fixable',
-      detail: { variant: 'server_errors', params: { count: 1 } },
-      actions: [{ kind: 'fix', fixId: 'restart', target: subject?.mcpServerIds?.[0] }],
-      evidence: [{ key: 'model', value: `${subject?.providerId}/${subject?.modelId}`, dataClass: 'local_only' }]
-    }))
-    const service = createReadyService()
-    const run = await service.run({
-      tier: 'quick',
-      subject: { kind: 'agent', agentId: 'a1' },
-      checkIds: ['mcp-servers-connected']
-    })
-    if (run.status !== 'completed') throw new Error('Expected report')
-    expect(run.report.results[0]).toMatchObject({
-      actions: [{ kind: 'fix', fixId: 'restart', target: 'srv-1' }],
-      evidence: [{ key: 'model', value: 'openai/gpt-4o' }]
-    })
-    dbh.db.delete(agentMcpServerTable).where(eq(agentMcpServerTable.agentId, 'a1')).run()
-    await expect(
-      service.fix({
-        scope: 'agent:a1',
-        runId: run.report.runId,
-        checkId: 'mcp-servers-connected',
-        fixId: 'restart',
-        target: 'srv-1'
-      })
-    ).resolves.toEqual({ status: 'stale', reason: 'finding_changed' })
-    expect(registryMocks.mcpRestart).not.toHaveBeenCalled()
-  })
-
-  it('pins an Agent conversation model so a later model switch does not reuse the first report', async () => {
-    dbh.db.insert(userProviderTable).values({ providerId: 'openai', name: 'OpenAI', orderKey: 'a0' }).run()
-    dbh.db
-      .insert(userModelTable)
-      .values({
-        id: 'openai::gpt-4o',
-        providerId: 'openai',
-        modelId: 'gpt-4o',
-        name: 'GPT-4o',
-        capabilities: [],
-        supportsStreaming: true,
-        orderKey: 'a0'
-      })
-      .run()
-    dbh.db
-      .insert(agentTable)
-      .values({
-        id: 'a-pin',
-        name: 'Pinned',
-        instructions: '',
-        type: 'claude-code',
-        model: 'openai::gpt-4o',
-        orderKey: 'a0'
-      })
-      .run()
-    dbh.db.insert(mcpServerTable).values({ id: 'srv-pin', name: 'MCP', isActive: true }).run()
-    dbh.db.insert(agentMcpServerTable).values({ agentId: 'a-pin', mcpServerId: 'srv-pin' }).run()
-    registryMocks.mcpConnectedRun.mockImplementation(async ({ subject }: DoctorContext) => ({
+  it('pins the diagnosed chat model so a later model switch does not reuse the first report', async () => {
+    registryMocks.modelEndpointRun.mockImplementation(async ({ subject }: DoctorContext) => ({
       status: 'pass',
       evidence: [{ key: 'model', value: `${subject?.providerId}/${subject?.modelId}`, dataClass: 'local_only' }]
     }))
     const service = createReadyService()
     const first = await service.run({
-      tier: 'quick',
-      subject: { kind: 'agent', agentId: 'a-pin', providerId: 'deepseek', modelId: 'deepseek-v4-flash' },
-      checkIds: ['mcp-servers-connected']
+      tier: 'live',
+      subject: { kind: 'chat', providerId: 'deepseek', modelId: 'deepseek-v4-flash' },
+      checkIds: ['network-model-endpoint']
     })
     const second = await service.run({
-      tier: 'quick',
-      subject: { kind: 'agent', agentId: 'a-pin', providerId: 'deepseek', modelId: 'deepseek-reasoner' },
-      checkIds: ['mcp-servers-connected']
+      tier: 'live',
+      subject: { kind: 'chat', providerId: 'deepseek', modelId: 'deepseek-reasoner' },
+      checkIds: ['network-model-endpoint']
     })
     if (first.status !== 'completed' || second.status !== 'completed') throw new Error('Expected reports')
-    expect(first.report.scope).toBe('agent:a-pin:deepseek/deepseek-v4-flash')
-    expect(second.report.scope).toBe('agent:a-pin:deepseek/deepseek-reasoner')
+    expect(first.report.scope).toBe('chat:deepseek/deepseek-v4-flash')
+    expect(second.report.scope).toBe('chat:deepseek/deepseek-reasoner')
     expect(first.report.results[0].evidence).toEqual([
       { key: 'model', value: 'deepseek/deepseek-v4-flash', dataClass: 'local_only' }
     ])

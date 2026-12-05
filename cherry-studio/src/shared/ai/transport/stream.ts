@@ -32,8 +32,6 @@ export interface AiChatRequestBody extends AssistantTurnOptions {
   userMessageParts?: CherryMessagePart[]
   /** Uploaded file metadata. */
   files?: Array<{ id: string; name: string; type: string; size: number; url: string }>
-  /** Agent sessions: a busy session answers this input after its current work instead of steering it. */
-  followUp?: boolean
 }
 
 // ── Push payloads (Main → Renderer) ─────────────────────────────────
@@ -110,7 +108,7 @@ export interface ComposerQueuedMessagePayload {
   serviceTier?: ServiceTierSelection
   /** Whether this queued draft requests Fast processing. */
   fastMode?: boolean
-  /** Chat-only target snapshot. Agent-session queues leave this unset. */
+  /** Target snapshot of the chat composer that queued this draft. */
   chatTarget?: ComposerChatTarget
 }
 
@@ -154,7 +152,7 @@ type AiStreamRegenerateTarget =
 /** Stream ended. */
 export interface StreamDonePayload {
   topicId: string
-  /** Submitted Agent user row that owns this execution, including queued follow-ups. */
+  /** Submitted user row that owns this execution. */
   userMessageId?: string
   executionId?: ExecutionId
   attemptId?: number
@@ -168,7 +166,7 @@ export interface StreamDonePayload {
 /** Stream error. */
 export interface StreamErrorPayload {
   topicId: string
-  /** Submitted Agent user row that owns this execution, including queued follow-ups. */
+  /** Submitted user row that owns this execution. */
   userMessageId?: string
   /** Multi-model: which model's execution errored. */
   executionId?: ExecutionId
@@ -217,9 +215,7 @@ export type AiStreamOpenRequest = {
       serviceTier?: ServiceTierSelection
       /** Whether to request Fast processing for this turn. */
       fastMode?: boolean
-      /** Agent sessions: a busy session answers this input after its current work instead of steering it. */
-      followUp?: boolean
-      /** Agent sessions: replace this paused user input when the new attempt is saved. */
+      /** Replace this paused user input when the new attempt is saved. */
       resendUnsentMessageId?: string
     }
   | ({
@@ -341,11 +337,6 @@ export type AiStreamOpenResponse =
        * reconcile final content/status from a DB refresh.
        */
       reservedMessages?: CherryUIMessage[]
-    }
-  | {
-      mode: 'blocked'
-      reason: 'agent-session-workspace'
-      message: string
     }
   | {
       mode: 'blocked'

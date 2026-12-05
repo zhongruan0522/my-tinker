@@ -5,7 +5,7 @@ import { createUpdateTimestamps, orderKeyColumns, scopedOrderKeyIndex, uuidPrima
 /**
  * Pin table - polymorphic pinning across entity types
  *
- * Any entity type (topic, session, assistant, ...) can be pinned by inserting
+ * Any entity type (topic, assistant, ...) can be pinned by inserting
  * a row here with (entityType, entityId). Pinning is non-destructive: the
  * referenced entity's group / order / state is unaffected. Pin order is
  * scoped per entityType via `orderKey`.

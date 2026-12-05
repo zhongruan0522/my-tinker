@@ -23,7 +23,7 @@ import { DataApiError } from '@shared/data/api/errors'
 import type { SerializedError } from '@shared/types/error'
 
 import type { OutputFormat } from '../adapters'
-import { buildStreamErrorFrame, gatewayErrorHandler, internalGatewayError, objectGatewayError } from '../errors'
+import { buildStreamErrorFrame, gatewayErrorHandler, internalGatewayError } from '../errors'
 import { CountTokensBodySchema, MessagesBodySchema } from '../routes/schemas'
 
 it('reports a status-only 413 as request_too_large to Anthropic streaming clients', () => {
@@ -1198,38 +1198,4 @@ describe('statusless context-overflow classification (#24258)', () => {
       }
     }
   )
-
-  it('shapes statusless internal runtime overflows for Claude Code compaction and OpenAI/Pi clients', () => {
-    const plainOverflow = normalizeProviderError({ message: overflowText })
-    const anthropicErr = objectGatewayError(plainOverflow, serializeError(plainOverflow), 'anthropic') as Error & {
-      status?: number
-      error?: { type: string; error: { type: string; message: string } }
-    }
-    expect(anthropicErr.status).toBe(400)
-    expect(anthropicErr.message).toBe(`Prompt is too long: ${overflowText}`)
-    expect(anthropicErr.error).toEqual({
-      type: 'error',
-      error: { type: 'invalid_request_error', message: `Prompt is too long: ${overflowText}` }
-    })
-
-    const countedOverflow = normalizeProviderError({
-      message: "This model's maximum context length is 128000 tokens. However, you requested 140000 tokens."
-    })
-    const countedErr = objectGatewayError(countedOverflow, serializeError(countedOverflow), 'anthropic') as Error & {
-      status?: number
-    }
-    expect(countedErr.status).toBe(400)
-    expect(countedErr.message).toBe(
-      "Prompt is too long: 140000 tokens > 128000 maximum. This model's maximum context length is 128000 tokens. However, you requested 140000 tokens."
-    )
-
-    const openaiErr = objectGatewayError(plainOverflow, serializeError(plainOverflow), 'openai') as Error & {
-      status?: number
-      error?: { error: { type: string; code: string; message: string } }
-    }
-    expect(openaiErr.status).toBe(400)
-    expect(openaiErr.error).toEqual({
-      error: { type: 'invalid_request_error', code: 'context_length_exceeded', message: overflowText }
-    })
-  })
 })

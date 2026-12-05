@@ -532,7 +532,7 @@ export class JobManager extends BaseService {
     // Wait on the executor signals, NOT `finishedResolvers`: cross-restart
     // dispatched jobs never build a resolver (nothing to wait on), and
     // `finished` resolves BEFORE finalizeJob awaits onSettled, so settlement
-    // writes (e.g. the agent.task breaker) would leak past shutdown. The
+    // writes would leak past shutdown. The
     // executed signal resolves in spawnExecute's finally — after finalize AND
     // onSettled — and exists for every execution in this process. Same
     // primitive as drainInFlight. Snapshot before aborting: the finally
@@ -691,7 +691,7 @@ export class JobManager extends BaseService {
     // Wait on the executor signals (resolve in spawnExecute's finally, AFTER
     // finalize + onSettled), never on JobHandle.finished: finalizeJob
     // resolves `finished` before awaiting onSettled, so settlement writes
-    // (e.g. the agent.task breaker) would leak past the verdict. The set can
+    // would leak past the verdict. The set can
     // only shrink while paused (claims are gated), so the snapshot is the
     // complete wait set.
     const waitedIds = Array.from(this.inFlightExecuted.keys())
@@ -2164,8 +2164,8 @@ export class JobManager extends BaseService {
         return
       }
       // The registration owns timing only. Execution configuration remains
-      // DB-backed so prompt/workspace/timeout edits take effect on the next
-      // fire without re-arming (which would reset an interval's cadence).
+      // DB-backed so input edits take effect on the next fire without
+      // re-arming (which would reset an interval's cadence).
       const currentSchedule = jobScheduleService.getById(schedule.id)
       if (!currentSchedule?.enabled || isSpentOnce(currentSchedule)) return
 

@@ -36,7 +36,7 @@ export type ImageExportMode = 'embed' | 'folder' | 'none'
 /** Base64 inline payloads beyond this size bloat the .md past ~13 MiB of text. */
 const MAX_EMBED_IMAGE_BYTES = 10 * 1024 * 1024
 
-const AGENT_GENERATE_IMAGE_TOOL_NAME = `mcp__cherry-tools__${GENERATE_IMAGE_TOOL_NAME}`
+const CHERRY_MCP_GENERATE_IMAGE_TOOL_NAME = `mcp__cherry-tools__${GENERATE_IMAGE_TOOL_NAME}`
 
 export type ExportableImageRef = {
   /** Dedup key: fileEntryId when known, else the part url. */
@@ -74,8 +74,8 @@ export type CollectResult = {
 
 /**
  * Replace deferred `generate_image` outputs with their resolved values.
- * Agent sessions read messages with `deferToolOutputs`, so any output over the
- * transport limit — every inline image payload — arrives as `$deferredToolResult`.
+ * Messages read with deferred tool outputs carry any output over the transport
+ * limit — every inline image payload — as `$deferredToolResult`.
  * Resolve those refs once so collection and serialization below both see the
  * real payload. A ref that cannot be resolved is counted and dropped, never fatal.
  */
@@ -128,7 +128,7 @@ function isGenerateImageToolPart(part: unknown): boolean {
   const toolPart = part as { state?: string }
   if (toolPart.state !== 'output-available') return false
   const toolName = getToolName(part as never).trim()
-  return toolName === GENERATE_IMAGE_TOOL_NAME || toolName === AGENT_GENERATE_IMAGE_TOOL_NAME
+  return toolName === GENERATE_IMAGE_TOOL_NAME || toolName === CHERRY_MCP_GENERATE_IMAGE_TOOL_NAME
 }
 
 /**

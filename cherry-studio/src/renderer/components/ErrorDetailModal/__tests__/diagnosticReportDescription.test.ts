@@ -119,9 +119,9 @@ describe('buildDiagnosticReportDescription', () => {
       buildDiagnosticReportDescription({
         error: { name: null, message: 'failed', stack: null },
         labels,
-        location: 'Agent conversation'
+        location: 'Translation page'
       })
-    ).toBe(['Location: Agent conversation', 'Error message: failed'].join('\r\n'))
+    ).toBe(['Location: Translation page', 'Error message: failed'].join('\r\n'))
   })
 
   it('truncates multibyte descriptions within the normalized UTF-8 byte budget', () => {
@@ -138,23 +138,13 @@ describe('buildDiagnosticReportDescription', () => {
 })
 
 describe('resolveDiagnosticReportLocation', () => {
-  const t = (key: string, options?: { defaultValue?: string }) =>
-    key === 'error.diagnostic_report.locations.work'
-      ? '工作对话'
-      : key === 'error.diagnostic_report.locations.home'
-        ? '普通对话'
-        : (options?.defaultValue ?? key)
-
-  it('maps Agent location ids and leftover Chinese copy to the work-conversation label', () => {
-    expect(resolveDiagnosticReportLocation(t, 'agent', 'zh-CN')).toBe('工作对话')
-    expect(resolveDiagnosticReportLocation(t, 'Agent 对话', 'zh-CN')).toBe('工作对话')
-  })
+  const t = (key: string) => (key === 'error.diagnostic_report.locations.home' ? '普通对话' : key)
 
   it('maps the home location id', () => {
     expect(resolveDiagnosticReportLocation(t, 'home')).toBe('普通对话')
   })
 
-  it('leaves already-translated locations unchanged', () => {
-    expect(resolveDiagnosticReportLocation(t, 'Agent conversation')).toBe('Agent conversation')
+  it('leaves other locations unchanged', () => {
+    expect(resolveDiagnosticReportLocation(t, 'Translation page')).toBe('Translation page')
   })
 })

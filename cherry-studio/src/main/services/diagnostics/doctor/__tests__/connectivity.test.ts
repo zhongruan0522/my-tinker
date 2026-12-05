@@ -8,7 +8,6 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import { agentTable } from '@data/db/schemas/agent'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { makeProvider } from '@main/ai/__tests__/fixtures/provider'
@@ -450,7 +449,7 @@ describe('model connectivity against an HTTP provider', () => {
     expect(
       await doctor.confirmCheck({ ...input, runId: first.runId, requestId: first.report.pendingChecks[0].requestId })
     ).toEqual({ status: 'stale' })
-    expect(await doctor.confirmCheck({ ...input, scope: 'agent:other' })).toEqual({ status: 'stale' })
+    expect(await doctor.confirmCheck({ ...input, scope: 'chat:other' })).toEqual({ status: 'stale' })
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + DOCTOR_REPORT_TTL_MS + 1)
     expect(await doctor.confirmCheck(input)).toEqual({ status: 'stale' })
     expect(requests).toEqual([])
@@ -508,18 +507,7 @@ describe('model connectivity against an HTTP provider', () => {
     expect(requests).toEqual([])
   })
 
-  it('resolves Agent ownership, detects model reassignment, and preserves another scope report', async () => {
-    dbh.db
-      .insert(agentTable)
-      .values({
-        id: 'agent',
-        name: 'Agent',
-        instructions: '',
-        type: 'claude-code',
-        model: 'connectivity::wire-model',
-        orderKey: 'a0'
-      })
-      .run()
+  it('preserves another scope report while a chat confirmation completes', async () => {
     const global = await doctor.run({
       subject: { kind: 'global' },
       tier: 'quick',
@@ -529,15 +517,6 @@ describe('model connectivity against an HTTP provider', () => {
     // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
     const before = structuredClone(application.get('CacheService').getShared(doctorStateCacheKey('global')))
     const chat = await start()
-    const agent = await start({ kind: 'agent', agentId: 'agent' }, 'agent-run')
-    dbh.db.update(agentTable).set({ model: null }).run()
-    expect(
-      await doctor.confirmCheck({
-        scope: agent.scope,
-        runId: agent.runId,
-        requestId: agent.report.pendingChecks[0].requestId
-      })
-    ).toEqual({ status: 'stale' })
     expect(result(await confirm(chat), 'provider-model-conversation')?.status).toBe('pass')
     expect(application.get('CacheService').getShared(doctorStateCacheKey('global'))).toEqual(before)
     expect(requests).toHaveLength(1)
@@ -587,13 +566,6 @@ describe('model connectivity against an HTTP provider', () => {
       })
     ).toEqual({ status: 'stale' })
     expect(requests).toEqual([])
-  })
-
-  it('refuses missing Agent targets instead of falling back to the default model', async () => {
-    await expect(
-      doctor.checkConnectivity({ subject: { kind: 'agent', agentId: 'missing' }, runId: 'run' })
-    ).rejects.toThrow()
-    expect(paths).toEqual([])
   })
 
   it('aborts confirmed HTTP work on shutdown and refuses pending decisions', async () => {

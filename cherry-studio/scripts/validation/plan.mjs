@@ -56,7 +56,6 @@ export const testProjects = [
 export const checkTasks = {
   format: { group: 'repository', args: ['format:check'] },
   skills: { group: 'repository', args: ['skills:check'] },
-  knowledge: { group: 'repository', args: ['build:builtin-knowledge:check'] },
   migrations: { group: 'repository', args: ['db:migrations:check'] },
   theme: { group: 'repository', args: ['--filter', '@cherrystudio/ui', 'theme:check'] },
   lint: { group: 'lint', args: ['lint'] },
@@ -207,7 +206,6 @@ export function createPlan(files, fullReason) {
       add('types-e2e', file)
       continue
     }
-    add('knowledge', file)
     if (file.startsWith('src/renderer/') && /\.(?:tsx?|css)$/.test(file)) add('theme', file)
     const affected = scope === 'preload' ? ['main', 'preload', 'renderer'] : consumers[scope]
     if (affected.includes('main') && !/^packages\/(?:aiCore|ai-sdk-provider|web-search)\/src\/.*\.tsx?$/.test(file))

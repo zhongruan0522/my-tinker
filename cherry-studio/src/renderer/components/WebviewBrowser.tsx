@@ -26,10 +26,7 @@ import { WebviewImportBanner } from './WebviewImportBanner'
 interface Props {
   initialUrl?: string
   startPageContext?: string
-  securityProfile:
-    | typeof WebviewSecurityProfile.AgentBrowser
-    | typeof WebviewSecurityProfile.AgentDevPreview
-    | typeof WebviewSecurityProfile.AgentHtmlArtifact
+  securityProfile: typeof WebviewSecurityProfile.Browser | typeof WebviewSecurityProfile.HtmlFile
   onNavigate?: (url: string) => void
   onUrlChange?: (url: string) => void
   onTitleChange?: (title: string) => void
@@ -68,16 +65,16 @@ export function WebviewBrowser({
     if (
       requestedUrl !== undefined ||
       startPageContext === undefined ||
-      sourceProfile !== WebviewSecurityProfile.AgentBrowser
+      sourceProfile !== WebviewSecurityProfile.Browser
     )
       return 'about:blank'
     return getBrowserStartPageUrl(startPageContext)
   })
   const initialUrl = requestedUrl ?? startPageUrl
   const securityProfile = initialUrl.startsWith('file:')
-    ? WebviewSecurityProfile.AgentHtmlArtifact
+    ? WebviewSecurityProfile.HtmlFile
     : hasNavigation
-      ? WebviewSecurityProfile.AgentBrowser
+      ? WebviewSecurityProfile.Browser
       : sourceProfile
   const handleNavigate = useCallback(
     (url: string) => {
@@ -147,7 +144,7 @@ export function WebviewBrowser({
   const handleDidNavigate = useCallback(
     (event: DidNavigateEvent | DidNavigateInPageEvent) => {
       if ('isMainFrame' in event && !event.isMainFrame) return
-      if (startPageContext !== undefined && securityProfile === WebviewSecurityProfile.AgentBrowser) {
+      if (startPageContext !== undefined && securityProfile === WebviewSecurityProfile.Browser) {
         rememberBrowserPageUrl(startPageContext, event.url)
       }
       onUrlChange?.(event.url)
@@ -188,20 +185,20 @@ export function WebviewBrowser({
       webviewRevision={webviewRevision}
       initialUrl={initialUrl}
       pageTitle={pageTitle}
-      historyEnabled={securityProfile === WebviewSecurityProfile.AgentBrowser}
+      historyEnabled={securityProfile === WebviewSecurityProfile.Browser}
       onNavigate={handleNavigate}
       isWebviewReady={isReady}
       isHostActive={isHostActive}
       target={target}
       onAnnotationSaved={onAnnotationSaved}
       toolbarActions={toolbarActions}
-      banner={securityProfile === WebviewSecurityProfile.AgentBrowser && <WebviewImportBanner />}>
+      banner={securityProfile === WebviewSecurityProfile.Browser && <WebviewImportBanner />}>
       <WebviewHost
         key={guestAuthorizationKey}
         id={target.id}
         src={initialUrl}
         partition={getWebviewPartition(securityProfile)}
-        allowPopups={securityProfile === WebviewSecurityProfile.AgentBrowser}
+        allowPopups={securityProfile === WebviewSecurityProfile.Browser}
         reloadKey={reloadKey}
         ariaLabel={target.label}
         testId="webview-browser-guest"
@@ -225,7 +222,7 @@ export function WebviewBrowser({
         errorMessage={
           loadFailed
             ? t(
-                securityProfile === WebviewSecurityProfile.AgentHtmlArtifact
+                securityProfile === WebviewSecurityProfile.HtmlFile
                   ? 'webview.navigation.load_failed'
                   : 'webview.browser.load_failed'
               )

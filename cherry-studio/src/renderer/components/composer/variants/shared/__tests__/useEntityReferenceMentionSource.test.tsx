@@ -27,7 +27,6 @@ describe('useEntityReferenceMentionSource', () => {
     const getNoteItems = vi.fn().mockResolvedValue(noteItems)
     const { result } = renderHook(() =>
       useEntityReferenceMentionSource({
-        entityType: 'topic',
         additionalItems: { getItems: getNoteItems, title: 'Notes' }
       })
     )

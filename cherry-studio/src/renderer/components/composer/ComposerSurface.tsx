@@ -30,7 +30,6 @@ import {
 import { useComposerLayerActive } from './ComposerContext'
 import { ComposerFocusShortcut } from './ComposerFocusShortcut'
 import { COMPOSER_INPUT_MAX_LENGTH } from './composerLimits'
-import { ComposerPromptSuggestion } from './ComposerPromptSuggestion'
 import { getComposerEditorMinHeight } from './composerSizing'
 import type { ComposerDeferredIntent, ComposerSurfaceActions, ComposerSurfaceProps } from './ComposerSurfaceRuntime'
 import type { ComposerSerializedDraft, ComposerSerializedToken } from './tokens'
@@ -381,7 +380,7 @@ function DeferredComposerSurface(props: ComposerSurfaceProps) {
               data-voice-target-id={voiceTargetId}
               aria-label={props.placeholder}
               value={props.text}
-              placeholder={props.promptSuggestion && !isComposing ? '' : props.placeholder}
+              placeholder={props.placeholder}
               rows={1}
               readOnly={props.editable === false}
               spellCheck={props.enableSpellCheck}
@@ -415,7 +414,6 @@ function DeferredComposerSurface(props: ComposerSurfaceProps) {
                 captureTransfer('paste', event.clipboardData)
               }}
               onCompositionStart={() => {
-                props.onDismissPromptSuggestion?.()
                 setIsComposing(true)
               }}
               onCompositionEnd={(event) => {
@@ -429,29 +427,6 @@ function DeferredComposerSurface(props: ComposerSurfaceProps) {
               onKeyDown={(event) => {
                 if (props.editable === false) return
                 requestRuntime()
-                if (props.promptSuggestion && !props.text && !event.nativeEvent.isComposing && !isComposing) {
-                  if (event.key === 'Escape') {
-                    props.onDismissPromptSuggestion?.()
-                    event.preventDefault()
-                    event.stopPropagation()
-                    return
-                  }
-                  if (
-                    (event.key === 'Tab' ||
-                      event.key ===
-                        (getComputedStyle(event.currentTarget).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight')) &&
-                    !event.shiftKey &&
-                    !event.ctrlKey &&
-                    !event.metaKey &&
-                    !event.altKey
-                  ) {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    if (!event.repeat) props.onTextChange(props.promptSuggestion)
-                    props.onDismissPromptSuggestion?.()
-                    return
-                  }
-                }
                 if (navigateInputHistory(event)) {
                   event.preventDefault()
                   return
@@ -470,22 +445,19 @@ function DeferredComposerSurface(props: ComposerSurfaceProps) {
                   event.stopPropagation()
                   return
                 }
-                // Same priority order as the runtime surface, so the two never drift: steer wins over
-                // send, and every other Enter combination is swallowed rather than inserting a break.
+                // Same priority order as the runtime surface, so the two never drift: every other
+                // Enter combination is swallowed rather than inserting a break.
                 const isEnterPressed =
                   (event.key === 'Enter' || event.key === 'NumpadEnter') && !event.nativeEvent.isComposing
                 if (!isEnterPressed) return
 
                 event.preventDefault()
 
-                const isSteerPressed = !!props.steerShortcut && matchesComposerShortcut(event, props.steerShortcut)
-                if (isSteerPressed || matchesComposerShortcut(event, sendMessageShortcut)) {
+                if (matchesComposerShortcut(event, sendMessageShortcut)) {
                   // Holding the key must not send twice; holding the newline key still repeats.
                   if (event.repeat) return
                   if (props.sendDisabled) {
                     showBlockedSendReason()
-                  } else if (isSteerPressed) {
-                    void props.onSendDraft(getFallbackDraft(), { steer: true })
                   } else {
                     void props.onSendDraft(getFallbackDraft())
                   }
@@ -496,9 +468,6 @@ function DeferredComposerSurface(props: ComposerSurfaceProps) {
               }}
             />
           </ScrollArea>
-          {!props.text && !isComposing && props.editable !== false && (
-            <ComposerPromptSuggestion text={props.promptSuggestion ?? ''} fontSize={props.fontSize} />
-          )}
           <ComposerFocusShortcut focus={() => textareaRef.current?.focus()} editable={props.editable} />
         </div>
       </div>

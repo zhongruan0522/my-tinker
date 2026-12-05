@@ -11,8 +11,8 @@ vi.mock('../edit', () => {
   mocks.loadEditModule()
 
   return {
-    ResourceEditDialogHost: ({ target }: { target: { kind: string; id: string } }) => (
-      <div data-testid="resource-edit-dialog-host" data-kind={target.kind} data-id={target.id} />
+    ResourceEditDialogHost: ({ target }: { target: { id: string } }) => (
+      <div data-testid="resource-edit-dialog-host" data-id={target.id} />
     )
   }
 })
@@ -30,10 +30,10 @@ describe('ResourceEditDialogEventHost', () => {
     expect(mocks.loadEditModule).not.toHaveBeenCalled()
 
     await act(async () => {
-      await EventEmitter.emit(EVENT_NAMES.OPEN_RESOURCE_EDIT_DIALOG, { kind: 'agent', id: 'agent-1' })
+      await EventEmitter.emit(EVENT_NAMES.OPEN_RESOURCE_EDIT_DIALOG, { id: 'assistant-1' })
     })
 
-    expect(await screen.findByTestId('resource-edit-dialog-host')).toHaveAttribute('data-id', 'agent-1')
+    expect(await screen.findByTestId('resource-edit-dialog-host')).toHaveAttribute('data-id', 'assistant-1')
     expect(mocks.loadEditModule).toHaveBeenCalledTimes(1)
   })
 })

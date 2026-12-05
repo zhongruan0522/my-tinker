@@ -1,34 +1,9 @@
 /** Pages of the paged edit dialog. The dialog opens on `settings`, and every sub-page goes back to it. */
-export type EditPage =
-  | 'settings'
-  | 'prompt'
-  | 'tools'
-  | 'skills'
-  | 'knowledge'
-  | 'mcp'
-  | 'channels'
-  | 'tasks'
-  | 'heartbeat'
-  | 'memory'
-  | 'context'
-  | 'parameters'
+export type EditPage = 'settings' | 'prompt' | 'knowledge' | 'mcp' | 'context' | 'parameters'
 
 export type EditSubPage = Exclude<EditPage, 'settings'>
 
-const AGENT_INITIAL_PAGES: Record<string, EditPage> = {
-  basic: 'settings',
-  prompt: 'prompt',
-  'tools.builtin': 'tools',
-  'tools.skills': 'skills',
-  'tools.knowledge': 'knowledge',
-  'tools.mcp': 'mcp',
-  advanced: 'settings',
-  memory: 'memory',
-  channels: 'channels',
-  tasks: 'tasks'
-}
-
-const ASSISTANT_INITIAL_PAGES: Record<string, EditPage> = {
+const INITIAL_PAGES: Record<string, EditPage> = {
   basic: 'settings',
   prompt: 'prompt',
   'tools.builtin': 'settings',
@@ -39,14 +14,13 @@ const ASSISTANT_INITIAL_PAGES: Record<string, EditPage> = {
 
 /**
  * The page a deep link (`initialTab`) opens. Unknown IDs, and a sub-page the resource does not
- * offer (its runtime has no MCP, say), open the settings page.
+ * offer, open the settings page.
  */
 export function resolveInitialEditPage(
-  kind: 'agent' | 'assistant',
   initialTab: string | undefined,
   availableSubPages: ReadonlySet<EditSubPage>
 ): EditPage {
-  const page = (kind === 'agent' ? AGENT_INITIAL_PAGES : ASSISTANT_INITIAL_PAGES)[initialTab ?? ''] ?? 'settings'
+  const page = INITIAL_PAGES[initialTab ?? ''] ?? 'settings'
   return page === 'settings' || availableSubPages.has(page) ? page : 'settings'
 }
 

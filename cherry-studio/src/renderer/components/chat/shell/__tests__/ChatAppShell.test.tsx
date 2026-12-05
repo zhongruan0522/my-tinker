@@ -492,9 +492,9 @@ describe('ChatAppShell', () => {
     expect(onPaneAutoCollapseChange).toHaveBeenCalledWith(true)
   })
 
-  it('predicts the center from the presented panel, so a stale artifact width cannot strand the list', () => {
+  it('predicts the center from the presented panel, so a stale inspector width cannot strand the list', () => {
     const onPaneAutoCollapseChange = vi.fn()
-    // The artifact pane was dragged wide once; the list actually on screen is only 275.
+    // The inspector pane was dragged wide once; the list actually on screen is only 275.
     persistCacheMock.state.paneWidth = 720
     persistCacheMock.state.listPaneWidth = 275
     rightPanelStateMock.current = {
@@ -517,7 +517,7 @@ describe('ChatAppShell', () => {
     expect(onPaneAutoCollapseChange).toHaveBeenLastCalledWith(true)
 
     // available = 940 - 240 = 700. With the list's own 275 the center is 425 and the list
-    // must come back; reading the artifact's width instead yields exactly 360 — inside the
+    // must come back; reading the inspector's width instead yields exactly 360 — inside the
     // hysteresis band — and the list would stay collapsed forever.
     notifyObservedShellWidth(940)
 

@@ -8,11 +8,11 @@ The separate [Playwright config](../../../playwright.regression.config.ts) uses 
 - `phases/*.test.ts` files register the regression phases. Phase IDs match their camelCase file stems, without numeric prefixes. The manifest's first-occurrence order in `scripts/e2e/regression/cases.ts` defines the phase order; the controller runs phases in that order rather than filename sorting.
 - `scenarios/*.ts` files implement individual case workflows. Keep their names aligned with the exported scenario function or the behavior under test.
 - `helpers/*.ts` files contain reusable navigation, model setup, and domain interactions. Use camelCase names for function modules.
-- `fixtures/` contains test data, sample skills, and HTTP/MCP servers. Executable Node servers may use `.mjs`; sample skills retain their required `SKILL.md` convention.
+- `fixtures/` contains test data and HTTP/MCP servers. Executable Node servers may use `.mjs`.
 - `fixture.ts` validates required capabilities and owns each test's CDP connection and failure evidence.
 - `RegressionApp.ts` locates windows and delegates process operations. Connecting or locating a window does not change application preferences.
 - `setup.ts` explicitly establishes English locale, onboarding/telemetry settings, a visible conversation sidebar, and disabled desktop assistants before each non-startup scenario.
-- Domain helpers such as `helpers/models.ts`, `helpers/knowledge.ts`, and `helpers/agents.ts` express reusable user workflows.
+- Domain helpers such as `helpers/models.ts` and `helpers/knowledge.ts` express reusable user workflows.
 - `helpers/navigation.ts` and `helpers/settings.ts` own shared navigation; `helpers/chat.ts` owns chat interactions and response assertions.
 - The controller owns `RegressionReporter.ts` and its unit tests.
 - Phase entry points import the extended `test` from `fixture.ts`. Scenario implementations and helpers use Playwright assertions directly and do not register tests.
@@ -20,11 +20,11 @@ The separate [Playwright config](../../../playwright.regression.config.ts) uses 
 ## State ownership
 
 The application process and configured service providers are shared within a run. Provider configuration comes from the same run environment and is not changed between scenarios.
-Custom assistants and knowledge bases are named with their case ID. Agent work directories are case-scoped; file tasks remove their own previous output before asserting newly produced content.
+Custom assistants and knowledge bases are named with their case ID.
 M-02 creates a case-owned assistant with no custom prompt and an empty setup topic so it appears in the conversation list, restores sidebar visibility after reloading, sends its provider-verification message through a new UI-created chat, and removes that assistant and its topics after the persistence check.
 `custom-provider-chat,polish-prompts,browser-recovery` selects only M-02, MP-16 and MP-125 for combined provider, polishing and local-service recovery checks.
 Each non-startup scenario begins on Chat with quick/selection assistants disabled. Persistence assertions restart the application inside the same scenario without repeating setup, so initialization cannot hide lost persisted state.
-The built-in assistant's tests start new tasks and clear skill tokens where required. A scenario that mutates a shared resource must restore its intended state explicitly before relying on it.
+A scenario that mutates a shared resource must restore its intended state explicitly before relying on it.
 
 A failed scenario must not supply the expected result for another scenario. Assert a new assistant response, a newly written file, or a real native event; do not inject success markers through IPC.
 
@@ -56,7 +56,7 @@ module task also includes the implemented knowledge case-library scenarios.
 - `MP-10` and `MP-40` reopen the conversation sidebar after reload when needed and reveal their assistant in the virtualized list. `MP-40` then positions the code preview inside the message list and measures wheel scrolling in the list and preview separately.
 - `MP-107` opens Settings through the sidebar account trigger, which can display a profile name. The case verifies the keyboard bindings, long-paste attachment, delete confirmation, and persisted preferences.
 - `MP-68` reconnects to the controller-owned profile for file cleanup if a restart closes the original page. See the [controller shutdown contract](../../../scripts/e2e/regression/README.md#responsibilities) for the Windows CDP release check. `MP-70` uses case-specific file names so its open and reveal actions resolve to the files it imported.
-- `CODE-03` starts OpenClaw from Agent Services using a prepared provider selection, then opens its dashboard explicitly. Older releases use the legacy Code Mate controls. A failure reports launch alerts and, in branch runs, redacted OpenClaw entries from the run-owned application log. The case verifies the real gateway and dashboard.
+- `CODE-03` starts OpenClaw from Code Mate using a prepared provider selection, then opens its dashboard explicitly. A failure reports launch alerts and, in branch runs, redacted OpenClaw entries from the run-owned application log. The case verifies the real gateway and dashboard.
 
 ## Adding or selecting a case
 
@@ -82,10 +82,8 @@ with no matches show different prompts.
 native activation and disabled-category suppression. `native-settings` selects the same case.
 
 `marketplace-smoke` selects MARKET-01: open Marketplace from Launchpad, switch resource
-categories, search the built-in MCP catalog, and open server management. `scheduled-tasks`
-selects MP-58 through the standalone Scheduled Tasks app, including task creation,
-execution conversations, pause and resume. MCP server creation and persistence continue
-to run in `everything-mcp`, reached through Marketplace's Manage MCP action.
+categories, search the built-in MCP catalog, and open server management. MCP server creation
+and persistence continue to run in `everything-mcp`, reached through Marketplace's Manage MCP action.
 
 The run's task selection controls which cases execute. Use `--task notes` for all
 implemented Notes cases, including those in other phases, or `--task notes-smoke` for
@@ -146,8 +144,6 @@ MP-77 verifies PDF text/fonts, DOCX text and table structure, native PDF preview
 print preview, and empty-note export errors. Editing documents in a third-party
 word processor is outside this application's regression contract.
 
-MP-52 opens the edited source file itself in TextEdit on macOS or Notepad on Windows, copies the editor selection, and compares it with the expected file content. Its registered editor window and newly launched process are cleaned up after the check.
-
 Windows MP-90 opens the exported image in Microsoft Edge with a run-owned profile under `private/`, checks its decoded dimensions, and closes that browser. Edge must be installed on the host. MP-82 runs the document-drop flow on both platforms.
 
 `translation-settings` selects only MP-86. The case uses pinned aiMock responses for
@@ -177,7 +173,6 @@ A passing implemented flow does not cover capabilities absent from the current p
 | Case | Implemented checks | Uncovered capability |
 | --- | --- | --- |
 | MP-18 | Message queue, hover card, attachment preview, copy source, MCP inline images, URL fallback and Chinese title search | A direct Delete action in the sent-image menu; public tool-result image URL previews; pinyin-initial search |
-| MP-19 | Markdown, DOCX, video, empty PPTX error, pasted-text preview and clipboard round trip | Rendering a nonempty PPTX; external-app fallback; a Quote selection button in plain-text previews |
 | MP-48 | Window-local draft recovery across topic switches and clearing after send | Process-restart recovery is outside the documented composer memory-cache contract |
 | MP-69 | File categories, counts and clearing filters | Filename search and result highlighting |
 | MP-72 | Not registered: the product has no library-file reference entry point | Referencing an existing library file from the composer |
@@ -186,5 +181,4 @@ A passing implemented flow does not cover capabilities absent from the current p
 | MP-90 | Preview zoom, pan, rotation and saving the original image | Image upscaling or enhancement |
 | MP-107 | Shortcut configuration, paste-as-file, delete confirmation and settings persistence | Live token counting in the draft composer |
 | MP-115 | Backup archive creation and backup-manager visibility | Native notification delivery |
-| MP-144 | Queue, steer, edited queue targets and exclusion of conflicting shortcuts | A warning after attempting to select a conflicting shortcut; those choices are absent |
 | MP-150 | Files RTF formatting, encoding, validation, preview switching, links and restart; Chat attachment transport | Ordinary Chat RTF side panel, a 360px side panel, and Shift-JIS/Big5 fixtures |

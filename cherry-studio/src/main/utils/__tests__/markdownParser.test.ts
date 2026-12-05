@@ -4,7 +4,7 @@ import { resolve as resolvePath } from 'node:path'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { parsePluginMetadata, parseSkillMetadata } from '../markdownParser'
+import { parseSkillMetadata } from '../markdownParser'
 
 vi.mock('fs', () => ({
   promises: {
@@ -18,14 +18,6 @@ vi.mock('../fileOperations', () => ({
 }))
 
 describe('markdownParser', () => {
-  const pluginContent = `---
-name: bad-plugin
-description: Use this agent when example: user: "hi"
-tools: ["Read", "Grep"]
----
-
-Body`
-
   const skillContent = `---
 name: bad-skill
 description: Use this skill when example: user: "hi"
@@ -37,12 +29,7 @@ Body`
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(fs.promises.stat).mockResolvedValue({ size: 42 } as fs.Stats)
-    vi.mocked(fs.promises.readFile).mockImplementation(async (filePath) => {
-      if (String(filePath).includes('SKILL.md')) {
-        return skillContent
-      }
-      return pluginContent
-    })
+    vi.mocked(fs.promises.readFile).mockResolvedValue(skillContent)
   })
 
   it('throws an Error with metadata when the skill folder path is invalid', async () => {
@@ -83,22 +70,6 @@ Body`
     })
   })
 
-  it('recovers invalid plugin frontmatter and keeps metadata', async () => {
-    const metadata = await parsePluginMetadata(resolvePath('/abs/plugin.md'), 'plugins/plugin.md', 'plugins', 'agent')
-    // Malformed YAML must still report strict failure and recovery.
-    expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
-      'Failed to parse plugin frontmatter, attempting recovery',
-      expect.objectContaining({ filePath: resolvePath('/abs/plugin.md') })
-    )
-    expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
-      'Recovered frontmatter using loose parser',
-      expect.objectContaining({ filePath: resolvePath('/abs/plugin.md') })
-    )
-    expect(metadata.name).toBe('bad-plugin')
-    expect(metadata.description).toContain('example: user')
-    expect(metadata.tools).toEqual(['Read', 'Grep'])
-  })
-
   it('recovers invalid skill frontmatter and keeps metadata', async () => {
     const metadata = await parseSkillMetadata(resolvePath('/abs/skill'), 'skills/bad-skill', 'skills')
     // Malformed YAML must still report strict failure and recovery.
@@ -120,7 +91,6 @@ Body`
 name: parallel-web-search
 slug: parallel-web-search
 context: fork
-agent: parallel:parallel-subagent
 allowed-tools: Bash(parallel-cli:*)
 metadata:
   version: "1.0.12"
@@ -134,7 +104,6 @@ Body`)
     expect(metadata.version).toBe('1.0.12')
     expect(metadata).toMatchObject({
       context: 'fork',
-      agent: 'parallel:parallel-subagent',
       allowed_tools: ['Bash(parallel-cli:*)']
     })
   })
@@ -154,28 +123,13 @@ Body`)
     expect(metadata.version).toBe('2.0.0')
   })
 
-  describe.each([
-    {
-      api: 'skill',
-      read: () => parseSkillMetadata(resolvePath('/abs/skill'), 'skills/a', 'skills'),
-      malformed: skillContent,
-      failure: 'Failed to parse SKILL.md frontmatter, attempting recovery',
-      logContext: { skillMdPath: resolvePath('/abs/skill/SKILL.md') },
-      recoveredName: 'bad-skill'
-    },
-    {
-      api: 'plugin',
-      read: () => parsePluginMetadata(resolvePath('/abs/plugin.md'), 'plugins/plugin.md', 'plugins', 'agent'),
-      malformed: pluginContent,
-      failure: 'Failed to parse plugin frontmatter, attempting recovery',
-      logContext: { filePath: resolvePath('/abs/plugin.md') },
-      recoveredName: 'bad-plugin'
-    }
-  ])('$api line endings', ({ api, read, malformed, failure, logContext, recoveredName }) => {
+  describe('skill line endings', () => {
+    const skillMdPath = resolvePath('/abs/skill/SKILL.md')
+    const read = () => parseSkillMetadata(resolvePath('/abs/skill'), 'skills/a', 'skills')
+
     function expectNoRecovery() {
       for (const message of [
         'Failed to parse SKILL.md frontmatter, attempting recovery',
-        'Failed to parse plugin frontmatter, attempting recovery',
         'Recovered frontmatter using loose parser'
       ]) {
         expect(mockMainLoggerService.warn).not.toHaveBeenCalledWith(message, expect.any(Object))
@@ -188,25 +142,19 @@ Body`)
     ])('$encoding', ({ eol }) => {
       it.each([
         // A final quoted nested version must not force recovery and lose the skill version.
-        {
-          caseName: 'nested quoted version',
-          tail: 'metadata:\n  version: "1.1"',
-          version: api === 'skill' ? '1.1' : undefined
-        },
+        { caseName: 'nested quoted version', tail: 'metadata:\n  version: "1.1"', version: '1.1' },
         // A final quoted description can look correct after recovery; require strict success.
         { caseName: 'quoted description', tail: 'description: "quoted desc"', description: 'quoted desc' },
         // An ignored flow mapping must not silently send supported fields through recovery.
         { caseName: 'flow mapping', tail: 'openclaw: {"k": "v"}' },
         // A final flow sequence must preserve its elements without recovery.
         { caseName: 'flow sequence', tail: 'tags: [Read, Grep]', tags: ['Read', 'Grep'] },
-        // Plain plugin descriptions must not retain gray-matter's terminal CR.
+        // Plain descriptions must not retain gray-matter's terminal CR.
         { caseName: 'plain description', tail: 'description: plain desc', description: 'plain desc' },
         // Failsafe top-level versions must remain clean strings, not strings ending in CR.
         { caseName: 'plain top-level version', tail: 'version: 1.1', version: '1.1' },
         // A terminal CR must not contaminate nested skill versions either.
-        ...(api === 'skill'
-          ? [{ caseName: 'plain nested version', tail: 'metadata:\n  version: 1.1', version: '1.1' }]
-          : [])
+        { caseName: 'plain nested version', tail: 'metadata:\n  version: 1.1', version: '1.1' }
       ])('parses $caseName strictly with exact fields', async ({ tail, ...fixture }) => {
         const lines = [
           '---',
@@ -214,7 +162,6 @@ Body`)
           'author: author',
           'slug: a-slug',
           'context: fork',
-          'agent: example-agent',
           'allowed-tools: Read, Grep',
           'tools: [Read, Grep]',
           ...(fixture.description === undefined ? ['description: base desc'] : []),
@@ -231,14 +178,13 @@ Body`)
           name: 'a',
           description: fixture.description ?? 'base desc',
           author: 'author',
+          slug: 'a-slug',
+          context: 'fork',
           tools: ['Read', 'Grep'],
           allowed_tools: ['Read', 'Grep'],
           tags: fixture.tags,
           version: fixture.version
         })
-        if (api === 'skill') {
-          expect(metadata).toMatchObject({ slug: 'a-slug', context: 'fork', agent: 'example-agent' })
-        }
         expectNoRecovery()
       })
     })
@@ -271,14 +217,17 @@ Body`)
 
     it('recovers malformed CRLF frontmatter with both warnings and metadata', async () => {
       // Newline repair must not accept a genuinely malformed description as strict YAML.
-      vi.mocked(fs.promises.readFile).mockResolvedValue(malformed.replace(/\n/g, '\r\n'))
+      vi.mocked(fs.promises.readFile).mockResolvedValue(skillContent.replace(/\n/g, '\r\n'))
       const metadata = await read()
-      expect(mockMainLoggerService.warn).toHaveBeenCalledWith(failure, expect.objectContaining(logContext))
+      expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
+        'Failed to parse SKILL.md frontmatter, attempting recovery',
+        expect.objectContaining({ skillMdPath })
+      )
       expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
         'Recovered frontmatter using loose parser',
-        expect.objectContaining(logContext)
+        expect.objectContaining({ skillMdPath })
       )
-      expect(metadata.name).toBe(recoveredName)
+      expect(metadata.name).toBe('bad-skill')
       expect(metadata.description).toContain('example: user')
       expect(metadata.tools).toEqual(['Read', 'Grep'])
     })

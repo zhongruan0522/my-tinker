@@ -11,14 +11,12 @@ import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import type { BrowserImportOptions, BrowserImportResult } from '@shared/ipc/schemas/browserImport'
 import { getWebviewPartition, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
-import { AgentBrowserRegistry } from './AgentBrowserRegistry'
 import { BrowserControlSession } from './BrowserControlSession'
 import { captureBrowserFavicon, clearBrowserFavicons } from './browserFavicons'
 import { BrowserGuestRegistry, type BrowserGuestTarget } from './BrowserGuestRegistry'
 import type { SessionOwnership } from './browserUse'
 import { listBrowserProfiles } from './import/browserProfiles'
 import { emptyImportResult, importBrowserData } from './import/importBrowserData'
-import { AgentBrowserController } from './mcp/AgentBrowserController'
 import { BrowserServer } from './mcp/server'
 import { SessionBrowserController } from './mcp/SessionBrowserController'
 import { BrowserSessionError } from './session/BrowserSessionError'
@@ -48,24 +46,14 @@ export class BrowserSessionService extends BaseService {
   private readonly faviconTasks = new Set<Promise<void>>()
   private faviconCapture = new AbortController()
   private readonly guestClaims = new Map<Electron.WebContents, BrowserGuestTarget>()
-  readonly agentBrowser = new AgentBrowserRegistry(this.guestClaims)
-  readonly topicBrowser = new BrowserGuestRegistry(
-    (id) => topicService.getById(id).assistantId ?? '',
-    'topic',
-    this.guestClaims
-  )
-  private readonly agentServers = new Set<BrowserControlSession>()
+  readonly topicBrowser = new BrowserGuestRegistry((id) => topicService.getById(id).assistantId ?? '', this.guestClaims)
   private readonly servers = new Set<BrowserServer | BrowserControlSession>()
   private readonly sessions = new Map<number, SessionEntry>()
 
   protected onInit(): void {
     const guests = new Map<Electron.WebContents, () => void>()
-    const ordinary = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
-    const profiles = [
-      ordinary,
-      session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentDevPreview)),
-      session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact))
-    ]
+    const ordinary = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
+    const profiles = [ordinary, session.fromPartition(getWebviewPartition(WebviewSecurityProfile.HtmlFile))]
     const track = (_event: Electron.Event | undefined, guest: Electron.WebContents) => {
       if (
         guest.isDestroyed() ||
@@ -75,12 +63,7 @@ export class BrowserSessionService extends BaseService {
       )
         return
       guest.setWindowOpenHandler((details) => {
-        if (
-          !this.agentBrowser.handlePopup(guest, details) &&
-          !this.topicBrowser.handlePopup(guest, details) &&
-          guest.session === ordinary &&
-          !details.postBody
-        ) {
+        if (!this.topicBrowser.handlePopup(guest, details) && guest.session === ordinary && !details.postBody) {
           try {
             application.get('MainWindowService').openBrowserTab(sanitizeRemoteUrl(details.url, undefined, true))
           } catch (error) {
@@ -119,13 +102,6 @@ export class BrowserSessionService extends BaseService {
       for (const dispose of guests.values()) dispose()
     })
     this.registerInterval(() => this.sweep(), 60_000)
-    this.registerDisposable(
-      application.get('PreferenceService').subscribeChange('app.browser.agent_control.enabled', (enabled) => {
-        if (!enabled)
-          for (const server of this.agentServers)
-            void server.close().catch((error) => logger.warn('Failed to release browser control', { error }))
-      })
-    )
   }
 
   async createMcpEndpoint() {
@@ -135,31 +111,23 @@ export class BrowserSessionService extends BaseService {
     return { createServer: () => server.createServer(), close: () => server.close() }
   }
 
-  createControl(owner: { kind: 'agent' | 'topic'; sessionId: string; ownerId: string }): BrowserControlSession {
+  createControl(owner: { topicId: string; ownerId: string }): BrowserControlSession {
     this.assertServing()
-    const context = { sessionId: owner.sessionId, ownerId: owner.ownerId }
-    const controller =
-      owner.kind === 'agent'
-        ? new AgentBrowserController(this, this.agentBrowser, { agentId: owner.ownerId, sessionId: owner.sessionId })
-        : new SessionBrowserController(this, {
-            assertAvailable: () => this.assertTopicAvailable(owner.sessionId, owner.ownerId),
-            get: (tabId) => this.topicBrowser.get(context, tabId),
-            list: () => this.topicBrowser.list(context),
-            focusInput: (target, options) => this.topicBrowser.focusInput(context, target, options),
-            ensureGuest: (signal, url, options) => this.topicBrowser.ensureGuest(context, signal, url, options),
-            reveal: (target) =>
-              application.get('IpcApiService').send(target.windowId, 'browser.pane.open_requested', {
-                scope: 'topic',
-                sessionId: owner.sessionId,
-                pageId: target.pageId
-              })
-          })
-    const control = new BrowserControlSession(() => {
-      this.servers.delete(control)
-      this.agentServers.delete(control)
-    }, controller)
+    const context = { topicId: owner.topicId, ownerId: owner.ownerId }
+    const controller = new SessionBrowserController(this, {
+      assertAvailable: () => this.assertTopicAvailable(owner.topicId, owner.ownerId),
+      get: (tabId) => this.topicBrowser.get(context, tabId),
+      list: () => this.topicBrowser.list(context),
+      focusInput: (target, options) => this.topicBrowser.focusInput(context, target, options),
+      ensureGuest: (signal, url, options) => this.topicBrowser.ensureGuest(context, signal, url, options),
+      reveal: (target) =>
+        application.get('IpcApiService').send(target.windowId, 'browser.pane.open_requested', {
+          topicId: owner.topicId,
+          pageId: target.pageId
+        })
+    })
+    const control = new BrowserControlSession(() => this.servers.delete(control), controller)
     this.servers.add(control)
-    this.agentServers.add(control)
     return control
   }
 
@@ -169,8 +137,7 @@ export class BrowserSessionService extends BaseService {
   }
 
   private assertTopicAvailable(topicId: string, assistantId: string): void {
-    if (this.shutdown.signal.aborted || !application.get('PreferenceService').get('app.browser.agent_control.enabled'))
-      throw new BrowserSessionError('not_allowed')
+    if (this.shutdown.signal.aborted) throw new BrowserSessionError('not_allowed')
     try {
       if (
         topicService.getById(topicId).assistantId !== assistantId ||
@@ -216,7 +183,7 @@ export class BrowserSessionService extends BaseService {
 
   clearData(kind: 'site_data' | 'cache' | 'history'): Promise<void> {
     return this.runDataOperation(async () => {
-      const profile = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+      const profile = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
       if (kind !== 'site_data') {
         this.faviconCapture.abort()
         try {
@@ -356,8 +323,6 @@ export class BrowserSessionService extends BaseService {
     await Promise.allSettled([...this.faviconTasks, ...(this.dataOperation ? [this.dataOperation] : [])])
     const results = await Promise.allSettled([...this.servers].map((server) => server.close()))
     this.servers.clear()
-    this.agentServers.clear()
-    this.agentBrowser.dispose()
     this.topicBrowser.dispose()
     for (const id of this.sessions.keys()) this.remove(id, true)
     await Promise.all(this.guestCleanup.values())

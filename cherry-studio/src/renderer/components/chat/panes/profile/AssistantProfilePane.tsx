@@ -52,7 +52,7 @@ export function AssistantProfilePane({
     )
   }
 
-  const openEdit = (initialTab?: string) => openResourceEditDialog({ kind: 'assistant', id: assistant.id, initialTab })
+  const openEdit = (initialTab?: string) => openResourceEditDialog({ id: assistant.id, initialTab })
 
   return (
     <ProfilePaneFrame>
@@ -123,7 +123,6 @@ function TryAskingSection({ assistant, topicId }: { assistant: Assistant; topicI
   const { t } = useTranslation()
   const starters = useProfileStarters({
     ownerId: assistant.id,
-    mode: 'assistant',
     identity: { name: assistant.name, description: assistant.description, prompt: assistant.prompt },
     enabled: !!topicId
   })

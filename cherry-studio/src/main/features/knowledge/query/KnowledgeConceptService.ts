@@ -14,9 +14,9 @@ import { deriveConceptId, loadVisibleItems } from './visibility'
 
 const logger = loggerService.withContext('Knowledge:ConceptService')
 
-/** Max characters {@link KnowledgeConceptService.readConcept} returns in one slice, so a large document can't flood the agent's context. */
+/** Max characters {@link KnowledgeConceptService.readConcept} returns in one slice, so a large document can't flood the model's context. */
 const CONCEPT_READ_MAX_CHARS = 20_000
-/** Default returned-match cap for {@link KnowledgeConceptService.grepConcept} (the agent may raise it up to {@link CONCEPT_GREP_MAX_MATCHES}). */
+/** Default returned-match cap for {@link KnowledgeConceptService.grepConcept} (the caller may raise it up to {@link CONCEPT_GREP_MAX_MATCHES}). */
 const CONCEPT_GREP_DEFAULT_MAX_MATCHES = 50
 /** Hard ceiling on returned grep matches, bounding the response size. */
 const CONCEPT_GREP_MAX_MATCHES = 200
@@ -111,7 +111,7 @@ export interface KnowledgeOrganizationTree {
  * Result of a Concept ID-addressed mutation ({@link KnowledgeConceptService.deleteConcepts} /
  * {@link KnowledgeConceptService.refreshConcepts}). `applied` are the Concept IDs that resolved
  * to a visible document and were acted on; `notFound` are those that did not resolve in
- * this base (a no-op, reported back so the agent can re-check the id rather than assume success).
+ * this base (a no-op, reported back so the caller can re-check the id rather than assume success).
  */
 export interface KnowledgeConceptMutationResult {
   applied: string[]
@@ -212,7 +212,7 @@ async function grepConceptText(
   return { totalMatches, matches }
 }
 
-/** Concept ID-addressed agent tool surface: deep read (read/grep), organization tree, and concept-level delete/refresh. */
+/** Concept ID-addressed tool surface: deep read (read/grep), organization tree, and concept-level delete/refresh. */
 export class KnowledgeConceptService {
   constructor(private readonly ingestionService: KnowledgeIngestionService) {}
 

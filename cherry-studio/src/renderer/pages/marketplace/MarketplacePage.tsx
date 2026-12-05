@@ -1,13 +1,11 @@
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { Bot, Layers, Settings2, Sparkles } from 'lucide-react'
+import { Layers, Settings2, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, ScrollArea } from '@cherrystudio/ui'
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { ResourceCatalogSearchInput } from '@renderer/components/resourceCatalog/ResourceCatalogSearchInput'
-import { useAgentCatalogPresets } from '@renderer/hooks/useAgentCatalogPresets'
-import { buildAssistantCatalogTabs, useAssistantCatalogPresets } from '@renderer/hooks/useAssistantCatalogPresets'
 import { useBuiltinMcpCatalog } from '@renderer/hooks/useBuiltinMcpCatalog'
 import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import type { MarketplaceResourceType, MarketplaceView } from '@renderer/types/marketplace'
@@ -16,8 +14,6 @@ import { MarketplaceCategoryFilter } from './MarketplaceComponents'
 import { MARKETPLACE_CATEGORY_KEYS } from './marketplaceLabels'
 import { MarketplaceMcp } from './MarketplaceMcp'
 import { MarketplaceSkills } from './MarketplaceSkills'
-import { buildMarketplaceTemplates } from './marketplaceTemplateCatalog'
-import { MarketplaceTemplates } from './MarketplaceTemplates'
 import { RegistrySkillsCatalog } from './RegistrySkillsCatalog'
 import { SkillSubscriptionBar } from './SkillSubscriptionBar'
 import { useMarketplace } from './useMarketplace'
@@ -25,14 +21,13 @@ import { useMarketplace } from './useMarketplace'
 const RESOURCE_TYPES = [
   { id: 'all', label: 'common.all', icon: Layers },
   { id: 'skill', label: 'marketplace.type.skill', icon: Sparkles },
-  { id: 'agent', label: 'marketplace.type.agent', icon: Bot },
   { id: 'mcp', label: 'marketplace.type.mcp', icon: McpLogo }
 ] as const
-const OVERVIEW_TYPES = ['skill', 'agent', 'mcp'] as const
+const OVERVIEW_TYPES = ['skill', 'mcp'] as const
 const marketplaceRoute = getRouteApi('/app/marketplace')
 
 export default function MarketplacePage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { mcpView, mcpProvider } = marketplaceRoute.useSearch()
   const [selectedType, setSelectedType] = useState<MarketplaceView>('all')
@@ -41,10 +36,8 @@ export default function MarketplacePage() {
   const [queries, setQueries] = useState<Record<MarketplaceView, string>>({
     all: '',
     skill: '',
-    agent: '',
     mcp: ''
   })
-  const [templateCategory, setTemplateCategory] = useState('')
   const [skillCategory, setSkillCategory] = useState('')
   const moreMcpSources = mcpView === 'sources' || Boolean(mcpProvider)
   const selectResourceType = (type: MarketplaceView) => {
@@ -62,44 +55,23 @@ export default function MarketplacePage() {
     registrySource ? null : skillSourceId,
     !registrySource && (resourceType === 'all' || resourceType === 'skill')
   )
-  const agents = useAgentCatalogPresets({ enabled: resourceType === 'all' || resourceType === 'agent' })
   const skillCategories = useMemo(
     () => [...new Set((skills.catalog.data ?? []).map((skill) => skill.domain).filter(Boolean))],
     [skills.catalog.data]
   )
   const curatedSkillCategory = !skillSourceId && skillCategories.includes(skillCategory) ? skillCategory : ''
-  const assistants = useAssistantCatalogPresets({
-    enabled: resourceType === 'all' || resourceType === 'agent'
-  })
   const mcp = useBuiltinMcpCatalog()
-  const templates = useMemo(
-    () => buildMarketplaceTemplates(agents.items, assistants.presets, i18n.language),
-    [agents.items, assistants.presets, i18n.language]
-  )
-  const categories = useMemo(
-    () =>
-      buildAssistantCatalogTabs(
-        templates.map((item) => ({ id: item.id, name: item.name, group: item.groups })),
-        0,
-        ''
-      )
-        .slice(1)
-        .map((tab) => tab.id),
-    [templates]
-  )
   const counts: Record<MarketplaceView, number | null> = {
     skill: registrySource ? null : skillSourceId ? (skills.catalog.data?.length ?? null) : skills.curatedCount,
-    agent: agents.isLoading || agents.error || assistants.isLoading || assistants.error ? null : templates.length,
     mcp: mcp.presets.length,
     all: null
   }
-  const curatedCounts = [skills.curatedCount, counts.agent, counts.mcp]
+  const curatedCounts = [skills.curatedCount, counts.mcp]
   if (curatedCounts.every((count) => count !== null))
     counts.all = curatedCounts.reduce<number>((sum, count) => sum + (count ?? 0), 0)
   const browse = (type: MarketplaceResourceType) => {
     setQueries((current) => ({ ...current, [type]: query }))
     if (type === 'skill') setSourceId(null)
-    if (type === 'agent') setTemplateCategory('')
     selectResourceType(type)
   }
   const renderCatalog = (type: MarketplaceResourceType, preview = false) => {
@@ -109,39 +81,21 @@ export default function MarketplacePage() {
       return (
         <MarketplaceSkills market={skills} query={query} category={curatedSkillCategory} preview={preview} active />
       )
-    if (type === 'mcp')
-      return (
-        <MarketplaceMcp
-          catalog={mcp}
-          query={query}
-          preview={preview}
-          moreSources={!preview && moreMcpSources}
-          providerKey={mcpProvider}
-          onProviderChange={(providerKey) =>
-            void navigate({
-              to: '/app/marketplace',
-              search: { mcpView: 'sources', mcpProvider: providerKey },
-              replace: true
-            })
-          }
-          active
-        />
-      )
     return (
-      <MarketplaceTemplates
-        items={templates}
+      <MarketplaceMcp
+        catalog={mcp}
         query={query}
         preview={preview}
+        moreSources={!preview && moreMcpSources}
+        providerKey={mcpProvider}
+        onProviderChange={(providerKey) =>
+          void navigate({
+            to: '/app/marketplace',
+            search: { mcpView: 'sources', mcpProvider: providerKey },
+            replace: true
+          })
+        }
         active
-        loading={agents.isLoading || assistants.isLoading}
-        error={agents.error || assistants.error}
-        retry={() => {
-          agents.retry()
-          assistants.retry()
-        }}
-        category={categories.includes(templateCategory) ? templateCategory : ''}
-        categories={categories}
-        onCategoryChange={setTemplateCategory}
       />
     )
   }
@@ -175,10 +129,7 @@ export default function MarketplacePage() {
             onValueChange={(value) => setQueries((current) => ({ ...current, [resourceType]: value }))}
             placeholder={t('marketplace.search_placeholder')}
             aria-label={t('marketplace.search_placeholder')}
-            className={
-              'shrink-0 [&_input]:h-10 [&_input]:rounded-xl ' +
-              (resourceType === 'skill' || resourceType === 'mcp' ? '' : 'mb-3')
-            }
+            className="shrink-0 [&_input]:h-10 [&_input]:rounded-xl"
           />
           {resourceType === 'skill' ? (
             <SkillSubscriptionBar
@@ -249,16 +200,12 @@ export default function MarketplacePage() {
             <div
               key={resourceType + ':' + (skillSourceId ?? '') + ':' + moreMcpSources}
               className="-mr-4 flex min-h-0 flex-1 flex-col overflow-hidden">
-              {resourceType === 'agent' ? (
-                renderCatalog(resourceType)
-              ) : (
-                <ScrollArea
-                  key={resourceType === 'skill' ? curatedSkillCategory : undefined}
-                  className="min-h-0 flex-1"
-                  contentProps={{ className: 'pr-5 pb-4' }}>
-                  {renderCatalog(resourceType)}
-                </ScrollArea>
-              )}
+              <ScrollArea
+                key={resourceType === 'skill' ? curatedSkillCategory : undefined}
+                className="min-h-0 flex-1"
+                contentProps={{ className: 'pr-5 pb-4' }}>
+                {renderCatalog(resourceType)}
+              </ScrollArea>
             </div>
           )}
         </main>

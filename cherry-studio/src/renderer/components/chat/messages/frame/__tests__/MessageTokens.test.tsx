@@ -3,13 +3,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as CherryStudioUi from '@cherrystudio/ui'
-import { toAgentSessionUIMessage } from '@renderer/hooks/useAgentSessionParts'
 import type { Topic } from '@renderer/types/topic'
-import type { AgentSessionMessageEntity } from '@shared/data/types/agent'
 
 import { MessageListProvider } from '../../MessageListProvider'
 import { defaultMessageRenderConfig, type MessageListItem, type MessageListProviderValue } from '../../types'
-import { toMessageListItem } from '../../utils/messageListItem'
 import MessageTokens from '../MessageTokens'
 
 const dataApiMocks = vi.hoisted(() => ({
@@ -43,7 +40,6 @@ const translations: Record<string, string> = {
   'chat.message.token_details.cost_estimated': 'Estimated',
   'chat.message.token_details.end_to_end_throughput': 'End-to-end throughput',
   'chat.message.token_details.input': 'Input',
-  'chat.message.token_details.input_breakdown': 'Input breakdown',
   'chat.message.token_details.lane_approval': 'Approval',
   'chat.message.token_details.lane_model': 'Model',
   'chat.message.token_details.lane_other': 'Other',
@@ -54,17 +50,14 @@ const translations: Record<string, string> = {
   'chat.message.token_details.output': 'Output',
   'chat.message.token_details.reasoning': 'Reasoning',
   'chat.message.token_details.reasoning_time': 'Reasoning',
-  'chat.message.token_details.request_duration': 'Generation timing',
   'chat.message.token_details.runtime_breakdown': 'Runtime breakdown',
   'chat.message.token_details.text_generation': 'Text generation',
-  'chat.message.token_details.text_output': 'Text output',
   'chat.message.token_details.time_to_first_token': 'Time to first token',
   'chat.message.token_details.tokens': '{{value}} Tokens',
   'chat.message.token_details.tokens_per_second_value': '{{value}} Tokens/s',
   'chat.message.token_details.total_duration': 'End-to-end duration',
   'chat.message.token_details.uncached': 'Uncached',
   'chat.message.token_details.unavailable': 'Not available',
-  'chat.message.token_details.usage': 'Token usage',
   'chat.message.token_details.waiting_first_token': 'Waiting',
   'common.loading': 'Loading...'
 }
@@ -103,10 +96,7 @@ function createMessage(
   }
 }
 
-function renderWithProvider(
-  message: MessageListItem,
-  aiUsageMessageKind?: MessageListProviderValue['meta']['aiUsageMessageKind']
-) {
+function renderWithProvider(message: MessageListItem) {
   const locateMessage = vi.fn()
   const value: MessageListProviderValue = {
     state: {
@@ -133,8 +123,7 @@ function renderWithProvider(
       locateMessage
     },
     meta: {
-      selectionLayer: false,
-      aiUsageMessageKind
+      selectionLayer: false
     }
   }
 
@@ -210,17 +199,9 @@ describe('MessageTokens', () => {
     expect(screen.queryByRole('button', { name: /Tokens/ })).not.toBeInTheDocument()
   })
 
-  it('retains known cost details after reloading a message without token counts', () => {
-    const row = {
-      id: 'agent-message-1',
-      sessionId: 'agent-session-1',
-      role: 'assistant',
-      data: { parts: [{ type: 'text', text: 'Completed' }] },
-      searchableText: 'Completed',
-      status: 'success',
-      modelId: 'claude-code::claude-sonnet-4-5',
-      messageSnapshot: null,
-      stats: {
+  it('retains known cost details for a message without token counts', () => {
+    renderWithProvider(
+      createMessage('assistant', {
         requestCount: 1,
         costs: [
           {
@@ -231,15 +212,8 @@ describe('MessageTokens', () => {
           }
         ],
         runtimeTiming: { startedAt: 1_000, completedAt: 2_000, spans: [] }
-      },
-      runtimeResumeToken: 'claude-session-1',
-      delivery: null,
-      createdAt: '2026-09-04T00:00:00.000Z',
-      updatedAt: '2026-09-04T00:00:01.000Z'
-    } as AgentSessionMessageEntity
-    const reloadedMessage = toMessageListItem(toAgentSessionUIMessage(row), { topicId: row.sessionId })
-
-    renderWithProvider(reloadedMessage, 'agent-session')
+      })
+    )
 
     expect(screen.queryByRole('button', { name: /Tokens/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cost' })).toBeEnabled()

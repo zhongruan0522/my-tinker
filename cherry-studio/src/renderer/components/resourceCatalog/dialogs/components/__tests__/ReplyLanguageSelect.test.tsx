@@ -54,7 +54,7 @@ describe('ReplyLanguageSelect', () => {
   })
 
   it('shows the global language on the follow-global option', () => {
-    MockUsePreferenceUtils.setPreferenceValue('agent.language', '日本語')
+    MockUsePreferenceUtils.setPreferenceValue('assistant.language', '日本語')
     render(<ReplyLanguageSelect value={{ languageMode: 'inherit', languageCustom: '' }} onChange={() => {}} />)
 
     expect(screen.getByRole('combobox')).toHaveTextContent('日本語')

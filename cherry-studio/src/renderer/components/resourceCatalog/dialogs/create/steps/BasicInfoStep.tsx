@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { type UseFormReturn, useWatch } from 'react-hook-form'
+import type { UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -13,20 +13,16 @@ import {
   InputGroupInput
 } from '@cherrystudio/ui'
 import type { ModelSelectorFilter } from '@renderer/components/ModelSelector'
-import { PermissionModeSelect } from '@renderer/components/PermissionModeOption'
 import {
   CompactModelField,
   type ModelLabels
 } from '@renderer/components/resourceCatalog/dialogs/components/EditDialogShared'
-import { getPermissionModeCards } from '@renderer/utils/agent'
 
 import type { ResourceCreateWizardFormValues } from '../types'
 import { CreateAvatarPicker } from './CreateAvatarPicker'
 
 const EMPTY_MODEL_LABELS: ModelLabels = {
   modelId: null,
-  planModelId: null,
-  smallModelId: null,
   contextCompressModelId: null
 }
 
@@ -45,9 +41,8 @@ export function CreateModelField({
   modelFilter,
   isModelDisabled,
   onSettingsNavigate,
-  includeAgentOnlyModels = false,
   labelClassName = 'font-medium'
-}: ModelFieldProps & { includeAgentOnlyModels?: boolean; labelClassName?: string }) {
+}: ModelFieldProps & { labelClassName?: string }) {
   const { t } = useTranslation()
   const [modelLabels, setModelLabels] = useState<ModelLabels>(EMPTY_MODEL_LABELS)
 
@@ -55,7 +50,6 @@ export function CreateModelField({
     <CompactModelField
       form={form}
       name="modelId"
-      includeAgentOnlyModels={includeAgentOnlyModels}
       label={t('common.model')}
       labelClassName={labelClassName}
       filter={modelFilter}
@@ -77,53 +71,7 @@ type BasicInfoStepProps = {
   fallbackAvatar: string
   modelFilter?: ModelSelectorFilter
   isModelDisabled?: ModelSelectorFilter
-  showAgentFields?: boolean
   onSettingsNavigate?: (navigate: () => void) => void
-}
-
-function AgentRuntimeModelFields({
-  form,
-  portalContainer,
-  modelFilter,
-  isModelDisabled,
-  onSettingsNavigate
-}: ModelFieldProps) {
-  const { t } = useTranslation()
-  const agentType = useWatch({ control: form.control, name: 'agentType' })
-  const agentName = useWatch({ control: form.control, name: 'name' })
-  const permissionModeCards = getPermissionModeCards(agentType)
-
-  return (
-    <>
-      <FormField
-        control={form.control}
-        name="permissionMode"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel className="font-medium">{t('library.config.agent.field.permission_mode.label')}</FormLabel>
-            <PermissionModeSelect
-              cards={permissionModeCards}
-              value={field.value}
-              onValueChange={field.onChange}
-              portalContainer={portalContainer}
-              ariaLabel={t('library.config.agent.field.permission_mode.label')}
-              scopeName={agentName?.trim() || undefined}
-              t={t}
-            />
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <CreateModelField
-        form={form}
-        portalContainer={portalContainer}
-        modelFilter={modelFilter}
-        isModelDisabled={isModelDisabled}
-        onSettingsNavigate={onSettingsNavigate}
-        includeAgentOnlyModels
-      />
-    </>
-  )
 }
 
 /** Avatar + name input. The auto-create entry leaves the name optional (it is generated). */
@@ -183,7 +131,7 @@ function AvatarNameField({
 }
 
 /**
- * Step 1 (shared by assistant + agent): avatar, name, model. The entry's purpose is the description.
+ * Step 1: avatar, name, model. The entry's purpose is the description.
  * Reuses the edit-dialog field components verbatim — field names match. Owns its
  * own emoji-picker and model-label state so selecting a model/avatar re-renders
  * only this step, never the dialog shell (keeps DialogContent's ref stable).
@@ -196,7 +144,6 @@ export function BasicInfoStep({
   fallbackAvatar,
   modelFilter,
   isModelDisabled,
-  showAgentFields = false,
   onSettingsNavigate
 }: BasicInfoStepProps) {
   useEffect(() => {
@@ -214,23 +161,13 @@ export function BasicInfoStep({
         required
       />
 
-      {showAgentFields ? (
-        <AgentRuntimeModelFields
-          form={form}
-          portalContainer={portalContainer}
-          modelFilter={modelFilter}
-          isModelDisabled={isModelDisabled}
-          onSettingsNavigate={onSettingsNavigate}
-        />
-      ) : (
-        <CreateModelField
-          form={form}
-          portalContainer={portalContainer}
-          modelFilter={modelFilter}
-          isModelDisabled={isModelDisabled}
-          onSettingsNavigate={onSettingsNavigate}
-        />
-      )}
+      <CreateModelField
+        form={form}
+        portalContainer={portalContainer}
+        modelFilter={modelFilter}
+        isModelDisabled={isModelDisabled}
+        onSettingsNavigate={onSettingsNavigate}
+      />
     </div>
   )
 }

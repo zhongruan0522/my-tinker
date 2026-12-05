@@ -141,7 +141,7 @@ describe('Toolbar accessible names', () => {
     await userEvent.type(within(dialog).getByRole('textbox'), 'My note')
     expect(within(dialog).getByRole('textbox')).toHaveValue('My note')
     expect(within(dialog).getByRole('button', { name: 'Add to chat' })).toBeDisabled()
-    expect(within(dialog).getByText(/Open a chat or Agent conversation/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Open a chat/)).toBeInTheDocument()
   })
 
   it('reports pressed state on the tools only, so the plain actions do not read as toggles', () => {

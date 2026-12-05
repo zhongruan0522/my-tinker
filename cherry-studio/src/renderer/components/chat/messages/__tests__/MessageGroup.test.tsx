@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as CherryUi from '@cherrystudio/ui'
 import { TabIdContext } from '@renderer/hooks/tab'
 import { getCachedMessageUiState, updateCachedMessageUiState } from '@renderer/services/messageUiStateCache'
-import { PartOverrides } from '@renderer/utils/message/messagePartRows'
 import type { MultiModelMessageStyle } from '@shared/data/preference/preferenceTypes'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import type { Model } from '@shared/data/types/model'
@@ -257,9 +256,6 @@ vi.mock('../MessageListProvider', () => ({
 }))
 
 vi.mock('../frame/MessageHeader', () => ({
-  AgentSessionDeliveryBadge: ({ delivery }: { delivery: NonNullable<MessageListItem['delivery']> }) => (
-    <div data-testid="agent-session-delivery-badge">{delivery.status}</div>
-  ),
   default: mocks.MessageHeader
 }))
 
@@ -336,62 +332,6 @@ describe('MessageGroup', () => {
     mocks.messageListEditingId.mockReturnValue(null)
     mocks.messageListUiSelectors.mockReturnValue({})
     mocks.scrollByWheel.mockReturnValue(false)
-  })
-
-  it('renders one process body while preserving member lookup, multi-selection and capture', () => {
-    const messages = ['call', 'result'].map((id, index) => ({
-      ...createMessage(id, index, 'vertical'),
-      historicalProcessGroupId: 'result'
-    }))
-    const parts = Object.fromEntries(
-      messages.map((message) => [
-        message.id,
-        [
-          {
-            type: 'dynamic-tool' as const,
-            toolName: 'historical_tool',
-            toolCallId: message.id,
-            state: 'output-available' as const,
-            input: {},
-            output: message.id
-          }
-        ]
-      ])
-    )
-    const elements = new Map<string, HTMLElement | null>()
-    const sparse = new PartOverrides(
-      parts,
-      new Map([['result', [...parts.result, { type: 'text', text: 'Final answer' }]]])
-    )
-    const registerMessageElement = (id: string, element: HTMLElement | null) => {
-      elements.set(id, element)
-    }
-    const { rerender } = render(
-      <MessageGroup
-        messages={messages.map((message) => ({ ...message }))}
-        partsByMessageId={sparse}
-        registerMessageElement={registerMessageElement}
-      />
-    )
-    expect(screen.getAllByTestId('message-parts-content')).toHaveLength(1)
-    expect(screen.getByTestId('message-parts-content')).toHaveAttribute('data-tool-outputs', '["call","result"]')
-    expect(screen.getByTestId('message-parts-content')).toHaveAttribute('data-part-text', 'Final answer')
-    expect(elements.get('call')).toBeInstanceOf(HTMLElement)
-    expect(elements.get('result')).toBe(elements.get('call'))
-    expect(screen.queryByText('menu')).toBeNull()
-    mocks.messageListSelection.mockReturnValue({ isMultiSelectMode: true, selectedMessageIds: [] })
-    rerender(
-      <MessageGroup
-        messages={messages.map((message) => ({ ...message }))}
-        partsByMessageId={parts}
-        registerMessageElement={registerMessageElement}
-      />
-    )
-    expect(screen.getAllByTestId('message-parts-content')).toHaveLength(2)
-    expect(elements.get('result')).not.toBe(elements.get('call'))
-    mocks.messageListSelection.mockReturnValue(undefined)
-    rerender(<MessageGroup messages={messages} partsByMessageId={parts} captureMode />)
-    expect(screen.getAllByTestId('message-parts-content')).toHaveLength(2)
   })
 
   it('renders a clear-context divider and routes clicks through the injected action', () => {
@@ -645,32 +585,6 @@ describe('MessageGroup', () => {
     expect(screen.queryByTestId('hoisted-attachment')).toBeNull()
   })
 
-  // Stop withdrew the second message before the agent received it; it must not read as sent.
-  it('marks a withdrawn user message as not sent and offers to resend or edit it', () => {
-    const resendUnsentMessage = vi.fn()
-    const editUnsentMessage = vi.fn()
-    mocks.messageListActions.mockReturnValue({ resendUnsentMessage, editUnsentMessage })
-    mocks.settings.mockReturnValue({
-      multiModelMessageStyle: 'fold',
-      gridColumns: 2,
-      gridPopoverTrigger: 'click',
-      messageFont: 'system',
-      fontSize: 14,
-      messageStyle: 'bubble',
-      showMessageOutline: false
-    })
-    const sent = { ...createMessage('msg-1', 0, 'vertical'), role: 'user' as const }
-    const withdrawn = { ...createMessage('msg-2', 1, 'vertical'), role: 'user' as const, status: 'paused' as const }
-
-    render(<MessageGroup messages={[sent, withdrawn]} />)
-
-    expect(screen.getAllByText('agent.unsent_message.label')).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'agent.unsent_message.resend' }))
-    fireEvent.click(screen.getByRole('button', { name: 'agent.unsent_message.edit' }))
-    expect(resendUnsentMessage).toHaveBeenCalledWith(withdrawn)
-    expect(editUnsentMessage).toHaveBeenCalledWith(withdrawn)
-  })
-
   it('restores the outside file card when preview or open exists without a right-pane file preview', () => {
     const previewFile = vi.fn()
     mocks.messageListActions.mockReturnValue({
@@ -790,34 +704,6 @@ describe('MessageGroup', () => {
     const bubble = document.querySelector('[data-ui~="part:message-content"]')
     expect(bubble).not.toBeNull()
     expect(bubble?.contains(attachment)).toBe(false)
-  })
-
-  it('renders adapter-owned tail content only after its target assistant message', () => {
-    const messages = [createMessage('msg-1', 0, 'vertical'), createMessage('msg-2', 1, 'vertical')]
-
-    const { container } = render(
-      <MessageGroup
-        messages={messages}
-        messageTail={{ messageId: 'msg-2', content: <div data-testid="message-tail">background tasks</div> }}
-      />
-    )
-
-    expect(container.querySelector('#message-msg-1 [data-testid="message-tail"]')).toBeNull()
-    expect(container.querySelector('#message-msg-2 [data-testid="message-tail"]')).toHaveTextContent('background tasks')
-  })
-
-  it('moves adapter-owned tail content without leaving the previous message memoized', () => {
-    const messages = [createMessage('msg-1', 0, 'vertical'), createMessage('msg-2', 1, 'vertical')]
-    const tailContent = <div data-testid="message-tail">background tasks</div>
-    const { container, rerender } = render(
-      <MessageGroup messages={messages} messageTail={{ messageId: 'msg-1', content: tailContent }} />
-    )
-
-    rerender(<MessageGroup messages={messages} messageTail={{ messageId: 'msg-2', content: tailContent }} />)
-
-    expect(container.querySelector('#message-msg-1 [data-testid="message-tail"]')).toBeNull()
-    expect(container.querySelector('#message-msg-2 [data-testid="message-tail"]')).toHaveTextContent('background tasks')
-    expect(container.querySelectorAll('[data-testid="message-tail"]')).toHaveLength(1)
   })
 
   it('makes horizontal message content keyboard focusable', () => {
@@ -1272,42 +1158,6 @@ describe('MessageGroup', () => {
     expect(messageElement).toHaveAttribute('aria-disabled', 'true')
 
     expect(container.querySelector('#message-user-bubble-editing-1 .message-menubar')).toBeNull()
-  })
-
-  it('shows delivery attribution for bubble-style user messages', () => {
-    mocks.settings.mockReturnValue({
-      multiModelMessageStyle: 'vertical',
-      gridColumns: 2,
-      gridPopoverTrigger: 'click',
-      messageFont: 'system',
-      fontSize: 14,
-      messageStyle: 'bubble',
-      showMessageOutline: false
-    })
-    const sender = { agentId: 'agent-a', sessionId: 'sender' }
-    const message = {
-      ...createMessage('delivered-user-1', 0, 'vertical'),
-      role: 'user',
-      delivery: {
-        version: 1,
-        sender,
-        receiver: { agentId: 'agent-b', sessionId: 'target' },
-        senderSnapshot: { agentName: 'Agent A', sessionName: 'Sender' },
-        receiverSnapshot: { agentName: 'Agent B', sessionName: 'Target' },
-        replyPolicy: 'none',
-        turnRef: null,
-        sourceMessageId: null,
-        outcome: 'success',
-        error: null,
-        statusAt: new Date().toISOString(),
-        status: 'consumed',
-        inReplyTo: null
-      }
-    } as MessageListItem & { index: number; multiModelMessageStyle: MultiModelMessageStyle }
-
-    render(<MessageGroup messages={[message]} />)
-
-    expect(screen.getByTestId('agent-session-delivery-badge')).toHaveTextContent('consumed')
   })
 
   it('selects a message when clicking message content in multi-select mode', () => {

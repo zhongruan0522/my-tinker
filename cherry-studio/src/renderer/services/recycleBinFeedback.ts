@@ -15,16 +15,10 @@ function viewArchiveAction() {
   }
 }
 
-export function showRecycleBinUndo(input: {
-  itemName: string
-  title?: string
-  description?: string
-  onUndo: () => Promise<void>
-}): void {
+export function showRecycleBinUndo(input: { itemName: string; title?: string; onUndo: () => Promise<void> }): void {
   toast.success({
     title: input.title ?? i18n.t('recycle_bin.moved', { name: input.itemName }),
-    description: input.description,
-    timeout: input.description ? 10000 : 5000,
+    timeout: 5000,
     secondaryAction: viewArchiveAction(),
     action: {
       label: i18n.t('common.undo'),
@@ -50,7 +44,6 @@ interface RestoreRecycleBinItemsInput {
   ids: readonly string[]
   restore: (id: string) => Promise<unknown>
   getActive: (id: string) => Promise<unknown>
-  isNotFound?: (error: unknown) => boolean
   refresh: () => Promise<unknown>
 }
 
@@ -58,7 +51,6 @@ interface RestoreRecycleBinItemTarget {
   id: string
   restore: RestoreRecycleBinItemsInput['restore']
   getActive: RestoreRecycleBinItemsInput['getActive']
-  isNotFound?: RestoreRecycleBinItemsInput['isNotFound']
 }
 
 interface RestoreRecycleBinUndoGroupInput {
@@ -70,13 +62,12 @@ interface RestoreRecycleBinUndoGroupInput {
 async function restoreOrConfirmActive(
   id: string,
   restore: RestoreRecycleBinItemsInput['restore'],
-  getActive: RestoreRecycleBinItemsInput['getActive'],
-  isNotFound: NonNullable<RestoreRecycleBinItemsInput['isNotFound']> = isDataApiNotFoundError
+  getActive: RestoreRecycleBinItemsInput['getActive']
 ): Promise<void> {
   try {
     await restore(id)
   } catch (error) {
-    if (!isNotFound(error)) throw error
+    if (!isDataApiNotFoundError(error)) throw error
     try {
       await getActive(id)
     } catch {
@@ -87,7 +78,7 @@ async function restoreOrConfirmActive(
 
 async function restoreItems(input: Omit<RestoreRecycleBinItemsInput, 'refresh'>): Promise<BatchUndoResult> {
   const outcomes = await Promise.allSettled(
-    input.ids.map((id) => restoreOrConfirmActive(id, input.restore, input.getActive, input.isNotFound))
+    input.ids.map((id) => restoreOrConfirmActive(id, input.restore, input.getActive))
   )
   return outcomes.reduce<BatchUndoResult>(
     (result, outcome, index) => {
@@ -124,12 +115,7 @@ export async function restoreRecycleBinItem(input: Omit<RestoreRecycleBinItemsIn
 export async function restoreRecycleBinUndoGroup(input: RestoreRecycleBinUndoGroupInput): Promise<void> {
   let relatedResult: BatchUndoResult = { restored: [], failed: [] }
   try {
-    await restoreOrConfirmActive(
-      input.primary.id,
-      input.primary.restore,
-      input.primary.getActive,
-      input.primary.isNotFound
-    )
+    await restoreOrConfirmActive(input.primary.id, input.primary.restore, input.primary.getActive)
     relatedResult = await restoreItems(input.related)
   } finally {
     await refreshAfterRestore(input.refresh)

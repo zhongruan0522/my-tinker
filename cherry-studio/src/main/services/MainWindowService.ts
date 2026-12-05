@@ -19,14 +19,9 @@ import { t } from '@main/i18n'
 import { openRequestPath } from '@main/services/file'
 import { fitMainWindowBounds, resolveMainWindowOptions } from '@main/services/mainWindowBounds'
 import { openTabInMainWindow, resetMainRendererTabAttachDelivery } from '@main/services/mainWindowNavigation'
-import {
-  AgentDevPreviewRequestPolicy,
-  AgentHtmlArtifactRequestPolicy,
-  isAllowedAgentDevPreviewEntryUrl,
-  isAllowedAgentHtmlArtifactEntryUrl
-} from '@main/utils/agentWebviewRequest'
 import { getAppEdition } from '@main/utils/appEdition'
 import { isAllowedHtmlArtifactRequest } from '@main/utils/htmlArtifactRequest'
+import { HtmlFileRequestPolicy, isAllowedHtmlFileEntryUrl } from '@main/utils/htmlFileRequest'
 import { getWindowsBackgroundMaterial, replaceDevtoolsFont } from '@main/utils/windowUtil'
 import { IpcChannel } from '@shared/IpcChannel'
 import type { MainWindowInitData } from '@shared/types/mainWindow'
@@ -61,8 +56,7 @@ export class MainWindowService extends BaseService {
   // / getWindowsByType().
   private mainWindow: BrowserWindow | null = null
   private lastRendererProcessCrashTime: number = 0
-  private readonly agentDevPreviewRequestPolicy = new AgentDevPreviewRequestPolicy()
-  private readonly agentHtmlArtifactRequestPolicy = new AgentHtmlArtifactRequestPolicy()
+  private readonly htmlFileRequestPolicy = new HtmlFileRequestPolicy()
   /**
    * Armed only between onReady and the initial window's ready-to-show:
    * launch-to-tray suppresses exactly one show — the process's first Main
@@ -91,7 +85,7 @@ export class MainWindowService extends BaseService {
   protected async onInit() {
     const windowManager = application.get('WindowManager')
     this.setupHtmlArtifactPreviewSession()
-    this.setupAgentWebviewSessions()
+    this.setupBrowserWebviewSessions()
     this.setupSpellCheck()
 
     this.registerDisposable(() => {
@@ -384,9 +378,9 @@ export class MainWindowService extends BaseService {
     this.setupRestrictedWebviewSession(HTML_ARTIFACT_PREVIEW_PARTITION, ({ url }) => isAllowedHtmlArtifactRequest(url))
   }
 
-  private setupAgentWebviewSessions() {
+  private setupBrowserWebviewSessions() {
     this.setupRestrictedWebviewSession(
-      getWebviewPartition(WebviewSecurityProfile.AgentBrowser),
+      getWebviewPartition(WebviewSecurityProfile.Browser),
       ({ url, resourceType }) => {
         if (url === 'about:blank') return true
         const protocol = new URL(url).protocol
@@ -398,14 +392,9 @@ export class MainWindowService extends BaseService {
       true
     )
     this.setupRestrictedWebviewSession(
-      getWebviewPartition(WebviewSecurityProfile.AgentDevPreview),
-      (details) => this.agentDevPreviewRequestPolicy.isAllowed(details),
-      () => this.agentDevPreviewRequestPolicy.clear()
-    )
-    this.setupRestrictedWebviewSession(
-      getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact),
-      (details) => this.agentHtmlArtifactRequestPolicy.isAllowed(details),
-      () => this.agentHtmlArtifactRequestPolicy.clear()
+      getWebviewPartition(WebviewSecurityProfile.HtmlFile),
+      (details) => this.htmlFileRequestPolicy.isAllowed(details),
+      () => this.htmlFileRequestPolicy.clear()
     )
   }
 
@@ -462,9 +451,8 @@ export class MainWindowService extends BaseService {
 
   private setupWebviewSecurityProfiles(mainWindow: BrowserWindow) {
     const previewSession = session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION)
-    const agentBrowserSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
-    const agentDevSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentDevPreview))
-    const agentArtifactSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact))
+    const browserSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
+    const htmlFileSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.HtmlFile))
 
     mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
       // MCP App attachments are authorized by McpAppViewService for every host.
@@ -479,14 +467,12 @@ export class MainWindowService extends BaseService {
       if (securityProfile === WebviewSecurityProfile.MiniApp) return
 
       if (
-        (securityProfile === WebviewSecurityProfile.AgentBrowser &&
+        (securityProfile === WebviewSecurityProfile.Browser &&
           params.src !== 'about:blank' &&
           !this.isBrowserEntryUrl(params.src)) ||
         (securityProfile === WebviewSecurityProfile.HtmlArtifactPreview &&
           !params.src.startsWith(HTML_ARTIFACT_PREVIEW_DATA_URL_PREFIX)) ||
-        (securityProfile === WebviewSecurityProfile.AgentDevPreview && !isAllowedAgentDevPreviewEntryUrl(params.src)) ||
-        (securityProfile === WebviewSecurityProfile.AgentHtmlArtifact &&
-          !isAllowedAgentHtmlArtifactEntryUrl(params.src))
+        (securityProfile === WebviewSecurityProfile.HtmlFile && !isAllowedHtmlFileEntryUrl(params.src))
       ) {
         event.preventDefault()
         return
@@ -504,18 +490,13 @@ export class MainWindowService extends BaseService {
       webPreferences.webSecurity = true
       webPreferences.allowRunningInsecureContent = false
       webPreferences.safeDialogs = true
-      if (securityProfile === WebviewSecurityProfile.AgentBrowser) webPreferences.enableBlinkFeatures = 'WebMCP'
+      if (securityProfile === WebviewSecurityProfile.Browser) webPreferences.enableBlinkFeatures = 'WebMCP'
     })
 
     mainWindow.webContents.on('did-attach-webview', (_, webContents) => {
-      if (
-        webContents.session === agentBrowserSession ||
-        webContents.session === agentDevSession ||
-        webContents.session === agentArtifactSession
-      ) {
+      if (webContents.session === browserSession || webContents.session === htmlFileSession) {
         webContents.on('destroyed', () => {
-          this.agentDevPreviewRequestPolicy.forget(webContents.id)
-          this.agentHtmlArtifactRequestPolicy.forget(webContents.id)
+          this.htmlFileRequestPolicy.forget(webContents.id)
         })
         return
       }
@@ -930,7 +911,7 @@ export class MainWindowService extends BaseService {
    * Quote text into the window that asked for it, or into the main window.
    * @param text Raw, unformatted text
    * @param sourceWebContents The IPC caller. When it belongs to a window with its own composer
-   *   (a detached SubWindow or a selection agent window), the quote lands in that composer;
+   *   (a detached SubWindow), the quote lands in that composer;
    *   every other caller (main window, selection toolbar, …) quotes into the main window.
    */
   public quoteToMainWindow(text: string, sourceWebContents?: Electron.WebContents): void {
@@ -980,7 +961,7 @@ export class MainWindowService extends BaseService {
     const sourceWindowId = windowManager.getWindowIdByWebContents(sourceWebContents)
     if (!sourceWindowId) return null
     const sourceWindowType = windowManager.getWindowType(sourceWindowId)
-    if (sourceWindowType !== WindowType.SubWindow && sourceWindowType !== WindowType.SelectionAgent) return null
+    if (sourceWindowType !== WindowType.SubWindow) return null
     const sourceWindow = windowManager.getWindow(sourceWindowId)
     return sourceWindow && !sourceWindow.isDestroyed() ? sourceWindow : null
   }

@@ -3,9 +3,7 @@
 `createPiDurableRuntime` adapts Pi Durable 1.7.0 to the
 [agent runtime contracts](../agent-runtime/README.md). It owns one native `Harness`,
 its storage, conversation views, and commit observation. It does not implement
-another scheduler, submission queue, or agent loop. The
-[desktop driver](../../src/main/ai/runtime/piDurable/README.md) supplies Cherry's
-storage bindings, gateway models and host services.
+another scheduler, submission queue, or agent loop.
 
 ## Configuration and ownership
 

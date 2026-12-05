@@ -98,7 +98,7 @@ function useResourceListAutoCollapse({
     RESOURCE_LIST_PANE_CACHE_KEY,
     RESOURCE_LIST_PANE_WINDOW_CACHE_KEY
   )
-  // The prediction must size the pane that is actually presented; a list and an artifact
+  // The prediction must size the pane that is actually presented; a list and a reading pane
   // have different widths, and reading the wrong one strands the list collapsed.
   const paneProfile = rightPanelState?.activePaneWidth ?? getRightPaneWidthPolicy()
   const [storedPaneWidth] = useWindowScopedPersistCache(paneProfile.cacheKey, paneProfile.windowCacheKey)

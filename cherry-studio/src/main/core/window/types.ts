@@ -12,8 +12,6 @@ export enum WindowType {
   SubWindow = 'subWindow',
   SelectionToolbar = 'selectionToolbar',
   SelectionAction = 'selectionAction',
-  SelectionAgent = 'selectionAgent',
-  SelectionCapsule = 'selectionCapsule',
   McpBrowser = 'mcpBrowser',
   Screenshot = 'screenshot'
 }

@@ -171,7 +171,7 @@ describe('Combobox', () => {
       <Combobox
         options={[
           { value: 'assistant:1', label: 'Research helper', group: 'Assistants' },
-          { value: 'agent:2', label: 'Code reviewer', group: 'Agents' }
+          { value: 'topic:2', label: 'Code reviewer', group: 'Topics' }
         ]}
         searchPlaceholder="Search targets"
       />
@@ -179,7 +179,7 @@ describe('Combobox', () => {
 
     fireEvent.click(screen.getByRole('button'))
     expect(screen.getByRole('group', { name: 'Assistants' })).toHaveTextContent('Research helper')
-    expect(screen.getByRole('group', { name: 'Agents' })).toHaveTextContent('Code reviewer')
+    expect(screen.getByRole('group', { name: 'Topics' })).toHaveTextContent('Code reviewer')
 
     fireEvent.change(screen.getByPlaceholderText('Search targets'), { target: { value: 'research' } })
 

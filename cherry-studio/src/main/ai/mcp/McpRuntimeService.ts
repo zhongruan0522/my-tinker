@@ -204,9 +204,9 @@ function getServerLogger(server: McpServer, extra?: Record<string, unknown>) {
 }
 
 /**
- * Shrink tool-result images to the model-bound edge cap before any consumer (Cherry chat, pi,
- * Claude bridge) sees them. An unusable image degrades to a text block: the result lands
- * in durable session history, so failing the call would strand the turn over one screenshot.
+ * Shrink tool-result images to the model-bound edge cap before any consumer (Cherry chat,
+ * the MCP bridge) sees them. An unusable image degrades to a text block: the result lands
+ * in durable conversation history, so failing the call would strand the turn over one screenshot.
  */
 async function clampToolResultImages(
   response: CallToolResult,
@@ -1135,11 +1135,6 @@ export class McpRuntimeService extends BaseService {
     context?: McpInteractionContext
   ): McpInteractionContext | undefined {
     if (!context) return undefined
-    if (context.sessionId) {
-      const host = application.get('AgentSessionRuntimeService').getMcpInteractionHost(context.sessionId)
-      if (!host) return undefined
-      context = { ...context, ...host }
-    }
     if (!context.windowId || !context.topicId || context.requestElicitation) return context
     const host = context
     const authorize = (kind: 'elicitation' | 'sampling' | 'roots', payload: unknown, signal: AbortSignal) =>

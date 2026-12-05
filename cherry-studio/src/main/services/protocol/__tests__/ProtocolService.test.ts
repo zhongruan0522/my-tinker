@@ -210,7 +210,7 @@ describe('ProtocolService', () => {
     'preserves the installed protocol handler in an isolated profile (defaultApp=%s)',
     async (defaultApp) => {
       setDefaultApp(defaultApp)
-      process.argv = ['electron', '.', 'cherrystudio://navigate/agents']
+      process.argv = ['electron', '.', 'cherrystudio://navigate/knowledge']
       profileMock.root = '/private/tmp/isolated-cherry-profile'
       const installedHandler = { executable: '/Applications/Cherry Studio.app', args: [] }
       protocolHandlers.set('cherrystudio', installedHandler)
@@ -221,7 +221,7 @@ describe('ProtocolService', () => {
       await markProtocolHandlingReady()
 
       expect(protocolHandlers.get('cherrystudio')).toBe(installedHandler)
-      expect(navigations).toEqual(['cherrystudio://navigate/agents'])
+      expect(navigations).toEqual(['cherrystudio://navigate/knowledge'])
     }
   )
 
@@ -271,10 +271,10 @@ describe('ProtocolService', () => {
     it('handles a hot-start URL immediately', async () => {
       await markProtocolHandlingReady()
 
-      ;(service as any).handleProtocolUrl('cherrystudio://navigate/agents')
+      ;(service as any).handleProtocolUrl('cherrystudio://navigate/knowledge')
 
       expect(handlersMock.handleNavigateProtocolUrl).toHaveBeenCalledTimes(1)
-      expect(handlersMock.handleNavigateProtocolUrl.mock.calls[0][0].href).toBe('cherrystudio://navigate/agents')
+      expect(handlersMock.handleNavigateProtocolUrl.mock.calls[0][0].href).toBe('cherrystudio://navigate/knowledge')
     })
 
     it('keeps MCP install payloads in Main until installation succeeds', async () => {
@@ -351,15 +351,15 @@ describe('ProtocolService', () => {
 
       listeners.emit('did-start-loading')
       listeners.emit('did-start-navigation', {}, 'https://child.test/', false, false)
-      ;(service as any).handleProtocolUrl('cherrystudio://navigate/agents')
+      ;(service as any).handleProtocolUrl('cherrystudio://navigate/knowledge')
       expect(handlersMock.handleNavigateProtocolUrl).toHaveBeenCalledOnce()
       handlersMock.handleNavigateProtocolUrl.mockClear()
       listeners.emit('did-start-navigation', {}, 'http://localhost:5173/#route', true, true)
-      ;(service as any).handleProtocolUrl('cherrystudio://navigate/agents')
+      ;(service as any).handleProtocolUrl('cherrystudio://navigate/knowledge')
       expect(handlersMock.handleNavigateProtocolUrl).toHaveBeenCalledOnce()
       handlersMock.handleNavigateProtocolUrl.mockClear()
       listeners.emit('did-start-navigation', {}, 'http://localhost:5173/', false, true)
-      ;(service as any).handleProtocolUrl('cherrystudio://navigate/agents')
+      ;(service as any).handleProtocolUrl('cherrystudio://navigate/knowledge')
       expect(handlersMock.handleNavigateProtocolUrl).not.toHaveBeenCalled()
 
       service.onMainRendererReady('main-1')
@@ -383,7 +383,7 @@ describe('ProtocolService', () => {
 
       ;(service as any).handleProtocolUrl('cherrystudio://mcp/install?servers=first')
       ;(service as any).handleProtocolUrl('not a url')
-      ;(service as any).handleProtocolUrl('cherrystudio://navigate/agents')
+      ;(service as any).handleProtocolUrl('cherrystudio://navigate/knowledge')
 
       await (service as any).onAllReady()
 
@@ -391,11 +391,11 @@ describe('ProtocolService', () => {
 
       service.onMainRendererReady('main-1')
 
-      expect(handledUrls).toEqual(['cherrystudio://mcp/install?servers=first', 'cherrystudio://navigate/agents'])
+      expect(handledUrls).toEqual(['cherrystudio://mcp/install?servers=first', 'cherrystudio://navigate/knowledge'])
     })
 
     it('waits for services when the main renderer becomes ready first', async () => {
-      ;(service as any).handleProtocolUrl('cherrystudio://navigate/agents')
+      ;(service as any).handleProtocolUrl('cherrystudio://navigate/knowledge')
 
       service.onMainRendererReady('main-1')
       expect(handlersMock.handleNavigateProtocolUrl).not.toHaveBeenCalled()
@@ -408,7 +408,7 @@ describe('ProtocolService', () => {
     it('ignores readiness notifications from non-main windows', async () => {
       windowManagerMock.getWindowType.mockReturnValueOnce('subWindow')
       await (service as any).onAllReady()
-      ;(service as any).handleProtocolUrl('cherrystudio://navigate/agents')
+      ;(service as any).handleProtocolUrl('cherrystudio://navigate/knowledge')
 
       service.onMainRendererReady('subwindow-1')
 
@@ -428,10 +428,10 @@ describe('ProtocolService', () => {
       await markProtocolHandlingReady()
       const handler = getSecondInstanceHandler()
 
-      handler({}, ['/path/to/electron', '.', 'cherrystudio://navigate/agents'])
+      handler({}, ['/path/to/electron', '.', 'cherrystudio://navigate/knowledge'])
 
       expect(mainWindowServiceMock.showMainWindow).not.toHaveBeenCalled()
-      expect(handlersMock.handleNavigateProtocolUrl).toHaveBeenCalledWith(new URL('cherrystudio://navigate/agents'))
+      expect(handlersMock.handleNavigateProtocolUrl).toHaveBeenCalledWith(new URL('cherrystudio://navigate/knowledge'))
       expect(ipcApiServiceMock.broadcast).not.toHaveBeenCalled()
     })
 

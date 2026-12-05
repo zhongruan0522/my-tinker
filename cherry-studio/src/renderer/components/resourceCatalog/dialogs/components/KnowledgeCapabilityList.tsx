@@ -10,7 +10,7 @@ import { useCreateKnowledgeBase, useKnowledgeBases } from '@renderer/hooks/useKn
 import { type CapabilityItem, CapabilityList } from './CapabilityList'
 import { KnowledgeBaseAvatar } from './EditDialogShared'
 
-/** Knowledge bases linked to an Assistant or Agent; a base created from here is linked right away. */
+/** Knowledge bases linked to an Assistant; a base created from here is linked right away. */
 export function KnowledgeCapabilityList({
   selectedIds,
   onSelectedIdsChange,

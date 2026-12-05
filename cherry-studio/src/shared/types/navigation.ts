@@ -1,7 +1,7 @@
 import type { CacheComposerAttachment, CacheComposerDraftBase } from '@shared/data/cache/cacheValueTypes'
 
 export interface ConversationNavigationTarget {
-  conversationType: 'assistant' | 'agent'
+  conversationType: 'assistant'
   conversationId: string
 }
 

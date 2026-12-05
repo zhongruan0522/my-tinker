@@ -151,7 +151,7 @@ export class ClientMcpConnection implements McpConnection {
     this.client.setRequestHandler('roots/list', async (_request, ctx) => {
       const active = requireInteractionContext(this.interactionStorage.getStore(), 'roots')
       if (!active.context.roots || !active.context.requestRoots) {
-        throw new Error('MCP roots rejected: no precomputed workspace allow-list is available')
+        throw new Error('MCP roots rejected: no roots are available for this request')
       }
       const signal = AbortSignal.any([active.signal, ctx.mcpReq.signal, AbortSignal.timeout(INTERACTION_TIMEOUT_MS)])
       if (!(await active.context.requestRoots(active.context.roots, signal))) {

@@ -14,7 +14,7 @@
 import type { Citation } from '@renderer/types/message'
 import type { WebSearchSource } from '@renderer/types/webSearchProvider'
 import type { CitationReference, ContentReference } from '@shared/data/types/message'
-import { isKnowledgeCitation, isMemoryCitation, isWebCitation, ReferenceCategory } from '@shared/data/types/message'
+import { isKnowledgeCitation, isWebCitation, ReferenceCategory } from '@shared/data/types/message'
 
 export type CitationReferenceView = {
   citationBlockId?: string
@@ -25,7 +25,7 @@ export type CitationReferenceView = {
  * Convert ContentReference[] (new format) to inline citationReferences shape.
  * The renderer expects `{ citationBlockId?, citationBlockSource? }[]`.
  *
- * Knowledge/memory citations carry no web-search source; their inline `[N]`
+ * Knowledge citations carry no web-search source; their inline `[N]`
  * markers resolve through the default plain-bracket normalization branch.
  */
 export function convertReferencesToCitationReferences(
@@ -197,25 +197,11 @@ export function convertReferencesToCitations(references: ContentReference[]): Ci
       )
       continue
     }
-
-    if (isMemoryCitation(ref)) {
-      const memories = Array.isArray(ref.content) ? ref.content : []
-      all.push(
-        ...memories.map((item) => ({
-          number: 0,
-          url: '',
-          title: `Memory ${item.hash?.slice(0, 8) || ''}`.trim(),
-          content: item.memory,
-          showFavicon: false,
-          type: 'memory'
-        }))
-      )
-    }
   }
 
   const urlSet = new Set<string>()
   const unique = all.filter((citation) => {
-    if (citation.type === 'knowledge' || citation.type === 'memory') return true
+    if (citation.type === 'knowledge') return true
     if (!citation.url) return true
     if (urlSet.has(citation.url)) return false
     urlSet.add(citation.url)

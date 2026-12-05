@@ -26,7 +26,7 @@ export function ConversationRowStatus({ status, testId }: ConversationRowStatusP
   if (status === 'approval') {
     return (
       <span data-testid={testId} className={CONVERSATION_ROW_APPROVAL_BADGE_CLASS}>
-        {t('agent.toolPermission.pendingBadge')}
+        {t('chat.tool_approval.pendingBadge')}
       </span>
     )
   }

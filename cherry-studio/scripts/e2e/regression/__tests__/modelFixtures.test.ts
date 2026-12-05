@@ -1,8 +1,3 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
-import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
 import { LLMock } from '@copilotkit/aimock'
 import { generateText, stepCountIs, tool } from 'ai'
@@ -12,61 +7,15 @@ import * as z from 'zod'
 import { addModelFixtures } from '../modelFixtures'
 
 let mock: LLMock
-let directory: string
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'cherry-model-fixtures-'))
   mock = new LLMock({ port: 0, host: '127.0.0.1', strict: true, logLevel: 'silent' })
   addModelFixtures(mock)
   await mock.start()
 })
 afterEach(async () => {
   await mock.stop()
-  rmSync(directory, { recursive: true, force: true })
 })
 const openai = () => createOpenAI({ baseURL: `http://127.0.0.1:${mock.port}/v1`, apiKey: 'mock' }).chat('mock-chat')
-
-// Catch fixtures that merely claim a file exists, bypass a denied tool, or use invalid protocol arguments.
-it.each(['openai', 'anthropic'] as const)('drives a real file operation through %s tool rounds', async (protocol) => {
-  const path = join(directory, 'result.txt')
-  const result = await generateText({
-    model:
-      protocol === 'openai'
-        ? openai()
-        : createAnthropic({ baseURL: `http://127.0.0.1:${mock.port}/v1`, apiKey: 'mock' })('mock-chat'),
-    prompt: `Create the file at the exact absolute path ${JSON.stringify(path)} containing only AGENT_FILE_TASK_PASS, with no extra text or trailing newline.`,
-    tools: {
-      write: tool({
-        inputSchema: z.object({ path: z.literal(path), content: z.literal('AGENT_FILE_TASK_PASS') }),
-        execute: ({ path, content }) => {
-          writeFileSync(path, content)
-          return 'File written successfully'
-        }
-      })
-    },
-    stopWhen: stepCountIs(3)
-  })
-  expect(readFileSync(path, 'utf8')).toBe('AGENT_FILE_TASK_PASS')
-  expect(result.text).toBe('AGENT_FILE_TASK_PASS')
-  expect(result.steps).toHaveLength(2)
-})
-
-it('stops after a denied write without retrying or reporting success', async () => {
-  const path = join(directory, 'denied.txt')
-  const result = await generateText({
-    model: openai(),
-    prompt: `Use the Write tool exactly once to create ${JSON.stringify(path)} containing exactly MP51_PERMISSION_ALLOWED with no trailing newline.`,
-    tools: {
-      write: tool({
-        inputSchema: z.object({ path: z.literal(path), content: z.string() }),
-        execute: () => 'The user denied this operation'
-      })
-    },
-    stopWhen: stepCountIs(3)
-  })
-  expect(existsSync(path)).toBe(false)
-  expect(result.text).toContain('denied')
-  expect(result.steps).toHaveLength(2)
-})
 
 it('discovers the exposed MCP tool and uses its actual result before answering', async () => {
   const result = await generateText({
@@ -183,75 +132,6 @@ it('rejects a prompt outside the reviewed scenario fixtures', async () => {
   })
   expect(response.status).toBe(503)
   await response.text()
-})
-
-it('reads the advertised skill location even when its storage directory is an opaque ID', async () => {
-  const path = join(directory, 'opaque-install-id', 'SKILL.md')
-  const result = await generateText({
-    model: openai(),
-    system: `<available_skills><skill><name>cherry-regression-fixture</name><location>${path}</location></skill></available_skills>`,
-    prompt: 'Using the selected local skill reference, quote the Validation label field from its fixture catalog.',
-    tools: {
-      read: tool({
-        inputSchema: z.object({ path: z.literal(path) }),
-        execute: () => '| Validation label | SKILL_IMPORT_PASS |'
-      })
-    },
-    stopWhen: stepCountIs(3)
-  })
-  expect(result.text).toBe('SKILL_IMPORT_PASS')
-  expect(result.steps).toHaveLength(2)
-})
-
-it('loads a Claude skill through its native tool instead of guessing an installation path', async () => {
-  const result = await generateText({
-    model: openai(),
-    system: '- cherry-regression-fixture: Local validation catalog.',
-    prompt:
-      'Use the cherry-regression-fixture skill. Using the selected local skill reference, quote the Validation label field from its fixture catalog.',
-    tools: {
-      Skill: tool({
-        inputSchema: z.object({ skill: z.literal('cherry-regression-fixture') }),
-        execute: () => '| Validation label | SKILL_IMPORT_PASS |'
-      })
-    },
-    stopWhen: stepCountIs(3)
-  })
-  expect(result.text).toBe('SKILL_IMPORT_PASS')
-  expect(result.steps).toHaveLength(2)
-})
-
-it('ends an auxiliary next-prompt prediction without executing the quoted conversation', async () => {
-  const result = await generateText({
-    model: openai(),
-    system: 'Predict the single most likely next message the user would type after this conversation.',
-    prompt: JSON.stringify([
-      {
-        role: 'user',
-        text: 'Create the file at the exact absolute path "/never-write.txt" containing only AGENT_FILE_TASK_PASS'
-      },
-      { role: 'assistant', text: 'AGENT_FILE_TASK_PASS' }
-    ])
-  })
-  expect(result.text).toBe('')
-  expect(result.toolCalls).toHaveLength(0)
-})
-
-it('permits a silent native suggestion after a completed turn', async () => {
-  const result = await generateText({
-    model: openai(),
-    messages: [
-      { role: 'user', content: 'Reply with the single word OK.' },
-      { role: 'assistant', content: 'OK' },
-      {
-        role: 'user',
-        content:
-          '[SUGGESTION MODE: Suggest what the user might naturally type next into Claude Code.]\nStay silent if the next step is unclear.'
-      }
-    ]
-  })
-  expect(result.text).toBe('')
-  expect(result.toolCalls).toHaveLength(0)
 })
 
 it('detects the fixture document language from the actual system envelope instead of echoing its content', async () => {

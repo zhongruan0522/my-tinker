@@ -1,5 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,7 +10,6 @@ import MessageHeader from '../MessageHeader'
 
 const providerState = vi.hoisted(() => ({
   actions: {} as {
-    navigateToRoute?: (target: { path: string; query?: Record<string, string> }) => void
     selectMessage?: (messageId: string, selected: boolean) => void
     toggleAuthorProfile?: () => void
   },
@@ -81,11 +79,7 @@ vi.mock('../../MessageListProvider', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, values?: { agent?: string; session?: string; round?: number }) => {
-      if (key === 'agent.session_delivery.from') return `From ${values?.agent} / ${values?.session}`
-      if (key === 'agent.session_turn_origin.goal_round') return `Goal round ${values?.round}`
-      return key
-    }
+    t: (key: string) => key
   })
 }))
 
@@ -111,44 +105,20 @@ describe('MessageHeader', () => {
     expect(screen.queryByText('User')).not.toBeInTheDocument()
   })
 
-  it('keeps the body DOM and focus when the Run identity slot becomes visible', () => {
-    const message = createMessage('assistant', { messageSnapshot: { id: 'agent', name: 'Run author' } })
+  it('keeps the body DOM and focus when the author slot becomes visible', () => {
+    const message = createMessage('assistant', { messageSnapshot: { id: 'assistant-1', name: 'Reply author' } })
     const body = <button type="button">Tool approval</button>
     const view = render(<MessageHeader message={message} showHeader={false} contentSlot={body} />)
     const tool = screen.getByRole('button', { name: 'Tool approval' })
     tool.focus()
-    expect(screen.queryByText('Run author')).not.toBeInTheDocument()
+    expect(screen.queryByText('Reply author')).not.toBeInTheDocument()
     view.rerender(<MessageHeader message={message} showHeader contentSlot={body} />)
-    expect(screen.getByText('Run author')).toBeVisible()
+    expect(screen.getByText('Reply author')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Tool approval' })).toBe(tool)
     expect(tool).toHaveFocus()
   })
 
-  it('updates historical author avatars and restores the snapshot after deletion', () => {
-    const message = createMessage('assistant', {
-      messageSnapshot: { id: 'agent-1', name: 'Original name', emoji: '🎓' }
-    })
-    providerState.meta = { authorAvatars: new Map([['agent-1', '🐱']]) }
-    const { rerender } = render(<MessageHeader message={message} />)
-    expect(screen.getAllByText('🐱')[0]).toBeVisible()
-    expect(screen.getByText('Original name')).toBeVisible()
-
-    providerState.meta = { authorAvatars: new Map([['agent-1', '🐶']]) }
-    rerender(<MessageHeader message={{ ...message }} />)
-    expect(screen.getAllByText('🐶')[0]).toBeVisible()
-    expect(screen.queryByText('🐱')).not.toBeInTheDocument()
-
-    providerState.meta = { authorAvatars: new Map([['other-agent', '🐶']]) }
-    rerender(<MessageHeader message={{ ...message }} />)
-    expect(screen.getAllByText('🎓')[0]).toBeVisible()
-    expect(screen.queryByText('🐶')).not.toBeInTheDocument()
-
-    providerState.meta = {}
-    rerender(<MessageHeader message={{ ...message }} />)
-    expect(screen.getAllByText('🎓')[0]).toBeVisible()
-  })
-
-  it('uses an explicit current avatar and retains snapshot images as the fallback', async () => {
+  it('keeps the snapshot image and falls back to its emoji when the image fails to load', async () => {
     class LoadedImage {
       complete = true
       naturalWidth = 1
@@ -165,18 +135,8 @@ describe('MessageHeader', () => {
       const message = createMessage('assistant', {
         messageSnapshot: { id: 'a1', name: 'Frozen', emoji: '🎓', avatarFileId: 'file:frozen' }
       })
-      const { rerender } = render(<MessageHeader message={message} />)
+      render(<MessageHeader message={message} />)
       expect(await screen.findByRole('img')).toHaveAttribute('src', 'file:///frozen.webp')
-      providerState.meta = { ...providerState.meta, authorAvatars: new Map([['a1', 'file:///live.webp']]) }
-      rerender(<MessageHeader message={{ ...message }} />)
-      await waitFor(() => expect(screen.getByRole('img')).toHaveAttribute('src', 'file:///live.webp'))
-      providerState.meta = { ...providerState.meta, authorAvatars: new Map([['a1', '🤖']]) }
-      rerender(<MessageHeader message={{ ...message }} />)
-      expect(screen.queryByRole('img')).not.toBeInTheDocument()
-      expect(screen.getAllByText('🤖')[0]).toBeVisible()
-      providerState.meta = { ...providerState.meta, authorAvatars: undefined }
-      rerender(<MessageHeader message={{ ...message }} />)
-      await waitFor(() => expect(screen.getByRole('img')).toHaveAttribute('src', 'file:///frozen.webp'))
       fireEvent.error(screen.getByRole('img'))
       expect(screen.getAllByText('🎓')[0]).toBeVisible()
       expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -230,83 +190,5 @@ describe('MessageHeader', () => {
     // A user message never opens the Assistant's profile from its own avatar.
     rerender(<MessageHeader message={createMessage('user', { id: 'message-3' })} />)
     expect(screen.queryByRole('button', { name: 'chat.profile_pane.open' })).toBeNull()
-  })
-
-  it('explains a runtime-started assistant turn with its origin', () => {
-    // A goal round has no user message above it; the badge is the transcript's only explanation.
-    const { getByText } = render(
-      <MessageHeader message={createMessage('assistant', { turnOrigin: { kind: 'goal-round', round: 2 } })} />
-    )
-    expect(getByText('Goal round 2')).toBeTruthy()
-  })
-
-  it('renders no badge for a background continuation', () => {
-    const { queryByText } = render(
-      <MessageHeader message={createMessage('assistant', { turnOrigin: { kind: 'background-work' } })} />
-    )
-    expect(queryByText(/Goal round/)).toBeNull()
-    expect(queryByText('agent.session_turn_origin.background_work')).toBeNull()
-  })
-
-  it('shows durable sender attribution without transport status on a received message', () => {
-    const sender = { agentId: 'agent-a', sessionId: 'session-a' }
-    const { getByText } = render(
-      <MessageHeader
-        message={createMessage('user', {
-          delivery: {
-            version: 1,
-            sender,
-            receiver: { agentId: 'agent-b', sessionId: 'session-b' },
-            senderSnapshot: { agentName: 'Agent A', sessionName: 'Research' },
-            receiverSnapshot: { agentName: 'Agent B', sessionName: 'Build' },
-            replyPolicy: 'none',
-            turnRef: null,
-            sourceMessageId: null,
-            outcome: null,
-            error: null,
-            statusAt: '2026-06-06T00:00:01.000Z',
-            status: 'accepted',
-            inReplyTo: null
-          }
-        })}
-      />
-    )
-
-    expect(getByText('From Agent A / Research')).toBeTruthy()
-  })
-
-  it('opens the sending session from durable attribution', async () => {
-    const user = userEvent.setup()
-    const navigateToRoute = vi.fn()
-    providerState.actions = { navigateToRoute }
-
-    render(
-      <MessageHeader
-        message={createMessage('user', {
-          delivery: {
-            version: 1,
-            sender: { agentId: 'agent-a', sessionId: 'session-source' },
-            receiver: { agentId: 'agent-b', sessionId: 'session-current' },
-            senderSnapshot: { agentName: 'Agent A', sessionName: 'Research' },
-            receiverSnapshot: { agentName: 'Agent B', sessionName: 'Build' },
-            replyPolicy: 'none',
-            turnRef: null,
-            sourceMessageId: null,
-            outcome: null,
-            error: null,
-            statusAt: '2026-06-06T00:00:01.000Z',
-            status: 'accepted',
-            inReplyTo: null
-          }
-        })}
-      />
-    )
-
-    await user.click(screen.getByRole('button', { name: /From Agent A \/ Research/ }))
-
-    expect(navigateToRoute).toHaveBeenCalledWith({
-      path: '/app/agents',
-      query: { sessionId: 'session-source' }
-    })
   })
 })

@@ -50,7 +50,7 @@ export async function dismissTransientDialogs(page: Page): Promise<void> {
     // A dialog that is merely animating out still counts as mounted, so wait for the count to
     // drop before deciding another attempt is needed.
     if (await waitForDialogsGone(page, 1_500)) return
-    // Some dialogs (channel config, key setup) have no Escape handler — only their own close
+    // Some dialogs (key setup) have no Escape handler — only their own close
     // button removes them, and one left open used to fail every later test on the same page.
     const close = page
       .getByRole('dialog')
@@ -127,8 +127,7 @@ export async function selectSidebarApp(page: Page, name: string): Promise<void> 
   const targetView = {
     Chat: '[data-ui~="chat.view"]:visible',
     Files: '[data-ui~="files.view"]:visible',
-    Settings: '[data-ui~="settings.view"]:visible',
-    Work: '[data-ui~="agent.view"]:visible'
+    Settings: '[data-ui~="settings.view"]:visible'
   }[name]
   if (
     await page

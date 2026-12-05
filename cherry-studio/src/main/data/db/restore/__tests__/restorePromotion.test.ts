@@ -391,20 +391,20 @@ describe('runRestorePromotion', () => {
   it('overwrites a Data child without replacing the Data root that owns the live database', async () => {
     makeDb(livePath(), 'old')
     makeDb(workPath(), 'new')
-    const stagedAgents = join(stagingDir(), 'resources', 'Data', 'Agents')
-    const liveAgents = join(dataDir(), 'Agents')
-    mkdirSync(stagedAgents, { recursive: true })
-    writeFileSync(join(stagedAgents, 'new-agent.json'), 'NEW')
-    mkdirSync(liveAgents, { recursive: true })
-    writeFileSync(join(liveAgents, 'old-agent.json'), 'OLD')
+    const stagedPaintings = join(stagingDir(), 'resources', 'Data', 'Paintings')
+    const livePaintings = join(dataDir(), 'Paintings')
+    mkdirSync(stagedPaintings, { recursive: true })
+    writeFileSync(join(stagedPaintings, 'new-painting.json'), 'NEW')
+    mkdirSync(livePaintings, { recursive: true })
+    writeFileSync(join(livePaintings, 'old-painting.json'), 'OLD')
     writeRestoreJournal(
       await buildJournal({
         fileResources: [
           {
             kind: 'overwrite',
-            stagingPath: `restore-staging/${RID}/resources/Data/Agents`,
-            livePath: 'Data/Agents',
-            asidePath: `restore-staging/${RID}/aside/Data/Agents`
+            stagingPath: `restore-staging/${RID}/resources/Data/Paintings`,
+            livePath: 'Data/Paintings',
+            asidePath: `restore-staging/${RID}/aside/Data/Paintings`
           }
         ]
       })
@@ -414,8 +414,8 @@ describe('runRestorePromotion', () => {
 
     expect(readMarker(livePath())).toBe('new')
     expect(readMarker(asidePath())).toBe('old')
-    expect(readFileSync(join(liveAgents, 'new-agent.json'), 'utf8')).toBe('NEW')
-    expect(existsSync(join(liveAgents, 'old-agent.json'))).toBe(false)
+    expect(readFileSync(join(livePaintings, 'new-painting.json'), 'utf8')).toBe('NEW')
+    expect(existsSync(join(livePaintings, 'old-painting.json'))).toBe(false)
     expect(journalState()).toBe('completed')
   })
 

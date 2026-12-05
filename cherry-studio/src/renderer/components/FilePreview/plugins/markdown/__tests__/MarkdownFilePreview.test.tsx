@@ -57,7 +57,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))
 
-const filePath = '/tmp/workspace/README.md' as AbsoluteFilePath
+const filePath = '/tmp/project/README.md' as AbsoluteFilePath
 
 function renderPreview(
   overrides: Partial<{
@@ -159,7 +159,7 @@ describe('MarkdownFilePreview', () => {
       finish('![Retry image](images/missing.png)')
       await pending
     })
-    expect(await screen.findByAltText('Retry image')).toHaveAttribute('src', 'file:///tmp/workspace/images/missing.png')
+    expect(await screen.findByAltText('Retry image')).toHaveAttribute('src', 'file:///tmp/project/images/missing.png')
   })
 
   it('keeps source mode and old content visible until refreshed text arrives', async () => {
@@ -335,7 +335,7 @@ describe('MarkdownFilePreview', () => {
   })
 
   it('reloads content when the path or refresh key changes', async () => {
-    const secondPath = '/tmp/workspace/CHANGELOG.md' as AbsoluteFilePath
+    const secondPath = '/tmp/project/CHANGELOG.md' as AbsoluteFilePath
     const view = renderPreview()
     expect(await screen.findByRole('heading')).toHaveTextContent('File preview')
     mocks.readText.mockResolvedValueOnce('# Second document')
@@ -361,7 +361,7 @@ describe('MarkdownFilePreview', () => {
   })
 
   it('ignores a stale read after the path changes', async () => {
-    const secondPath = '/tmp/workspace/SECOND.md' as AbsoluteFilePath
+    const secondPath = '/tmp/project/SECOND.md' as AbsoluteFilePath
     let resolveFirstRead: ((value: string) => void) | undefined
     const firstRead = new Promise<string>((resolve) => {
       resolveFirstRead = resolve

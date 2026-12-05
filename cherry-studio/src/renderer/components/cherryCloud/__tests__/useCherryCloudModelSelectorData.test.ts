@@ -60,11 +60,7 @@ const offer = (id: string, available_features: CherryCloudPlanModel['available_f
   capabilities: ['reasoning'],
   available_features
 })
-const catalog = [
-  offer('general', ['agent', 'chat', 'translate']),
-  offer('work', ['agent']),
-  offer('chat-only', ['chat'])
-]
+const catalog = [offer('general', ['chat', 'translate']), offer('chat-only', ['chat'])]
 function plans(state?: 'active' | 'upcoming'): CherryCloudAccountPlans {
   const plan = {
     id: 'bb75457d-ed6e-4b10-bb9a-62f9504b03c4',
@@ -188,19 +184,16 @@ describe('Cloud selector policy', () => {
     expect(result.current.getModelPresentation(model, provider).description).toBe('Limited-time free')
   })
 
-  it('keeps general and agent feature gates separate and deduplicates offers across plans', () => {
-    const { result, rerender } = renderHook(
-      ({ agent }) => useCherryCloudModelSelectorOffers(true, agent, isCherryCloudChatOffer, true),
-      { initialProps: { agent: false }, wrapper }
-    )
+  it('offers only models available for chat and translation and deduplicates offers across plans', () => {
+    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, isCherryCloudChatOffer, true), {
+      wrapper
+    })
     expect(result.current.offers.map(({ offer }) => offer.id)).toEqual(['general'])
-    rerender({ agent: true })
-    expect(result.current.offers.map(({ offer }) => offer.id)).toEqual(['general', 'work'])
   })
 
   it.each(['active', 'upcoming'] as const)('does not resell an already purchased %s plan', (state) => {
     mocks.data = plans(state)
-    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, false, isCherryCloudChatOffer, true), {
+    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, isCherryCloudChatOffer, true), {
       wrapper
     })
     expect(result.current.paidPlan?.plan.display_name).toBe('Plus')
@@ -210,7 +203,7 @@ describe('Cloud selector policy', () => {
 
   it('does not infer an unsubscribed account from stale or pending plans', () => {
     mocks.ready = false
-    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, false, isCherryCloudChatOffer, true), {
+    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, isCherryCloudChatOffer, true), {
       wrapper
     })
     expect(result.current.canOfferSubscription).toBe(false)
@@ -227,7 +220,7 @@ describe('Cloud selector policy', () => {
         plans: [{ id: 'bb75457d-ed6e-4b10-bb9a-62f9504b03c4', display_name: 'Plus', is_free: false, models: catalog }]
       }
     })
-    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, false, isCherryCloudChatOffer, true), {
+    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, isCherryCloudChatOffer, true), {
       wrapper
     })
     await waitFor(() => expect(result.current.offers.map(({ offer }) => offer.id)).toEqual(['general']))
@@ -236,9 +229,9 @@ describe('Cloud selector policy', () => {
   it('shows a signed-out account the free, standalone, paid and AMD catalogs, each behind its own unlock', async () => {
     mocks.phase = 'signed-out'
     mocks.data = undefined
-    mocks.signInLocked = [offer('member-model', ['agent', 'chat', 'translate'])]
+    mocks.signInLocked = [offer('member-model', ['chat', 'translate'])]
     mocks.amdLocked = [offer('amd/qwen', ['chat', 'translate'])]
-    const general = ['agent', 'chat', 'translate'] as const
+    const general = ['chat', 'translate'] as const
     vi.mocked(window.api.ipcApi.request).mockResolvedValueOnce({
       ok: true,
       data: {
@@ -254,7 +247,7 @@ describe('Cloud selector policy', () => {
         ]
       }
     })
-    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, false, isCherryCloudChatOffer, true), {
+    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, isCherryCloudChatOffer, true), {
       wrapper
     })
     // A model in both a free and a paid plan only needs a sign-in.
@@ -272,7 +265,7 @@ describe('Cloud selector policy', () => {
     mocks.data = plans('active')
     mocks.amdLocked = [offer('amd/qwen', ['chat', 'translate'])]
     const { result, rerender } = renderHook(
-      () => useCherryCloudModelSelectorOffers(true, false, isCherryCloudChatOffer, true),
+      () => useCherryCloudModelSelectorOffers(true, isCherryCloudChatOffer, true),
       { wrapper }
     )
     expect(result.current.offers.map(({ kind, offer }) => [kind, offer.id])).toEqual([['amd', 'amd/qwen']])
@@ -284,7 +277,7 @@ describe('Cloud selector policy', () => {
 
   it('keeps every locked row out of pickers that hide offers', () => {
     mocks.amdLocked = [offer('amd/qwen', ['chat', 'translate'])]
-    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, false, isCherryCloudChatOffer, false), {
+    const { result } = renderHook(() => useCherryCloudModelSelectorOffers(true, isCherryCloudChatOffer, false), {
       wrapper
     })
     expect(result.current.offers).toEqual([])

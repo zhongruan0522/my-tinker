@@ -44,10 +44,6 @@ vi.mock('@renderer/components/ModelSelector', () => ({
   useIsModelSelectable: () => () => true
 }))
 
-vi.mock('@renderer/hooks/agent/useAgentModelFilter', () => ({
-  useAgentModelFilter: () => () => true
-}))
-
 vi.mock('@renderer/components/resourceCatalog/dialogs/components/EditDialogShared', () => ({
   resourceDialogCloseButtonClassName: '',
   resourceDialogHeaderClassName: '',
@@ -94,7 +90,6 @@ vi.mock('../steps/SystemPromptStep', () => ({
     </button>
   )
 }))
-vi.mock('../steps/CapabilityStep', () => ({ CapabilityStep: () => <div /> }))
 vi.mock('../steps/AutoCreateEntry', () => ({ AutoCreateEntry: () => <div /> }))
 vi.mock('@renderer/hooks/resourceCatalog', () => ({
   useResourceAutoConfigure: () => ({ ready: true, generate: vi.fn() })
@@ -241,15 +236,7 @@ describe('ResourceCreateWizard close protection', () => {
     const onSubmit = vi.fn(() => submitPromise)
     const onOpenChange = vi.fn()
 
-    render(
-      <ResourceCreateWizard
-        kind="assistant"
-        open
-        onOpenChange={onOpenChange}
-        onStartConversation={vi.fn()}
-        onSubmit={onSubmit}
-      />
-    )
+    render(<ResourceCreateWizard open onOpenChange={onOpenChange} onStartConversation={vi.fn()} onSubmit={onSubmit} />)
 
     // Walk to the final step and start the (still pending) submit.
     await user.click(screen.getByRole('button', { name: MANUAL }))
@@ -288,13 +275,7 @@ describe('ResourceCreateWizard close protection', () => {
     const onOpenChange = vi.fn()
     const onSubmit = vi.fn()
     const { rerender } = render(
-      <ResourceCreateWizard
-        kind="assistant"
-        open
-        onOpenChange={onOpenChange}
-        onStartConversation={vi.fn()}
-        onSubmit={onSubmit}
-      />
+      <ResourceCreateWizard open onOpenChange={onOpenChange} onStartConversation={vi.fn()} onSubmit={onSubmit} />
     )
 
     await user.click(screen.getByRole('button', { name: MANUAL }))
@@ -305,7 +286,6 @@ describe('ResourceCreateWizard close protection', () => {
 
     rerender(
       <ResourceCreateWizard
-        kind="assistant"
         open
         onOpenChange={onOpenChange}
         onStartConversation={vi.fn()}
@@ -317,13 +297,7 @@ describe('ResourceCreateWizard close protection', () => {
     expect(screen.getByRole('button', { name: ADD_KNOWLEDGE })).toBeDisabled()
 
     rerender(
-      <ResourceCreateWizard
-        kind="assistant"
-        open
-        onOpenChange={onOpenChange}
-        onStartConversation={vi.fn()}
-        onSubmit={onSubmit}
-      />
+      <ResourceCreateWizard open onOpenChange={onOpenChange} onStartConversation={vi.fn()} onSubmit={onSubmit} />
     )
     expect(screen.getByRole('button', { name: ADD_KNOWLEDGE })).toBeEnabled()
   })
@@ -333,13 +307,7 @@ describe('ResourceCreateWizard close protection', () => {
       const [open, setOpen] = useState(true)
 
       return (
-        <ResourceCreateWizard
-          kind="assistant"
-          open={open}
-          onOpenChange={setOpen}
-          onStartConversation={vi.fn()}
-          onSubmit={vi.fn()}
-        />
+        <ResourceCreateWizard open={open} onOpenChange={setOpen} onStartConversation={vi.fn()} onSubmit={vi.fn()} />
       )
     }
 

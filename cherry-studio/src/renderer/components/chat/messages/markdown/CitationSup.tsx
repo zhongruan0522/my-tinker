@@ -2,7 +2,7 @@
  * `<sup>` renderer for citations that are not links.
  *
  * Web citations are emitted as `[<sup …>N</sup>](url)` and mount their tooltip
- * through `Link`. Knowledge-base and memory citations have no URL, so
+ * through `Link`. Knowledge-base citations have no URL, so
  * `generateCitationTag` emits a bare `<sup>` for them — an empty-href markdown
  * link would be unwrapped by rehype-harden into a `<span>`, losing the tooltip.
  * This component mounts the tooltip for that case.

@@ -35,7 +35,7 @@
  *   / `writeIfUnchanged` instead.
  * - **Do NOT** mutate files a FileEntry references without going through
  *   FileManager (same reason).
- * - **OK** to use these for: temp workspaces, module-local storage (Notes,
+ * - **OK** to use these for: temp working directories, module-local storage (Notes,
  *   backups), OAuth token caches, MCP configs — anything outside the
  *   internal-origin storage region.
  *

@@ -19,12 +19,11 @@ import { RemoteDebuggingMonitor } from './RemoteDebuggingMonitor'
 const logger = loggerService.withContext('WebviewService')
 /** The one session site mini apps share; every other partition belongs to a policy this service must not touch. */
 const WEBVIEW_PARTITION = 'persist:webview'
-/** Sessions whose guests run the annotation preload: mini-app sites plus the agent browser panes. */
+/** Sessions whose guests run the annotation preload: mini-app sites plus the browser panes. */
 const ANNOTATION_PARTITIONS = [
   WEBVIEW_PARTITION,
-  getWebviewPartition(WebviewSecurityProfile.AgentBrowser),
-  getWebviewPartition(WebviewSecurityProfile.AgentDevPreview),
-  getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact)
+  getWebviewPartition(WebviewSecurityProfile.Browser),
+  getWebviewPartition(WebviewSecurityProfile.HtmlFile)
 ] as const
 
 const isAnnotationCapableSession = (guestSession: Electron.Session) =>
@@ -242,7 +241,7 @@ export class WebviewService extends BaseService {
     // Apply before the webview-only guard so popup windows on these sessions are covered too.
     if (
       contents.session === session.fromPartition(WEBVIEW_PARTITION) ||
-      contents.session === session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+      contents.session === session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
     ) {
       contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
     }
@@ -290,7 +289,7 @@ export class WebviewService extends BaseService {
     return guest
   }
 
-  /** Annotation routes accept agent browser guests too; link policy stays site-only. */
+  /** Annotation routes accept guests on the shared browser profile too; link policy stays site-only. */
   private requireOwnedAnnotationWebview(webviewId: number, senderId: WindowId | null) {
     const guest = this.findOwnedGuest(webviewId, senderId)
     if (!guest || !isAnnotationCapableSession(guest.session)) {

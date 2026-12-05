@@ -18,7 +18,7 @@ import { type SqliteErrorHandlers, withSqliteErrors } from '@data/db/sqliteError
 import type { DbType } from '@data/db/types'
 import { isMigratedFromV1 } from '@data/migration/v1MigrationOrigin'
 import { getDataService, registerDataService } from '@data/services/dataServiceRegistry'
-import { notifyModelsDeleted, selectSessionsUsingModelsTx } from '@data/services/modelDeletionEffects'
+import { notifyModelsDeleted } from '@data/services/modelDeletionEffects'
 import { pinService } from '@data/services/PinService'
 import type { ProviderDisplayMetadata, ReasoningProviderContext } from '@data/services/ProviderRegistryService'
 import { applyMoves, insertManyWithOrderKey, insertWithOrderKey } from '@data/services/utils/orderKey'
@@ -967,7 +967,6 @@ class ProviderService {
     assertManagedCherryProviderMutationAllowed(providerId, `delete provider ${providerId}`)
 
     const providerModelIds: string[] = []
-    let affectedSessionIds: string[] = []
     const deletedModelCount = application.get('DbService').withWriteTx((tx) => {
       const [provider] = tx
         .select({
@@ -1005,10 +1004,6 @@ class ProviderService {
         'model',
         models.map((model) => model.id)
       )
-      // Read affected session overrides before the provider-row delete: the FK
-      // cascade clears agent_session.model (via user_model) inside this same tx.
-      affectedSessionIds = selectSessionsUsingModelsTx(tx, providerModelIds)
-
       // DB-only: drop the logo slot's ref (the file is preserved per the
       // file layer's policy). The FK cascade would also clear it on row delete;
       // the explicit clear keeps the intent local to this flow.
@@ -1028,7 +1023,7 @@ class ProviderService {
     })
 
     if (deletedModelCount > 0) pinService.notifyPurged()
-    notifyModelsDeleted(providerModelIds, affectedSessionIds)
+    notifyModelsDeleted(providerModelIds)
 
     logger.info('Deleted provider', { providerId })
   }

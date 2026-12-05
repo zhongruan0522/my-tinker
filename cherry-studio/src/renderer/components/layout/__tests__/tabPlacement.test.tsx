@@ -8,7 +8,7 @@ import type { Tab } from '@shared/data/cache/cacheValueTypes'
 
 import { TabsProvider } from '../TabsProvider'
 
-vi.mock('@renderer/components/AgentBrowserRuntimeHost', () => ({ AgentBrowserRuntimeHost: () => null }))
+vi.mock('@renderer/components/TopicBrowserRuntimeHost', () => ({ TopicBrowserRuntimeHost: () => null }))
 
 const browserTab: Tab = {
   id: 'browser',

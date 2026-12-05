@@ -6,14 +6,11 @@ import { Button, Tooltip } from '@cherrystudio/ui'
 import { modelSettingsListClasses as styles } from '@renderer/components/modelSettingsStyles'
 import { ModelTag } from '@renderer/components/tags/Model'
 import { DynamicVirtualList } from '@renderer/components/VirtualList'
-import type {
-  LocalAgentModelOption,
-  LocalAgentModelSourceRestrictions
-} from '@renderer/hooks/agent/useLocalAgentModelSelection'
 import { cn } from '@renderer/utils/style'
 
 import { groupLocalAgentModels } from './groupLocalAgentModels'
 import { LocalAgentModelAvatar } from './LocalAgentModelAvatar'
+import type { LocalAgentModelOption, LocalAgentModelSourceRestrictions } from './types'
 
 type ModelListRow =
   | { type: 'group'; key: string; label: string; open: boolean }

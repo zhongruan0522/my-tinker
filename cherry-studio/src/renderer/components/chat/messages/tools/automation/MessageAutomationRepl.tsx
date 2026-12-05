@@ -11,13 +11,7 @@ import { ToolApprovalOutcome } from '../shared/ToolApprovalOutcome'
 import { ToolDisclosure } from '../shared/ToolDisclosure'
 import type { ToolResponseLike } from '../toolResponse'
 import { useToolResponsePreview } from '../useToolResponsePreview'
-import {
-  getAutomationCell,
-  formatAutomationReplOutput,
-  getAutomationReplKind,
-  parseAutomationReplOutput
-} from './automationRepl'
-import { ComputerUseAppIcons } from './ComputerUseAppIcons'
+import { formatAutomationReplOutput, getAutomationReplKind, parseAutomationReplOutput } from './automationRepl'
 
 export const MessageAutomationRepl = memo(({ toolResponse: originalResponse }: { toolResponse: ToolResponseLike }) => {
   const { toolResponse } = useToolResponsePreview(originalResponse)
@@ -46,10 +40,7 @@ export const MessageAutomationRepl = memo(({ toolResponse: originalResponse }: {
             key: id,
             label: (
               <span className="flex min-w-0 items-center gap-2">
-                <ComputerUseAppIcons
-                  cell={getAutomationCell(response)}
-                  fallback={<Icon aria-hidden="true" className="size-3.5 shrink-0" />}
-                />
+                <Icon aria-hidden="true" className="size-3.5 shrink-0" />
                 <span className="min-w-0 truncate">
                   {kind === 'reset'
                     ? t('message.tools.automation.reset')

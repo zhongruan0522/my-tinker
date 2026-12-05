@@ -43,7 +43,7 @@ export class BrowserCursor implements Disposable {
   arrive(arrival: BrowserCursorArrival): void {
     if (
       arrival.tabId === this.identity.tabId &&
-      arrival.sessionId === this.identity.sessionId &&
+      arrival.topicId === this.identity.topicId &&
       arrival.sequence === this.pending?.sequence &&
       arrival.documentId === this.pending.documentId
     )

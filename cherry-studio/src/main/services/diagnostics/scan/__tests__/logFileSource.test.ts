@@ -131,7 +131,7 @@ describe('collectErrorLogRecords', () => {
       logLine({
         timestamp: localTimestamp(inRange),
         level: 'error',
-        message: 'agent generate error',
+        message: 'chat generate error',
         statusCode: 401,
         responseBody: '{"error":"invalid api key"}',
         requestBodyValues: { messages: [{ role: 'user', content: 'a 400 token budget for the model' }] },

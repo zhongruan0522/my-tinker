@@ -13,13 +13,6 @@
       "description": "Allow API-key authenticated model requests from the local network"
     },
     {
-      "targetKey": "agent.input.suggestions.enabled",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Predict a next prompt after Agent replies and let Tab fill it into the draft"
-    },
-    {
       "targetKey": "assistant.archive.related_topics",
       "type": "boolean",
       "defaultValue": false,
@@ -41,34 +34,6 @@
       "description": "Expand long user messages by default unless the user has manually toggled that message"
     },
     {
-      "targetKey": "app.computer_use.agent_control.enabled",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Allow local agents to observe and control desktop applications through the Computer Use SDK"
-    },
-    {
-      "targetKey": "app.computer_use.approved_apps",
-      "type": "string[]",
-      "defaultValue": [],
-      "status": "classified",
-      "description": "Stable native application identities explicitly allowed for Computer Use on this installation"
-    },
-    {
-      "targetKey": "app.computer_use.agent_control.global_input",
-      "type": "boolean",
-      "defaultValue": false,
-      "status": "classified",
-      "description": "Allow agent actions to use the shared pointer and system keyboard (required for pointer and keyboard control on Linux)"
-    },
-    {
-      "targetKey": "agent.commit_attribution.enabled",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Let the Claude Code runtime append its own attribution to git commits and PR bodies (Co-Authored-By trailer, Generated-with footer). Disable to omit that attribution (v2 new feature, no v1 source)"
-    },
-    {
       "targetKey": "agent.skills.external_export.enabled",
       "type": "boolean",
       "defaultValue": false,
@@ -80,7 +45,7 @@
       "type": "boolean",
       "defaultValue": true,
       "status": "classified",
-      "description": "Allow agents to control their visible browser pane (v2 new feature, no v1 source)"
+      "description": "Allow the assistant to control the browser pane of a conversation"
     },
     {
       "targetKey": "app.browser.open_links_in_browser",
@@ -338,17 +303,6 @@
       "description": "Ordered tool ids pinned on the chat composer toolbar (v2 new feature, no v1 source)"
     },
     {
-      "targetKey": "agent.input.toolbar.pinned_tools",
-      "type": "string[]",
-      "defaultValue": [
-        "composer:new-session",
-        "skills",
-        "permission-mode"
-      ],
-      "status": "classified",
-      "description": "Ordered tool ids pinned on the agent composer toolbar (v2 new feature, no v1 source)"
-    },
-    {
       "targetKey": "chat.web_search.exclude_domains",
       "type": "string[]",
       "defaultValue": [],
@@ -373,7 +327,6 @@
       "targetKey": "ui.sidebar.favorites",
       "type": "PreferenceTypes.SidebarFavoriteItem[]",
       "defaultValue": [
-        { "id": "agents", "type": "app" },
         { "id": "assistants", "type": "app" },
         { "id": "translate", "type": "app" },
         { "id": "paintings", "type": "app" },
@@ -387,18 +340,8 @@
       "type": "PreferenceTypes.SidebarShortcutItem[]",
       "defaultValue": [
         {
-          "id": "sidebar-shortcut:core.app:agents",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "agents" } },
-          "type": "shortcut"
-        },
-        {
           "id": "sidebar-shortcut:core.app:assistants",
           "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "assistants" } },
-          "type": "shortcut"
-        },
-        {
-          "id": "sidebar-shortcut:core.app:scheduled_tasks",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "scheduled_tasks" } },
           "type": "shortcut"
         },
         {
@@ -524,27 +467,6 @@
       "defaultValue": "assistant",
       "status": "classified",
       "description": "Topic sidebar display grouping mode"
-    },
-    {
-      "targetKey": "agent.icon_type",
-      "type": "PreferenceTypes.AssistantIconType",
-      "defaultValue": "emoji",
-      "status": "classified",
-      "description": "Agent rail entity icon style (emoji/model/none), independent of the assistant icon type"
-    },
-    {
-      "targetKey": "agent.session.display_mode",
-      "type": "PreferenceTypes.AgentSessionDisplayMode",
-      "defaultValue": "agent",
-      "status": "classified",
-      "description": "Agent session sidebar display grouping mode"
-    },
-    {
-      "targetKey": "agent.session.position",
-      "type": "PreferenceTypes.TopicTabPosition",
-      "defaultValue": "left",
-      "status": "classified",
-      "description": "Agent session resource pane position (left/right), independent of the Home topic pane"
     },
     {
       "targetKey": "feature.quick_assistant.model_id",
@@ -1188,13 +1110,6 @@
       "description": "Notes line-break rendering mode: a single newline renders as a line break (v2 new feature, no v1 source)"
     },
     {
-      "targetKey": "chat.input.steer_shortcut",
-      "type": "PreferenceTypes.ComposerShortcut",
-      "defaultValue": "VALUE: null",
-      "status": "classified",
-      "description": "A second send-style shortcut that, in Agent mode while the session is streaming, sends the draft straight into the running turn instead of queueing it. No stored default: the effective default is platform-dependent (Command+Enter on macOS, Ctrl+Enter elsewhere) and resolved at read time. Send / newline / steer shortcuts are mutually exclusive."
-    },
-    {
       "targetKey": "chat.input.newline_shortcut",
       "type": "PreferenceTypes.ComposerShortcut",
       "defaultValue": "VALUE: null",
@@ -1244,11 +1159,11 @@
       "description": "Trash retention in days before automatic purge; 0 = never auto-purge (v2 new feature, no v1 source)"
     },
     {
-      "targetKey": "agent.language",
-      "type": "PreferenceTypes.AgentLanguagePreference",
+      "targetKey": "assistant.language",
+      "type": "PreferenceTypes.ReplyLanguagePreference",
       "defaultValue": null,
       "status": "classified",
-      "description": "Global default Agent reply language independent of UI (app.language). Human-readable label via AgentLanguageSchema (e.g. \"English\"); null means no language constraint is injected; per-Agent configuration.language overrides with undefined=inherit, null=explicit no constraint"
+      "description": "Global default Assistant reply language independent of UI (app.language). Human-readable label via ReplyLanguageSchema (e.g. \"English\"); null means no language constraint is injected; an Assistant settings.replyLanguage overrides it with inherit=follow the global value, off=no constraint, custom=a fixed language"
     },
     {
       "targetKey": "feature.mini_app.check_updates_on_open",
@@ -1326,62 +1241,6 @@
       "defaultValue": "AltLeft+ControlLeft",
       "status": "classified",
       "description": "Physical key codes for application-local toggle dictation; empty disables the shortcut"
-    },
-    {
-      "targetKey": "feature.agent.file_pane.tree_position",
-      "type": "PreferenceTypes.AgentFilePaneTreePosition",
-      "defaultValue": "left",
-      "status": "classified",
-      "description": "Agent file pane: side of a wide pane that holds the file tree (v2 new feature, no v1 source)"
-    },
-    {
-      "targetKey": "feature.agent.file_pane.auto_save",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Agent file pane: save edits automatically while typing; off shows Save/Cancel and asks before discarding (v2 new feature, no v1 source)"
-    },
-    {
-      "targetKey": "feature.agent.file_pane.tab_indent",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Agent file pane: Tab indents in the editor; off lets Tab move focus (v2 new feature, no v1 source)"
-    },
-    {
-      "targetKey": "feature.agent.file_pane.word_wrap",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Agent file pane: wrap long lines in the editor (v2 new feature, no v1 source)"
-    },
-    {
-      "targetKey": "feature.agent.file_pane.indent_guides",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Agent file pane: draw indent guides in the editor (v2 new feature, no v1 source)"
-    },
-    {
-      "targetKey": "feature.agent.file_pane.show_whitespace",
-      "type": "boolean",
-      "defaultValue": false,
-      "status": "classified",
-      "description": "Agent file pane: mark spaces and tabs in the editor (v2 new feature, no v1 source)"
-    },
-    {
-      "targetKey": "feature.agent.file_pane.scroll_past_end",
-      "type": "boolean",
-      "defaultValue": false,
-      "status": "classified",
-      "description": "Agent file pane: let the last line scroll to the top of the editor (v2 new feature, no v1 source)"
-    },
-    {
-      "targetKey": "feature.agent.file_pane.tab_size",
-      "type": "number",
-      "defaultValue": 2,
-      "status": "classified",
-      "description": "Agent file pane: tab width in columns, one of 2, 4, or 8 (v2 new feature, no v1 source)"
     },
     {
       "targetKey": "app.notification.center.system.enabled",
@@ -1550,74 +1409,7 @@
       "description": "Command shortcut: tab.open_9 (numbered tab navigation)"
     },
     {
-      "targetKey": "shortcut.agent.workspace.open",
-      "type": "PreferenceTypes.PreferenceShortcutType",
-      "defaultValue": {
-        "binding": [
-          "CommandOrControl",
-          "O"
-        ],
-        "enabled": true
-      },
-      "status": "classified",
-      "description": "Command shortcut: agent.workspace.open (unified command system)"
-    },
-    {
-      "targetKey": "agent.details.sections",
-      "type": "PreferenceTypes.AgentDetailsSectionConfig[]",
-      "defaultValue": [
-        {
-          "id": "workspace",
-          "visible": true
-        },
-        {
-          "id": "desktop_control",
-          "visible": true
-        },
-        {
-          "id": "plan",
-          "visible": true
-        },
-        {
-          "id": "subagents",
-          "visible": true
-        },
-        {
-          "id": "workflows",
-          "visible": true
-        },
-        {
-          "id": "shells",
-          "visible": true
-        },
-        {
-          "id": "other",
-          "visible": true
-        },
-        {
-          "id": "artifacts",
-          "visible": true
-        },
-        {
-          "id": "context",
-          "visible": true
-        }
-      ],
-      "status": "classified",
-      "description": "Ordered session details sections and their visibility"
-    },
-    {
       "targetKey": "chat.topics.sort",
-      "type": "PreferenceTypes.ConversationListSort",
-      "defaultValue": {
-        "by": "lastActivityAt",
-        "direction": "desc"
-      },
-      "status": "classified",
-      "description": "Independent conversation list sorting"
-    },
-    {
-      "targetKey": "agent.session.sort",
       "type": "PreferenceTypes.ConversationListSort",
       "defaultValue": {
         "by": "lastActivityAt",

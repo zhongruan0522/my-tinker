@@ -57,7 +57,7 @@ export function ContextUsageSummary({
         <div className={cn('space-y-2', summaryClassName)}>
           {collapsible && (
             <div className="flex items-center justify-between gap-2 tabular-nums">
-              <span>{t('agent.right_pane.info.context_used', { percent: percentage })}</span>
+              <span>{t('chat.context_usage.used', { percent: percentage })}</span>
               <span
                 className="text-muted-foreground"
                 title={`${exact(data.usedTokens)} / ${exact(data.maxTokens)}${details ? ` · ${details}` : ''}`}>

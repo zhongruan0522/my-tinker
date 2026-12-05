@@ -11,12 +11,7 @@
 import { hasAnthropicThinkingCredential } from '@main/ai/messages/anthropicThinking'
 import type { CherryMessagePart, CherryUIMessage, MessageRuntimeStatsInput } from '@shared/data/types/message'
 import type { UniqueModelId } from '@shared/data/types/model'
-import {
-  type AgentTaskEventPartData,
-  type CherryReasoningMeta,
-  readCherryMeta,
-  withCherryMeta
-} from '@shared/data/types/uiParts'
+import { type CherryReasoningMeta, readCherryMeta, withCherryMeta } from '@shared/data/types/uiParts'
 
 const TERMINAL_TOOL_STATES: ReadonlySet<string> = new Set(['output-available', 'output-error', 'output-denied'])
 
@@ -42,7 +37,6 @@ export function finalizeInterruptedParts(
 ): CherryMessagePart[] {
   if (status === 'success') return parts
   const interruptionReason = status === 'paused' ? 'Interrupted by user' : 'Stream errored'
-  const taskError = status === 'paused' ? interruptionReason : `${interruptionReason} before task completed`
   const toolError = status === 'paused' ? interruptionReason : `${interruptionReason} before tool completed`
   return parts.map((part) => {
     if (part.type === 'data-compaction-anchor' && part.data.status === 'compacting')
@@ -78,19 +72,6 @@ export function finalizeInterruptedParts(
         )
       }
       return part
-    }
-
-    if (part.type === 'data-agent-task-event') {
-      const taskPart = part as CherryMessagePart & { data: AgentTaskEventPartData }
-      if (taskPart.data.status !== 'in_progress') return part
-      return {
-        ...taskPart,
-        data: {
-          ...taskPart.data,
-          status: 'error',
-          error: taskPart.data.error ?? taskError
-        }
-      } as CherryMessagePart
     }
 
     if (!isToolPart(part)) return part
@@ -145,11 +126,10 @@ export interface PersistAssistantInput {
 
 type SavedByBackend = {
   sqlite: { messageId: string }
-  'agents-db': { messageId: string; messageRevision: string; historyRevision: string }
   temp: undefined
 }
 
-export type PersistedAssistant<K extends 'sqlite' | 'agents-db' = 'sqlite' | 'agents-db'> = SavedByBackend[K]
+export type PersistedAssistant = SavedByBackend['sqlite']
 
 export type PersistenceBackend<K extends keyof SavedByBackend = keyof SavedByBackend> = {
   [Kind in K]: {

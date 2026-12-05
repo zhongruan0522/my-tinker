@@ -37,7 +37,6 @@ import {
   SettingRowTitle,
   SettingsContentBody
 } from '@renderer/components/SettingsPrimitives'
-import { useSkillLauncher } from '@renderer/hooks/useSkillLauncher'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
@@ -48,7 +47,6 @@ type SkillScopeTab = 'all' | 'system' | 'builtin'
 export function SkillsSettings() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const launchSkill = useSkillLauncher()
   const [exportEnabled, setExportEnabled] = usePreference('agent.skills.external_export.enabled', { optimistic: false })
   const [saving, setSaving] = useState(false)
   const syncExports = async () => {
@@ -200,7 +198,6 @@ export function SkillsSettings() {
             onOpenSkill={(skill) =>
               void navigate({ to: '/settings/skills/$skillId', params: { skillId: skill.id }, search: { scope } })
             }
-            onLaunchSkill={launchSkill}
             filterResource={filterResource}
           />
         </TabsContent>

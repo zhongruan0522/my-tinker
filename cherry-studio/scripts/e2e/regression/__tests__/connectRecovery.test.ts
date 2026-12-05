@@ -44,7 +44,6 @@ function staleRegressionApp(): { app: RegressionApp; record: Lifecycle.AppRecord
   directories.push(directory)
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
-  writeFileSync(join(paths.workspace, 'TASK.md'), 'case task')
   const record: Lifecycle.AppRecord = {
     schemaVersion: 1,
     ownership: 'regression-driver',

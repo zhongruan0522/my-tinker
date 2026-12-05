@@ -15,8 +15,7 @@
  * `compactModelMessages` returns the SAME array reference on a no-op, so we
  * return `undefined` then (nothing to override).
  *
- * Persistent-chat-only: excluded for agent-session topics (they manage their
- * own runtime queue) and temporary-chat topics — mirrors the budgetStop gate it
+ * Persistent-chat-only: excluded for temporary-chat topics — mirrors the budgetStop gate it
  * replaces. Having both this hook and the old budget-stop active would
  * double-compact, so budgetStop is removed in the same change.
  */
@@ -48,7 +47,6 @@ import { estimateModelMessagesSync } from '@main/ai/tokens/footprint'
 import { tokenxTokenizer } from '@main/ai/tokens/textTokenizer'
 import { temporaryChatService } from '@main/data/services/TemporaryChatService'
 import { isAbortError } from '@main/utils/error'
-import { isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import { compactionAnchorChunkId } from '@shared/ai/compaction'
 
 import type { RequestFeature } from '../feature'
@@ -113,7 +111,6 @@ export const inLoopCompactionFeature: RequestFeature = {
     if (scope.request.contextOwner === 'caller') return false
     const topicId = scope.request.conversation.topicId
     if (!topicId) return false
-    if (isAgentSessionTopic(topicId)) return false
     if (temporaryChatService.hasTopic(topicId)) return false
     return Boolean(scope.contextSettings.enabled && scope.contextSettings.compress.enabled && scope.compressionModel)
   },

@@ -15,7 +15,7 @@ import { cacheCleanupService } from '@main/services/cacheCleanup'
 const bootConfigGet = vi.hoisted(() => vi.fn())
 const hasPendingRestoreMock = vi.hoisted(() => vi.fn(() => false))
 const removeOrphanBaseArtifacts = vi.hoisted(() => vi.fn())
-const { defaultSession, webviewSession, htmlArtifactPreviewSession, agentBrowserSession } = vi.hoisted(() => {
+const { defaultSession, webviewSession, htmlArtifactPreviewSession, browserSession } = vi.hoisted(() => {
   const createSession = () => ({
     clearCodeCaches: vi.fn(),
     clearData: vi.fn(),
@@ -27,7 +27,7 @@ const { defaultSession, webviewSession, htmlArtifactPreviewSession, agentBrowser
     defaultSession: createSession(),
     webviewSession: createSession(),
     htmlArtifactPreviewSession: createSession(),
-    agentBrowserSession: createSession()
+    browserSession: createSession()
   }
 })
 
@@ -53,7 +53,7 @@ vi.mock('electron', () => ({
     defaultSession,
     fromPartition: vi.fn((partition: string) => {
       if (partition === 'persist:webview') return webviewSession
-      if (partition === 'persist:agent-browser') return agentBrowserSession
+      if (partition === 'persist:agent-browser') return browserSession
       return htmlArtifactPreviewSession
     })
   }
@@ -187,8 +187,8 @@ describe('CacheCleanupService', () => {
       return filename ? path.join(base, filename) : base
     })
 
-    agentBrowserSession.getStoragePath.mockReturnValue(rootPath('Session', 'Partitions', 'agent-browser'))
-    for (const mockedSession of [defaultSession, webviewSession, htmlArtifactPreviewSession, agentBrowserSession]) {
+    browserSession.getStoragePath.mockReturnValue(rootPath('Session', 'Partitions', 'agent-browser'))
+    for (const mockedSession of [defaultSession, webviewSession, htmlArtifactPreviewSession, browserSession]) {
       mockedSession.getCacheSize.mockResolvedValue(0)
       mockedSession.clearData.mockResolvedValue(undefined)
       mockedSession.clearCodeCaches.mockResolvedValue(undefined)

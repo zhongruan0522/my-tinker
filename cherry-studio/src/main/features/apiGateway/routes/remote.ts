@@ -14,8 +14,8 @@ function underlyingSocket(raw: unknown): RemoteSocket | undefined {
 }
 
 /**
- * Encrypted remote-access ingress for paired devices; pairing, configuration and Agent methods live
- * behind it. `.ws()` binds to the adapter of the app it is called on, so this is a functional plugin
+ * Encrypted remote-access ingress for paired devices; the pairing and configuration methods
+ * live behind it. `.ws()` binds to the adapter of the app it is called on, so this is a functional plugin
  * rather than a detached `new Elysia()` instance, which would register a WebSocket the node adapter
  * never sees.
  */

@@ -30,11 +30,7 @@ const draft = (text: string, tokenIds: string[] = [], tokenTextOffset = 0): Comp
 })
 
 describe('buildComposerQueuedPayload', () => {
-  it('returns null for empty text when text is required (chat)', () => {
-    expect(buildComposerQueuedPayload(draft('   '), { files: [], fileTokenId, requireText: true })).toBeNull()
-  })
-
-  it('returns null when text is empty and there are no files (agent)', () => {
+  it('returns null when text is empty and there are no files', () => {
     expect(buildComposerQueuedPayload(draft(''), { files: [], fileTokenId })).toBeNull()
   })
 
@@ -42,7 +38,7 @@ describe('buildComposerQueuedPayload', () => {
     expect(buildComposerQueuedPayload(draft('   ', ['knowledge:k1']), { files: [], fileTokenId })).toBeNull()
   })
 
-  it('allows a file-only draft when text is not required (agent)', () => {
+  it('allows a file-only draft', () => {
     const result = buildComposerQueuedPayload(draft('', ['file:a']), { files: [file('a')], fileTokenId })
 
     expect(result).not.toBeNull()
@@ -74,8 +70,7 @@ describe('buildComposerQueuedPayload', () => {
 
     const result = buildComposerQueuedPayload(draft('hi', ['file:a']), {
       files: [synced, unsynced],
-      fileTokenId,
-      requireText: true
+      fileTokenId
     })
 
     expect(result).toBeNull()
@@ -87,19 +82,17 @@ describe('buildComposerQueuedPayload', () => {
 
     const result = buildComposerQueuedPayload(draft('hi', ['file:a', 'file:b']), {
       files: [first, second],
-      fileTokenId,
-      requireText: true
+      fileTokenId
     })
 
     expect(result?.attachments).toEqual([first, second])
     expect(result?.userMessageParts).toEqual([{ type: 'text', text: 'hi' }])
   })
 
-  it('trims only boundary blank lines and merges variant-specific extra fields', () => {
+  it('trims only boundary blank lines and merges extra fields', () => {
     const result = buildComposerQueuedPayload(draft('\n  hello  \n\n', ['knowledge:k1'], 1), {
       files: [],
       fileTokenId,
-      requireText: true,
       extra: (tokenIds) => ({ reasoningEffort: tokenIds.has('knowledge:k1') ? 'high' : undefined })
     })
 

@@ -1,10 +1,9 @@
 import dayjs from 'dayjs'
-import { LoaderCircle } from 'lucide-react'
 import type { FC } from 'react'
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, ScrollArea } from '@cherrystudio/ui'
+import { ScrollArea } from '@cherrystudio/ui'
 import HorizontalScrollContainer from '@renderer/components/HorizontalScrollContainer'
 import { useTimer } from '@renderer/hooks/useTimer'
 import { scrollIntoView } from '@renderer/utils/dom'
@@ -13,11 +12,9 @@ import { classNames, cn } from '@renderer/utils/style'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import { createUniqueModelId, type Model } from '@shared/data/types/model'
 
-import CompactionAnchorBlock from '../blocks/CompactionAnchorBlock'
 import MessageImageBlock from '../blocks/MessageImageBlock'
 import { MessagePartsScopeProvider, useMessageParts } from '../blocks/MessagePartsContext'
 import { getHoistedAttachments } from '../blocks/MessagePartsRenderer'
-import MessageTimelineMarker from '../blocks/MessageTimelineMarker'
 import { useScrollRuntimeNavigation } from '../list/ScrollOwnershipContext'
 import SiblingNavigator from '../list/SiblingNavigator'
 import {
@@ -33,7 +30,7 @@ import { getMessageListItemModel } from '../utils/messageListItem'
 import MessageAttachments from './MessageAttachments'
 import MessageContent from './MessageContent'
 import MessageErrorBoundary from './MessageErrorBoundary'
-import MessageHeader, { AgentSessionDeliveryBadge } from './MessageHeader'
+import MessageHeader from './MessageHeader'
 import MessageMenuBar from './MessageMenuBar'
 import { MessageUserLayout } from './MessageUserLayout'
 
@@ -55,7 +52,6 @@ interface Props {
   isLatestAssistantMessage?: boolean
   showModelIdentity?: boolean
   lockedMentionedModels?: Model[]
-  messageTail?: React.ReactNode
 }
 
 const MessageItemContent: FC<Omit<Props, 'messageParts'>> = ({
@@ -69,8 +65,7 @@ const MessageItemContent: FC<Omit<Props, 'messageParts'>> = ({
   isHorizontalMultiModelLayout = false,
   isLatestAssistantMessage = false,
   showModelIdentity = false,
-  lockedMentionedModels,
-  messageTail
+  lockedMentionedModels
 }) => {
   const { t } = useTranslation()
   const actions = useMessageListActions()
@@ -121,7 +116,7 @@ const MessageItemContent: FC<Omit<Props, 'messageParts'>> = ({
   const isApprovalAnchor = activityState.isApprovalAnchor
   const showMenuBar = !hideMenuBar && !isEditing && !isStreamTarget && !isApprovalAnchor
   const isUserBubbleMessage = messageStyle === 'bubble' && isUserMessage && !isMultiSelectMode
-  const showAssistantFooterActions = showMenuBar && isAssistantMessage && message.isRunBoundary !== false
+  const showAssistantFooterActions = showMenuBar && isAssistantMessage
   const showUserFooterActions = showMenuBar && !isAssistantMessage && !isMultiSelectMode && !isUserBubbleMessage
   const keepAssistantFooterVisible = isLatestAssistantMessage || isMessageMenuOpen
   const assistantFooterVisibilityClass = keepAssistantFooterVisible
@@ -221,17 +216,6 @@ const MessageItemContent: FC<Omit<Props, 'messageParts'>> = ({
       <MessageContent message={message} />
     </MessageErrorBoundary>
   )
-  if (message.presentation === 'marker' || message.presentation === 'interrupted')
-    return (
-      <div data-message-id={message.id} className="message-timeline-marker w-full" style={messageContentStyle}>
-        {message.presentation === 'interrupted' ? (
-          <MessageTimelineMarker>{t('message.chat.completion.interrupted')}</MessageTimelineMarker>
-        ) : messageParts[0]?.type === 'data-compaction-anchor' ? (
-          <CompactionAnchorBlock partId={message.partIds?.[0]} data={messageParts[0].data} />
-        ) : null}
-      </div>
-    )
-
   const plainMessageContent = (
     <>
       {isHorizontalMultiModelLayout ? (
@@ -250,7 +234,6 @@ const MessageItemContent: FC<Omit<Props, 'messageParts'>> = ({
           {messageBody}
         </div>
       )}
-      {isAssistantMessage ? messageTail : <UserMessageNotice message={message} />}
     </>
   )
 
@@ -358,30 +341,6 @@ const MessageItem: FC<Props> = ({ message, messageParts, ...props }) => {
 
 export default memo(MessageItem)
 
-const UserMessageNotice: FC<{ message: MessageListItem }> = ({ message }) => {
-  const { t } = useTranslation()
-  const { resendUnsentMessage, editUnsentMessage } = useMessageListActions()
-  if (message.role === 'user' && message.status !== 'paused' && message.waitingForModel)
-    return (
-      <div role="status" className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <LoaderCircle aria-hidden className="size-3 shrink-0 motion-safe:animate-spin" />
-        {t('agent.session_delivery.waiting_for_model')}
-      </div>
-    )
-  if (message.role !== 'user' || message.status !== 'paused' || !resendUnsentMessage || !editUnsentMessage) return null
-  return (
-    <div className="mt-1 flex max-w-full flex-wrap items-center gap-1 text-foreground-tertiary text-xs">
-      <span>{t('agent.unsent_message.label')}</span>
-      <Button variant="ghost" size="sm" onClick={() => resendUnsentMessage(message)}>
-        {t('agent.unsent_message.resend')}
-      </Button>
-      <Button variant="ghost" size="sm" onClick={() => editUnsentMessage(message)}>
-        {t('agent.unsent_message.edit')}
-      </Button>
-    </div>
-  )
-}
-
 const UserBubbleMessage = ({
   message,
   isLastMessage,
@@ -413,11 +372,6 @@ const UserBubbleMessage = ({
   return (
     <div className="flex w-full flex-col items-end">
       <MessageUserLayout>
-        {message.delivery && (
-          <div className="mb-1 max-w-full">
-            <AgentSessionDeliveryBadge delivery={message.delivery} />
-          </div>
-        )}
         {(attachments.images.length > 0 || attachments.files.length > 0) && (
           <div className="flex max-w-full flex-col items-end">
             {attachments.images.length > 0 && (
@@ -448,7 +402,6 @@ const UserBubbleMessage = ({
             <MessageContent message={message} hoistAttachments />
           </MessageErrorBoundary>
         </div>
-        <UserMessageNotice message={message} />
       </MessageUserLayout>
       {!isEditing && (
         <div className="MessageFooter relative mt-1 mr-[30px] flex min-h-6.5 w-[calc(100%-30px)] max-w-full items-center justify-end text-xs leading-none text-foreground-tertiary">

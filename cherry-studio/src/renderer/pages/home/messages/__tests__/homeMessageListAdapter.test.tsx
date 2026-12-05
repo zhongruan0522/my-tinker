@@ -216,8 +216,7 @@ vi.mock('@renderer/services/EventService', () => ({
     EDIT_MESSAGE: 'EDIT_MESSAGE',
     EXPORT_TOPIC_IMAGE: 'EXPORT_TOPIC_IMAGE',
     FOCUS_CHAT_COMPOSER: 'FOCUS_CHAT_COMPOSER',
-    LOCATE_MESSAGE: 'LOCATE_MESSAGE',
-    SEND_MESSAGE: 'SEND_MESSAGE'
+    LOCATE_MESSAGE: 'LOCATE_MESSAGE'
   },
   EventEmitter: eventMocks
 }))

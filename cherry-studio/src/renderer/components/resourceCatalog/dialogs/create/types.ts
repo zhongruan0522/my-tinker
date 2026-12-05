@@ -1,15 +1,8 @@
-import type { ChannelDraftItem } from '@renderer/components/channel/channelDraft'
-import type { ResourceCreateValues } from '@renderer/types/resourceCatalog'
-import type { AgentCreateSettings } from '@shared/ai/agentForm'
-import type { AgentPermissionMode } from '@shared/data/api/schemas/agents'
-import type { AgentType } from '@shared/data/types/agent'
+import type { AssistantCreateValues } from '@shared/ai/assistantCreateDto'
 import type { UniqueModelId } from '@shared/data/types/model'
 
-export type ResourceCreateWizardKind = 'assistant' | 'agent'
-
 /**
- * An uploaded avatar held until the resource exists. An Agent sends the bytes with its create command;
- * an Assistant saves them right after create.
+ * An uploaded avatar held until the resource exists; an Assistant saves it right after create.
  */
 export type AvatarImageDraft = {
   /** Prepared by `prepareAvatarImage`. */
@@ -22,8 +15,7 @@ export type AvatarImageDraft = {
  *
  * Field names are deliberately aligned with the shared edit-dialog field
  * components (`avatar`, `name`, `description`, `modelId`) so those components
- * can be reused as-is. `knowledgeBaseIds` is shared by both kinds, while
- * `skillIds` is set by the Agent capability step or by auto create.
+ * can be reused as-is.
  */
 export type ResourceCreateWizardFormValues = {
   avatar: string
@@ -31,34 +23,16 @@ export type ResourceCreateWizardFormValues = {
   avatarImage: AvatarImageDraft | null
   name: string
   description: string
-  /** Agent runtime driver. Ignored for the assistant kind. */
-  agentType: AgentType
-  /** Agent permission policy. Ignored for the assistant kind. */
-  permissionMode: AgentPermissionMode
   modelId: UniqueModelId | null
   prompt: string
-  // assistant step 3 / agent step 4
   knowledgeBaseIds: string[]
-  // agent step 3
-  skillIds: string[]
-  // agent MCP step, or auto create
-  mcpServerIds: string[]
   // set only by auto create
+  mcpServerIds: string[]
   enableWebSearch: boolean
-  // agent tools step
-  disabledTools: string[]
-  // agent channels step
-  channels: ChannelDraftItem[]
-  // agent advanced step: reply language, heartbeat, env vars
-} & AgentCreateSettings
+}
 
 /**
  * Validated submit payload handed to the caller's `onSubmit`. `modelId` is
  * guaranteed non-null (both the basic step and the entry view require a model).
  */
-export type ResourceCreateWizardValues = ResourceCreateValues & {
-  /** Agent runtime driver. Assistant callers ignore it. */
-  agentType: AgentType
-  /** Agent permission policy. Assistant callers ignore it. */
-  permissionMode: AgentPermissionMode
-}
+export type ResourceCreateWizardValues = AssistantCreateValues

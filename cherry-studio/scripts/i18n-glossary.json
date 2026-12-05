@@ -17,7 +17,7 @@
       "ko-kr": "제공자"
     },
     "Assistant": {
-      "note": "A user-configured chat persona (system prompt + model settings). Distinct from Agent.",
+      "note": "A user-configured chat persona (system prompt + model settings).",
       "ja-jp": "アシスタント",
       "zh-cn": "助手",
       "zh-tw": "助手",
@@ -25,16 +25,6 @@
       "pl-pl": "asystent",
       "th-th": "ผู้ช่วย",
       "ko-kr": "어시스턴트"
-    },
-    "Agent": {
-      "note": "An autonomous coding agent with tool access and its own session, not a synonym for Assistant.",
-      "ja-jp": "エージェント",
-      "zh-cn": "智能体",
-      "zh-tw": "智能體",
-      "tr-tr": "ajan",
-      "pl-pl": "agent",
-      "th-th": "เอเจนต์",
-      "ko-kr": "에이전트"
     },
     "Knowledge Base": {
       "note": "A user-built document collection queried via retrieval.",
@@ -57,11 +47,6 @@
       "pl-pl": "temat",
       "th-th": "หัวข้อ",
       "ko-kr": "대화"
-    },
-    "Workspace": {
-      "note": "An agent workspace containing its working files; distinguish it from a generic work area.",
-      "ko-kr": "워크스페이스",
-      "zh-cn": "工作区"
     },
     "Context": {
       "note": "Information supplied to an LLM, not a generic situational context.",

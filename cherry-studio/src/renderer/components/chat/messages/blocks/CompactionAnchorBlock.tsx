@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useProjectionPartValue } from '@renderer/hooks/agent/useProjectionPart'
+import { useProjectionPartValue } from '@renderer/hooks/chatMessageProjection/useProjectionPart'
 import type { CompactionAnchorData } from '@shared/ai/compaction'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
@@ -26,8 +26,7 @@ interface Props {
  *   runs BEFORE the model stream opens, so without this the turn looks stalled.
  * - `done` — the dashed rule, optionally annotated with what the fold saved.
  *
- * A payload-less part (older messages, or the agent-session anchor before it
- * carried status) renders the settled rule — the historical behaviour.
+ * A payload-less part (older messages) renders the settled rule.
  */
 const CompactionAnchorBlock: React.FC<Props> = ({ data: fallback, partId }) => {
   const data = useProjectionPartValue(partId, undefined, compactionData) ?? fallback

@@ -30,7 +30,7 @@ const PACKAGE_BANS: readonly (readonly [string, string, string])[] = [
   ['pi', `import { Type } from '@earendil-works/pi-ai'\nexport { Type }`, IMPORTS],
   ['electron', `import { app } from 'electron'\nexport { app }`, IMPORTS],
   ['main', `import { x } from '@main/utils/file'\nexport { x }`, IMPORTS],
-  ['shared', `import { x } from '@shared/ai/piBuiltinTools'\nexport { x }`, IMPORTS],
+  ['shared', `import { x } from '@shared/ai/builtinTools'\nexport { x }`, IMPORTS],
   ['logger', `import { loggerService } from '@logger'\nexport { loggerService }`, IMPORTS],
   ['application', `import { application } from '@application'\nexport { application }`, IMPORTS],
   ['ai sdk', `import { generateText } from 'ai'\nexport { generateText }`, IMPORTS],

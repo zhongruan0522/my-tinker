@@ -95,14 +95,14 @@ function renderToolbar(
 }
 
 describe('MessageMenuBar delete affordance', () => {
-  it('offers no Delete button for a completed Agent assistant reply while keeping Copy', () => {
+  it('offers no Delete button for a completed assistant reply while keeping Copy', () => {
     const { actions, deleteMessage } = renderToolbar('assistant', canDeleteMessage)
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Copy' })).toBeEnabled()
     expect(actions.deleteMessage).toBe(deleteMessage)
   })
 
-  it('keeps enabled Delete for an Agent user message and deletes that id once without confirmation', async () => {
+  it('keeps enabled Delete for a user message and deletes that id once without confirmation', async () => {
     const user = userEvent.setup()
     const { deleteMessage, message } = renderToolbar('user', canDeleteMessage)
     const button = screen.getByRole('button', { name: 'Delete' })

@@ -37,7 +37,7 @@ export function withIdleTimeout<T>(
 
   // When the idle timer fires, abort the caller's controller so the abort
   // propagates through every signal already wired into the AI SDK request
-  // (provider HTTP, stream-manager reader, agent loop, etc.).
+  // (provider HTTP, stream-manager reader, tool loop, etc.).
   const onIdleAbort = () => {
     if (!controller.signal.aborted) {
       controller.abort(new StreamIdleTimeoutError())

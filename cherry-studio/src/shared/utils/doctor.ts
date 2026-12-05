@@ -10,14 +10,12 @@ import {
   type DoctorDetail,
   type DoctorDetailVariant,
   type DoctorEvidenceItem,
-  type DoctorFixId,
   type DoctorFixMeta,
   type DoctorFixRequest,
   type DoctorReport,
   type DoctorScopeKey,
   type DoctorSubjectRef
 } from '../types/doctor'
-import type { DoctorAgentIncident, DoctorAgentKey } from '../types/doctorAgent'
 
 export function isDoctorCheckId(value: unknown): value is DoctorCheckId {
   return typeof value === 'string' && Object.hasOwn(DOCTOR_CHECK_CATALOG, value)
@@ -26,10 +24,7 @@ export function isDoctorCheckId(value: unknown): value is DoctorCheckId {
 /** Both processes derive the same key: main to publish a run's state, the renderer to subscribe to it. */
 export function doctorScopeKey(ref: DoctorSubjectRef): DoctorScopeKey {
   if (ref.kind === 'global') return 'global'
-  if (ref.kind === 'chat') return `chat:${ref.providerId}/${ref.modelId}`
-  return ref.providerId && ref.modelId
-    ? `agent:${ref.agentId}:${ref.providerId}/${ref.modelId}`
-    : `agent:${ref.agentId}`
+  return `chat:${ref.providerId}/${ref.modelId}`
 }
 
 /** Encodes a semantic key as one collision-safe cache-template segment (`[\w-]+`). */
@@ -41,27 +36,8 @@ export function doctorStateCacheKey(scope: DoctorScopeKey): `doctor.state.${stri
   return `doctor.state.${cacheSegment(scope)}`
 }
 
-export function doctorAgentKey(scope: DoctorScopeKey, incident?: DoctorAgentIncident): DoctorAgentKey {
-  return incident ? `${scope}#${incident.messageId}` : scope
-}
-
-export function isDoctorAgentKey(value: unknown): value is DoctorAgentKey {
-  return isDoctorScopeKey(value) || (typeof value === 'string' && value.startsWith('global#'))
-}
-
-/** Sibling of `doctorStateCacheKey`: one AI analysis, of a scope's report or of one failed message. */
-export function doctorAgentStateCacheKey(key: DoctorAgentKey): `doctor.agent.${string}` {
-  return `doctor.agent.${cacheSegment(key)}`
-}
-
 export function isDoctorScopeKey(value: unknown): value is DoctorScopeKey {
-  return value === 'global' || (typeof value === 'string' && /^(chat|agent):./.test(value))
-}
-
-export function doctorFixMeta<Id extends DoctorCheckId>(checkId: Id, fixId: DoctorFixId<Id>): DoctorFixMeta {
-  const meta = (DOCTOR_CHECK_CATALOG[checkId].fixes as readonly DoctorFixMeta[]).find((fix) => fix.id === fixId)
-  if (!meta) throw new Error(`Check "${checkId}" declares no fix "${fixId}"`)
-  return meta
+  return value === 'global' || (typeof value === 'string' && /^chat:./.test(value))
 }
 
 /** Untrusted-input guard for `diagnostics.doctor.fix`: the check must exist and declare that fix. */

@@ -11,8 +11,8 @@ import { describe, expect, it } from 'vitest'
  * legitimately empty at that point and arrives later via
  * `response.function_call_arguments.delta`. Unpatched, the strict schema rejects the
  * event, `doStream` emits an `error` chunk, `tool-input-start` never fires, and the
- * stream terminates with `finishReason: 'error'`. In an agent session that kills the
- * task outright.
+ * stream terminates with `finishReason: 'error'`. In a tool loop that kills the turn
+ * outright.
  *
  * The complement to this, `response.output_item.done`, keeps `arguments` required —
  * that event is where the assembled input is actually read, so relaxing it would let
@@ -32,7 +32,7 @@ function sseModel(events: unknown[]) {
 /**
  * Same, through the `internal` bundle. Custom providers construct this entry's
  * Responses model directly, so a patch that only landed in `dist/index.*` would
- * leave the agent path broken.
+ * leave every custom provider without it.
  */
 function internalSseModel(events: unknown[]) {
   const body = `${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
@@ -92,7 +92,7 @@ describe('patched @ai-sdk/openai accepts output_item.added without arguments', (
     expect(chunks).toContainEqual(
       expect.objectContaining({ type: 'tool-call', toolCallId: 'call_1', toolName: 'Bash', input: '{"cmd":"ls"}' })
     )
-    // finish 'error' is what aborted the session before the patch
+    // finish 'error' is what aborted the turn before the patch
     expect(chunks.find((chunk) => chunk.type === 'finish')).toMatchObject({
       finishReason: { unified: 'tool-calls' }
     })

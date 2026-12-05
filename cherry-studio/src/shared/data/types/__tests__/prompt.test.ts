@@ -40,14 +40,17 @@ describe('PromptSchema', () => {
 })
 
 describe('PromptBindingRelationSchema', () => {
-  it('keeps Assistant IDs strict while accepting legacy Agent IDs', () => {
+  it('binds a prompt to an Assistant and keeps Assistant IDs strict', () => {
     const binding = { promptId: prompt.id }
+    const assistantId = '550e8400-e29b-41d4-a716-446655440001'
 
-    expect(
-      PromptBindingRelationSchema.parse({ ...binding, targetType: 'agent', targetId: 'legacy-agent-id' })
-    ).toMatchObject({ targetType: 'agent', targetId: 'legacy-agent-id' })
+    expect(PromptBindingRelationSchema.parse({ ...binding, targetType: 'assistant', targetId: assistantId })).toEqual({
+      ...binding,
+      targetType: 'assistant',
+      targetId: assistantId
+    })
     expect(() =>
-      PromptBindingRelationSchema.parse({ ...binding, targetType: 'assistant', targetId: 'legacy-agent-id' })
+      PromptBindingRelationSchema.parse({ ...binding, targetType: 'assistant', targetId: 'not-a-uuid' })
     ).toThrow()
   })
 })

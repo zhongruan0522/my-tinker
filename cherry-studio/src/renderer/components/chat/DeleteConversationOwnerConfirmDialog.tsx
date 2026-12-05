@@ -6,10 +6,8 @@ import { usePreference } from '@data/hooks/usePreference'
 import { createPopup, type PopupInjectedProps } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
 import { formatErrorMessage } from '@renderer/utils/error'
-import type { AgentWorkspaceEntity } from '@shared/data/api/schemas/agentWorkspaces'
 
 export interface DeleteConversationOwnerConfirmDialogProps {
-  type: 'agent' | 'assistant'
   open: boolean
   pending: boolean
   onOpenChange: (open: boolean) => void
@@ -58,7 +56,6 @@ function useDeletionConfirmGuard(
 }
 
 export function DeleteConversationOwnerConfirmDialog({
-  type,
   open,
   pending,
   onOpenChange,
@@ -75,27 +72,17 @@ export function DeleteConversationOwnerConfirmDialog({
   )
   const permanent = mode === 'permanent'
   const displayName = name?.trim() || t('common.unnamed')
-  // Permanent cascades stay unchecked and unsaved. Only assistant archive
+  // Permanent cascades stay unchecked and unsaved. Only archive
   // reuses the remembered related-topics choice.
-  const shouldDeleteChildren = type === 'assistant' && !permanent ? archiveRelatedTopics : deleteChildren
+  const shouldDeleteChildren = !permanent ? archiveRelatedTopics : deleteChildren
   const checkboxLabel = t(
-    permanent
-      ? type === 'agent'
-        ? 'conversation_owner.delete_permanently.related_sessions'
-        : 'conversation_owner.delete_permanently.related_topics'
-      : type === 'agent'
-        ? 'conversation_owner.archive.related_sessions'
-        : 'conversation_owner.archive.related_topics'
+    permanent ? 'conversation_owner.delete_permanently.related_topics' : 'conversation_owner.archive.related_topics'
   )
   const childrenHint = permanent
     ? t(
-        type === 'agent'
-          ? shouldDeleteChildren
-            ? 'conversation_owner.delete_permanently.sessions_deleted'
-            : 'conversation_owner.delete_permanently.sessions_kept'
-          : shouldDeleteChildren
-            ? 'conversation_owner.delete_permanently.topics_deleted'
-            : 'conversation_owner.delete_permanently.topics_kept'
+        shouldDeleteChildren
+          ? 'conversation_owner.delete_permanently.topics_deleted'
+          : 'conversation_owner.delete_permanently.topics_kept'
       )
     : null
 
@@ -104,23 +91,10 @@ export function DeleteConversationOwnerConfirmDialog({
       open={open}
       title={
         permanent
-          ? t(
-              type === 'agent'
-                ? 'conversation_owner.delete_permanently.agent_title'
-                : 'conversation_owner.delete_permanently.assistant_title',
-              { name: displayName }
-            )
+          ? t('conversation_owner.delete_permanently.assistant_title', { name: displayName })
           : t('common.archive')
       }
-      description={
-        permanent
-          ? t(
-              type === 'agent'
-                ? 'conversation_owner.delete_permanently.agent_scope'
-                : 'conversation_owner.delete_permanently.assistant_scope'
-            )
-          : undefined
-      }
+      description={permanent ? t('conversation_owner.delete_permanently.assistant_scope') : undefined}
       confirmText={permanent ? t('common.delete_permanently') : t('common.archive')}
       cancelText={t('common.cancel')}
       destructive={permanent}
@@ -138,7 +112,7 @@ export function DeleteConversationOwnerConfirmDialog({
               disabled={pending}
               onCheckedChange={(checked) => {
                 const next = checked === true
-                if (type === 'agent' || permanent) {
+                if (permanent) {
                   setDeleteChildren(next)
                   return
                 }
@@ -157,9 +131,6 @@ export function DeleteConversationOwnerConfirmDialog({
 }
 
 export interface PermanentConversationDeleteDialogProps {
-  target: 'topic' | 'session'
-  /** Session workspace; a system workspace folder is removed from disk with its session. */
-  workspace?: Pick<AgentWorkspaceEntity, 'type' | 'path'>
   name: string
   open: boolean
   pending: boolean
@@ -168,8 +139,6 @@ export interface PermanentConversationDeleteDialogProps {
 }
 
 export function PermanentConversationDeleteDialog({
-  target,
-  workspace,
   name,
   open,
   pending,
@@ -184,21 +153,9 @@ export function PermanentConversationDeleteDialog({
     <ConfirmDialog
       open={open}
       title={t('conversation.delete_permanently.title', { name: displayName })}
-      description={t(
-        target === 'session'
-          ? 'conversation.delete_permanently.session_scope'
-          : 'conversation.delete_permanently.topic_scope'
-      )}
+      description={t('conversation.delete_permanently.topic_scope')}
       content={
         <div className="space-y-2 text-xs">
-          {target === 'session' && workspace?.type === 'system' && (
-            <p className="text-destructive">{t('conversation.delete_permanently.system_workspace')}</p>
-          )}
-          {target === 'session' && workspace?.type === 'user' && (
-            <p className="break-all text-muted-foreground">
-              {t('conversation.delete_permanently.user_workspace', { path: workspace.path })}
-            </p>
-          )}
           <p className="text-muted-foreground">{t('conversation.delete_permanently.attachments')}</p>
         </div>
       }
@@ -215,16 +172,10 @@ export function PermanentConversationDeleteDialog({
 }
 
 export interface DeleteConversationOwnerPopupParams {
-  type: 'agent' | 'assistant'
   action: (deleteChildren: boolean) => void | Promise<void>
 }
 
-function PopupContainer({
-  open,
-  resolve,
-  type,
-  action
-}: DeleteConversationOwnerPopupParams & PopupInjectedProps<boolean>) {
+function PopupContainer({ open, resolve, action }: DeleteConversationOwnerPopupParams & PopupInjectedProps<boolean>) {
   const { t } = useTranslation()
   const [pending, setPending] = useState(false)
 
@@ -248,7 +199,6 @@ function PopupContainer({
 
   return (
     <DeleteConversationOwnerConfirmDialog
-      type={type}
       open={open}
       pending={pending}
       onOpenChange={handleOpenChange}
@@ -264,14 +214,11 @@ export const deleteConversationOwnerPopup = createPopup<DeleteConversationOwnerP
 export type PermanentDeletePopupParams =
   | {
       kind: 'conversation'
-      target: 'topic' | 'session'
-      workspace?: Pick<AgentWorkspaceEntity, 'type' | 'path'>
       name: string
       action: () => void | Promise<void>
     }
   | {
       kind: 'owner'
-      type: 'agent' | 'assistant'
       name: string
       action: (deleteChildren: boolean) => void | Promise<void>
     }
@@ -308,8 +255,6 @@ function PermanentDeletePopupContainer(props: PermanentDeletePopupParams & Popup
   if (props.kind === 'conversation') {
     return (
       <PermanentConversationDeleteDialog
-        target={props.target}
-        workspace={props.workspace}
         name={props.name}
         open={open}
         pending={pending}
@@ -322,7 +267,6 @@ function PermanentDeletePopupContainer(props: PermanentDeletePopupParams & Popup
   return (
     <DeleteConversationOwnerConfirmDialog
       mode="permanent"
-      type={props.type}
       name={props.name}
       open={open}
       pending={pending}

@@ -1,6 +1,6 @@
 /**
  * Shared two-section keyset cursor for the "pinned-first, then manual order"
- * list contract used by both `TopicService` and `AgentSessionService`.
+ * list contract used by `TopicService`.
  *
  * A page is two concatenated sections:
  * - `pin`   — pinned entities via the shared `pin` table, ordered by `pin.orderKey ASC, id ASC`.
@@ -10,9 +10,7 @@
  * page, so the boundary needs an explicit `entity:` section-start sentinel.
  *
  * This cannot be expressed as a single `(key, id)` tuple, so it deliberately
- * lives outside `keysetCursor.ts` (see its scope note) — but the two services
- * now share the identical contract, so the drift-prone codec lives here once
- * instead of being hand-rolled per service.
+ * lives outside `keysetCursor.ts` (see its scope note).
  *
  * Wire format: `pin:<pinOrderKey>:<id>` /
  *              `entity:<entityOrderKey>:<id>` / `entity:` (pin exhausted, entity section start).

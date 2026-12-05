@@ -104,7 +104,7 @@ describe.skipIf(!ripgrepAvailable)('createDirectoryTree — initial scan', () =>
     }
   })
 
-  it('honors the workspace .gitignore so chokidar does not EMFILE on real repos', async () => {
+  it('honors the root .gitignore so chokidar does not EMFILE on real repos', async () => {
     // What git would skip, the watcher should skip too. The hardcoded
     // exclusion list is gone; the user's `.gitignore` drives the
     // predicate.
@@ -153,7 +153,7 @@ describe.skipIf(!ripgrepAvailable)('createDirectoryTree — watcher mutations', 
   })
 
   it('ignores hidden files after an allowed missing root appears and observes visible artifacts', async () => {
-    const root = path.join(tmp, 'system-workspace')
+    const root = path.join(tmp, 'system-root')
     const builder = await createDirectoryTree(root, { watchMissingRoot: true })
     try {
       expect(builder.root.children).toEqual({})

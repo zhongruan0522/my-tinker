@@ -134,7 +134,7 @@ describe('mainWindowNavigation', () => {
 
     it('uses a fresh request id for repeated cold-start navigations', () => {
       openRouteInMainWindow('/knowledge')
-      openRouteInMainWindow('/agents')
+      openRouteInMainWindow('/paintings')
 
       const firstRequest = mainWindowServiceMock.showMainWindow.mock.calls[0][0]
       const secondRequest = mainWindowServiceMock.showMainWindow.mock.calls[1][0]
@@ -155,7 +155,7 @@ describe('mainWindowNavigation', () => {
     })
 
     it('falls back to the default settings path for invalid input', () => {
-      openSettingsInMainWindow('/agents' as never)
+      openSettingsInMainWindow('/not-a-settings-path' as never)
 
       expect(mainWindowServiceMock.showMainWindow).toHaveBeenCalledWith({
         kind: 'navigation',
@@ -296,8 +296,8 @@ describe('mainWindowNavigation', () => {
 
   describe('isAllowedRoute', () => {
     it('allows real app routes under the /app prefix, with or without a query string', () => {
-      expect(isAllowedRoute('/app/agents')).toBe(true)
-      expect(isAllowedRoute('/app/agents?intent=feedback&sessionId=abc')).toBe(true)
+      expect(isAllowedRoute('/app/browser')).toBe(true)
+      expect(isAllowedRoute('/app/browser?url=https%3A%2F%2Fexample.com')).toBe(true)
       expect(isAllowedRoute('/app/knowledge')).toBe(true)
     })
 
@@ -306,13 +306,12 @@ describe('mainWindowNavigation', () => {
     })
 
     it('keeps the legacy protocol-deep-link prefixes allowlisted', () => {
-      expect(isAllowedRoute('/agents')).toBe(true)
       expect(isAllowedRoute('/knowledge?x=1&y=2')).toBe(true)
     })
 
     it('rejects unknown routes', () => {
       expect(isAllowedRoute('/definitely-not-a-route')).toBe(false)
-      expect(isAllowedRoute('/agents-legacy')).toBe(false)
+      expect(isAllowedRoute('/knowledge-legacy')).toBe(false)
     })
   })
 })

@@ -1,9 +1,8 @@
 import type { ProviderOptions } from '@ai-sdk/provider-utils'
 import type { ChatTransport, streamText, ToolChoice, ToolSet, UIMessage } from 'ai'
 
-import type { RecordAiInvocationInput, SourceSnapshot } from '@data/services/AiUsageRecordService'
+import type { SourceSnapshot } from '@data/services/AiUsageRecordService'
 import type { RetainedContext } from '@main/ai/messages/retainedContext'
-import type { AgentRuntimeTraceContext } from '@main/ai/observability'
 import type { ServiceTierSelection, UniqueModelId } from '@shared/data/types/model'
 import type { WindowId } from '@shared/ipc/types'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
@@ -20,19 +19,6 @@ export interface AiTransportOptions {
   timeout?: number
   /** AI SDK transparent-retry override. Defaults to 0 — retries can duplicate stream state in tool loops. */
   maxRetries?: number
-}
-
-/** In-process-only usage correlation; never accepted on renderer IPC schemas. */
-export interface InProcessUsageContext {
-  agentSessionId: string
-  /** Trusted runtime parent for provider spans crossing the local HTTP gateway. */
-  traceContext?: AgentRuntimeTraceContext
-  /** Assistant message that owns this request: a reserved steer continuation or the active turn. */
-  assistantMessageId?: string
-  /** Immutable source captured by the owning Agent turn. `null` means intentionally unavailable. */
-  source: SourceSnapshot | null
-  /** Native correlation can arrive after the provider finishes. Captured prices and credentials stay immutable. */
-  recordInvocation?: (input: RecordAiInvocationInput) => void
 }
 
 /** Identifies which layer owns prompts, tools, and history shaping for an in-process AI request. */
@@ -66,7 +52,7 @@ export interface CallOverrides {
 
 /**
  * The conversation a chat request belongs to. Supplied by the caller — the only
- * party that knows its unit of work (a topic, an agent session, one probe).
+ * party that knows its unit of work (a topic, one probe).
  */
 export interface ConversationRef {
   id: string
@@ -111,7 +97,7 @@ export interface AiChatRequest extends AiRequest {
    * This field is intentionally absent from renderer IPC schemas.
    */
   contextOwner?: ContextOwner
-  /** Gateway-backed Claude Code supplies replay provenance while retaining history ownership. */
+  /** The caller supplies replay provenance while retaining history ownership. */
   replayProviderState?: boolean
   /** Trusted desktop gateway caller opting into model request repair. */
   repairRejectedRequest?: boolean
@@ -150,11 +136,6 @@ export interface AiStreamRequest extends AiChatRequest {
    * consumers fall back to scanning `messages`.
    */
   retainedContext?: RetainedContext
-  runtime?: { kind: 'agent-session'; sessionId: string; turnId: string }
-  /**
-   * Attribution for callers with no assistant to derive it from. Neutral on purpose:
-   * `usageContext` identifies a trusted agent turn; reusing it for source
-   * attribution would misclassify a mini app's call as an agent turn.
-   */
+  /** Attribution for callers with no assistant to derive it from (mini apps). */
   source?: SourceSnapshot | null
 }

@@ -206,7 +206,7 @@ describe('modelListDerivedState', () => {
         name: 'zai-org/GLM-4.5-Air',
         providerId: 'zai',
         group: 'zai-org',
-        description: 'A fast model family for agent workflows.',
+        description: 'A fast model family for coding workflows.',
         capabilities: [],
         isEnabled: true
       },

@@ -452,8 +452,7 @@ function shallowEqual(a: unknown, b: unknown): boolean {
 
 /**
  * Joins a keys array into a content-identity dependency string. `\u0000`
- * cannot appear in the id-derived segments of schema keys (same assumption as
- * the existing SESSION_ID_SEPARATOR usage), so the join is unambiguous.
+ * cannot appear in the id-derived segments of schema keys, so the join is unambiguous.
  */
 const CACHE_KEYS_DEP_SEPARATOR = '\u0000'
 

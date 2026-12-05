@@ -9,12 +9,7 @@ import { GlobalSearchRow } from '../GlobalSearchResults'
 
 const data = vi.hoisted(() => ({
   topics: {} as Record<string, { assistantId: string | null }>,
-  assistants: {} as Record<string, { name: string }>,
-  sessions: {} as Record<
-    string,
-    { agentId: string | null; workspace: { name: string; path: string; type: 'user' | 'system' } }
-  >,
-  agents: {} as Record<string, { name: string }>
+  assistants: {} as Record<string, { name: string }>
 }))
 
 const updates = vi.hoisted(() => ({ version: 0, listeners: new Set<() => void>() }))
@@ -45,26 +40,6 @@ vi.mock('@renderer/hooks/useTopic', async () => {
 })
 vi.mock('@renderer/hooks/useAssistant', () => ({
   useAssistantApiById: (id?: string) => ({ assistant: id ? data.assistants[id] : undefined })
-}))
-vi.mock('@renderer/hooks/agent/useSession', async () => {
-  const { useSyncExternalStore } = await import('react')
-  return {
-    useSession: (id: string) => {
-      useSyncExternalStore(
-        (listener) => {
-          updates.listeners.add(listener)
-          return () => {
-            updates.listeners.delete(listener)
-          }
-        },
-        () => updates.version
-      )
-      return { session: data.sessions[id] }
-    }
-  }
-})
-vi.mock('@renderer/hooks/agent/useAgent', () => ({
-  useAgent: (id: string | null) => ({ agent: id ? data.agents[id] : undefined })
 }))
 const localization = vi.hoisted(() => ({ template: '$t(title.settings) - {{section}}' }))
 vi.mock('react-i18next', async () => {
@@ -104,7 +79,7 @@ const props = { active: false, language: 'en-US', query: '', onMouseEnter: vi.fn
 it.each([
   ['/settings/provider', 'title.settings - settings.provider.title'],
   ['/settings/general?focus=language', 'title.settings - settings.general.common.title'],
-  ['/settings/mcp/settings/server-1', 'title.settings - agent.settings.toolsMcp.mcp.tab'],
+  ['/settings/mcp/settings/server-1', 'title.settings - settings.mcp.shortTitle'],
   ['/settings/search?q=model', 'title.settings - common.search'],
   ['/app/translate', 'Saved title'],
   ['/settings/unknown', 'Saved title']
@@ -136,36 +111,9 @@ function topicItem(recent: boolean): RowItem {
       }
 }
 
-function sessionItem(recent: boolean): RowItem {
-  return recent
-    ? {
-        kind: 'recent',
-        id: 'session:session-1',
-        recent: { kind: 'session', sessionId: 'session-1', title: 'A task', lastAccessTime: 1 }
-      }
-    : {
-        kind: 'result',
-        id: 'session:session-1',
-        result: {
-          type: 'session',
-          id: 'session-1',
-          title: 'A task',
-          subtitle: 'Old agent',
-          target: { sessionId: 'session-1', agentId: 'agent-1' }
-        }
-      }
-}
-
 beforeEach(() => {
   data.topics = { 'topic-1': { assistantId: 'assistant-1' } }
   data.assistants = { 'assistant-1': { name: 'Default assistant' } }
-  data.sessions = {
-    'session-1': {
-      agentId: 'agent-1',
-      workspace: { name: 'CherryStudio', path: 'D:\\code\\cherry-studio', type: 'user' }
-    }
-  }
-  data.agents = { 'agent-1': { name: 'CherryClaw' } }
   vi.clearAllMocks()
 })
 afterEach(cleanup)
@@ -178,25 +126,6 @@ describe.each([true, false])('global search entry context (recent=%s)', (recent)
     expect(screen.queryByText('Old owner')).not.toBeInTheDocument()
     await user.click(screen.getByText('Default assistant'))
     expect(props.onOpen).toHaveBeenCalledOnce()
-  })
-
-  it('shows the agent and named workspace, with the full path available on hover', () => {
-    render(<GlobalSearchRow {...props} item={sessionItem(recent)} />)
-    expect(screen.getByText('CherryClaw | CherryStudio')).toHaveAttribute(
-      'title',
-      'CherryClaw | D:\\code\\cherry-studio'
-    )
-    expect(screen.queryByText('Old agent')).not.toBeInTheDocument()
-  })
-
-  it('hides system workspace paths and handles deleted owners without inventing a default', () => {
-    data.sessions['session-1'].workspace.type = 'system'
-    render(<GlobalSearchRow {...props} item={sessionItem(recent)} />)
-    expect(screen.getByText('CherryClaw')).toBeInTheDocument()
-    expect(screen.queryByText(/CherryStudio/)).not.toBeInTheDocument()
-    data.sessions['session-1'].agentId = null
-    publishDataChange()
-    expect(screen.getByRole('option')).toHaveTextContent(/^A task$/)
   })
 
   it('renders the title while context is unavailable and updates when it arrives or changes', () => {

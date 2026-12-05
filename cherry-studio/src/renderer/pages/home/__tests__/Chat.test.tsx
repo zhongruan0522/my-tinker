@@ -25,7 +25,7 @@ const clearTopicMessagesMock = vi.hoisted(() => vi.fn(async () => undefined))
 const activeTabMock = vi.hoisted(() => ({ current: true }))
 const citationBrowserMocks = vi.hoisted(() => ({ openPage: vi.fn(), tryOpen: vi.fn() }))
 
-vi.mock('@renderer/services/AgentBrowserRuntimeService', () => ({
+vi.mock('@renderer/services/TopicBrowserRuntimeService', () => ({
   topicBrowserRuntimeService: { openPage: citationBrowserMocks.openPage }
 }))
 

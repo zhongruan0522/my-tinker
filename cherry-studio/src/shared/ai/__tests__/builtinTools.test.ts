@@ -7,7 +7,6 @@ import {
   kbManageInputSchema,
   kbReadInputSchema,
   readFileInputSchema,
-  reportArtifactsInputSchema,
   webFetchInputSchema
 } from '../builtinTools'
 
@@ -107,16 +106,5 @@ describe('builtin tool contracts', () => {
     expect(readFileInputSchema.safeParse({ filename: 'a.txt', offset: 0 }).success).toBe(true)
     expect(readFileInputSchema.safeParse({ filename: 'a.txt', limit: 0 }).success).toBe(false)
     expect(readFileInputSchema.safeParse({ filename: 'a.txt', limit: 1 }).success).toBe(true)
-  })
-
-  it('validates final report artifacts', () => {
-    const result = reportArtifactsInputSchema.parse({
-      artifacts: [{ path: 'dist/report.pdf', description: 'Final report' }],
-      summary: 'Generated report'
-    })
-
-    expect(result.artifacts[0]).toEqual({ path: 'dist/report.pdf', description: 'Final report' })
-    expect(reportArtifactsInputSchema.safeParse({ artifacts: [] }).success).toBe(false)
-    expect(reportArtifactsInputSchema.safeParse({ artifacts: [{ path: '   ' }] }).success).toBe(false)
   })
 })

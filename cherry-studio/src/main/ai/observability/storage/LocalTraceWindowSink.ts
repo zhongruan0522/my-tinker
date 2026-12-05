@@ -1,5 +1,3 @@
-import type { TimedEvent } from '@opentelemetry/sdk-trace-base'
-
 import { application } from '@application'
 import type { SpanEntity } from '@shared/data/types/trace'
 
@@ -14,10 +12,6 @@ class LocalTraceWindowSink implements ObservabilitySink {
 
   writeSpanEntity(span: SpanEntity): void {
     application.get('TraceStorageService').saveEntity(span)
-  }
-
-  writeSpanEvent(traceId: string, spanId: string, event: TimedEvent): void {
-    application.get('TraceStorageService').addSpanEvent(traceId, spanId, event)
   }
 }
 

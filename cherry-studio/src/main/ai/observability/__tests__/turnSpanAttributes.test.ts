@@ -33,7 +33,6 @@ it.each(['inputs', 'outputs'] as const)('does not retain full turn text behind b
       applyTurnInputAttributes(span, {
         modelId: 'openai::gpt-4',
         topicId: 'topic-1',
-        operation: 'chat',
         messages: [{ id: 'user', role: 'user', parts: [{ type: 'text', text }] }]
       })
     } else {
@@ -64,7 +63,6 @@ describe('applyTurnInputAttributes', () => {
     applyTurnInputAttributes(span, {
       modelId: 'openai::gpt-4',
       topicId: 'topic-1',
-      operation: 'invoke_agent',
       messages: [
         { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'first' }] },
         { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'answer' }] },
@@ -73,28 +71,16 @@ describe('applyTurnInputAttributes', () => {
       ] as any
     })
 
-    expect(attributes['gen_ai.operation.name']).toBe('invoke_agent')
+    expect(attributes['gen_ai.operation.name']).toBe('chat')
     expect(attributes['gen_ai.conversation.id']).toBe('topic-1')
     expect(attributes['gen_ai.provider.name']).toBe('openai')
     expect(attributes['gen_ai.request.model']).toBe('gpt-4')
     expect(attributes.inputs).toBe('second question')
-    expect(attributes['gen_ai.agent.name']).toBeUndefined() // not provided
-  })
-
-  it('sets gen_ai.agent.name when an agent name is provided', () => {
-    const { span, attributes } = fakeSpan()
-    applyTurnInputAttributes(span, {
-      modelId: 'anthropic::claude',
-      topicId: 't',
-      operation: 'invoke_agent',
-      agentName: 'Research Agent'
-    })
-    expect(attributes['gen_ai.agent.name']).toBe('Research Agent')
   })
 
   it('does NOT set token usage (that is message.stats job)', () => {
     const { span, attributes } = fakeSpan()
-    applyTurnInputAttributes(span, { modelId: 'openai::gpt-4', topicId: 't', operation: 'chat' })
+    applyTurnInputAttributes(span, { modelId: 'openai::gpt-4', topicId: 't' })
     expect(Object.keys(attributes)).not.toContain('gen_ai.usage.input_tokens')
     expect(attributes.inputs).toBeUndefined() // no messages → no prompt
   })
@@ -151,7 +137,6 @@ describe('applyTurnOutputAttributes', () => {
     applyTurnInputAttributes(span, {
       modelId: 'openai::gpt-4',
       topicId: 't',
-      operation: 'chat',
       // biome-ignore lint/suspicious/noExplicitAny: minimal UIMessage fixture
       messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: longPrompt }] }] as any
     })

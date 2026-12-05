@@ -4,6 +4,5 @@ export const spreadsheetFilePreviewPlugin = {
   id: 'spreadsheet',
   extensions: ['xlsx'],
   mediaTypes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
-  load: () => import('./SpreadsheetFilePreview'),
-  supportsSelectionReference: true
+  load: () => import('./SpreadsheetFilePreview')
 } satisfies FilePreviewPlugin

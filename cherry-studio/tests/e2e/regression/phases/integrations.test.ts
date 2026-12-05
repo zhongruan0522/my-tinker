@@ -14,12 +14,10 @@ import { chooseNativeFile } from '../../../../scripts/e2e/regression/systemAutom
 import type { Message } from '../../../../src/shared/data/types/message'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
 import { expect, test } from '../fixture'
-import { builtinAssistantAgent, startNewAgentTask } from '../helpers/agents'
+import { ensureCustomAssistant } from '../helpers/assistants'
 import { sendChatMarker } from '../helpers/chat'
-import { ensureCustomChatProvider, selectVisibleModel } from '../helpers/models'
 import { dismissOnboarding, selectSidebarApp } from '../helpers/navigation'
 import { closeSettings, openMcpServers, openSettingsSection } from '../helpers/settings'
-import { skillChatTrigger } from '../scenarios/skillChatTrigger'
 import { toolSettings } from '../scenarios/toolSettings'
 
 async function openSkillsPanel(page: Parameters<typeof selectSidebarApp>[0]): Promise<void> {
@@ -266,7 +264,6 @@ test(...caseDefinition('MCP-01'), async ({ app, mainWindow: page }, testInfo) =>
 })
 
 test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
-  const providerId = await ensureCustomChatProvider(app, page)
   await openSettingsSection(page, 'Skills')
   if (
     !(await page
@@ -284,22 +281,7 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
 
   page = await app.restart('authenticated')
   await dismissOnboarding(page)
-  await openSettingsSection(page, 'Unified Gateway')
-  const startGateway = page.getByRole('button', { name: 'Start', exact: true })
-  const stopGateway = page.getByRole('button', { name: 'Stop', exact: true })
-  await expect(startGateway.or(stopGateway)).toBeVisible()
-  if (await startGateway.isVisible()) await startGateway.click()
-  await expect(stopGateway).toBeVisible({ timeout: 30_000 })
-  await closeSettings(page)
-  const assistant = await builtinAssistantAgent(page)
-  await startNewAgentTask(page, assistant.name)
-  const agentView = page.locator('[data-ui~="agent.view"]:visible')
-  await agentView
-    .getByRole('button', { name: 'Select Model', exact: true })
-    .or(agentView.locator('button:has(span[title*=" | "])'))
-    .first()
-    .click()
-  await selectVisibleModel(page, app.config.customProvider.chatModel, providerId)
+  await ensureCustomAssistant(app, page)
   await openSkillsPanel(page)
   await page.getByText('Manage skills', { exact: true }).click()
   const skillSwitch = page.getByRole('switch', { name: 'cherry-regression-fixture', exact: true })
@@ -312,27 +294,8 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
   await composer.pressSequentially('cherry-regression-fixture')
   await page.getByTestId('quick-panel').getByText('cherry-regression-fixture', { exact: true }).click()
   await expect(composer.locator('[data-composer-token-kind="skill"]')).toHaveCount(1)
-  await composer.press('End')
-  await composer.pressSequentially(
-    ' Using the selected local skill reference, quote the Validation label field from its fixture catalog.'
-  )
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  const response = agentView
-    .locator('[data-ui~="chat.message"]')
-    .filter({ has: page.locator('.message-assistant') })
-    .last()
-  const answer = response
-    .getByText('SKILL_IMPORT_PASS')
-    .and(response.locator(':not([data-ui~="part:message-reasoning"] *)'))
-    .last()
-  await expect(answer).toBeVisible({ timeout: 5 * 60_000 })
-  await expect(response.getByTestId('completed-process-trigger')).toBeVisible()
 })
 
 test(...caseDefinition('MP-139'), async ({ app, mainWindow: page }, testInfo) => {
   await toolSettings(app, page, testInfo)
-})
-
-test(...caseDefinition('MP-138'), async ({ app, mainWindow: page }, testInfo) => {
-  await skillChatTrigger(app, page, testInfo)
 })

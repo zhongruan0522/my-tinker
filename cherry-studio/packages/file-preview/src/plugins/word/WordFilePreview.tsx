@@ -1,15 +1,6 @@
 import { renderAsync } from 'docx-preview'
 import { AlertCircle, LoaderCircle } from 'lucide-react'
-import {
-  type CSSProperties,
-  type MouseEvent as ReactMouseEvent,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react'
+import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@cherrystudio/ui'
@@ -18,11 +9,9 @@ import { FilePreviewLayout } from '../../FilePreviewLayout'
 import { FilePreviewTooLarge } from '../../FilePreviewTooLarge'
 import { assertZipLimits } from '../../officeZipPreflight'
 import { usePreviewHost } from '../../previewContext'
-import { createPreviewSelection } from '../../selection'
 import { PreviewError, readPreviewDocument } from '../../source'
 import { attachTouchPinch } from '../../touchPinch'
 import type { FilePreviewPluginProps } from '../../types'
-import { paragraphToDocxAnchor } from './docxSelectionAnchor'
 import { WordFilePreviewToolbar } from './WordFilePreviewToolbar'
 
 const DOCX_PREVIEW_DEFAULT_ZOOM = 1
@@ -59,18 +48,12 @@ function sanitizeHyperlinks(body: HTMLElement): void {
   })
 }
 
-export default function WordFilePreview({
-  sourceId,
-  fileName,
-  document: previewDocument,
-  onSelection
-}: FilePreviewPluginProps) {
+export default function WordFilePreview({ sourceId, fileName, document: previewDocument }: FilePreviewPluginProps) {
   const { options, failDocument, isCurrentDocument } = usePreviewHost()
   const { t } = useTranslation()
   const docxClassName = `docx-preview-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const containerRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const pressPositionRef = useRef<{ x: number; y: number } | null>(null)
   const styleRef = useRef<HTMLDivElement>(null)
   const renderTokenRef = useRef(0)
   const fitScrollTopRef = useRef<number | null>(null)
@@ -296,55 +279,6 @@ export default function WordFilePreview({
     return () => observer.disconnect()
   }, [pageCount, loading])
 
-  // The marker goes on only after createPreviewSelection confirms the host receives something: an empty
-  // paragraph must not look picked while the host gets null.
-  const handlePick = useCallback(
-    (event: ReactMouseEvent<HTMLDivElement>) => {
-      const pressPosition = pressPositionRef.current
-      pressPositionRef.current = null
-      if (!onSelection || !(event.target instanceof Element)) return
-      if (event.target.closest('a[href]')) event.preventDefault()
-      const bodyContainer = bodyRef.current
-      const selection = bodyContainer?.ownerDocument.getSelection()
-      // A plain click can collapse an existing selection only after this handler runs.
-      if (
-        pressPosition &&
-        (event.clientX !== pressPosition.x || event.clientY !== pressPosition.y) &&
-        bodyContainer &&
-        selection &&
-        !selection.isCollapsed &&
-        selection.rangeCount > 0 &&
-        selection.getRangeAt(0).intersectsNode(bodyContainer)
-      ) {
-        return
-      }
-      const previous = bodyContainer?.querySelector<HTMLElement>('[data-docx-picked="true"]') ?? null
-      const resolved = paragraphToDocxAnchor(event.target)
-      previous?.removeAttribute('data-docx-picked')
-
-      // Clicking the picked paragraph again clears the pick; anything else replaces it.
-      if (!resolved || resolved.element === previous) {
-        onSelection(null)
-        return
-      }
-      const reference = createPreviewSelection({
-        sourceId,
-        anchor: resolved.anchor,
-        excerpt: resolved.excerpt,
-        revision: previewDocument.revision
-      })
-      if (reference) resolved.element.setAttribute('data-docx-picked', 'true')
-      onSelection(reference)
-    },
-    [sourceId, previewDocument, onSelection]
-  )
-
-  // A pick outlives nothing: when the host stops capturing, the marker goes with it.
-  useEffect(() => {
-    if (onSelection) return
-    bodyRef.current?.querySelector<HTMLElement>('[data-docx-picked="true"]')?.removeAttribute('data-docx-picked')
-  }, [onSelection])
-
   // Pinch steps are tiny, so they compound unrounded; rounding each one would stall a slow pinch.
   useEffect(() => {
     const container = containerRef.current
@@ -411,13 +345,8 @@ export default function WordFilePreview({
               ref={bodyRef}
               data-testid="docx-preview-content"
               data-zoom={zoom}
-              data-picker={onSelection ? 'true' : undefined}
-              onMouseDown={(event) => {
-                pressPositionRef.current = { x: event.clientX, y: event.clientY }
-              }}
-              onClick={handlePick}
               style={contentStyle}
-              className="selectable mx-auto w-fit min-w-0 [&_.docx-preview]:box-border [&_.docx-preview]:max-w-full [&_.docx-preview-wrapper]:mx-auto [&_p[data-docx-picked=true]]:bg-primary/15 [&_p[data-docx-picked=true]]:outline [&_p[data-docx-picked=true]]:outline-1 [&_p[data-docx-picked=true]]:outline-primary/60 [&_section]:overflow-hidden [&_section]:rounded-sm [&_section]:shadow-md [&[data-picker=true]_p[data-docx-part=body]]:cursor-pointer [&[data-picker=true]_p[data-docx-part=body]:not([data-docx-picked=true]):hover]:bg-primary/10"
+              className="selectable mx-auto w-fit min-w-0 [&_.docx-preview]:box-border [&_.docx-preview]:max-w-full [&_.docx-preview-wrapper]:mx-auto [&_section]:overflow-hidden [&_section]:rounded-sm [&_section]:shadow-md"
             />
           </div>
           {loading ? (

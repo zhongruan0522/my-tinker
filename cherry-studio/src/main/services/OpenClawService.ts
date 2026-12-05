@@ -1036,7 +1036,7 @@ export class OpenClawService extends BaseService {
   }
 
   /**
-   * Hold the gateway open for one agent session. The saved model is synced first so the spawned
+   * Hold the gateway open for one OpenClaw launch. The saved model is synced first so the spawned
    * process reads the caller's choice; releasing the last lease stops the gateway it owns.
    */
   async acquireGateway(signal: AbortSignal) {

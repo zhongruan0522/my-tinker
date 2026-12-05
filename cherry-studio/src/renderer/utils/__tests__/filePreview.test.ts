@@ -12,9 +12,9 @@ import {
 
 describe('file preview paths', () => {
   it('canonicalizes POSIX paths and preserves the file name', () => {
-    const path = normalizeFilePreviewPath('/tmp//workspace///./notes/../report.PDF')
+    const path = normalizeFilePreviewPath('/tmp//data///./notes/../report.PDF')
 
-    expect(path).toBe('/tmp/workspace/report.PDF')
+    expect(path).toBe('/tmp/data/report.PDF')
     expect(getFilePreviewFileName(path)).toBe('report.PDF')
     expect(getFilePreviewExtension(path)).toBe('pdf')
   })

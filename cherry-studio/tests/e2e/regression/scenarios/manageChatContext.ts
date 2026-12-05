@@ -191,14 +191,14 @@ export async function manageChatContext(app: RegressionApp, page: Page, testInfo
     expect(remaining.filter(({ status }) => status === 'error')).toEqual([])
     await attachScreenshot('MP-30 earlier turns retained in context')
 
-    // Slash commands are an agent-session surface; Chat delivers the text as an ordinary user message.
+    // Chat delivers slash text as an ordinary user message.
     await runCommand('/context')
     const slashRequest = await server.nextRequest()
     expect(
       (slashRequest.body.messages as Array<{ role: string; content: unknown }>)
         .filter((message) => message.role === 'user')
         .at(-1),
-      'Chat must deliver a slash command as ordinary text instead of opening a context dialog'
+      'Chat must deliver slash text as an ordinary user message'
     ).toEqual({ role: 'user', content: '/context' })
     slashRequest.complete('Slash command received as chat text.')
     await expect(

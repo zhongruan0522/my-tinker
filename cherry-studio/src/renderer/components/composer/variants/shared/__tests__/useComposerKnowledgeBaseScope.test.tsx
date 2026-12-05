@@ -15,7 +15,6 @@ interface HarnessProps {
   scopeKey: string
   initialSelection?: KnowledgeBase[]
   initialKnowledgeBaseIds?: readonly string[]
-  remountsOnScopeChange?: boolean
 }
 
 /** Drives the hook with real selection state so pruning and restore effects actually settle. */
@@ -28,13 +27,12 @@ function useScopeHarness(props: HarnessProps) {
     scopeKey: props.scopeKey,
     selectedKnowledgeBases,
     setSelectedKnowledgeBases,
-    initialKnowledgeBaseIds: props.initialKnowledgeBaseIds ?? [],
-    remountsOnScopeChange: props.remountsOnScopeChange
+    initialKnowledgeBaseIds: props.initialKnowledgeBaseIds ?? []
   })
   return { ...scope, selectedKnowledgeBases, setSelectedKnowledgeBases }
 }
 
-const SCOPE_KEY = 'topic-1:agent-1'
+const SCOPE_KEY = 'topic-1'
 
 describe('useComposerKnowledgeBaseScope', () => {
   it('treats an empty configured knowledge-base list as all loaded bases selectable', () => {
@@ -75,8 +73,8 @@ describe('useComposerKnowledgeBaseScope', () => {
     })
 
     it('restores only ids the send path would accept', () => {
-      // `selectableKnowledgeBases`, not the raw list: a queued payload naming a base the agent no
-      // longer configures must not come back as a checked-but-unsendable pick.
+      // `selectableKnowledgeBases`, not the raw list: a queued payload naming a base the assistant
+      // no longer configures must not come back as a checked-but-unsendable pick.
       const { result } = renderHook(useScopeHarness, {
         initialProps: {
           configuredKnowledgeBaseIds: ['kb-1'],
@@ -92,56 +90,20 @@ describe('useComposerKnowledgeBaseScope', () => {
     })
   })
 
-  describe('remountsOnScopeChange', () => {
+  it('clears a mount selection when the caller shares one hook across scopes', () => {
+    // The tool provider is shared across topics, so a selection present at mount predates the
+    // current scope and must not survive into it.
     const bases = [kb('kb-1'), kb('kb-2')]
-
-    it('keeps a selection seeded at mount when the caller remounts per scope', () => {
-      // The Agent composer restores its knowledge chips from the draft cache and must seed the pick
-      // synchronously, or the surface's managed-token sync strips the chip as unselected. Its tool
-      // provider is keyed by agent + session, so that seed can only belong to the current scope.
-      const { result } = renderHook(useScopeHarness, {
-        initialProps: {
-          allKnowledgeBases: bases,
-          isKnowledgeBasesLoading: false,
-          scopeKey: SCOPE_KEY,
-          initialSelection: [bases[0]],
-          remountsOnScopeChange: true
-        }
-      })
-
-      expect(result.current.selectedKnowledgeBases).toEqual([bases[0]])
-      expect(result.current.selectedKnowledgeBasesInScope).toEqual([bases[0]])
+    const { result } = renderHook(useScopeHarness, {
+      initialProps: {
+        allKnowledgeBases: bases,
+        isKnowledgeBasesLoading: false,
+        scopeKey: SCOPE_KEY,
+        initialSelection: [bases[0]]
+      }
     })
 
-    it('still prunes a seeded pick the assistant no longer configures', () => {
-      const { result } = renderHook(useScopeHarness, {
-        initialProps: {
-          configuredKnowledgeBaseIds: ['kb-2'],
-          allKnowledgeBases: bases,
-          isKnowledgeBasesLoading: false,
-          scopeKey: SCOPE_KEY,
-          initialSelection: [bases[0]],
-          remountsOnScopeChange: true
-        }
-      })
-
-      expect(result.current.selectedKnowledgeBases).toEqual([])
-    })
-
-    it('clears a mount selection when the caller shares one hook across scopes', () => {
-      // Chat keeps a single tool provider across topics, so a selection present at mount predates the
-      // current scope and must not survive into it.
-      const { result } = renderHook(useScopeHarness, {
-        initialProps: {
-          allKnowledgeBases: bases,
-          isKnowledgeBasesLoading: false,
-          scopeKey: SCOPE_KEY,
-          initialSelection: [bases[0]]
-        }
-      })
-
-      expect(result.current.selectedKnowledgeBases).toEqual([])
-    })
+    expect(result.current.selectedKnowledgeBases).toEqual([])
   })
 
   it('clears the selection when the composer scope key changes', () => {
@@ -152,8 +114,8 @@ describe('useComposerKnowledgeBaseScope', () => {
     act(() => result.current.restoreKnowledgeBaseSelection(['kb-1']))
     expect(result.current.selectedKnowledgeBases).toEqual([bases[0]])
 
-    // Switching topic or agent must not carry one conversation's knowledge scope into the next.
-    rerender({ allKnowledgeBases: bases, isKnowledgeBasesLoading: false, scopeKey: 'topic-2:agent-1' })
+    // Switching topic must not carry one conversation's knowledge scope into the next.
+    rerender({ allKnowledgeBases: bases, isKnowledgeBasesLoading: false, scopeKey: 'topic-2' })
 
     expect(result.current.selectedKnowledgeBases).toEqual([])
   })

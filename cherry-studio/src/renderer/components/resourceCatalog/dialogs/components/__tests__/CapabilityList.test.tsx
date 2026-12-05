@@ -23,9 +23,8 @@ beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = () => {}
 })
 
-const ENABLE_ALL = 'library.config.agent.section.tools.skills_enable_all'
+const ENABLE_ALL = 'library.config.tools.skills_enable_all'
 const ITEMS: CapabilityItem[] = [
-  { id: 'builtin', name: 'skill-creator', description: 'Create skills', locked: true },
   { id: 'review', name: 'code-review', description: 'Review changes' },
   { id: 'pdf', name: 'pdf', description: 'Fill PDF forms' },
   { id: 'off', name: 'inactive server', pickable: false }
@@ -79,18 +78,6 @@ describe('CapabilityList', () => {
 
     await user.click(screen.getByRole('switch', { name: ENABLE_ALL }))
     expect(screen.getByTestId('selected').textContent).toBe('deleted-kb')
-  })
-
-  it('keeps a locked item on without writing it to the selection', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-
-    const locked = screen.getByRole('switch', { name: 'skill-creator' })
-    expect(locked).toBeChecked()
-    expect(locked).toBeDisabled()
-
-    await user.click(screen.getByRole('switch', { name: 'code-review' }))
-    expect(screen.getByTestId('selected').textContent).toBe('review')
   })
 
   it('runs an add action from the add menu', async () => {

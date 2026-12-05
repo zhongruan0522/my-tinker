@@ -2,7 +2,6 @@ import type { ComponentType } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import {
-  canProduceSelectionReference,
   createFilePreviewRegistry,
   filePreviewRegistry,
   hasRenderedFilePreview,
@@ -42,7 +41,6 @@ describe('file preview registry', () => {
 
   it.each(['rtf', 'RTF'])('routes .%s to rich document preview instead of source fallback', (extension) => {
     expect(resolveExtensionPlugin(`/tmp/report.${extension}`, filePreviewRegistry)?.id).toBe('rtf')
-    expect(canProduceSelectionReference(`/tmp/report.${extension}`)).toBe(false)
   })
 
   it('registers the PowerPoint plugin', () => {
@@ -106,16 +104,6 @@ describe('file preview registry', () => {
     expect(() => createFilePreviewRegistry({ extensionPlugins: [plugin('pdf', [extension])] })).toThrow(
       `Invalid file preview extension: ${extension}`
     )
-  })
-
-  it('knows which registered plugins can produce a selection reference', () => {
-    expect(canProduceSelectionReference('/tmp/report.docx')).toBe(true)
-    expect(canProduceSelectionReference('/tmp/deck.pptx')).toBe(true)
-    expect(canProduceSelectionReference('/tmp/paper.pdf')).toBe(true)
-    expect(canProduceSelectionReference('/tmp/q1.xlsx')).toBe(true)
-    expect(canProduceSelectionReference('/tmp/README.md')).toBe(false)
-    expect(canProduceSelectionReference('/tmp/photo.png')).toBe(false)
-    expect(canProduceSelectionReference('/tmp/no-extension')).toBe(false)
   })
 })
 

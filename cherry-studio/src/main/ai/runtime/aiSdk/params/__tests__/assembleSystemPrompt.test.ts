@@ -84,7 +84,7 @@ describe('assembleSystemPrompt', () => {
     })
 
     it('follows the global reply language when the Assistant inherits it', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.language', '日本語')
+      MockMainPreferenceServiceUtils.setPreferenceValue('assistant.language', '日本語')
 
       const out = await assembleSystemPrompt({ assistant: withLanguage({ mode: 'inherit' }), model })
 
@@ -96,7 +96,7 @@ describe('assembleSystemPrompt', () => {
       { name: 'no constraint', replyLanguage: { mode: 'off' } as const },
       { name: 'inheriting while no global language is set', replyLanguage: { mode: 'inherit' } as const, global: null }
     ])('adds nothing for $name', async ({ replyLanguage, global = 'English' }) => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.language', global)
+      MockMainPreferenceServiceUtils.setPreferenceValue('assistant.language', global)
 
       const out = await assembleSystemPrompt({ assistant: withLanguage(replyLanguage), model })
 

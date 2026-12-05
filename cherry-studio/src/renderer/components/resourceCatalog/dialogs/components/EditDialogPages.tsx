@@ -33,7 +33,7 @@ const inlineInputClassName =
 
 /**
  * Narrow paged edit dialog: a header with the page title (and a back button on sub-pages) above
- * one scrolling page. `fill` gives the dialog a fixed height for pages that stretch, such as Memory.
+ * one scrolling page. `fill` gives the dialog a fixed height for pages that stretch, such as the prompt page.
  */
 export function EditDialogPageShell<TValues extends FieldValues>({
   open,

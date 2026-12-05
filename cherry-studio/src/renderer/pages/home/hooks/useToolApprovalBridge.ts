@@ -14,9 +14,8 @@ type ToolApprovalRespondFn = (args: MessageToolApprovalInput) => Promise<void> |
  * The renderer is NOT a writer of approval state. It only delivers the
  * user's decision to Main via `ai.tool.respond_approval`. Main is the single
  * authority: it applies the decision to the DB-authoritative anchor parts and
- * persists, then (Claude-Agent) resolves the live `canUseTool` or (MCP)
- * dispatches `continue-conversation` once every approval on the turn is
- * decided.
+ * persists, then dispatches `continue-conversation` once every approval on the turn
+ * is decided.
  */
 export function useToolApprovalBridge(topicId: string): ToolApprovalRespondFn {
   return useCallback(

@@ -54,7 +54,7 @@ describe('i18n-check-unused', () => {
     })
     it('extracts static t, i18n.t, Trans i18nKey, key properties, and comment references', () => {
       const localeKeys = new Set([
-        'agent.title',
+        'assistants.title',
         'common.cancel',
         'common.count_one',
         'common.count_other',
@@ -72,7 +72,7 @@ describe('i18n-check-unused', () => {
         const count = t('common.count', { count: 2 })
         const title = i18n.t('settings.title')
         const openclawTitle = t(needsMigration ? 'openclaw.migration.title' : 'openclaw.not_installed.title')
-        const config = { titleKey: 'agent.title', unrelated: 'common.cancel' }
+        const config = { titleKey: 'assistants.title', unrelated: 'common.cancel' }
         const option = { label: 'paintings.zhipu.image_sizes.1024x1024_default', value: '1024x1024' }
         export function View() {
           return <Trans i18nKey="common.tooltip" />
@@ -80,7 +80,7 @@ describe('i18n-check-unused', () => {
       `)
 
       expect([...collectUsedI18nKeysFromSource(sourceFile, localeKeys)].sort()).toEqual([
-        'agent.title',
+        'assistants.title',
         'common.cancel',
         'common.count_one',
         'common.count_other',

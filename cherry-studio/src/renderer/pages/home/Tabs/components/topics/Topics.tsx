@@ -28,7 +28,7 @@ import {
   useResourceListPinnedState
 } from '@renderer/components/chat/resourceList/base'
 import { ResourceRefreshErrorBanner } from '@renderer/components/chat/resourceList/ResourceRefreshErrorBanner'
-import { SessionHoverPreviewGroup } from '@renderer/components/chat/resourceList/SessionHoverPreview'
+import { TopicHoverPreviewGroup } from '@renderer/components/chat/resourceList/TopicHoverPreview'
 import { TopicResourceList } from '@renderer/components/chat/resourceList/TopicResourceList'
 import NewConversationIcon from '@renderer/components/icons/NewConversationIcon'
 import type { ResourceEditDialogTarget } from '@renderer/components/resourceCatalog/dialogs/edit'
@@ -595,7 +595,6 @@ export function Topics({
       try {
         await permanentDeletePopup.show({
           kind: 'conversation',
-          target: 'topic',
           name: topic.name.trim() || t('chat.conversation.new'),
           action: async () => {
             const liveTopic = topicsRef.current.find((candidate) => candidate.id === topic.id)
@@ -835,7 +834,7 @@ export function Topics({
   const dragReady = isFullyLoaded && !isLoadingAll && !isRefreshing
   const hasActiveCenterSurface = manageAssistantsActive || historyRecordsActive
   const openAssistantEditor = useCallback((assistantId: string) => {
-    setEditDialogTarget({ kind: 'assistant', id: assistantId })
+    setEditDialogTarget({ id: assistantId })
   }, [])
   const openTopicInNewTab = useCallback(
     (topic: Topic) => {
@@ -1046,7 +1045,6 @@ export function Topics({
         if (mode === 'permanent') {
           await permanentDeletePopup.show({
             kind: 'owner',
-            type: 'assistant',
             name: assistantName,
             action: (deleteChildren) => performDelete(deleteChildren)
           })
@@ -1054,7 +1052,6 @@ export function Topics({
         }
 
         await deleteConversationOwnerPopup.show({
-          type: 'assistant',
           action: performDelete
         })
       } finally {
@@ -1264,8 +1261,8 @@ export function Topics({
     },
     [assistantById, assistantIconType, defaultModelId, isAssistantDisplayMode]
   )
-  // See Sessions: assistants are entities; pinned, time and unlinked groups only gather rows, so
-  // they use the recessed bucket voice while staying on the shared row rhythm.
+  // Assistants are entities; pinned, time and unlinked groups only gather rows, so they use the
+  // recessed bucket voice while staying on the shared row rhythm.
   const getGroupHeaderKind = useCallback((group: { id: string }): ResourceListGroupHeaderKind => {
     return group.id === TOPIC_UNLINKED_ASSISTANT_GROUP_ID ||
       group.id === TOPIC_PINNED_GROUP_ID ||
@@ -1646,7 +1643,7 @@ export function Topics({
         </ResourceList.Header>
 
         {refreshError && <ResourceRefreshErrorBanner onRetry={refetchTopics} retrying={isRefreshing} />}
-        <SessionHoverPreviewGroup enabled={dataEnabled}>
+        <TopicHoverPreviewGroup enabled={dataEnabled}>
           <TopicListBody
             activeTopic={activeTopic}
             assistantMoveTargets={assistantMoveTargets}
@@ -1672,7 +1669,7 @@ export function Topics({
             topicsLength={topics.length}
             variant={isAssistantDisplayMode || isRightPanel || topicSort.by === 'orderKey' ? 'draggable' : 'plain'}
           />
-        </SessionHoverPreviewGroup>
+        </TopicHoverPreviewGroup>
 
         {historyLoading && visibleFilteredTopics.length > 0 && (
           <div className="text-foreground-tertiary shrink-0 px-3 py-2 text-center text-[11px]">

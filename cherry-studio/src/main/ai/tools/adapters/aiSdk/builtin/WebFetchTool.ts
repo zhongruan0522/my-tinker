@@ -1,13 +1,12 @@
 /**
- * Web fetch tool — agentic.
+ * Web fetch tool.
  *
  * The model supplies known page URLs (often from a prior `web_search`) and
  * gets back their readable content. The lookup itself lives in the shared
- * `webLookup` core so the Claude Code MCP bridge runs identical logic; this
- * file is just the AI-SDK `tool()` wrapper.
+ * `webLookup` core; this file is just the AI-SDK `tool()` wrapper.
  */
 
-import { type InferToolInput, type InferToolOutput, tool } from 'ai'
+import { tool } from 'ai'
 import * as z from 'zod'
 
 import { markTrustedLocalToolTerminalFailure } from '@main/ai/runtime/aiSdk'
@@ -45,6 +44,3 @@ export function createWebFetchToolEntry(): ToolEntry {
     applies: (scope) => scope.webToolRoutes?.webFetch === 'client'
   }
 }
-
-export type WebFetchToolInput = InferToolInput<typeof webFetchTool>
-export type WebFetchToolOutput = InferToolOutput<typeof webFetchTool>

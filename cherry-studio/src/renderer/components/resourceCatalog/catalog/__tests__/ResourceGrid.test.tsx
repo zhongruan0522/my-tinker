@@ -44,7 +44,6 @@ vi.mock('react-i18next', () => ({
           'library.assistant_catalog.go_to_chat': '去对话',
           'library.create_menu.create': '新建助手',
           'library.skill_add.add': '添加技能',
-          'library.skill_add.create_with_agent': '通过 Agent 创建',
           'library.skill_add.local_import': '本地导入',
           'library.skill_add.online_search': '在线搜索',
           'library.skill_add.system_search': '系统搜索',
@@ -55,7 +54,6 @@ vi.mock('react-i18next', () => ({
           'settings.skills.globalEnabled': '全局启用',
           'settings.skills.globalToggle': '全局启用技能',
           'settings.skills.source.local': '本地',
-          'settings.skills.tryNow': '立即试用',
           'settings.skills.toggleFailed': '更新技能全局状态失败'
         }) satisfies Record<string, string>
       )[key] ?? key
@@ -412,19 +410,6 @@ function createAssistantResource(overrides: Partial<Extract<ResourceItem, { type
   }
 }
 
-function createAgentResource(): ResourceItem {
-  return {
-    id: 'agent-1',
-    type: 'agent',
-    name: 'Agent',
-    description: '',
-    avatar: 'A',
-    createdAt: '2026-05-06T00:00:00.000Z',
-    updatedAt: '2026-05-06T00:00:00.000Z',
-    raw: {} as Extract<ResourceItem, { type: 'agent' }>['raw']
-  }
-}
-
 it('renders assistant card images with an emoji fallback for missing or broken images', () => {
   const { rerender } = render(
     <ResourceCard
@@ -554,8 +539,6 @@ describe('ResourceGrid empty state copy', () => {
     expect(screen.getByTestId('empty-state')).toBeInTheDocument()
     expect(screen.getByText('library.empty_state.title')).toBeInTheDocument()
     expect(screen.getByText('library.empty_state.description')).toBeInTheDocument()
-    expect(screen.queryByText('library.empty_state.empty_title')).not.toBeInTheDocument()
-    expect(screen.queryByText('library.empty_state.empty_description')).not.toBeInTheDocument()
   })
 
   it('uses the no-match copy when search has no results', () => {
@@ -583,9 +566,6 @@ describe('ResourceGrid assistant add actions', () => {
     expect(onExportAssistants).toHaveBeenCalledExactlyOnceWith(expect.anything())
     expect(onExport).not.toHaveBeenCalled()
     view.unmount()
-    const agent = renderResourceGrid({ activeResourceType: 'agent' })
-    expect(screen.queryByRole('button', { name: '导出' })).not.toBeInTheDocument()
-    agent.unmount()
     renderResourceGrid({ activeResourceType: 'skill' })
     expect(screen.queryByRole('button', { name: '导出' })).not.toBeInTheDocument()
   })
@@ -658,23 +638,12 @@ describe('ResourceGrid skill add actions', () => {
     expect(onOpenSystemSkills).toHaveBeenCalledTimes(1)
   })
 
-  it('hides system search when no current agent is available', () => {
+  it('hides system search when no handler is provided', () => {
     renderResourceGrid({ activeResourceType: 'skill' })
 
     fireEvent.click(screen.getByRole('button', { name: '添加技能' }))
 
     expect(screen.queryByRole('menuitem', { name: '系统搜索' })).not.toBeInTheDocument()
-  })
-
-  it('offers Agent creation when the builtin creator is available', async () => {
-    const user = userEvent.setup()
-    const onCreateSkillWithAgent = vi.fn()
-
-    renderResourceGrid({ activeResourceType: 'skill', onCreateSkillWithAgent })
-    await user.click(screen.getByRole('button', { name: '添加技能' }))
-    await user.click(screen.getByRole('menuitem', { name: '通过 Agent 创建' }))
-
-    expect(onCreateSkillWithAgent).toHaveBeenCalledOnce()
   })
 })
 
@@ -829,38 +798,30 @@ describe('ResourceGrid card actions', () => {
     expect(screen.queryByText('1.2.3')).not.toBeInTheDocument()
   })
 
-  it('keeps Try Now and More visible on every settings Skill card', async () => {
-    const user = userEvent.setup()
+  it('keeps More visible on every settings Skill card', () => {
     const skill = createSkillResource()
-    const onLaunchSkill = vi.fn()
     const onDelete = vi.fn()
 
-    render(<ResourceCard resource={skill} variant="settings" {...getResourceCardProps({ onDelete, onLaunchSkill })} />)
+    render(<ResourceCard resource={skill} variant="settings" {...getResourceCardProps({ onDelete })} />)
 
     expect(screen.getByText('本地')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '立即试用' }))
-    expect(onLaunchSkill).toHaveBeenCalledExactlyOnceWith(skill)
-
     expect(screen.getByRole('button', { name: /common.more/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '删除' })).not.toBeInTheDocument()
   })
 
-  it.each([createAssistantResource, createAgentResource])(
-    'offers only archiving for owner cards',
-    async (createResource) => {
-      const user = userEvent.setup()
-      const resource = createResource()
-      const onDelete = vi.fn()
-      render(<ResourceCard resource={resource} {...getResourceCardProps({ onDelete })} />)
+  it('offers only archiving for assistant cards', async () => {
+    const user = userEvent.setup()
+    const resource = createAssistantResource()
+    const onDelete = vi.fn()
+    render(<ResourceCard resource={resource} {...getResourceCardProps({ onDelete })} />)
 
-      await user.click(screen.getByRole('button', { name: /common.more/ }))
-      expect(screen.getByRole('menuitem', { name: 'common.archive' })).toBeInTheDocument()
-      expect(screen.queryByRole('menuitem', { name: 'common.delete_permanently' })).not.toBeInTheDocument()
-      await user.click(screen.getByRole('menuitem', { name: 'common.archive' }))
-      await waitFor(() => expect(onDelete).toHaveBeenCalledExactlyOnceWith(resource))
-      expect(screen.queryByRole('button', { name: '删除' })).not.toBeInTheDocument()
-    }
-  )
+    await user.click(screen.getByRole('button', { name: /common.more/ }))
+    expect(screen.getByRole('menuitem', { name: 'common.archive' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'common.delete_permanently' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'common.archive' }))
+    await waitFor(() => expect(onDelete).toHaveBeenCalledExactlyOnceWith(resource))
+    expect(screen.queryByRole('button', { name: '删除' })).not.toBeInTheDocument()
+  })
 
   it('shows a direct delete action when delete is the only card action', async () => {
     const user = userEvent.setup()

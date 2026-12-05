@@ -50,7 +50,7 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
 export type VirtualItemsProps<T extends ResourceListItemBase> = {
   className?: string
   ref?: Ref<HTMLDivElement>
-  /** Accessible name for the listbox scroller (e.g. "Topics", "Sessions"). */
+  /** Accessible name for the listbox scroller (e.g. "Topics"). */
   ariaLabel?: string
   renderItem: (item: T, context: ResourceListContextValue<T>) => ReactNode
 }
@@ -553,7 +553,7 @@ export type VirtualDraggableItemsProps<T extends ResourceListItemBase> = {
   className?: string
   renderItem: (item: T, context: ResourceListContextValue<T>) => ReactNode
   ref?: Ref<HTMLDivElement>
-  /** Accessible name for the listbox scroller (e.g. "Topics", "Sessions"). */
+  /** Accessible name for the listbox scroller (e.g. "Topics"). */
   ariaLabel?: string
 }
 

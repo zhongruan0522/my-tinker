@@ -20,7 +20,7 @@ import { isInsideManagedStorage } from './utils/managedStorageGuard'
 const logger = loggerService.withContext('file/system')
 
 export type DefaultOpenContext = {
-  channel: 'file.open' | 'system.shell.open_path' | 'ai.agent.session.open_path' | 'external_app.target.open'
+  channel: 'file.open' | 'system.shell.open_path' | 'external_app.target.open'
 }
 
 /** Open a path with the system default app after unsafe extension checks. */

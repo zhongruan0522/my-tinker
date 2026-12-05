@@ -17,7 +17,7 @@ import { cn } from '@renderer/utils/style'
 
 import { COMPOSER_SEND_ACCESSORY_BUTTON_CLASS } from './ComposerControlScaffolding'
 
-/** Variant-provided shortcut that is not backed by a launcher (e.g. agent skills). */
+/** Composer-provided shortcut that is not backed by a launcher (e.g. skills). */
 export interface ComposerToolbarCustomTool {
   id: string
   label: string
@@ -116,7 +116,7 @@ const reconcileCustomizeOrder = (
 }
 
 /**
- * User-customizable persistent tool shortcut bar shared by the composer variants.
+ * User-customizable persistent tool shortcut bar of the composer.
  * Renders known pinned ids immediately from the scope manifest, then overlays live
  * launcher state and actions when the model runtime registers. Unknown stale ids stay
  * in the preference untouched. The customize popover (opened from the "+" panel's

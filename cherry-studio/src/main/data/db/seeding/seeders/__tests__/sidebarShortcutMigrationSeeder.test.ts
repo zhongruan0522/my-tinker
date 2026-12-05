@@ -2,7 +2,6 @@ import { setupTestDatabase } from '@test-helpers/db'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { agentTable } from '@data/db/schemas/agent'
 import { appStateTable } from '@data/db/schemas/appState'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { miniAppTable } from '@data/db/schemas/miniApp'
@@ -30,11 +29,6 @@ describe('SidebarShortcutMigrationSeeder', () => {
   }
 
   it('preserves order, snapshots entity names, and is idempotent', () => {
-    const agent = dbh.db
-      .insert(agentTable)
-      .values({ type: 'manual', name: 'Researcher', instructions: '', orderKey: 'a0' })
-      .returning({ id: agentTable.id })
-      .get()
     const assistant = dbh.db
       .insert(assistantTable)
       .values({ name: 'Writer', emoji: '✍️', settings: DEFAULT_ASSISTANT_SETTINGS, orderKey: 'a0' })
@@ -50,7 +44,6 @@ describe('SidebarShortcutMigrationSeeder', () => {
         scope: 'default',
         key: 'ui.sidebar.favorites',
         value: [
-          { type: 'agent', id: agent.id },
           { type: 'mini_app', id: 'mini-1' },
           { type: 'assistant', id: assistant.id },
           { type: 'app', id: 'translate' }
@@ -64,10 +57,6 @@ describe('SidebarShortcutMigrationSeeder', () => {
     const first = readPreference()
 
     expect(first).toEqual([
-      expect.objectContaining({
-        fallbackLabel: 'Researcher',
-        target: expect.objectContaining({ locator: { providerId: 'core.agent', resourceId: agent.id } })
-      }),
       expect.objectContaining({
         fallbackLabel: 'Calendar',
         target: expect.objectContaining({ locator: { providerId: 'core.mini-app', resourceId: 'mini-1' } })
@@ -101,7 +90,7 @@ describe('SidebarShortcutMigrationSeeder', () => {
       .values({
         scope: 'default',
         key: 'ui.sidebar.favorites',
-        value: [shortcut, { type: 'app', id: 'agents' }, future, { type: 'app', id: 'agents' }]
+        value: [shortcut, { type: 'app', id: 'paintings' }, future, { type: 'app', id: 'paintings' }]
       })
       .run()
 
@@ -110,7 +99,7 @@ describe('SidebarShortcutMigrationSeeder', () => {
     expect(readPreference()).toEqual([
       shortcut,
       expect.objectContaining({
-        target: expect.objectContaining({ locator: { providerId: 'core.app', resourceId: 'agents' } })
+        target: expect.objectContaining({ locator: { providerId: 'core.app', resourceId: 'paintings' } })
       }),
       future
     ])
@@ -147,7 +136,7 @@ describe('SidebarShortcutMigrationSeeder', () => {
       ]
     }
   ])('never overwrites an existing shortcut preference: $existing', ({ existing }) => {
-    const legacy = [{ type: 'app', id: 'agents' }]
+    const legacy = [{ type: 'app', id: 'paintings' }]
     dbh.db
       .insert(preferenceTable)
       .values([

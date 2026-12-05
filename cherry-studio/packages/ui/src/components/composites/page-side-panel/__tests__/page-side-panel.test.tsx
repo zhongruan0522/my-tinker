@@ -132,7 +132,7 @@ describe('PageSidePanel', () => {
         <>
           <button type="button">Background action</button>
           <PageSidePanel open onClose={vi.fn()} title="Settings" footer={<button type="button">Save</button>}>
-            <input aria-label="Agent name" />
+            <input aria-label="Name" />
           </PageSidePanel>
         </>
       )

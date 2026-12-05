@@ -390,7 +390,6 @@ describe('ActionTranslate', () => {
 
     await waitFor(() => expect(state.translate).toHaveBeenCalledWith('There is no default export.', state.chinese))
     expect(screen.getByText('translate.detected.language')).toBeInTheDocument()
-    expect(screen.queryByText('translate.detected_source')).not.toBeInTheDocument()
   })
 
   it('keeps the detected language badge after detection resolves while translation is preparing', async () => {

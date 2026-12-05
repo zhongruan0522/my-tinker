@@ -11,7 +11,6 @@ import { loggerService } from '@logger'
 import { resolveContextSettings } from '@main/ai/contextBuild/resolveContextSettings'
 import { resolveGlobalContextSettings } from '@main/ai/contextBuild/resolveRequestContextSettings'
 import { temporaryChatService } from '@main/data/services/TemporaryChatService'
-import { isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import { toContentRole } from '@shared/data/types/message'
 import { parseUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 import { getKnowledgeBaseIdsFromParts } from '@shared/data/types/uiParts'
@@ -31,8 +30,6 @@ export class TemporaryChatContextProvider implements ChatContextProvider {
   readonly isPersistentConversation = false
 
   canHandle(topicId: string): boolean {
-    // Defensive — agent-session prefix is never temporary regardless of `hasTopic`.
-    if (isAgentSessionTopic(topicId)) return false
     return temporaryChatService.hasTopic(topicId)
   }
 
@@ -41,7 +38,6 @@ export class TemporaryChatContextProvider implements ChatContextProvider {
     req: MainDispatchRequest,
     ctx: DispatchContext
   ): Promise<PreparedDispatch> {
-    if (req.trigger === 'edit-agent-message') throw new Error('Agent editing requires an Agent session')
     if (req.trigger === 'regenerate-message') {
       throw new Error('regenerate-message is not supported for temporary chats (immutable append-only)')
     }

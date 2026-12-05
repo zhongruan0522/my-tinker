@@ -34,14 +34,14 @@ export default function CodeCliPage() {
         }}
         renderCliConfig={(tool) => <LocalAgentCliConfig key={tool} tool={tool} />}
         renderDetails={(props) =>
-          props.preset?.id === 'deepseek-harness' || props.preset?.id === 'openclaw' ? (
+          props.preset.id === 'deepseek-harness' || props.preset.id === 'openclaw' ? (
             <ManagedLocalAgentDetails
               key={props.preset.id}
               {...props}
               tool={props.preset.id === 'openclaw' ? CodeCli.OPENCLAW : CodeCli.DEEPSEEK_HARNESS}
             />
           ) : (
-            <LocalAgentDetails key={props.preset?.id ?? props.agent?.id ?? 'custom-new'} {...props} />
+            <LocalAgentDetails key={props.preset.id} {...props} />
           )
         }
       />

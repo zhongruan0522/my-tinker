@@ -69,10 +69,10 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => {
 
 vi.mock('@renderer/components/chat/shell/RightPaneHost', () => {
   return {
-    ARTIFACT_RIGHT_PANE_CACHE_KEY: 'ui.chat.artifact_pane.width',
-    ARTIFACT_RIGHT_PANE_DEFAULT_WIDTH: 280,
-    ARTIFACT_RIGHT_PANE_MAX_WIDTH: 720,
-    ARTIFACT_RIGHT_PANE_MIN_WIDTH: 255,
+    INSPECTOR_RIGHT_PANE_CACHE_KEY: 'ui.chat.artifact_pane.width',
+    INSPECTOR_RIGHT_PANE_DEFAULT_WIDTH: 280,
+    INSPECTOR_RIGHT_PANE_MAX_WIDTH: 720,
+    INSPECTOR_RIGHT_PANE_MIN_WIDTH: 255,
     PersistentRightPaneHost: ({
       children,
       maximized,
@@ -94,8 +94,8 @@ vi.mock('@renderer/components/chat/trace/TracePane', () => ({
     payload ? <div data-testid="trace-pane" data-topic-id={payload.topicId} data-trace-id={payload.traceId} /> : null
 }))
 
-vi.mock('@renderer/components/SessionBrowserView', () => ({
-  SessionBrowserView: ({ toolbarActions }: { toolbarActions?: ReactNode }) => <div>Session browser{toolbarActions}</div>
+vi.mock('@renderer/components/TopicBrowserView', () => ({
+  TopicBrowserView: ({ toolbarActions }: { toolbarActions?: ReactNode }) => <div>Topic browser{toolbarActions}</div>
 }))
 
 vi.mock('../TopicBranchPanel', () => {
@@ -423,26 +423,20 @@ describe('TopicRightPane', () => {
         <TopicRightPane.Viewport />
       </TopicRightPane.Scope>
     )
-    act(() => browserOpenListener({ sessionId: 'topic-a', scope: 'topic' }))
+    act(() => browserOpenListener({ topicId: 'topic-a' }))
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', String(autoOpen))
-    if (autoOpen) expect(screen.getByText('Session browser')).toBeVisible()
+    if (autoOpen) expect(screen.getByText('Topic browser')).toBeVisible()
   })
 
-  it.each([true, false])('ignores other sessions and non-topic requests (auto-open=%s)', (autoOpen) => {
+  it.each([true, false])('ignores other topics (auto-open=%s)', (autoOpen) => {
     MockUsePreferenceUtils.mockPreferenceReturn('app.browser.auto_open_panel', autoOpen)
     render(
       <TopicRightPane.Scope topicId="topic-a">
         <TopicRightPane.Viewport />
       </TopicRightPane.Scope>
     )
-    for (const request of [
-      { sessionId: 'topic-b', scope: 'topic' },
-      { sessionId: 'topic-a', scope: 'agent' },
-      { sessionId: 'topic-a' }
-    ] as const) {
-      act(() => browserOpenListener(request))
-      expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
-    }
+    act(() => browserOpenListener({ topicId: 'topic-b' }))
+    expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
   })
 
   it('preserves another selected pane with auto-open off and still allows the browser shortcut', async () => {
@@ -455,16 +449,16 @@ describe('TopicRightPane', () => {
       </TopicRightPane.Scope>
     )
     await user.click(screen.getByRole('button', { name: 'chat.message.flow.title' }))
-    act(() => browserOpenListener({ sessionId: 'topic-a', scope: 'topic' }))
+    act(() => browserOpenListener({ topicId: 'topic-a' }))
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
     expect(screen.getByTestId('shell-tab-title')).toHaveTextContent('chat.message.flow.title')
     expect(await screen.findByTestId('branch-pane')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'settings.browser.title' }))
-    expect(screen.getByText('Session browser')).toBeVisible()
+    expect(screen.getByText('Topic browser')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'common.maximize' }))
     expect(screen.getByRole('button', { name: 'common.minimize' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'common.close_sidebar' }))
-    expect(screen.queryByText('Session browser')).not.toBeVisible()
+    expect(screen.queryByText('Topic browser')).not.toBeVisible()
   })
 
   it('uses committed preference changes through the original IPC listener', async () => {
@@ -477,19 +471,19 @@ describe('TopicRightPane', () => {
     )
     const view = render(pane())
     const listener = browserOpenListener
-    act(() => listener({ sessionId: 'topic-a', scope: 'topic' }))
+    act(() => listener({ topicId: 'topic-a' }))
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
     MockUsePreferenceUtils.mockPreferenceReturn('app.browser.auto_open_panel', false)
     view.rerender(pane())
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
     await user.click(screen.getByRole('button', { name: 'settings.browser.title' }))
-    act(() => listener({ sessionId: 'topic-a', scope: 'topic' }))
+    act(() => listener({ topicId: 'topic-a' }))
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
     MockUsePreferenceUtils.mockPreferenceReturn('app.browser.auto_open_panel', true)
     view.rerender(pane())
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'false')
-    act(() => listener({ sessionId: 'topic-a', scope: 'topic' }))
+    act(() => listener({ topicId: 'topic-a' }))
     expect(screen.getByTestId('right-pane')).toHaveAttribute('data-open', 'true')
-    expect(screen.getByText('Session browser')).toBeVisible()
+    expect(screen.getByText('Topic browser')).toBeVisible()
   })
 })

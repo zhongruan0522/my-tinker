@@ -46,6 +46,8 @@ import { ApiGatewayService } from '../ApiGatewayService'
 import { mapGatewayBindError } from '../bindError'
 import { ApiGateway } from '../server'
 
+const SCOPED = { paths: ['/v1/chat/completions'], model: 'provider:model' }
+
 describe('ApiGateway server lifecycle', () => {
   let gateway: ApiGateway | null = null
   let service: ApiGatewayService | null = null
@@ -83,13 +85,13 @@ describe('ApiGateway server lifecycle', () => {
     })
     service = new ApiGatewayService()
     if (refusals === 3) {
-      await expect(service.ensureInternalGateway()).rejects.toMatchObject({
+      await expect(service.createScopedCredential(SCOPED)).rejects.toMatchObject({
         message: expect.stringContaining('internal Unified Gateway'),
         cause: expect.objectContaining({ code: 'EACCES', address: '::1' })
       })
       expect(service.getInternalGatewayOrigin()).toBeUndefined()
     } else {
-      const { baseUrl } = await service.ensureInternalGateway()
+      const { baseUrl } = await service.createScopedCredential(SCOPED)
       expect(await (await fetch(`${baseUrl}/health`)).text()).toBe('ok')
     }
     expect(refusedPorts).toHaveLength(refusals)

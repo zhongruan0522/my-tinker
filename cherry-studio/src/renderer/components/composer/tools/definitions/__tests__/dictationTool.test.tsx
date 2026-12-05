@@ -324,7 +324,7 @@ describe('dictationTool', () => {
     expect(mocks.openSettingsTab).toHaveBeenCalledWith('/settings/voice')
   })
 
-  it.each([TopicType.Chat, TopicType.Session, 'painting'] as const)(
+  it.each([TopicType.Chat, 'painting'] as const)(
     'keeps %s dictation in the menu without a duplicate toolbar entry',
     (scope) => {
       const rendered = renderRuntime(scope)

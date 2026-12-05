@@ -1,11 +1,10 @@
 /**
- * Image generation tool — agentic.
+ * Image generation tool.
  *
  * The model supplies a prompt, model-supported canonical parameters, and optional image references.
  * The actual generation/editing (painting-model resolution, vendor
- * mapping, persistence) lives in the shared `painting` core so the Claude Code
- * MCP bridge runs the exact same logic; this file is just the AI-SDK `dynamicTool()`
- * wrapper.
+ * mapping, persistence) lives in the shared `painting` core; this file is just
+ * the AI-SDK `dynamicTool()` wrapper.
  */
 
 import { dynamicTool } from 'ai'

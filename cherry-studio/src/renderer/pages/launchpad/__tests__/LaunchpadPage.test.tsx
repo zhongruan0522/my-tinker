@@ -136,12 +136,9 @@ vi.mock('react-i18next', () => ({
     t: (key: string, options?: Record<string, string>) => {
       const label =
         {
-          'agent.sidebar_title': 'Agent',
           'title.chat': 'Chat',
-          'title.work': 'Agent',
           'title.paintings': 'Paintings',
           'title.marketplace': 'Marketplace',
-          'settings.scheduledTasks.title': 'Scheduled Tasks',
           'assistants.presets.title': 'Library',
           'code.title': 'Code',
           'code.api_gateway.title': 'Unified Gateway',
@@ -154,15 +151,13 @@ vi.mock('react-i18next', () => ({
           'miniApp.reorder_failed': 'Failed to reorder mini apps',
           'miniApp.title': 'Mini Apps',
           'notes.title': 'Notes',
-          'openclaw.title': 'OpenClaw',
-          'paintings.title': 'Paintings',
           'title.launchpad': 'Launchpad',
           'translate.title': 'Translate'
         }[key] ??
         options?.defaultValue ??
         key
 
-      return label.replace('{{name}}', options?.name ?? 'Agent')
+      return label.replace('{{name}}', options?.name ?? '')
     }
   })
 }))
@@ -219,7 +214,7 @@ describe('LaunchpadPage', () => {
 
   it('orders app tiles by the configured launchpad order', () => {
     // Launchpad app order is independent of the sidebar favorites order.
-    mocks.appOrder = ['translate', 'assistants', 'agents']
+    mocks.appOrder = ['translate', 'assistants', 'paintings']
     mocks.sidebarFavorites = [appFavorite('assistants')]
 
     render(<LaunchpadPage />)
@@ -231,8 +226,6 @@ describe('LaunchpadPage', () => {
         [
           'Translate',
           'Chat',
-          'Agent',
-          'Scheduled Tasks',
           'Paintings',
           'Library',
           'Mini Apps',
@@ -244,11 +237,11 @@ describe('LaunchpadPage', () => {
         ].includes(label ?? '')
       )
 
-    expect(appLabels.slice(0, 3)).toEqual(['Translate', 'Chat', 'Agent'])
+    expect(appLabels.slice(0, 3)).toEqual(['Translate', 'Chat', 'Paintings'])
   })
 
   it('sorts every app tile and persists to the launchpad app order, not the sidebar favorites', () => {
-    mocks.appOrder = ['translate', 'assistants', 'agents']
+    mocks.appOrder = ['translate', 'assistants', 'paintings']
 
     render(<LaunchpadPage />)
 
@@ -258,7 +251,7 @@ describe('LaunchpadPage', () => {
     expect(systemSortable.items.map((item: { id: string }) => item.id).slice(0, 3)).toEqual([
       'translate',
       'assistants',
-      'agents'
+      'paintings'
     ])
 
     act(() => {
@@ -266,12 +259,12 @@ describe('LaunchpadPage', () => {
     })
 
     const [persisted] = mocks.setAppOrder.mock.calls.at(-1) as unknown as [SidebarAppId[]]
-    expect(persisted.slice(0, 3)).toEqual(['assistants', 'agents', 'translate'])
+    expect(persisted.slice(0, 3)).toEqual(['assistants', 'paintings', 'translate'])
     expect(persisted).toHaveLength(systemSortable.items.length)
     expect(mocks.setSidebarFavorites).not.toHaveBeenCalled()
   })
 
-  it('opens Agent Services settings from CodeMate without replacing the launchpad tab', async () => {
+  it('opens Code Mate settings without replacing the launchpad tab', async () => {
     const user = userEvent.setup()
     render(<LaunchpadPage />)
 
@@ -281,17 +274,14 @@ describe('LaunchpadPage', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
-  it.each([
-    { label: 'Knowledge', path: '/app/knowledge' },
-    { label: 'Scheduled Tasks', path: '/app/scheduled-tasks' }
-  ])('navigates $label inside the current launchpad tab', async ({ label, path }) => {
+  it('navigates knowledge inside the current launchpad tab', async () => {
     const user = userEvent.setup()
 
     render(<LaunchpadPage />)
 
-    await user.click(screen.getByRole('button', { name: label }))
+    await user.click(screen.getByRole('button', { name: 'Knowledge' }))
 
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: path })
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/app/knowledge' })
   })
 
   it('suppresses only the dragged launchpad item click', () => {
@@ -309,16 +299,14 @@ describe('LaunchpadPage', () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/app/chat' })
   })
 
-  it('opens chat and agent apps fresh in the current tab', async () => {
+  it('opens chat fresh in the current tab', async () => {
     const user = userEvent.setup()
 
     render(<LaunchpadPage />)
 
     await user.click(screen.getByRole('button', { name: 'Chat' }))
-    await user.click(screen.getByRole('button', { name: 'Agent' }))
 
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/app/chat' })
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/app/agents' })
   })
 
   it('opens the mini apps list from its section heading', async () => {

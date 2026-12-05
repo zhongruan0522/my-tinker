@@ -5,13 +5,13 @@ import { findCaseOnlyStemCollisions } from '../check-case-sensitive-collisions'
 describe('findCaseOnlyStemCollisions', () => {
   test('flags the #23890 PlanModeHint component/hook pair', () => {
     const collisions = findCaseOnlyStemCollisions([
-      'src/renderer/components/composer/variants/agent/PlanModeHint.tsx',
-      'src/renderer/components/composer/variants/agent/planModeHint.ts'
+      'src/renderer/components/composer/variants/chat/PlanModeHint.tsx',
+      'src/renderer/components/composer/variants/chat/planModeHint.ts'
     ])
     expect(collisions).toEqual([
       [
-        'src/renderer/components/composer/variants/agent/PlanModeHint.tsx',
-        'src/renderer/components/composer/variants/agent/planModeHint.ts'
+        'src/renderer/components/composer/variants/chat/PlanModeHint.tsx',
+        'src/renderer/components/composer/variants/chat/planModeHint.ts'
       ]
     ])
   })

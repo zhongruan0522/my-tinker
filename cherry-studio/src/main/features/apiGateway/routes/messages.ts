@@ -2,7 +2,6 @@ import type { MessageCreateParams } from '@anthropic-ai/sdk/resources'
 import { Elysia } from 'elysia'
 
 import { application } from '@application'
-import { CHERRY_FAST_MODE_HEADER } from '@main/ai/constants'
 
 import { DOC_DESCRIPTIONS, DOC_TAGS } from '../openapiDocs'
 import { processMessage } from '../proxyStream'
@@ -27,24 +26,14 @@ export const messagesRoutes = new Elysia({ prefix: '/messages' })
   .post(
     '/',
     // `model` is "providerId:apiModelId"; ProxyStreamService resolves it.
-    async ({ body, request, headers }) => {
-      const gateway = application.get('ApiGatewayService')
-      const isInternalRequest = gateway.isInternalRequest(request.headers)
-      const release = gateway.getAgentSessionId(request.headers)
-        ? await gateway.acquireInternalRequestBudget(request.headers, request.signal)
-        : undefined
-      return processMessage(
-        {
-          params: body,
-          inputFormat: 'anthropic',
-          outputFormat: 'anthropic',
-          fastMode: isInternalRequest && headers[CHERRY_FAST_MODE_HEADER.toLowerCase()] === 'true',
-          signal: request.signal,
-          requestHeaders: request.headers
-        },
-        release
-      )
-    },
+    async ({ body, request }) =>
+      processMessage({
+        params: body,
+        inputFormat: 'anthropic',
+        outputFormat: 'anthropic',
+        signal: request.signal,
+        requestHeaders: request.headers
+      }),
     {
       body: MessagesBodySchema,
       detail: { tags: [DOC_TAGS.anthropic], summary: 'Messages', description: DOC_DESCRIPTIONS.messages }
@@ -54,21 +43,12 @@ export const messagesRoutes = new Elysia({ prefix: '/messages' })
     '/count_tokens',
     async ({ body, status, request }) => {
       if (!body.model) return status(400, invalidRequest('model parameter is required'))
-      const gateway = application.get('ApiGatewayService')
-      const isInternalRequest = gateway.isInternalRequest(request.headers)
-      const release = gateway.getAgentSessionId(request.headers)
-        ? await gateway.acquireInternalRequestBudget(request.headers, request.signal)
-        : undefined
-      try {
-        return {
-          input_tokens: await estimateAnthropicRequestTokens(
-            body as unknown as MessageCreateParams,
-            request.signal,
-            isInternalRequest
-          )
-        }
-      } finally {
-        release?.()
+      return {
+        input_tokens: await estimateAnthropicRequestTokens(
+          body as unknown as MessageCreateParams,
+          request.signal,
+          application.get('ApiGatewayService').isInternalRequest(request.headers)
+        )
       }
     },
     {

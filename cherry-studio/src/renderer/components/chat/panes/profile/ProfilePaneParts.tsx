@@ -80,7 +80,7 @@ export function ProfilePaneHeader({
 
 export type ProfileStarterCard = { key: string; icon: ReactNode; title: string; hint: string; onClick: () => void }
 
-/** Suggestions or opening questions as cards, with skeleton rows while they are generated. */
+/** Opening questions as cards, with skeleton rows while they are generated. */
 export function ProfileStartersSection({
   title,
   hideLabel,
@@ -136,24 +136,15 @@ export function ProfileStartersSection({
   )
 }
 
-type ProfilePaneTab = 'activity' | 'outputs' | 'channels'
+type ProfilePaneTab = 'activity' | 'outputs'
 
-export function ProfilePaneTabs({
-  activity,
-  outputs,
-  channels
-}: {
-  activity: ReactNode
-  outputs: ReactNode
-  channels?: ReactNode
-}) {
+export function ProfilePaneTabs({ activity, outputs }: { activity: ReactNode; outputs: ReactNode }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<ProfilePaneTab>('activity')
   const options: { value: ProfilePaneTab; label: string }[] = [
     { value: 'activity', label: t('chat.profile_pane.tabs.activity') },
     { value: 'outputs', label: t('chat.profile_pane.tabs.outputs') }
   ]
-  if (channels) options.push({ value: 'channels', label: t('settings.channels.title') })
 
   return (
     <>
@@ -165,7 +156,7 @@ export function ProfilePaneTabs({
         onValueChange={setTab}
         options={options}
       />
-      {{ activity, outputs, channels }[tab]}
+      {{ activity, outputs }[tab]}
     </>
   )
 }

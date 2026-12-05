@@ -9,7 +9,6 @@ export {
 export {
   type AutoConfigCatalogs,
   type AutoConfigDraft,
-  type AutoConfigKind,
   buildAutoConfigInput,
   getFeaturedMcpName,
   parseAutoConfigDraft,

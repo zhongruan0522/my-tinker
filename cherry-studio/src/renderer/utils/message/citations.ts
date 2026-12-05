@@ -5,10 +5,8 @@
  * previous turn, #19771), with no persisted reference metadata:
  *
  * - `tool-web_search` / `tool-web_fetch` / `tool-kb_search` / `tool-kb_read`
- *   results (assistant runtime), including the same tools called through
- *   `tool_invoke` (deferred)
- *   or the `cherry-tools` in-process MCP server (agent runtime, `dynamic-tool`
- *   parts). Result ids ("3f2a1b9c-2") are minted per lookup call in the main
+ *   results, including the same tools called through `tool_invoke` (deferred) or the
+ *   `cherry-tools` in-process MCP server (`dynamic-tool` parts). Result ids ("3f2a1b9c-2") are minted per lookup call in the main
  *   process (`citationIds.ts`) and echoed back by the model as `[cite:id]`.
  * - `source-url` parts from provider-native web search, keyed by their
  *   provider-assigned numbers so plain `[N]` markers resolve.
@@ -48,7 +46,6 @@ import {
   WEB_SEARCH_TOOL_NAME,
   webSearchOutputSchema
 } from '@shared/ai/builtinTools'
-import { PI_TOOL_CALL_TOOL_NAME } from '@shared/ai/piBuiltinTools'
 import { parseFunctionCallToolName } from '@shared/ai/tools/mcpToolName'
 import { isDeferredToolOutput, isPersistedToolOutput } from '@shared/ai/transport'
 import type { CherryMessagePart } from '@shared/data/types/message'
@@ -109,15 +106,15 @@ function sourceIdToNumber(sourceId: unknown): number | undefined {
 /** `mcp__cherry-tools__web_search` → `web_search`; null for any other server or tool. */
 function citableCherryToolName(wireName: string): string | null {
   const parsed = parseFunctionCallToolName(wireName)
-  if (!parsed || ![CHERRY_TOOLS_MCP_SERVER, 'cherry_tools'].includes(parsed.serverPart)) return null
+  if (parsed?.serverPart !== CHERRY_TOOLS_MCP_SERVER) return null
   return CITABLE_TOOL_NAMES.has(parsed.toolPart) ? parsed.toolPart : null
 }
 
 /**
  * The builtin lookup tool a part's completed output belongs to, across all
- * four wire shapes (static AI-SDK part, tool_invoke wrapper, cherry-tools
- * MCP dynamic-tool, pi's tool_call wrapper). Third-party MCP tools that happen
- * to share a name are deliberately excluded.
+ * wire shapes (static AI-SDK part, tool_invoke wrapper, cherry-tools MCP
+ * dynamic-tool). Third-party MCP tools that happen to share a name are
+ * deliberately excluded.
  */
 function resolveCitableToolName(part: CherryMessagePart): string | null {
   if (!isToolUIPart(part as UIMessagePart<UIDataTypes, UITools>)) return null
@@ -139,13 +136,6 @@ function resolveCitableToolName(part: CherryMessagePart): string | null {
     const input = toolPart.input
     if (isRecord(input) && typeof input.name === 'string' && CITABLE_TOOL_NAMES.has(input.name)) return input.name
     return null
-  }
-
-  // pi runs every tool through its code-mode `tool_call` wrapper, so the target's wire name lives
-  // in the input rather than the part's own name — the `tool_invoke` shape with an MCP-style name.
-  if (rawName === PI_TOOL_CALL_TOOL_NAME) {
-    const input = toolPart.input
-    return isRecord(input) && typeof input.name === 'string' ? citableCherryToolName(input.name) : null
   }
 
   return citableCherryToolName(rawName)
@@ -309,8 +299,8 @@ export function resolveMessageCitations(
     if (toolName === KB_READ_TOOL_NAME) {
       // Read mode's payload carries its own top-level `content`, which `normalizeToolOutputResponse`
       // mistakes for the MCP `{ content, metadata }` envelope and unwraps down to the bare document
-      // text. Try the raw output first (assistant path); the unwrapped form only wins on the agent
-      // path, where a real envelope does wrap the payload.
+      // text. Try the raw output first; the unwrapped form only wins when a real envelope
+      // does wrap the payload.
       const item = parseKbReadCitation(rawOutput) ?? parseKbReadCitation(output)
       if (!item) return
       if (ownScope) lookupCallCount += 1

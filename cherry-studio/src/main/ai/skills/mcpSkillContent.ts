@@ -1,16 +1,11 @@
-import { createHash } from 'node:crypto'
-import { isDeepStrictEqual } from 'node:util'
-
-import { parseDocument } from 'yaml'
-
 import { MCP_SKILL_MAX_BYTES, MCP_SKILL_MAX_FILES, type McpSkill } from '@shared/types/mcpSkills'
 
-export function skillRoot(uri: string): string {
+function skillRoot(uri: string): string {
   if (!uri.endsWith('/SKILL.md')) throw new Error('Skill URI must end with /SKILL.md')
   return uri.slice(0, -'/SKILL.md'.length)
 }
 
-export function skillRelativePath(root: string, uri: string): string {
+function skillRelativePath(root: string, uri: string): string {
   if (!uri.startsWith(`${root}/`)) throw new Error('Resource is outside the skill root')
   const relative = uri.slice(root.length + 1)
   for (const segment of relative.split('/')) {
@@ -67,20 +62,4 @@ export function validateMcpSkill(skill: McpSkill): McpSkill {
   if (!skill.resources.some((resource) => resource.uri === skill.uri)) throw new Error('Manifest omits SKILL.md')
   if (size > MCP_SKILL_MAX_BYTES) throw new Error('Skill exceeds 16 MiB')
   return skill
-}
-
-export function verifyMcpSkillFile(skill: McpSkill, uri: string, bytes: Uint8Array): void {
-  if (skill.resources === 'dynamic') throw new Error('Dynamic MCP skills cannot be verified')
-  const entry = skill.resources.find((resource) => resource.uri === uri)
-  if (!entry) throw new Error('File is not in the skill manifest')
-  if (bytes.byteLength !== entry.size || `sha256:${createHash('sha256').update(bytes).digest('hex')}` !== entry.digest)
-    throw new Error('Skill file failed size or digest verification')
-  if (uri !== skill.uri) return
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
-  if (!match) throw new Error('Skill is missing YAML frontmatter')
-  const document = parseDocument(match[1], { uniqueKeys: true })
-  if (document.errors.length) throw new Error('Invalid skill frontmatter')
-  const frontmatter: unknown = document.toJS({ maxAliasCount: 0 })
-  if (!isDeepStrictEqual(frontmatter, skill.frontmatter)) throw new Error('Skill frontmatter does not match manifest')
 }

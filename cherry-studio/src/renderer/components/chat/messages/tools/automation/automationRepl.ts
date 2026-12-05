@@ -1,5 +1,4 @@
 import { CallToolResultSchema } from '@modelcontextprotocol/core'
-import * as z from 'zod'
 
 import type { BaseTool, McpTool } from '@renderer/types/tool'
 
@@ -69,26 +68,4 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined
   }
-}
-
-const cellContextSchema = z.object({ cell: z.uuid() })
-
-export function getAutomationCell(response: unknown): string | undefined {
-  if (typeof response === 'string') {
-    const footer = response.trimEnd().split('\n').at(-1)
-    if (!footer?.startsWith('REPL_CONTEXT ')) return undefined
-    const context = cellContextSchema.safeParse(parseJson(footer.slice('REPL_CONTEXT '.length)))
-    return context.success ? context.data.cell : undefined
-  }
-  const parsed = CallToolResultSchema.safeParse(Array.isArray(response) ? { content: response } : response)
-  if (!parsed.success) return undefined
-  const structured = z.object({ replContext: cellContextSchema }).safeParse(parsed.data.structuredContent)
-  if (structured.success) return structured.data.replContext.cell
-  const [only] = parsed.data.content
-  if (parsed.data.isError && parsed.data.content.length === 1 && only.type === 'text') {
-    const cell = getAutomationCell(parseJson(only.text))
-    if (cell) return cell
-  }
-  const last = parsed.data.content.at(-1)
-  return last?.type === 'text' ? getAutomationCell(last.text) : undefined
 }

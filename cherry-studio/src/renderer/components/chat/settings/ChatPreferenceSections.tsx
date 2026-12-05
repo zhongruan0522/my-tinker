@@ -24,8 +24,7 @@ import {
   composerShortcutId,
   getComposerShortcutLabel,
   resolveNewlineShortcut,
-  resolveSendShortcut,
-  resolveSteerShortcut
+  resolveSendShortcut
 } from '@renderer/utils/input'
 import { isMac } from '@renderer/utils/platform'
 import type { ComposerShortcut } from '@shared/data/preference/preferenceTypes'
@@ -67,13 +66,10 @@ const ChatPreferenceSections: FC<ChatPreferenceSectionsProps> = ({ sectionClassN
   const [messageStyle, setMessageStyle] = usePreference('chat.message.style')
   const [fontSize, setFontSize] = usePreference('chat.message.font_size')
   const [storedSendShortcut, setSendMessageShortcut] = usePreference('chat.input.send_message_shortcut')
-  const [steerShortcut, setSteerShortcut] = usePreference('chat.input.steer_shortcut')
   const [newlineShortcut, setNewlineShortcut] = usePreference('chat.input.newline_shortcut')
-  // Newline and steer are stored as null until the user overrides them; show the effective default.
+  // Newline is stored as null until the user overrides it; show the effective default.
   const resolvedSendShortcut = resolveSendShortcut(storedSendShortcut)
   const resolvedNewlineShortcut = resolveNewlineShortcut(newlineShortcut, resolvedSendShortcut)
-  const resolvedSteerShortcut = resolveSteerShortcut(steerShortcut, resolvedSendShortcut, resolvedNewlineShortcut)
-  const [promptSuggestions, setPromptSuggestions] = usePreference('agent.input.suggestions.enabled')
   const [enableSpellCheck, setEnableSpellCheck] = usePreference('app.spell_check.enabled')
   const [spellCheckLanguages, setSpellCheckLanguages] = usePreference('app.spell_check.languages')
   const [messageFont, setMessageFont] = usePreference('chat.message.font')
@@ -156,7 +152,7 @@ const ChatPreferenceSections: FC<ChatPreferenceSectionsProps> = ({ sectionClassN
     [themeNames, t]
   )
 
-  // Send / newline / steer are mutually exclusive: each select hides the two keys already in use.
+  // Send / newline are mutually exclusive: each select hides the key already in use.
   // Bindings are arrays, so the select trades in their ids and maps back on change.
   const shortcutItemsExcluding = useCallback((...taken: ComposerShortcut[]): SelectOption<string>[] => {
     const takenIds = taken.map(composerShortcutId)
@@ -205,7 +201,7 @@ const ChatPreferenceSections: FC<ChatPreferenceSectionsProps> = ({ sectionClassN
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="text-sm">
-                {shortcutItemsExcluding(resolvedNewlineShortcut, resolvedSteerShortcut).map((item) => (
+                {shortcutItemsExcluding(resolvedNewlineShortcut).map((item) => (
                   <SelectItem className="text-sm" key={item.value} value={item.value}>
                     {item.label}
                   </SelectItem>
@@ -223,42 +219,13 @@ const ChatPreferenceSections: FC<ChatPreferenceSectionsProps> = ({ sectionClassN
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="text-sm">
-                {shortcutItemsExcluding(resolvedSendShortcut, resolvedSteerShortcut).map((item) => (
+                {shortcutItemsExcluding(resolvedSendShortcut).map((item) => (
                   <SelectItem className="text-sm" key={item.value} value={item.value}>
                     {item.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-          </SettingRow>
-          <SettingDivider />
-          <SettingRow id="setting-appearance-steer-shortcuts" className="scroll-mt-6">
-            <SettingRowTitleSmall hint={t('settings.messages.input.steer_shortcuts_hint')}>
-              {t('settings.messages.input.steer_shortcuts')}
-            </SettingRowTitleSmall>
-            <Select value={composerShortcutId(resolvedSteerShortcut)} onValueChange={setShortcutById(setSteerShortcut)}>
-              <SelectTrigger size="sm" className="w-[220px] text-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="text-sm">
-                {shortcutItemsExcluding(resolvedSendShortcut, resolvedNewlineShortcut).map((item) => (
-                  <SelectItem className="text-sm" key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </SettingRow>
-          <SettingDivider />
-          <SettingRow id="setting-agent-prompt-suggestions" className="scroll-mt-6">
-            <SettingRowTitleSmall hint={t('agent.input.suggestions.hint')}>
-              {t('agent.input.suggestions.label')}
-            </SettingRowTitleSmall>
-            <Switch
-              aria-label={t('agent.input.suggestions.label')}
-              checked={promptSuggestions}
-              onCheckedChange={(checked) => void setPromptSuggestions(checked)}
-            />
           </SettingRow>
           <SettingDivider />
           <SettingRow id="setting-appearance-spell-check" className="scroll-mt-6">

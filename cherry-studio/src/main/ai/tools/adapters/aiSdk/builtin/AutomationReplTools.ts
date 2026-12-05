@@ -80,15 +80,12 @@ export function createAutomationReplToolEntries(): ToolEntry[] {
         : "Execute standard JavaScript in the persistent automation REPL, with only this request's enabled capabilities.",
       defer: 'never',
       truncatable: false,
-      applies: (scope) => scope.browserEnabled === true || scope.computerUseEnabled === true,
+      applies: (scope) => scope.browserEnabled === true,
       tool: fallbackTool,
       ...(!reset && {
         buildTool: (scope) => ({
           ...fallbackTool,
-          description: buildAutomationReplDescription({
-            browser: scope.browserEnabled === true,
-            computer: scope.computerUseEnabled === true
-          })
+          description: buildAutomationReplDescription({ browser: scope.browserEnabled === true })
         })
       })
     }

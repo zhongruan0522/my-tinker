@@ -171,51 +171,6 @@ export function dragMacPointer(paths: RunPaths, from: { x: number; y: number }, 
   )
 }
 
-export function closeMacComputerUsePermissionGuide(paths: RunPaths): boolean {
-  const record = readAppRecord(paths)
-  if (record.platform !== 'macos') throw new Error('Native permission automation requires macOS')
-  assertOwnedProcess(record, record.electronPid, 'electron')
-  // LaunchServices reparents SDK agents; their final argument identifies the owned protocol process.
-  const agents = execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' })
-    .split('\n')
-    .map((line) =>
-      line.trim().match(/^(\d+) (.*Cherry Computer Use\.app\/Contents\/MacOS\/.*) __computer-use-sdk-agent .+ (\d+)$/)
-    )
-    .filter((match): match is RegExpMatchArray =>
-      Boolean(match && isDescendant(Number(match[3]), record.electronPid, 'macos'))
-    )
-  if (agents.length !== 1) return false
-  const pid = Number(agents[0][1])
-  const script = `
-    import ApplicationServices
-    import Foundation
-    func closeGuide(_ pid: Int32) -> Bool {
-      var value: CFTypeRef?
-      let application = AXUIElementCreateApplication(pid)
-      guard AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &value) == .success,
-            let windows = value as? [AXUIElement] else { return false }
-      for window in windows {
-        var title: CFTypeRef?
-        AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title)
-        guard title as? String == "Cherry Computer Use" else { continue }
-        var close: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &close) == .success,
-              let close, CFGetTypeID(close) == AXUIElementGetTypeID() else { continue }
-        return AXUIElementPerformAction(unsafeBitCast(close, to: AXUIElement.self), kAXPressAction as CFString) == .success
-      }
-      return false
-    }
-    print(closeGuide(${pid}))
-  `
-  return (
-    execFileSync('swift', ['-module-cache-path', join(paths.private, 'swift-module-cache'), '-e', script], {
-      encoding: 'utf8',
-      timeout: 30_000,
-      env: { ...process.env, TMPDIR: paths.private }
-    }).trim() === 'true'
-  )
-}
-
 export async function allowMacNotificationPermission(paths: RunPaths): Promise<void> {
   const record = readAppRecord(paths)
   if (record.platform !== 'macos' || record.executablePath !== macRuntimeExecutable(paths))
@@ -923,7 +878,7 @@ export function chooseWindowsNativeFiles(paths: RunPaths, candidates: string[]):
 export function chooseNativeFiles(platform: Platform, paths: RunPaths, candidates: string[]): void {
   if (candidates.length === 0) throw new Error('Native multi-file selection requires at least one file')
   const files = candidates.map((candidate) => {
-    const file = resolveAllowedPath(candidate, [paths.fixtures, paths.workspace, paths.evidence])
+    const file = resolveAllowedPath(candidate, [paths.fixtures, paths.scratch, paths.evidence])
     if (!statSync(file).isFile()) throw new Error(`Selected path is not a file: ${file}`)
     return file
   })
@@ -950,7 +905,7 @@ function chooseNativeSelection(
   selectionText?: string,
   selectAll = false
 ): string {
-  const filePath = resolveAllowedPath(candidatePath, [paths.fixtures, paths.workspace, paths.evidence])
+  const filePath = resolveAllowedPath(candidatePath, [paths.fixtures, paths.scratch, paths.evidence])
   if (!existsSync(filePath)) throw new Error(`Selected file does not exist: ${filePath}`)
   const record = readAppRecord(paths)
   const electronPid = record.electronPid

@@ -66,12 +66,6 @@ on the left and portals the active plugin toolbar to the right. Do not pass form
 header action area. Hosts render the matching portal host; plugins continue to declare controls through
 `FilePreviewToolbar` and never target a host DOM node directly.
 
-When an embedded host owns in-app file navigation, wrap the preview in `FilePreviewNavigationProvider` and provide
-the workspace root and its absolute-path opener. The Markdown plugin then resolves schemeless links relative to that
-workspace root and returns the absolute target to the host. Absolute links and relative links that lexically escape
-with `..` can resolve outside that root; this provider does not enforce workspace containment, so the host owns any
-access policy. Without this capability, previews retain Streamdown's default safe link treatment.
-
 Use `type="artifact"` for an explicit development-artifact surface whose host owns editing. Markdown and HTML then
 stay in rendered preview mode unless a source location is requested, and omit their preview/source switch. Without a location, HTML uses the interactive artifact sandbox
 so generated applications can run scripts. This does not hide format-specific controls such as PDF zoom or image
@@ -106,8 +100,7 @@ Embedded and tab previews are host composition choices, not `FilePreview` displa
 ## Plugin Structure
 
 The public package has a static registry for its document and image formats. `ElectronFilePreview` supplies
-`PreviewSource` through file IPC, forwards PDF resource reads and diagnostics, and builds
-`SelectionReference` from its path and the same metadata request used to open the document. The desktop registry routes those formats through
+`PreviewSource` through file IPC and forwards PDF resource reads and diagnostics. The desktop registry routes those formats through
 that adapter. Only HTML, Markdown, text and video keep application-owned plugins under `plugins/`.
 All formats reuse layout and toolbar components exported by the package.
 
@@ -142,7 +135,7 @@ Descriptor rules:
 - `load` must resolve to a module with a default React component export. Keep large rendering libraries inside the lazy module rather than the descriptor.
 - The registry is static configuration. There is no runtime registration, priority, or caller override API.
 
-The plugin component receives the normalized path, extracted filename, preflighted file metadata, a required refresh key, and an optional callback for reporting the user's selection (see [Selection references](#selection-references)):
+The plugin component receives the normalized path, extracted filename, preflighted file metadata, a required refresh key, and an optional preview type:
 
 ```ts
 interface FilePreviewPluginProps {
@@ -151,13 +144,8 @@ interface FilePreviewPluginProps {
   metadata: FilePreviewFileMetadata
   refreshKey: number
   type?: 'artifact' | 'file'
-  onSelectionReference?: (reference: SelectionReference | null) => void
 }
 ```
-
-A plugin that honours `onSelectionReference` also sets `supportsSelectionReference: true` on its
-descriptor. Hosts use `canProduceSelectionReference(filePath)` (exported from this module) to decide
-whether to offer selection capture for a file at all.
 
 The preview component must use a default export, read the file, and compose the module's internal layout:
 
@@ -192,7 +180,7 @@ export const filePreviewRegistry = createFilePreviewRegistry({
 ## Composition Rules
 
 Keep the public `FilePreview` props minimal: `filePath`, optional `header`, optional `refreshKey`, optional `type`, and
-optional `onSelectionReference`, `onLineComment`, and `onLoadStateChange`. Follow these boundaries when adding formats or capabilities:
+optional `onLoadStateChange`. Follow these boundaries when adding formats or capabilities:
 
 - Express format differences as independent plugins. Do not add booleans such as `isPdf` or `isImage` to `FilePreview`.
 - The plugin owns its loading state, view state, and actions. Its toolbar receives only the state and callbacks required for rendering.
@@ -211,64 +199,7 @@ optional `onSelectionReference`, `onLineComment`, and `onLoadStateChange`. Follo
 
 This composition lets the same plugin work in embedded and tab hosts without format-specific branches.
 
-`onLoadStateChange` reports host metadata/plugin-resolution progress together with the caller's `refreshKey`; format-specific content loading remains inside the plugin. A failed refresh uses the existing explicit read-error state. The host rejects selection callbacks belonging to obsolete metadata while a refreshed request is pending.
-
-## Selection References
-
-`onLineComment` enables gutter comments in the text plugin's read-only editor. It reports the
-inclusive line range, the current source lines and the comment to the embedding surface, which owns
-composer insertion. Commenting does not grant edit access or write to the file.
-
-`onSelectionReference` is an optional pass-through channel for reporting the user's selection as a
-`SelectionReference` (`@renderer/types/selectionReference`) — an anchor into the document's own structural
-coordinates (worksheet range, paragraph ordinal, page number), never DOM or pixel coordinates.
-
-- A plugin that owns a view → structure inverse mapping declares `supportsSelectionReference` and, while
-  the callback is present, lets the user pick one addressable unit (docx body paragraph, pptx slide, pdf page,
-  xlsx cell range) and reports it; it reports `null` when the pick is cleared, and the pdf producer
-  reports `null` again the moment a new page pick starts, before that page's text has arrived. The callback's
-  presence is the capture switch: the embedding surface passes it only while its picker is on, so a plugin never needs a
-  separate mode flag. Plugins without such a mapping ignore the prop entirely.
-- The xlsx grid follows the same picker model as the block producers: while the callback is present it starts
-  from an empty selection, highlights the cell or merged range under the pointer, and commits on click or drag.
-  It also picks from the keyboard — an arrow moves the cursor and commits the new cell, Shift+Arrow extends
-  the range and commits it on key release, and Enter or Space commits the cursor cell — which the block
-  producers do not: their pickers are pointer-only.
-- Unlike the block producers, the xlsx grid holds a selection whether or not capture is on — a cell clicked
-  to read a value stays selected. Capture therefore arms empty: the commit that switches capture on reports
-  nothing, so a browsing selection never becomes a pick the user did not make, and every selection after it
-  reports as usual, including re-picking the same range. Arming resets only when capture is switched off.
-  The shared `Preview` stabilizes callbacks internally, so inline host callbacks do not repeat selection
-  notifications on rerender; callback presence still controls capture.
-- The desktop adapter converts the package's structural selection into a `SelectionReference` using the
-  file path and metadata. What to do with a reference (show an action, inject it into a conversation) is the
-  embedding surface's concern; neither the host nor the plugin renders reference UI.
-- The host never synthesizes a `null` — a plugin unmount (file switch) emits nothing, so the embedding
-  surface owns the held reference's lifetime across file changes. Each reference is self-describing (`path` +
-  `fileStamp`), which keeps holding one safe.
-- The embedding surface, not the host, reports `null` when it turns capture off (it stops passing the
-  callback, so the plugin cannot). Text selection is never the capture gesture. PDF and DOCX opt back
-  into text selection with `.selectable` despite the app-wide `user-select: none`. DOCX supports native
-  Ctrl+C / Cmd+C copying and ignores the click ending a text selection when updating a paragraph pick.
-  Copying does not use the normalized, length-limited reference excerpt.
-- Known limitation: a click on an in-document jump link picks nothing. The PDF and PPTX renderers both
-  navigate from their own listener before the pick handler runs — pdf.js binds an internal destination
-  with `link.onclick`, and the PPTX renderer's in-deck links are `role="link"` spans that stop
-  propagation — so those links jump instead. External hyperlinks are intercepted and pick normally.
-  A press on a floating chart or image in the xlsx grid picks nothing either: the cell beneath it is reachable
-  only from the keyboard.
-- The docx excerpt is not the paragraph's `textContent`: it is walked so that docx-preview's `<br>` and
-  `<wbr>` become the `\n` and `-` python-docx's `Paragraph.text` spells, because the office-transform
-  skill checks the excerpt against that string. Two gaps remain — docx-preview drops `w:cr` and `w:ptab`
-  while python emits `\n` and `\t`, so a paragraph containing either can still fail that check; and page
-  and column breaks are never rendered inline (a page break splits the paragraph into a new section),
-  which the skill's patch-copy script refuses to rewrite anyway.
-- Producers must fill `excerpt` (plain-text snapshot) and `fileStamp` (size + mtime at capture). A reference
-  travels into the conversation as message text, so the only thing that acts on it is the `office-transform`
-  skill, and the staleness rule lives in that skill's prompt: it tells the model to `stat` the file, compare
-  size and mtime against `fileStamp`, and ask the user to re-select on a mismatch rather than re-anchoring.
-  No code on either side performs that check, so the renderer's job is only to stamp references accurately —
-  if an in-app consumer ever needs the comparison, it belongs with that consumer.
+`onLoadStateChange` reports host metadata/plugin-resolution progress together with the caller's `refreshKey`; format-specific content loading remains inside the plugin. A failed refresh uses the existing explicit read-error state.
 
 ## Source locations
 
@@ -281,7 +212,7 @@ Chat inline paths and local Markdown links accept `path:42`, `path:42:5`, `path#
 Markdown targets parse coordinates before percent-decoding, so `./report%3A42` names the literal file `report:42`.
 Use `./file.ts:42` for a single-segment Markdown destination: bare `file.ts:42` is URI-scheme-shaped and remains blocked by link safety. Only the pure path reaches filesystem and external-app operations. Ordinary Markdown fragments keep their
 existing handling. Invalid coordinates do not produce navigation; positive coordinates beyond EOF clamp to
-the loaded file. `FilePreviewNavigationProvider.openFile` also accepts the optional location.
+the loaded file.
 
 The navigation owner creates a fresh location object per accepted click, including repeated clicks on the same
 file and line. Dirty-file confirmation still owns acceptance. Plain opens clear the location. `FileEditor`
@@ -328,9 +259,6 @@ The host acquires file observation independently of any directory tree. The host
   Shared plugins reload when their opened document changes. Do not request metadata again inside a format plugin.
 - A same-path refresh retains a compatible preview while metadata and content reload. Local plugins
   and the portable preview package preserve valid reading state; different paths or formats reset it.
-  The consumer clears held selections when requesting refresh. `FilePreview` rejects callbacks from
-  an obsolete metadata resolution, and `Preview` rejects obsolete document selections and failures.
-  Format plugins cancel their own selection work and clamp positions when refreshed content shrinks.
 - The desktop source changes as soon as a refresh is committed and waits for the host's single metadata
   request before opening. Metadata completion keeps that source stable. Activity reconnections start a
   fresh metadata request even when the path and refresh key are unchanged.

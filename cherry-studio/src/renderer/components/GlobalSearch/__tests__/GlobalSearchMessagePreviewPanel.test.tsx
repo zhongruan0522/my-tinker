@@ -10,22 +10,17 @@ let scrollTargets: Element[] = []
 
 const mocks = vi.hoisted(() => ({
   topicPages: [] as any[],
-  sessionPages: [] as any[],
   topicHasNext: false,
-  sessionHasNext: false,
   topicIsRefreshing: false,
-  sessionIsRefreshing: false,
   topicError: undefined as Error | undefined,
-  sessionError: undefined as Error | undefined,
   topicLoadNext: vi.fn(),
-  sessionLoadNext: vi.fn(),
   useInfiniteQuery: vi.fn(),
   onClose: vi.fn(),
   onOpenMessage: vi.fn(),
   virtualRangeEnd: Number.MAX_SAFE_INTEGER,
   virtualScrollToIndex: vi.fn()
 }))
-const flatItemsCache = vi.hoisted(() => new WeakMap<any[], Map<string, any[]>>())
+const flatItemsCache = vi.hoisted(() => new WeakMap<any[], any[]>())
 
 vi.mock('@cherrystudio/ui', () => ({
   Button: ({ children, type = 'button', ...props }: any) => (
@@ -37,42 +32,25 @@ vi.mock('@cherrystudio/ui', () => ({
 
 vi.mock('@data/hooks/useDataApi', () => ({
   useInfiniteQuery: (...args: unknown[]) => mocks.useInfiniteQuery(...args),
-  useInfiniteFlatItems: (pages: any[] = [], options?: { reversePages?: boolean; reverseItems?: boolean }) => {
-    const key = `${Boolean(options?.reversePages)}:${Boolean(options?.reverseItems)}`
-    const cached = flatItemsCache.get(pages)?.get(key)
+  useInfiniteFlatItems: (pages: any[] = [], options?: { reversePages?: boolean }) => {
+    const cached = flatItemsCache.get(pages)
     if (cached) return cached
 
     const orderedPages = options?.reversePages ? [...pages].reverse() : pages
-    const items = orderedPages.flatMap((page) => (options?.reverseItems ? [...page.items].reverse() : page.items))
-    let optionCache = flatItemsCache.get(pages)
-    if (!optionCache) {
-      optionCache = new Map()
-      flatItemsCache.set(pages, optionCache)
-    }
-    optionCache.set(key, items)
+    const items = orderedPages.flatMap((page) => page.items)
+    flatItemsCache.set(pages, items)
     return items
   }
 }))
 
-function mockPreviewInfiniteQuery(path: string) {
-  if (path === '/topics/:topicId/messages') {
-    return {
-      pages: mocks.topicPages,
-      isLoading: false,
-      isRefreshing: mocks.topicIsRefreshing,
-      error: mocks.topicError,
-      hasNext: mocks.topicHasNext,
-      loadNext: mocks.topicLoadNext
-    }
-  }
-
+function mockPreviewInfiniteQuery() {
   return {
-    pages: mocks.sessionPages,
+    pages: mocks.topicPages,
     isLoading: false,
-    isRefreshing: mocks.sessionIsRefreshing,
-    error: mocks.sessionError,
-    hasNext: mocks.sessionHasNext,
-    loadNext: mocks.sessionLoadNext
+    isRefreshing: mocks.topicIsRefreshing,
+    error: mocks.topicError,
+    hasNext: mocks.topicHasNext,
+    loadNext: mocks.topicLoadNext
   }
 }
 
@@ -142,9 +120,7 @@ vi.mock('react-i18next', () => ({
         'globalSearch.error': 'Search failed',
         'globalSearch.messageSearch.roles.assistant': 'Assistant',
         'globalSearch.messageSearch.roles.system': 'System',
-        'globalSearch.messageSearch.roles.tool': 'Tool',
         'globalSearch.messageSearch.roles.user': 'User',
-        'globalSearch.messageSearch.sources.session': 'Task messages',
         'globalSearch.messageSearch.sources.topic': 'Conversation messages'
       })[key] ?? key
   })
@@ -156,17 +132,9 @@ import {
 } from '../GlobalSearchMessagePreviewPanel'
 
 const TOPIC_TARGET = {
-  sourceType: 'topic',
   topicId: 'topic-1',
   title: 'Topic A',
   messageId: 'topic-message-2'
-} satisfies GlobalSearchMessagePreviewTarget
-
-const SESSION_TARGET = {
-  sourceType: 'session',
-  sessionId: 'session-1',
-  title: 'Session A',
-  messageId: 'session-message-1'
 } satisfies GlobalSearchMessagePreviewTarget
 
 function createTopicMessage(overrides: Record<string, unknown> = {}) {
@@ -183,24 +151,6 @@ function createTopicMessage(overrides: Record<string, unknown> = {}) {
       updatedAt: '2026-01-01T00:00:00.000Z',
       ...overrides
     }
-  }
-}
-
-function createSessionMessage() {
-  return {
-    id: 'session-message-1',
-    sessionId: 'session-1',
-    role: 'assistant',
-    data: { parts: [{ type: 'text', text: 'session reply' }] },
-    status: 'success',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    modelId: null,
-    messageSnapshot: null,
-    traceId: null,
-    stats: null,
-    runtimeResumeToken: null,
-    searchableText: 'session reply'
   }
 }
 
@@ -247,13 +197,9 @@ describe('GlobalSearchMessagePreviewPanel', () => {
         ]
       }
     ]
-    mocks.sessionPages = []
     mocks.topicHasNext = false
-    mocks.sessionHasNext = false
     mocks.topicIsRefreshing = false
-    mocks.sessionIsRefreshing = false
     mocks.topicError = undefined
-    mocks.sessionError = undefined
     mocks.virtualRangeEnd = Number.MAX_SAFE_INTEGER
     mocks.useInfiniteQuery.mockImplementation(mockPreviewInfiniteQuery)
   })
@@ -297,61 +243,22 @@ describe('GlobalSearchMessagePreviewPanel', () => {
     expect(mocks.onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('loads the anchored session preview page without auto-loading more context', async () => {
-    mocks.topicPages = []
-    mocks.sessionHasNext = true
-    mocks.sessionPages = [
-      {
-        items: [createSessionMessage()],
-        nextCursor: 'cursor-1'
-      }
-    ]
+  it('anchors the preview at the matched message without auto-loading more context', async () => {
+    mocks.topicHasNext = true
 
-    renderPreview(SESSION_TARGET)
+    renderPreview()
 
-    expect(await screen.findByText('message-content:session-message-1')).toBeInTheDocument()
-    expect(screen.getByText('Session A')).toBeInTheDocument()
-    expect(screen.getByText('Task messages')).toBeInTheDocument()
+    expect(await screen.findByText('message-content:topic-message-2')).toBeInTheDocument()
     expect(mocks.useInfiniteQuery).toHaveBeenCalledWith(
-      '/agent-sessions/:sessionId/messages',
+      '/topics/:topicId/messages',
       expect.objectContaining({
-        params: { sessionId: 'session-1' },
-        limit: expect.any(Number),
-        enabled: true
+        params: { topicId: 'topic-1' },
+        query: { includeSiblings: false, nodeId: 'topic-message-2' },
+        limit: expect.any(Number)
       })
     )
-    const sessionQueryOptions = vi
-      .mocked(mocks.useInfiniteQuery)
-      .mock.calls.find(([path]) => path === '/agent-sessions/:sessionId/messages')?.[1] as Record<string, unknown>
-    expect(sessionQueryOptions).toMatchObject({
-      query: { messageId: 'session-message-1' }
-    })
     // Anchored at the matched message; older context is never auto-paginated even when available.
-    expect(mocks.sessionLoadNext).not.toHaveBeenCalled()
-  })
-
-  it('loads an older session page when the user scrolls near the top', async () => {
-    mocks.topicPages = []
-    mocks.sessionHasNext = true
-    mocks.sessionPages = [
-      {
-        items: [createSessionMessage()],
-        nextCursor: 'cursor-1'
-      }
-    ]
-
-    const { container } = renderPreview(SESSION_TARGET)
-
-    await screen.findByText('message-content:session-message-1')
-    const scroller = container.querySelector('.overflow-y-auto') as HTMLElement
-
-    setScrollGeometry(scroller, { scrollTop: 1000, scrollHeight: 4000 })
-    fireEvent.scroll(scroller)
-    expect(mocks.sessionLoadNext).not.toHaveBeenCalled()
-
-    setScrollGeometry(scroller, { scrollTop: 0, scrollHeight: 4000 })
-    fireEvent.scroll(scroller)
-    expect(mocks.sessionLoadNext).toHaveBeenCalledTimes(1)
+    expect(mocks.topicLoadNext).not.toHaveBeenCalled()
   })
 
   it('loads an older topic page when the user scrolls near the top', async () => {
@@ -504,25 +411,6 @@ describe('GlobalSearchMessagePreviewPanel', () => {
     renderPreview({ ...TOPIC_TARGET, messageId: 'topic-message-system' })
 
     expect(await screen.findByText('System')).toBeInTheDocument()
-    expect(screen.queryByText('User')).not.toBeInTheDocument()
-  })
-
-  it('uses the tool role label for tool preview messages', async () => {
-    mocks.topicPages = [
-      {
-        items: [
-          createTopicMessage({
-            id: 'topic-message-tool',
-            role: 'tool',
-            data: { parts: [{ type: 'text', text: 'tool output' }] }
-          })
-        ]
-      }
-    ]
-
-    renderPreview({ ...TOPIC_TARGET, messageId: 'topic-message-tool' })
-
-    expect(await screen.findByText('Tool')).toBeInTheDocument()
     expect(screen.queryByText('User')).not.toBeInTheDocument()
   })
 })

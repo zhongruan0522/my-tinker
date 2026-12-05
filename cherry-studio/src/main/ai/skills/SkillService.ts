@@ -12,7 +12,7 @@ import { isWin } from '@main/core/platform'
 import { runPathMutationExclusive } from '@main/services/file'
 import { isOutsidePath, isPathInside } from '@main/utils/file'
 import { directoryExists } from '@main/utils/legacyFile'
-import { findAllSkillDirectories, findSkillMdPath, parseSkillMetadata } from '@main/utils/markdownParser'
+import { findAllSkillDirectories, parseSkillMetadata } from '@main/utils/markdownParser'
 import { getShellEnv } from '@main/utils/shellEnv'
 import type { InstalledSkill, ListSkillsQuery } from '@shared/data/api/schemas/skills'
 import { skillErrorCodes } from '@shared/ipc/errors/skill'
@@ -23,7 +23,6 @@ import type {
   SkillInstallFromZipOptions,
   SkillInstallOptions,
   SkillRemoteUpdateCheck,
-  SkillToggleOptions,
   SystemSkillCandidate,
   SystemSkillPlacement
 } from '@shared/types/skill'
@@ -72,13 +71,10 @@ export class SkillRemoteUpdateError extends Error {
  * Skill management service.
  *
  * Skills are stored in `{dataPath}/Skills/{folderName}/` — the app-owned canonical
- * library. They are mirrored into `CLAUDE_CONFIG_DIR/skills` (where the Claude Agent
- * SDK discovers them) at install / uninstall / startup reconcile — see `linkMirror` /
- * `reconcileSkills`. Per-session the SDK is given only a name whitelist
- * (`buildSkillWhitelist`), so the mirror is never mutated at session-build time.
+ * library. They are mirrored into `CLAUDE_CONFIG_DIR/skills` at install / uninstall /
+ * startup reconcile — see `linkMirror` / `reconcileSkills`.
  *
- * Skill library metadata lives in `agent_global_skill`. Per-agent enablement
- * state lives in the `agent_skill` join table.
+ * Skill library metadata lives in `agent_global_skill`.
  */
 export class SkillService {
   private readonly installer: SkillInstaller
@@ -97,13 +93,6 @@ export class SkillService {
   // Public API
   // ===========================================================================
 
-  /**
-   * List installed skills.
-   *
-   * Without `agentId`, the global catalog includes disabled skills and forces
-   * `isEnabled` to false. With `agentId`, globally disabled skills are omitted
-   * and `isEnabled` reflects the per-agent state of the remaining skills.
-   */
   async getById(id: string): Promise<InstalledSkill | null> {
     return agentGlobalSkillService.getById(id)
   }
@@ -118,23 +107,6 @@ export class SkillService {
 
   async list(query: ListSkillsQuery = {}): Promise<InstalledSkill[]> {
     return agentGlobalSkillService.list(query)
-  }
-
-  /** Enable or disable a skill for a specific agent. */
-  toggle(options: SkillToggleOptions): InstalledSkill | null {
-    const skill = agentGlobalSkillService.getById(options.skillId)
-    if (!skill) return null
-
-    agentGlobalSkillService.upsertJoin(options.agentId, options.skillId, options.isEnabled)
-
-    return { ...skill, isEnabled: options.isEnabled }
-  }
-
-  /** Enable a skill across every existing agent. Used when a new builtin skill is installed. */
-  enableForAllAgents(skillId: string): void {
-    const agentIds = agentGlobalSkillService.upsertJoinForAllAgents(skillId, true)
-
-    logger.info('Enabled skill for all agents', { skillId, agentCount: agentIds.length })
   }
 
   async uninstallByFolderName(folderName: string): Promise<void> {
@@ -370,76 +342,6 @@ export class SkillService {
     return this.installSkillDir(canonicalPath, 'local', pathToFileURL(canonicalPath).href)
   }
 
-  /** List user-owned workspace skills from supported project skill roots. */
-  async listLocal(workdir: string): Promise<Array<{ name: string; description?: string; filename: string }>> {
-    const results: Array<{ name: string; description?: string; filename: string }> = []
-
-    for (const skill of await this.listLocalSkillDirectories(workdir)) {
-      try {
-        const metadata = await parseSkillMetadata(skill.path, skill.name, 'skills', {
-          calculateSize: false
-        })
-        results.push({ name: metadata.name, description: metadata.description, filename: skill.name })
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
-        logger.warn('Failed to parse skill metadata; skipping', {
-          skillsDir: path.dirname(skill.path),
-          entry: skill.name,
-          error: error instanceof Error ? error.message : String(error)
-        })
-      }
-    }
-
-    return results
-  }
-
-  /**
-   * List only the directory names needed by the Claude SDK skills whitelist.
-   * The SDK owns SKILL.md parsing; this path only verifies that a skill file
-   * exists after applying the same local/symlink ownership filter as listLocal.
-   */
-  async listLocalFolderNames(workdir: string): Promise<string[]> {
-    const names: string[] = []
-    for (const skill of await this.listLocalSkillDirectories(workdir)) {
-      if (await findSkillMdPath(skill.path)) names.push(skill.name)
-    }
-    return names
-  }
-
-  /** Resolve workspace skill directories for runtimes that accept explicit skill paths. */
-  async listLocalSkillPaths(workdir: string): Promise<string[]> {
-    const paths: string[] = []
-    for (const skill of await this.listLocalSkillDirectories(workdir)) {
-      if (await findSkillMdPath(skill.path)) paths.push(skill.path)
-    }
-    return paths
-  }
-
-  private async listLocalSkillDirectories(workdir: string): Promise<Array<{ name: string; path: string }>> {
-    const results: Array<{ name: string; path: string }> = []
-    const seenNames = new Set<string>()
-
-    // Keep the existing Claude-specific root first when duplicate folder names exist.
-    for (const skillsDir of [path.join(workdir, '.claude', 'skills'), path.join(workdir, '.agents', 'skills')]) {
-      try {
-        const entries = await fs.promises.readdir(skillsDir, { withFileTypes: true })
-        for (const entry of entries) {
-          if (seenNames.has(entry.name) || !(await this.isLocalSkillDirectoryEntry(skillsDir, entry))) continue
-          seenNames.add(entry.name)
-          results.push({ name: entry.name, path: path.join(skillsDir, entry.name) })
-        }
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
-        logger.warn('Failed to enumerate skills directory', {
-          skillsDir,
-          error: error instanceof Error ? error.message : String(error)
-        })
-      }
-    }
-
-    return results
-  }
-
   /** Discover skills in known system-level CLI directories without copying them. */
   async discoverSystem(): Promise<SystemSkillCandidate[]> {
     const env = await getShellEnv()
@@ -511,7 +413,7 @@ export class SkillService {
     return Array.from(candidates.values()).sort((a, b) => a.name.localeCompare(b.name))
   }
 
-  /** Import a discovered system skill into the managed library. Agent enablement is a separate data mutation. */
+  /** Import a discovered system skill into the managed library. */
   async importSystem(options: SkillImportSystemOptions): Promise<InstalledSkill> {
     const canonicalPath = await fs.promises.realpath(options.directoryPath)
     const candidates = await this.discoverSystem()
@@ -536,35 +438,6 @@ export class SkillService {
       directoryPath: canonicalPath
     })
     return installed
-  }
-
-  /**
-   * `listLocal` is only for user/project-owned workspace skills that already
-   * live under `.claude/skills/` or `.agents/skills/`. Those entries can be real directories or
-   * user-created symlinks to directories.
-   *
-   * Cherry-managed skills also appear as internal discovery copies and exported links.
-   * Their source of truth remains `agent_global_skill` and `list({ agentId })`;
-   * keep those projections out of this local-only list.
-   */
-  private async isLocalSkillDirectoryEntry(skillsDir: string, entry: fs.Dirent): Promise<boolean> {
-    const entryPath = path.join(skillsDir, entry.name)
-    if (entry.isDirectory()) return !(await this.isManagedSkillTarget(entryPath))
-    if (!entry.isSymbolicLink()) return false
-
-    try {
-      const stats = await fs.promises.stat(entryPath)
-      if (!stats.isDirectory()) return false
-      if (await this.isManagedSkillTarget(entryPath)) return false
-      return true
-    } catch (error) {
-      logger.warn('Failed to resolve local skill symlink; skipping', {
-        skillsDir,
-        entry: entry.name,
-        error: error instanceof Error ? error.message : String(error)
-      })
-      return false
-    }
   }
 
   /** Canonical skills and internal discovery copies remain subject to catalog enablement. */
@@ -663,7 +536,7 @@ export class SkillService {
     const tags = metadata.tags ?? []
 
     if (existing) {
-      // Update metadata in-place to preserve the skill ID and its agent_skills rows.
+      // Update metadata in-place to preserve the skill ID.
       application.get('DbService').withWriteTx((tx) => {
         agentGlobalSkillService.updateTx(tx, existing.id, {
           name: metadata.name,
@@ -681,8 +554,6 @@ export class SkillService {
       logger.info('Skill updated', { id: existing.id, name: metadata.name, folderName: destFolderName, source })
       return updated
     }
-
-    const isBuiltin = source === 'builtin'
 
     let inserted: InstalledSkill | undefined
     try {
@@ -719,9 +590,6 @@ export class SkillService {
     }
 
     await this.linkMirror(destFolderName, { throwOnError: true })
-    if (isBuiltin) {
-      this.enableForAllAgents(inserted.id)
-    }
 
     logger.info('Skill installed', { id: inserted.id, name: metadata.name, folderName: destFolderName, source })
     return inserted
@@ -738,12 +606,9 @@ export class SkillService {
   // ===========================================================================
   // Claude config-dir mirror
   //
-  // The Claude Agent SDK discovers skill files from CLAUDE_CONFIG_DIR/skills
-  // (`feature.agents.claude.skills` = <userData>/Data/Agents/.claude/skills).
-  // We keep that directory as a mirror of the owned `Data/Skills` library,
-  // maintained at install / uninstall / startup reconcile — NOT per session.
-  // The SDK's `Options.skills` is only a name whitelist, so the files must
-  // physically live here for a whitelisted name to load.
+  // `CLAUDE_CONFIG_DIR/skills` (`feature.agents.claude.skills` =
+  // <userData>/Data/Agents/.claude/skills) mirrors the owned `Data/Skills` library,
+  // maintained at install / uninstall / startup reconcile.
   // ===========================================================================
 
   private getMirrorRoot(): string {
@@ -799,7 +664,7 @@ export class SkillService {
 
     // Accept either casing so a lowercase-only skill still mirrors (reconcile normalizes to
     // SKILL.md, but install paths may not have run yet) — otherwise it would be in the catalog
-    // but absent from the mirror the SDK loads.
+    // but absent from the mirror.
     const descriptor = await this.readSkillMdState(sourceDir)
     if (descriptor.status !== 'found') {
       await this.unlinkMirror(folderName)
@@ -835,7 +700,7 @@ export class SkillService {
       await fs.promises.mkdir(rootDir, { recursive: true })
 
       // Builtins are copied even on POSIX. A symlink would expose direct writes to the canonical
-      // authoring root immediately to every other agent before reconcile can reject the change.
+      // authoring root to every mirror reader before reconcile can reject the change.
       if (!isWin && !isBuiltin) {
         const stat = await fs.promises.lstat(targetDir).catch(() => null)
         if (stat?.isSymbolicLink()) {
@@ -850,7 +715,7 @@ export class SkillService {
       await fs.promises.rm(targetDir, { recursive: true, force: true })
       if (isWin || isBuiltin) {
         // Windows avoids symlink/junction privilege quirks; builtins use a verified copy so
-        // out-of-band writes to the authoring root cannot change another agent's loaded instructions.
+        // out-of-band writes to the authoring root cannot change the mirrored instructions.
         await fs.promises.cp(sourceDir, targetDir, { recursive: true, force: true })
       } else {
         await fs.promises.symlink(sourceDir, targetDir, 'dir')
@@ -1007,17 +872,15 @@ export class SkillService {
    * Reconcile the managed skill library (Data/Skills) with the DB catalog and the
    * CLAUDE_CONFIG_DIR/skills mirror. The filesystem is the source of truth for
    * user-authored skills; builtins remain owned by the bundled source and are never
-   * reclassified from direct filesystem writes. Agents write new skills directly to the
-   * managed library exposed by CHERRY_STUDIO_SKILLS_DIR; reconcile projects that library
-   * into the catalog and the read-only Claude config mirror.
+   * reclassified from direct filesystem writes. Reconcile projects the managed library into
+   * the catalog and the read-only Claude config mirror.
    *
    * 1. library → DB: adopt newly-present library skills, refresh changed ones, and
    *    prune non-builtin rows whose files have vanished. Pruning is gated on a
    *    successful library scan so a transient read error can't wipe the catalog.
    * 2. DB → mirror: heal every trusted catalog mirror entry and drop managed orphans.
    *
-   * Idempotent. Mutations never happen at session build, so concurrent session
-   * builds only read these directories.
+   * Idempotent.
    */
   async reconcileSkills(): Promise<void> {
     // Single-flight: reconcile-on-open can fire from several UI entry points at once — dedupe
@@ -1288,7 +1151,7 @@ export class SkillService {
       entries = await fs.promises.readdir(storageRoot, { withFileTypes: true })
     } catch (error) {
       // A whole-root read failure (or a not-yet-created root) is transient — never
-      // prune on it, or a hiccup would drop every skill and its enablement.
+      // prune on it, or a hiccup would drop every skill.
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
         logger.warn('Failed to scan skill library; skipping DB reconcile', {
           error: error instanceof Error ? error.message : String(error)
@@ -1322,8 +1185,8 @@ export class SkillService {
     // Every skill folder physically enumerated on disk, regardless of whether its descriptor is
     // currently readable. Pruning keys off THIS set, not off a successful descriptor read: an editor
     // saving a SKILL.md atomically briefly removes it (both casings ENOENT), and that transient
-    // window must not be mistaken for the skill being deleted — which would cascade-delete the
-    // catalog row and every agent's enablement via the agent_skill FK.
+    // window must not be mistaken for the skill being deleted — which would delete its
+    // catalog row.
     const presentFolders = new Set<string>()
     const directoryGroups = new Map<string, fs.Dirent[]>()
     for (const entry of entries) {
@@ -1371,7 +1234,7 @@ export class SkillService {
         })
       }
       // 'found' → adopt/refresh below. 'missing'/'error' → present folder with no usable descriptor:
-      // not adopted, and the presentFolders guard below keeps any existing row + enablement intact.
+      // not adopted, and the presentFolders guard below keeps any existing row intact.
     }
 
     for (const folderName of onDisk) {
@@ -1431,9 +1294,9 @@ export class SkillService {
       // Prune ONLY when the whole folder is gone from disk. A present folder whose descriptor is
       // momentarily missing/unreadable (atomic save, EACCES) keeps its row — see presentFolders.
       if (presentFolders.has(normalizeFolderKey(skill.folderName))) continue
-      // Agent file tools write outside mutationLock. Recheck the canonical path immediately before
-      // deleting so a folder recreated after the initial readdir snapshot keeps its row and all
-      // agent_skill enablement.
+      // Skills can be written to the library outside mutationLock. Recheck the canonical path
+      // immediately before deleting so a folder recreated after the initial readdir snapshot keeps
+      // its row.
       try {
         await fs.promises.lstat(this.getSkillStoragePath(skill.folderName))
         continue
@@ -1651,11 +1514,6 @@ export class SkillService {
    * - If the row exists and files weren't updated, no-ops.
    * - If files were updated, refreshes the metadata row in-place.
    * - If the row is missing (first install), inserts it.
-   *
-   * Per-agent enablement needs no fan-out here: `AgentGlobalSkillService.list()`
-   * defaults a builtin skill to enabled for every agent until a user explicitly
-   * toggles it off, so a fresh `agent_global_skill` row is enabled everywhere —
-   * for existing and future agents alike — without any `agent_skill` rows.
    */
   async syncBuiltinSkill(
     folderName: string,

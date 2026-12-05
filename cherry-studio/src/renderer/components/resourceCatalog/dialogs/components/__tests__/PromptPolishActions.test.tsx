@@ -112,7 +112,7 @@ function Harness({
       <button type="button" onClick={() => setValue('Polished prompt')}>
         restore polished value
       </button>
-      <button type="button" onClick={() => setFallbackSource('Beta Agent')}>
+      <button type="button" onClick={() => setFallbackSource('Beta Assistant')}>
         change fallback source
       </button>
       <button type="button" onClick={() => setDisabled(true)}>
@@ -199,14 +199,14 @@ describe('PromptPolishActions', () => {
     unmount()
 
     mocks.fetchGenerate.mockClear()
-    render(<Harness initialValue="" fallbackSource="Alpha Agent" />)
+    render(<Harness initialValue="" fallbackSource="Alpha Assistant" />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Generate prompt · No default model' }))
 
     await waitFor(() =>
       expect(mocks.fetchGenerate).toHaveBeenCalledWith({
         prompt: TEST_GENERATE_SYSTEM_PROMPT,
-        content: 'Alpha Agent',
+        content: 'Alpha Assistant',
         model: null,
         throwOnError: true,
         signal: expect.any(AbortSignal),
@@ -249,19 +249,19 @@ describe('PromptPolishActions', () => {
   })
 
   it('generates from the fallback source for a blank prompt and restores the blank prompt on undo', async () => {
-    mocks.fetchGenerate.mockResolvedValueOnce('Generated agent instructions')
-    render(<Harness initialValue="" fallbackSource="Alpha Agent" />)
+    mocks.fetchGenerate.mockResolvedValueOnce('Generated instructions')
+    render(<Harness initialValue="" fallbackSource="Alpha Assistant" />)
 
     const generateButton = screen.getByRole('button', { name: GENERATE_BUTTON })
     expect(generateButton).toBeEnabled()
     fireEvent.click(generateButton)
 
-    await waitFor(() => expect(screen.getByTestId('value')).toHaveTextContent('Generated agent instructions'))
+    await waitFor(() => expect(screen.getByTestId('value')).toHaveTextContent('Generated instructions'))
     const polishButton = screen.getByRole('button', { name: POLISH_BUTTON })
     expect(polishButton).toBeInTheDocument()
     expect(mocks.fetchGenerate).toHaveBeenCalledWith({
       prompt: TEST_GENERATE_SYSTEM_PROMPT,
-      content: 'Alpha Agent',
+      content: 'Alpha Assistant',
       model: TEST_DEFAULT_MODEL,
       throwOnError: true,
       signal: expect.any(AbortSignal),
@@ -345,7 +345,7 @@ describe('PromptPolishActions', () => {
 
   it('uses the generation failure toast for a fallback request', async () => {
     mocks.fetchGenerate.mockRejectedValueOnce(new Error('model failed'))
-    render(<Harness initialValue="" fallbackSource="Alpha Agent" />)
+    render(<Harness initialValue="" fallbackSource="Alpha Assistant" />)
 
     fireEvent.click(screen.getByRole('button', { name: GENERATE_BUTTON }))
 
@@ -440,7 +440,7 @@ describe('PromptPolishActions', () => {
   it('keeps a generated prompt after the fallback source changes, with undo to reject it', async () => {
     const request = deferredResponse()
     mocks.fetchGenerate.mockReturnValueOnce(request.promise)
-    render(<Harness initialValue="" fallbackSource="Alpha Agent" />)
+    render(<Harness initialValue="" fallbackSource="Alpha Assistant" />)
 
     fireEvent.click(screen.getByRole('button', { name: GENERATE_BUTTON }))
     fireEvent.click(screen.getByRole('button', { name: 'change fallback source' }))

@@ -591,7 +591,7 @@ describe('Browser preferences', () => {
     expect(MockUsePreferenceUtils.getPreferenceValue('app.browser.open_links_in_browser')).toBe(false)
   })
 
-  it('persists website routing independently of Agent control', async () => {
+  it('persists website routing independently of browser control', async () => {
     const user = userEvent.setup()
     renderSettings()
     const openLinks = screen.getByRole('switch', { name: en['settings.browser.openLinks'] })

@@ -192,13 +192,13 @@ export function LocalAgentCliConfig({ tool }: { tool: string }) {
           <DialogFooter>
             {confirmClose ? (
               <div className="w-full space-y-2" role="alert">
-                <p className="text-sm">{t('agent.preview_pane.edit.leave.title')}</p>
+                <p className="text-sm">{t('file_edit.leave.title')}</p>
                 <div className="flex justify-end gap-2">
                   <Button variant="outline" onClick={() => setConfirmClose(false)}>
                     {t('common.cancel')}
                   </Button>
                   <Button variant="destructive" onClick={() => setOpen(false)}>
-                    {t('agent.preview_pane.edit.discard')}
+                    {t('file_edit.discard.confirm')}
                   </Button>
                 </div>
               </div>

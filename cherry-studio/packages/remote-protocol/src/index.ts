@@ -11,7 +11,6 @@ export { remoteFailureSchema } from './errors'
 export type { RemoteFailure } from './errors'
 export { negotiateProtocol, protocolSupportSchema } from './negotiation'
 export type { ProtocolSupport, ProtocolOffer, ProtocolSelection } from './negotiation'
-export type { IntegrityPrimitives } from './values'
 export {
   remoteCapabilitySchema,
   remoteCapabilitiesSchema,
@@ -34,6 +33,3 @@ export type { DirectEndpoint } from './discovery'
 
 export { pairingQrSchema } from './pairing'
 export type { PairingQr } from './pairing'
-
-export { uploadTransferLimits, uploadChunkHeaderSchema, uploadAckSchema, isUploadChunk } from './records'
-export type { UploadChunkHeader, UploadChunk, UploadAck } from './records'

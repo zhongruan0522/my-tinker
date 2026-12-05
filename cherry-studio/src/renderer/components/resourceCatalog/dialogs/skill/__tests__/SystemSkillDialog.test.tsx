@@ -82,26 +82,13 @@ beforeEach(() => {
 })
 
 describe('SystemSkillDialog', () => {
-  it('imports a system skill without enabling it from skill management', async () => {
+  it('imports a system skill and reports the import', async () => {
     const user = userEvent.setup()
-    render(<SystemSkillDialog mode="manage" open onOpenChange={vi.fn()} />)
+    render(<SystemSkillDialog open onOpenChange={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: 'library.system_skill.import' }))
 
     expect(importSkillMock).toHaveBeenCalledWith(candidate)
-    expect(toastSuccess).toHaveBeenCalledWith('library.system_skill.import_success:System Skill')
-  })
-
-  it('imports without enabling from agent creation', async () => {
-    const user = userEvent.setup()
-    const onEnabled = vi.fn()
-    render(
-      <SystemSkillDialog mode="agent-create" open onOpenChange={vi.fn()} onEnabled={onEnabled} selectedSkillIds={[]} />
-    )
-
-    await user.click(screen.getByRole('button', { name: 'library.system_skill.import' }))
-
-    expect(onEnabled).not.toHaveBeenCalled()
     expect(toastSuccess).toHaveBeenCalledWith('library.system_skill.import_success:System Skill')
   })
 
@@ -115,55 +102,9 @@ describe('SystemSkillDialog', () => {
       importing: new Set<string>()
     })
 
-    render(<SystemSkillDialog mode="manage" open onOpenChange={vi.fn()} />)
+    render(<SystemSkillDialog open onOpenChange={vi.fn()} />)
 
     expect(screen.getByRole('button', { name: 'library.system_skill.imported' })).toBeDisabled()
-  })
-
-  it('enables an imported skill for a new agent without importing it again', async () => {
-    const user = userEvent.setup()
-    const onEnabled = vi.fn()
-    const registeredCandidate = { ...candidate, status: 'registered' as const, registeredSkillId: 'system-skill-id' }
-    useSystemSkillsMock.mockReturnValue({
-      skills: [registeredCandidate],
-      loading: false,
-      error: null,
-      importSkill: importSkillMock,
-      importing: new Set<string>()
-    })
-
-    render(
-      <SystemSkillDialog mode="agent-create" open onOpenChange={vi.fn()} onEnabled={onEnabled} selectedSkillIds={[]} />
-    )
-
-    await user.click(screen.getByRole('button', { name: 'library.action.enable' }))
-
-    expect(onEnabled).toHaveBeenCalledWith('system-skill-id')
-    expect(importSkillMock).not.toHaveBeenCalled()
-    expect(toastSuccess).toHaveBeenCalledWith('library.system_skill.enable_success:System Skill')
-  })
-
-  it('shows a selected imported skill as enabled during agent creation', () => {
-    const registeredCandidate = { ...candidate, status: 'registered' as const, registeredSkillId: 'system-skill-id' }
-    useSystemSkillsMock.mockReturnValue({
-      skills: [registeredCandidate],
-      loading: false,
-      error: null,
-      importSkill: importSkillMock,
-      importing: new Set<string>()
-    })
-
-    render(
-      <SystemSkillDialog
-        mode="agent-create"
-        open
-        onOpenChange={vi.fn()}
-        onEnabled={vi.fn()}
-        selectedSkillIds={['system-skill-id']}
-      />
-    )
-
-    expect(screen.getByRole('button', { name: 'library.system_skill.enabled' })).toBeDisabled()
   })
 
   it('filters system skills by the search query', async () => {
@@ -184,7 +125,7 @@ describe('SystemSkillDialog', () => {
       importing: new Set<string>()
     })
 
-    render(<SystemSkillDialog mode="manage" open onOpenChange={vi.fn()} />)
+    render(<SystemSkillDialog open onOpenChange={vi.fn()} />)
 
     const searchInput = screen.getByPlaceholderText('library.system_skill.search_placeholder')
     await waitFor(() => expect(searchInput).toHaveFocus())

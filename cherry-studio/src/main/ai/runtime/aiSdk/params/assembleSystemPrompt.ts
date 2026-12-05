@@ -4,10 +4,11 @@
 
 import type { ToolSet } from 'ai'
 
-import { getEffectiveAssistantLanguage } from '@main/ai/utils/agentLanguage'
+import { application } from '@application'
 import { replacePromptVariables } from '@main/utils/prompt'
 import type { Assistant } from '@shared/data/types/assistant'
 import type { Model } from '@shared/data/types/model'
+import { normalizeReplyLanguageInput } from '@shared/data/types/replyLanguage'
 
 import { TOOL_SEARCH_TOOL_NAME } from '../../../tools/adapters/aiSdk/meta/toolSearch'
 import type { ToolEntry } from '../../../tools/adapters/aiSdk/types'
@@ -28,6 +29,22 @@ export interface AssembleSystemPromptInput {
   mcpInstructions?: string
   /** Injectable clock for deterministic tests. */
   now?: Date
+}
+
+/**
+ * Resolve an Assistant's `settings.replyLanguage`: `custom` names the language, `inherit`
+ * follows the live `assistant.language` preference, and `off` or an unset value adds no constraint.
+ *
+ * Values are human-readable language labels (e.g. "English", "ไทย"), not app locale codes.
+ */
+export function getEffectiveAssistantReplyLanguage(assistant: Pick<Assistant, 'settings'>): string | null {
+  const replyLanguage = assistant.settings.replyLanguage
+  if (!replyLanguage || replyLanguage.mode === 'off') return null
+  return normalizeReplyLanguageInput(
+    replyLanguage.mode === 'custom'
+      ? replyLanguage.language
+      : application.get('PreferenceService').get('assistant.language')
+  )
 }
 
 export async function assembleSystemPrompt(input: AssembleSystemPromptInput): Promise<string | undefined> {
@@ -61,7 +78,7 @@ export async function assembleSystemPrompt(input: AssembleSystemPromptInput): Pr
   if (input.mcpInstructions) sections.push(input.mcpInstructions)
 
   // Last, so a language named in the Assistant's own prompt above still wins.
-  const replyLanguage = assistant ? getEffectiveAssistantLanguage(assistant) : null
+  const replyLanguage = assistant ? getEffectiveAssistantReplyLanguage(assistant) : null
   if (replyLanguage) {
     sections.push(
       `By default, respond in ${replyLanguage}. If the instructions above specify a different language, follow that instruction instead.`

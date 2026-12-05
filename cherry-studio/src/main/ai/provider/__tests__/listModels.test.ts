@@ -559,7 +559,7 @@ describe('listModels — Ollama capabilities', () => {
 
   it('reads the trained context window from /api/show so num_ctx is not left at Ollama default', async () => {
     // /api/tags carries no context length; without this the model has no contextWindow and no
-    // num_ctx is sent, leaving Ollama to size by VRAM — 4k below 24 GiB, which an agent's tool
+    // num_ctx is sent, leaving Ollama to size by VRAM — 4k below 24 GiB, which a tool
     // preamble overruns on its own (#18643).
     aiSdkGetFromApiMock.mockResolvedValueOnce({
       value: { models: [{ name: 'qwen3:32b', capabilities: ['completion', 'tools'] }] }
@@ -1868,8 +1868,7 @@ describe('listModels — oMLX', () => {
     expect(models[1].inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
     // The declared default (Responses) must lead, or `resolveEffectiveEndpoint` picks the
     // chat-completions dialect over the provider's declared default. The other declared
-    // endpoints stay listed: Claude Code resolves Anthropic Messages directly, and the pi
-    // runtime keys its Anthropic preference off chat-completions + anthropic both being present.
+    // endpoints stay listed so a model bound to one of them can be resolved.
     expect(models[0].endpointTypes).toEqual([
       ENDPOINT_TYPE.OPENAI_RESPONSES,
       ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
@@ -1990,7 +1989,7 @@ describe('listModels — ComfyUI credentials', () => {
 
 describe('listModels — huggingFaceFetcher (router dialects)', () => {
   // The listing carries no endpoint field, so without this the models fall back to the provider
-  // default and a Claude Code Agent can only reach the router through the translating gateway.
+  // default and every request goes through the translating gateway.
   it('declares both router dialects on every model, Chat Completions leading', async () => {
     aiSdkGetFromApiMock.mockResolvedValue({
       value: {
@@ -2017,9 +2016,9 @@ describe('listModels — huggingFaceFetcher (router dialects)', () => {
     expect(models.map((model) => model.apiModelId)).toEqual(['deepseek-ai/DeepSeek-V4-Pro-0813', 'zai-org/GLM-5.1'])
     for (const model of models) {
       expect(model.endpointTypes).toEqual([ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS, ENDPOINT_TYPE.ANTHROPIC_MESSAGES])
-      expect(resolveEffectiveEndpoint(provider, makeModel(model), ENDPOINT_TYPE.ANTHROPIC_MESSAGES)).toMatchObject({
-        endpointType: ENDPOINT_TYPE.ANTHROPIC_MESSAGES,
-        baseUrl: 'https://router.huggingface.co/v1/'
+      expect(resolveEffectiveEndpoint(provider, makeModel(model))).toMatchObject({
+        endpointType: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+        baseUrl: 'https://router.huggingface.co/v1'
       })
     }
   })
@@ -2062,12 +2061,10 @@ describe('listModels — huggingFaceFetcher (router dialects)', () => {
       expect(aiSdkGetFromApiMock.mock.calls[0][0].url).toBe(`${baseUrl}/models`)
       expect(models[0].endpointTypes).toBeUndefined()
       const model = makeModel({ ...models[0] })
-      for (const preferredEndpoint of [undefined, ENDPOINT_TYPE.ANTHROPIC_MESSAGES]) {
-        expect(resolveEffectiveEndpoint(provider, model, preferredEndpoint)).toMatchObject({
-          endpointType: ENDPOINT_TYPE.OPENAI_RESPONSES,
-          baseUrl
-        })
-      }
+      expect(resolveEffectiveEndpoint(provider, model)).toMatchObject({
+        endpointType: ENDPOINT_TYPE.OPENAI_RESPONSES,
+        baseUrl
+      })
     }
   )
 })

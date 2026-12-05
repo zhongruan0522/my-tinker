@@ -4,19 +4,14 @@ export const ARTIFACT_KINDS = ['page', 'media', 'file'] as const
 export const ArtifactKindSchema = z.enum(ARTIFACT_KINDS)
 export type ArtifactKind = z.infer<typeof ArtifactKindSchema>
 
-/**
- * An output of an Agent or an Assistant: a file an Agent reported through `report_artifacts`, or an
- * image an Assistant generated.
- */
+/** An image an Assistant generated in one of its topics. */
 export const ArtifactEntitySchema = z.strictObject({
   id: z.string(),
-  /** The Agent session or Assistant topic it came from. */
+  /** The topic the image was generated in. */
   sourceId: z.string(),
   sourceName: z.string(),
-  /** Absolute path; set for Agent outputs. */
-  path: z.string().optional(),
-  /** Managed file; set for Assistant outputs. */
-  fileEntryId: z.string().optional(),
+  /** Managed file. */
+  fileEntryId: z.string(),
   title: z.string(),
   kind: ArtifactKindSchema,
   /** Bytes when known at report time. */
@@ -40,14 +35,6 @@ export interface ArtifactList {
 }
 
 export type ArtifactSchemas = {
-  /** Outputs of one Agent across its live sessions. Written by the `report_artifacts` tool. */
-  '/agents/:agentId/artifacts': {
-    GET: {
-      params: { agentId: string }
-      query?: ListArtifactsQuery
-      response: ArtifactList
-    }
-  }
   /** Outputs of one Assistant across its live topics. Written by the `generate_image` tool. */
   '/assistants/:id/artifacts': {
     GET: {

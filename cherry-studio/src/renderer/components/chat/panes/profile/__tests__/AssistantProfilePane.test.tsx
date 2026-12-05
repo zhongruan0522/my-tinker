@@ -62,8 +62,8 @@ describe('AssistantProfilePane', () => {
     fetchGenerate.mockReset()
     vi.spyOn(window.api.ipcApi, 'request').mockImplementation(async (route, input) => {
       if (route !== 'ai.profile_starters.generate') return undefined
-      const { mode, system, prompt } = aiRequestSchemas['ai.profile_starters.generate'].input.parse(input)
-      return { ok: true, data: parseProfileStarters(await fetchGenerate({ prompt: system, content: prompt }), mode) }
+      const { system, prompt } = aiRequestSchemas['ai.profile_starters.generate'].input.parse(input)
+      return { ok: true, data: parseProfileStarters(await fetchGenerate({ prompt: system, content: prompt })) }
     })
     await i18n.changeLanguage('en-US')
     serveQueries({ '/assistants/:id': ({ params }) => (params?.id === assistant.id ? assistant : undefined) })
@@ -108,9 +108,7 @@ describe('AssistantProfilePane', () => {
     expect(within(section).getByText('12 docs')).toBeInTheDocument()
 
     fireEvent.click(within(section).getByRole('button', { name: 'Manage' }))
-    await waitFor(() =>
-      expect(dialog.requests).toEqual([{ kind: 'assistant', id: assistant.id, initialTab: 'tools.knowledge' }])
-    )
+    await waitFor(() => expect(dialog.requests).toEqual([{ id: assistant.id, initialTab: 'tools.knowledge' }]))
   })
 
   it('leaves out the knowledge base section when none is linked', () => {
@@ -140,7 +138,7 @@ describe('AssistantProfilePane', () => {
     it('opens the edit dialog from All', async () => {
       fireEvent.click(within(settingsRegion()).getByRole('button', { name: 'All' }))
 
-      await waitFor(() => expect(dialog.requests).toEqual([{ kind: 'assistant', id: assistant.id }]))
+      await waitFor(() => expect(dialog.requests).toEqual([{ id: assistant.id }]))
     })
 
     it('changes the model and the browser in place', async () => {

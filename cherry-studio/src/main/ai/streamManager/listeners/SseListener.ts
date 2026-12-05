@@ -7,7 +7,7 @@ import type { StreamDoneResult, StreamErrorResult, StreamListener, StreamPausedR
  *
  * Used by API Gateway endpoints (e.g. /v1/chat/completions with stream=true)
  * to subscribe to AiStreamManager as an equal subscriber alongside
- * WebContentsListener and ChannelAdapterListener.
+ * WebContentsListener.
  *
  * Two mapping modes (pick one via options):
  * - `mapChunk`: map a chunk to a single JSON-serializable payload; written as

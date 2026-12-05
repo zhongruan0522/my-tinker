@@ -20,7 +20,6 @@ import {
   CLI_API_GATEWAY_PROVIDER_ID,
   CodeCli,
   DEEPSEEK_HARNESS_GATEWAY_ROUTE,
-  isApiGatewayProviderId,
   normalizeDeepSeekHarnessSettings,
   type DeepSeekHarnessPermissionMode,
   type DeepSeekHarnessSettings
@@ -78,11 +77,6 @@ interface GatewayLaunch {
 interface GatewayTarget {
   model: Model
   modelId: string
-}
-
-interface DeepSeekHarnessAcpLaunch {
-  nativeModel: string
-  gateway?: Omit<GatewayLaunch, 'apiKey'>
 }
 
 @Injectable('DeepSeekHarnessService')
@@ -156,29 +150,6 @@ export class DeepSeekHarnessService extends BaseService {
     })
   }
 
-  async prepareAgent(sessionId?: string): Promise<DeepSeekHarnessAcpLaunch | undefined> {
-    return this.operationMutex.runExclusive(async () => {
-      const state = application.get('PreferenceService').get(CONFIGS_KEY)[CodeCli.DEEPSEEK_HARNESS]
-      if (!state?.current) return
-      const selected = state.providers[state.current]
-      const uniqueModelId = selected?.modelId
-      if (!uniqueModelId) return
-      const settings = normalizeDeepSeekHarnessSettings(selected.config)
-      if (!isApiGatewayProviderId(state.current)) {
-        const { projection } = await this.syncConfig({ uniqueModelId, mode: 'direct', ...settings })
-        return { nativeModel: JSON.stringify([projection.route, projection.modelId]) }
-      }
-      // Only the shipped ACP profile has the `acp` entry the gateway patch selects the model through.
-      if (!sessionId) throw new Error(t('deepseek_harness.gateway_requires_default_profile'))
-      const target = await this.applyGatewaySelection({ uniqueModelId, ...settings })
-      const { patchPath, env, dispose } = await this.prepareGatewayLaunch(target, settings, 'acp', sessionId)
-      return {
-        nativeModel: JSON.stringify([DEEPSEEK_HARNESS_GATEWAY_ROUTE, target.modelId]),
-        gateway: { patchPath, env, dispose }
-      }
-    })
-  }
-
   /** Validates a gateway selection and records only the user's chosen agent preset in the DSH home. */
   private async applyGatewaySelection(input: Pick<DeepSeekHarnessStartInput, 'uniqueModelId' | 'agentPreset'>) {
     const target = this.resolveGatewayTarget(input.uniqueModelId)
@@ -190,12 +161,7 @@ export class DeepSeekHarnessService extends BaseService {
   }
 
   /** A credential scoped to one DSH process and a `--patch` overlay routing it to the gateway. */
-  private async prepareGatewayLaunch(
-    target: GatewayTarget,
-    settings: DeepSeekHarnessSettings,
-    plugin: 'acp' | 'agent-default-model',
-    sessionId?: string
-  ): Promise<GatewayLaunch> {
+  private async prepareGatewayLaunch(target: GatewayTarget, settings: DeepSeekHarnessSettings): Promise<GatewayLaunch> {
     const dir = await mkdtemp(application.getPath('app.temp', 'dsh-gateway-'))
     const cleanup = () =>
       rm(dir, { recursive: true, force: true }).catch((error) => {
@@ -204,8 +170,7 @@ export class DeepSeekHarnessService extends BaseService {
     try {
       const lease = await application.get('ApiGatewayService').createScopedCredential({
         paths: ['/v1/chat/completions'],
-        model: target.modelId,
-        ...(sessionId && { agentSessionId: sessionId })
+        model: target.modelId
       })
       try {
         const patch = await renderDeepSeekHarnessGatewayPatch(
@@ -221,7 +186,6 @@ export class DeepSeekHarnessService extends BaseService {
             modelId: target.modelId,
             agentPreset: settings.agentPreset
           },
-          plugin,
           LAUNCH_GATEWAY_CREDENTIAL_REF
         )
         const patchPath = path.join(dir, 'gateway.patch.yml')
@@ -320,7 +284,7 @@ export class DeepSeekHarnessService extends BaseService {
           let secret: string
           if (input.mode === 'gateway') {
             const target = await this.applyGatewaySelection(input)
-            gateway = await this.prepareGatewayLaunch(target, input, 'agent-default-model')
+            gateway = await this.prepareGatewayLaunch(target, input)
             secret = gateway.apiKey
           } else {
             const synced = await this.syncConfig({ ...input, mode: 'direct' })

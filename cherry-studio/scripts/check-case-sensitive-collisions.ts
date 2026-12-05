@@ -4,9 +4,9 @@ import { execFileSync } from 'node:child_process'
 // files in one directory that share a case-insensitive stem with extensions
 // from this set can resolve differently on case-sensitive (Linux) versus
 // case-insensitive (Windows/macOS) filesystems. That is exactly what broke the
-// Windows typecheck in #23890: `agent/PlanModeHint.tsx` (component) and
-// `agent/planModeHint.ts` (hook) are distinct files on Linux, but resolving
-// `./agent/PlanModeHint` on Windows matched the hook through the `.ts` probe
+// Windows typecheck in #23890: `PlanModeHint.tsx` (component) and
+// `planModeHint.ts` (hook) in one directory are distinct files on Linux, but resolving
+// `./PlanModeHint` on Windows matched the hook through the `.ts` probe
 // and failed with "has no exported member named 'PlanModeHint'".
 const TYPESCRIPT_RESOLVABLE_EXTENSIONS = new Set([
   '.ts',

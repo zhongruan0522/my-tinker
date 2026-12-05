@@ -66,16 +66,16 @@ describe('sortedObjectByKeys', () => {
             completed: '备份完成'
           }
         },
-        agents: {
-          'delete.popup.content': '确定要删除此智能体吗？',
+        assistants: {
+          'delete.popup.content': '确定要删除此助手吗？',
           'edit.model.select.title': '选择模型'
         }
       }
     }
     const sortedObj = {
       translation: {
-        agents: {
-          'delete.popup.content': '确定要删除此智能体吗？',
+        assistants: {
+          'delete.popup.content': '确定要删除此助手吗？',
           'edit.model.select.title': '选择模型'
         },
         backup: {

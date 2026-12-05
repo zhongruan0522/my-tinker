@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WindowFrameProvider } from '@renderer/components/chat/shell/WindowFrameContext'
 
 import {
-  ARTIFACT_RIGHT_PANE_DEFAULT_WIDTH,
-  ARTIFACT_RIGHT_PANE_MIN_WIDTH,
+  INSPECTOR_RIGHT_PANE_DEFAULT_WIDTH,
+  INSPECTOR_RIGHT_PANE_MIN_WIDTH,
   getRightPaneWidthPolicy
 } from '../paneLayout'
 import { PersistentRightPaneHost } from '../RightPaneHost'
@@ -119,7 +119,7 @@ function ActivityRightPaneHarness({
         maximized={maximized}
         width={460}
         onLayoutAnimationComplete={onLayoutAnimationComplete}>
-        <div>artifact pane</div>
+        <div>inspector pane</div>
       </PersistentRightPaneHost>
     </Activity>
   )
@@ -228,7 +228,7 @@ describe('RightPaneHost', () => {
   afterEach(() => {
     restoreResizeObserver?.()
     restoreResizeObserver = null
-    persistCacheMock.state.width = ARTIFACT_RIGHT_PANE_DEFAULT_WIDTH
+    persistCacheMock.state.width = INSPECTOR_RIGHT_PANE_DEFAULT_WIDTH
     persistCacheMock.state.byKey = {}
     persistCacheMock.state.windowByKey = {}
     persistCacheMock.setWidth.mockClear()
@@ -244,7 +244,7 @@ describe('RightPaneHost', () => {
     const { container } = render(
       <div data-main-region>
         <PersistentRightPaneHost open resizable width={460}>
-          <div>artifact pane</div>
+          <div>inspector pane</div>
         </PersistentRightPaneHost>
       </div>
     )
@@ -297,7 +297,7 @@ describe('RightPaneHost', () => {
     const handle = container.querySelector('[data-right-pane-resize-handle]')
     if (!handle) throw new Error('Expected resize handle')
 
-    // The artifact pane's 255 floor must not leak in: the list reports (and reaches) its own 200.
+    // The inspector pane's 255 floor must not leak in: the list reports (and reaches) its own 200.
     expect(handle).toHaveAttribute('aria-valuemin', String(LIST_POLICY.minWidth))
     expect(handle).toHaveAttribute('aria-valuemax', String(LIST_POLICY.maxWidth))
 
@@ -370,7 +370,7 @@ describe('RightPaneHost', () => {
     const { container } = render(
       <div data-main-region>
         <PersistentRightPaneHost open resizable width={460}>
-          <div>artifact pane</div>
+          <div>inspector pane</div>
         </PersistentRightPaneHost>
       </div>
     )
@@ -473,7 +473,7 @@ describe('RightPaneHost', () => {
     shell.remove()
   })
 
-  it('re-observes the composer after a session switch replaces it', async () => {
+  it('re-observes the composer after a topic switch replaces it', async () => {
     installTargetTrackingResizeObserver()
     const { composerHost, mount, shell } = createShellRoot()
     const composer = createComposerSurface()
@@ -495,7 +495,7 @@ describe('RightPaneHost', () => {
     rerender(<Harness maximized />)
     await waitFor(() => expect(inset()).toBe('116px'))
 
-    // The session key remounts the composer under a pane that stays maximized. The old node
+    // The topic key remounts the composer under a pane that stays maximized. The old node
     // leaves the document, where it measures as a zero rect.
     composer.remove()
     stubRect(composer, { top: 0, bottom: 0 })
@@ -630,7 +630,7 @@ describe('RightPaneHost', () => {
     const { container, rerender } = render(
       <div className="relative">
         <PersistentRightPaneHost open width={460} onLayoutAnimationComplete={onLayoutAnimationComplete}>
-          <div>artifact pane</div>
+          <div>inspector pane</div>
         </PersistentRightPaneHost>
       </div>
     )
@@ -638,7 +638,7 @@ describe('RightPaneHost', () => {
     rerender(
       <div className="relative">
         <PersistentRightPaneHost open maximized width={460} onLayoutAnimationComplete={onLayoutAnimationComplete}>
-          <div>artifact pane</div>
+          <div>inspector pane</div>
         </PersistentRightPaneHost>
       </div>
     )
@@ -648,7 +648,7 @@ describe('RightPaneHost', () => {
     rerender(
       <div className="relative">
         <PersistentRightPaneHost open width={460} onLayoutAnimationComplete={onLayoutAnimationComplete}>
-          <div>artifact pane</div>
+          <div>inspector pane</div>
         </PersistentRightPaneHost>
       </div>
     )
@@ -666,7 +666,7 @@ describe('RightPaneHost', () => {
   it('commits the final drag width once on mouse up and cleans document resize styles', () => {
     const { container } = render(
       <PersistentRightPaneHost open resizable width={460}>
-        <div>artifact pane</div>
+        <div>inspector pane</div>
       </PersistentRightPaneHost>
     )
     const pane = container.querySelector('[data-right-pane]')
@@ -705,7 +705,7 @@ describe('RightPaneHost', () => {
     const onDragClose = vi.fn()
     const { container } = render(
       <PersistentRightPaneHost open resizable width={460} onDragClose={onDragClose}>
-        <div>artifact pane</div>
+        <div>inspector pane</div>
       </PersistentRightPaneHost>
     )
     const pane = container.querySelector('[data-right-pane]')
@@ -733,7 +733,7 @@ describe('RightPaneHost', () => {
   it('does not commit to the persisted cache before window blur ends the drag', () => {
     const { container } = render(
       <PersistentRightPaneHost open resizable width={460}>
-        <div>artifact pane</div>
+        <div>inspector pane</div>
       </PersistentRightPaneHost>
     )
     const pane = container.querySelector('[data-right-pane]')
@@ -798,7 +798,7 @@ describe('RightPaneHost', () => {
     it('commits immediately via the keyboard/a11y path, bypassing rAF', () => {
       const { container } = render(
         <PersistentRightPaneHost open resizable width={460}>
-          <div>artifact pane</div>
+          <div>inspector pane</div>
         </PersistentRightPaneHost>
       )
       const handle = container.querySelector('[data-right-pane-resize-handle]')
@@ -810,14 +810,14 @@ describe('RightPaneHost', () => {
       fireEvent.keyDown(handle, { key: 'Home' })
 
       expect(persistCacheMock.setWidth).toHaveBeenCalledTimes(1)
-      expect(persistCacheMock.setWidth).toHaveBeenCalledWith(ARTIFACT_RIGHT_PANE_MIN_WIDTH)
+      expect(persistCacheMock.setWidth).toHaveBeenCalledWith(INSPECTOR_RIGHT_PANE_MIN_WIDTH)
     })
 
     it('cancels a pending rAF and does not update state after unmount', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { container, unmount } = render(
         <PersistentRightPaneHost open resizable width={460}>
-          <div>artifact pane</div>
+          <div>inspector pane</div>
         </PersistentRightPaneHost>
       )
       const pane = container.querySelector('[data-right-pane]')

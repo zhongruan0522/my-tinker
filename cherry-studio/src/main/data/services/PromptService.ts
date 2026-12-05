@@ -12,7 +12,6 @@ import { and, asc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 
 import { application } from '@application'
 import { notifyDataApiDataChange } from '@data/dataApiDataChange'
-import { agentTable } from '@data/db/schemas/agent'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { promptBindingTable, promptTable } from '@data/db/schemas/prompt'
 import type { DbType } from '@data/db/types'
@@ -154,9 +153,7 @@ export class PromptService {
       .where(eq(promptBindingTable.promptId, promptId))
       .orderBy(asc(promptBindingTable.targetType), asc(promptBindingTable.targetId))
       .all()
-    return rows.map((row) =>
-      row.type === 'assistant' ? { type: 'assistant', id: row.id } : { type: 'agent', id: row.id }
-    )
+    return rows.map((row) => ({ type: 'assistant', id: row.id }))
   }
 
   createRestrictedForTargetTx(
@@ -488,22 +485,14 @@ export class PromptService {
   }
 
   private assertBindingTargetExistsTx(tx: Pick<DbType, 'select'>, target: PromptBindingTarget): void {
-    const row =
-      target.type === 'assistant'
-        ? tx
-            .select({ id: assistantTable.id })
-            .from(assistantTable)
-            .where(and(eq(assistantTable.id, target.id), isNull(assistantTable.deletedAt)))
-            .limit(1)
-            .get()
-        : tx
-            .select({ id: agentTable.id })
-            .from(agentTable)
-            .where(and(eq(agentTable.id, target.id), isNull(agentTable.deletedAt)))
-            .limit(1)
-            .get()
+    const row = tx
+      .select({ id: assistantTable.id })
+      .from(assistantTable)
+      .where(and(eq(assistantTable.id, target.id), isNull(assistantTable.deletedAt)))
+      .limit(1)
+      .get()
     if (!row) {
-      throw DataApiErrorFactory.notFound(target.type === 'assistant' ? 'Assistant' : 'Agent', target.id)
+      throw DataApiErrorFactory.notFound('Assistant', target.id)
     }
   }
 

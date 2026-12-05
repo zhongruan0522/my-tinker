@@ -10,15 +10,14 @@ import type { MainWindowInitData } from '@shared/types/mainWindow'
  * deep links and the `navigation.open_route_in_main` IPC). Single source of
  * truth — do not fork a second list at a call site.
  *
- * `/app` is the app's real route namespace — agents/chat/knowledge/… all live
- * under it (e.g. `/app/agents`). The bare `/agents`-style entries are the
+ * `/app` is the app's real route namespace — chat/knowledge/… all live under
+ * it (e.g. `/app/knowledge`). The bare `/knowledge`-style entries are the
  * legacy prefixes produced by the protocol deep-link handler and are kept so
  * those links still pass the allowlist.
  */
 export const ALLOWED_ROUTE_PREFIXES = [
   '/settings',
   '/app',
-  '/agents',
   '/knowledge',
   '/paintings',
   '/translate',
@@ -30,8 +29,7 @@ export const ALLOWED_ROUTE_PREFIXES = [
 ]
 
 export const isAllowedRoute = (path: string): boolean => {
-  // Match on the pathname only: routes may carry search params (e.g. the
-  // feedback agent route `/app/agents?intent=feedback&sessionId=…`).
+  // Match on the pathname only: routes may carry search params.
   const pathname = path.split('?')[0].split('#')[0]
   return ALLOWED_ROUTE_PREFIXES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
 }

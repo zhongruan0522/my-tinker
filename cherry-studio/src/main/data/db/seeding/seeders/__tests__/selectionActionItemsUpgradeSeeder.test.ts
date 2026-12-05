@@ -12,14 +12,6 @@ const ACTION_ITEM_SEEDERS = seeders.filter(
   ({ name }) => name === 'selectionActionItemsUpgrade' || name === 'preference'
 )
 
-const ASK_AGENT_DISABLED: SelectionActionItem = {
-  id: 'ask-agent',
-  name: 'selection.action.builtin.ask_agent',
-  enabled: false,
-  isBuiltIn: true,
-  icon: 'bot'
-}
-
 describe('SelectionActionItemsUpgradeSeeder', () => {
   const dbh = setupTestDatabase()
 
@@ -34,14 +26,7 @@ describe('SelectionActionItemsUpgradeSeeder', () => {
     dbh.db.insert(preferenceTable).values({ scope: 'default', key: ACTION_ITEMS_KEY, value }).run()
   }
 
-  it('lists Ask Agent enabled on a new installation', () => {
-    new SeedRunner(dbh.db).runAll(ACTION_ITEM_SEEDERS)
-
-    const askAgent = readActionItems()?.filter((item) => item.id === 'ask-agent')
-    expect(askAgent).toEqual([expect.objectContaining({ enabled: true, isBuiltIn: true, icon: 'bot' })])
-  })
-
-  it('appends Ask Agent disabled once and keeps existing items in order', () => {
+  it('keeps existing built-in items in order across repeated upgrades', () => {
     const existing: SelectionActionItem[] = [
       { id: 'search', name: 'selection.action.builtin.search', enabled: true, isBuiltIn: true, icon: 'search' },
       { id: 'translate', name: 'selection.action.builtin.translate', enabled: false, isBuiltIn: true }
@@ -51,7 +36,7 @@ describe('SelectionActionItemsUpgradeSeeder', () => {
     new SeedRunner(dbh.db).runAll(ACTION_ITEM_SEEDERS)
     new SeedRunner(dbh.db).runAll(ACTION_ITEM_SEEDERS)
 
-    expect(readActionItems()).toEqual([...existing, ASK_AGENT_DISABLED])
+    expect(readActionItems()).toEqual(existing)
   })
 
   it('gives legacy custom actions the runner their assistant id implied', () => {
@@ -66,8 +51,7 @@ describe('SelectionActionItemsUpgradeSeeder', () => {
     expect(readActionItems()?.map(({ id, runner }) => ({ id, runner }))).toEqual([
       { id: 'user-1', runner: 'assistant' },
       { id: 'user-2', runner: 'default' },
-      { id: 'user-3', runner: 'default' },
-      { id: 'ask-agent', runner: undefined }
+      { id: 'user-3', runner: 'default' }
     ])
   })
 
@@ -77,21 +61,13 @@ describe('SelectionActionItemsUpgradeSeeder', () => {
     new SeedRunner(dbh.db).runAll(ACTION_ITEM_SEEDERS)
 
     expect(readActionItems()?.map(({ id, runner }) => ({ id, runner }))).toEqual([
-      { id: 'user-1', runner: 'assistant' },
-      { id: 'ask-agent', runner: undefined }
+      { id: 'user-1', runner: 'assistant' }
     ])
   })
 
   it('leaves an already upgraded action list unchanged', () => {
     const upgraded: SelectionActionItem[] = [
-      {
-        id: 'ask-agent',
-        name: 'selection.action.builtin.ask_agent',
-        enabled: true,
-        isBuiltIn: true,
-        agentId: 'agent-1'
-      },
-      { id: 'user-1', name: 'Research', enabled: true, isBuiltIn: false, runner: 'agent', assistantId: 'a-1' }
+      { id: 'user-1', name: 'Research', enabled: true, isBuiltIn: false, runner: 'default', assistantId: 'a-1' }
     ]
     writeActionItems(upgraded)
 

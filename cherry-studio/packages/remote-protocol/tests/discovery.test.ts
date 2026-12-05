@@ -22,7 +22,7 @@ describe('direct desktop locations', () => {
   it.each([
     'ftp://desktop.example',
     'ws://user:secret@desktop.example',
-    'ws://desktop.example/agent',
+    'ws://desktop.example/other',
     'ws://desktop.example/?token=x',
     'ws://desktop.example/#x',
     'ws://desktop.example:0',

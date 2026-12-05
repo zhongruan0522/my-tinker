@@ -1,7 +1,7 @@
 import type { PresentationData } from '@aiden0z/pptx-renderer'
 import { buildPresentation, parseZipLazyMedia, PptxViewer, RECOMMENDED_ZIP_LIMITS } from '@aiden0z/pptx-renderer'
 import { AlertCircle, FileWarning, LoaderCircle } from 'lucide-react'
-import { type MouseEvent as ReactMouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@cherrystudio/ui'
@@ -9,11 +9,9 @@ import { EmptyState } from '@cherrystudio/ui'
 import { FilePreviewLayout } from '../../FilePreviewLayout'
 import { FilePreviewTooLarge } from '../../FilePreviewTooLarge'
 import { usePreviewHost, usePreviewLogger } from '../../previewContext'
-import { createPreviewSelection } from '../../selection'
 import { PreviewError, readPreviewDocument } from '../../source'
 import type { FilePreviewPluginProps } from '../../types'
 import { PowerPointFilePreviewToolbar } from './PowerPointFilePreviewToolbar'
-import { slideExcerpt, slideToPptxAnchor } from './pptxSelectionAnchor'
 
 const PPTX_PREVIEW_DEFAULT_ZOOM = 100
 const PPTX_PREVIEW_ZOOM_STEP = 10
@@ -94,20 +92,10 @@ function stripExternalMediaRelationships(presentation: PresentationData): void {
   }
 }
 
-/**
- * PowerPoint preview with slide-level selection picking. The pick lives in React state and the DOM
- * marker is derived from it, because the renderer rebuilds every slide element on zoom (`setZoom` ->
- * `queueRender` -> `container.innerHTML = ''`) and a DOM-only truth would be wiped. The excerpt comes
- * from the parsed deck rather than the clicked element (see `slideExcerpt`), so a slide the windowed
- * renderer has not mounted yet cannot be mis-read. `preventDefault` makes a click inside an external
- * hyperlink a pick; the renderer's in-deck jump links are `role="link"` spans that stop propagation,
- * so they jump without picking (known limitation, see the FilePreview README).
- */
 export default function PowerPointFilePreview({
   sourceId,
   fileName,
-  document: previewDocument,
-  onSelection
+  document: previewDocument
 }: FilePreviewPluginProps) {
   const logger = usePreviewLogger('PowerPointFilePreview')
   const { options, failDocument, isCurrentDocument } = usePreviewHost()
@@ -139,7 +127,6 @@ export default function PowerPointFilePreview({
   const [pageCount, setPageCount] = useState(0)
   const [zoom, setZoom] = useState(PPTX_PREVIEW_DEFAULT_ZOOM)
   const [controlsBusy, setControlsBusy] = useState(false)
-  const [pickedSlide, setPickedSlide] = useState<number | null>(null)
 
   const setPreviewControlsBusy = useCallback((busy: boolean) => {
     controlsBusyRef.current = busy
@@ -343,61 +330,6 @@ export default function PowerPointFilePreview({
     isCurrentDocument
   ])
 
-  // The marker goes on only after createPreviewSelection confirms the host receives something: a slide
-  // with no text must not look picked while the host gets null.
-  const handlePick = useCallback(
-    (event: ReactMouseEvent<HTMLDivElement>) => {
-      if (!onSelection || !(event.target instanceof Element)) return
-      if (event.target.closest('a[href]')) event.preventDefault()
-
-      const result = slideToPptxAnchor(event.target)
-      const presentation = presentationRef.current
-      if (!result || !presentation || result.anchor.slide === pickedSlide) {
-        setPickedSlide(null)
-        onSelection(null)
-        return
-      }
-      const reference = createPreviewSelection({
-        sourceId,
-        anchor: result.anchor,
-        excerpt: slideExcerpt(presentation, result.anchor.slide, logger.warn),
-        revision: previewDocument.revision
-      })
-      setPickedSlide(reference ? result.anchor.slide : null)
-      onSelection(reference)
-    },
-    [sourceId, previewDocument, onSelection, pickedSlide, logger.warn]
-  )
-
-  // Sole owner of the marker: the renderer replaces the container's children wholesale on zoom and fit
-  // changes, so a childList mutation repaints it. A rebuild is not a pick — report nothing.
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    const applyMarker = () => {
-      container.querySelectorAll('[data-pptx-picked]').forEach((marked) => marked.removeAttribute('data-pptx-picked'))
-      if (pickedSlide === null) return
-      container.querySelector(`[data-slide-index="${pickedSlide - 1}"]`)?.setAttribute('data-pptx-picked', 'true')
-    }
-
-    applyMarker()
-    const observer = new MutationObserver(applyMarker)
-    observer.observe(container, { childList: true })
-    return () => observer.disconnect()
-  }, [pickedSlide])
-
-  useEffect(() => {
-    if (onSelection) return
-    setPickedSlide(null)
-  }, [onSelection])
-
-  // A different document — or the same one reloaded — carries no pick; the host drops its reference
-  // on refresh too.
-  useEffect(() => {
-    setPickedSlide(null)
-  }, [sourceId, previewDocument])
-
   const hasPages = !error && pageCount > 0
 
   return (
@@ -432,12 +364,10 @@ export default function PowerPointFilePreview({
                 ? { paddingBottom: 'var(--file-preview-bottom-inset, 0px)' }
                 : undefined
             }
-            data-picker={onSelection ? 'true' : undefined}
             role="region"
             aria-label={fileName}
-            className="h-full w-full overflow-auto bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset [&_[data-slide-index][data-pptx-picked=true]]:outline [&_[data-slide-index][data-pptx-picked=true]]:outline-2 [&_[data-slide-index][data-pptx-picked=true]]:outline-primary [&[data-picker=true]_[data-slide-index]]:cursor-pointer [&[data-picker=true]_[data-slide-index]:not([data-pptx-picked=true]):hover]:outline [&[data-picker=true]_[data-slide-index]:not([data-pptx-picked=true]):hover]:outline-2 [&[data-picker=true]_[data-slide-index]:not([data-pptx-picked=true]):hover]:outline-primary/40"
+            className="h-full w-full overflow-auto bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
             tabIndex={0}
-            onClick={handlePick}
           />
           {loading ? (
             <div

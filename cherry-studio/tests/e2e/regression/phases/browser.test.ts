@@ -4,11 +4,6 @@ import type { AddressInfo } from 'node:net'
 
 import type { WebviewTag } from 'electron'
 
-import { AgentEntitySchema } from '@shared/data/api/schemas/agents'
-import { AgentSessionEntitySchema } from '@shared/data/api/schemas/agentSessions'
-import type { IpcResult } from '@shared/ipc/errors/IpcError'
-import type { OutputFor } from '@shared/ipc/types'
-
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/config'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
@@ -180,47 +175,18 @@ test(...caseDefinition('MP-123'), async ({ mainWindow: page }, testInfo) => {
     { id: 'heading', text: 'Annotation heading', tag: 'h1', note: 'Make this heading clearer.' },
     { id: 'action', text: 'Interactive action', tag: 'button', note: 'Explain what this action does.' }
   ]
-  let sessionId: string | undefined
-
   try {
     await page.evaluate(async () => {
       await window.api.ipcApi.request('app.adjust_zoom', { reset: true, delta: 0 })
       await window.api.ipcApi.request('app.adjust_zoom', { delta: 0.1 })
     })
-    const agents = await page.evaluate(() =>
-      window.api.dataApi.request({ id: 'MP-123-agents', method: 'GET', path: '/agents', params: { limit: 200 } })
-    )
-    expect(agents.status).toBe(200)
-    const agent = AgentEntitySchema.parse((agents.data as { items: unknown[] }).items[0])
-    const session = await page.evaluate(
-      (agentId) =>
-        window.api.dataApi.request({
-          id: 'MP-123-session',
-          method: 'POST',
-          path: '/agent-sessions',
-          body: { agentId, name: 'MP-123 Annotation', workspace: { type: 'system' } }
-        }),
-      agent.id
-    )
-    expect(session.status).toBe(201)
-    sessionId = AgentSessionEntitySchema.parse(session.data).id
-    const opened = await page.evaluate(
-      (sessionId) =>
+    await page.evaluate(
+      (url) =>
         window.api.ipcApi.request('navigation.open_route_in_main', {
-          path: `/app/agents?sessionId=${sessionId}`
-        }) as Promise<IpcResult<OutputFor<'navigation.open_route_in_main'>>>,
-      sessionId
+          path: `/app/browser?url=${encodeURIComponent(url)}`
+        }),
+      url
     )
-    expect(opened.ok).toBe(true)
-    await page.getByRole('button', { name: 'Browser', exact: true }).click()
-    const maximize = page.getByRole('button', { name: 'Maximize', exact: true })
-    const minimize = page.getByRole('button', { name: 'Minimize', exact: true })
-    await expect(maximize.or(minimize)).toBeVisible()
-    if (await maximize.isVisible()) await maximize.click()
-    await expect(minimize).toBeVisible()
-    const webAddress = page.getByRole('combobox', { name: 'Web address', exact: true })
-    await webAddress.fill(url)
-    await webAddress.press('Enter')
     await expect(guest).toBeVisible()
     await expect.poll(() => readGuest('document.title')).toBe('MP-123 Annotation fixture')
     await page.getByRole('button', { name: 'Annotate page', exact: true }).click()
@@ -315,16 +281,6 @@ test(...caseDefinition('MP-123'), async ({ mainWindow: page }, testInfo) => {
       await window.api.ipcApi.request('app.adjust_zoom', { delta: zoom - 1 })
     }, previousZoom)
     await selectSidebarApp(page, 'Chat')
-    if (sessionId)
-      await page.evaluate(
-        (sessionId) =>
-          window.api.dataApi.request({
-            id: 'MP-123-cleanup',
-            method: 'DELETE',
-            path: `/agent-sessions/${sessionId}`
-          }),
-        sessionId
-      )
     await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
   }
 })

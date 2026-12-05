@@ -16,7 +16,7 @@ vi.mock('i18next', () => ({
   t: (key: string) => key
 }))
 
-const reportedPasteText = "-lc 'exec npx -y @agentclientprotocol/claude-agent-acp'"
+const reportedPasteText = "-lc 'exec npx -y @modelcontextprotocol/server-filesystem'"
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void

@@ -33,7 +33,7 @@ describe('core sidebar shortcut providers', () => {
     mockPreferenceService._resetMockState()
     vi.clearAllMocks()
     mocks.preferenceGet.mockResolvedValue('openai')
-    mocks.dataGet.mockResolvedValue({ topic: null, session: null })
+    mocks.dataGet.mockResolvedValue({ topic: null })
   })
 
   it.each([
@@ -41,11 +41,9 @@ describe('core sidebar shortcut providers', () => {
     ['core.app', 'api_gateway', 'workspace', '/app/api-gateway'],
     ['core.app', 'code_tools', 'workspace', '/settings/local-agents'],
     ['core.mini-app', 'mini app/one', 'workspace', '/app/mini-app/mini%20app%2Fone'],
-    ['core.agent', 'agent/one', 'workspace', '/app/agents?agentId=agent%2Fone'],
     ['core.assistant', 'assistant/one', 'workspace', '/app/chat?assistantId=assistant%2Fone'],
     ['core.knowledge-base', 'base/one', 'workspace', '/app/knowledge?baseId=base%2Fone'],
     ['core.topic', 'topic/one', 'workspace', '/app/chat?topicId=topic%2Fone'],
-    ['core.agent-session', 'session/one', 'workspace', '/app/agents?sessionId=session%2Fone'],
     ['core.code-cli', CodeCli.OPENAI_CODEX, 'workspace', '/settings/local-agents?tool=openai-codex'],
     [
       'core.file-entry',
@@ -84,56 +82,47 @@ describe('core sidebar shortcut providers', () => {
     expect(shortcutProvider.validate(target)).toBe(false)
   })
 
-  it.each([
-    ['core.assistant', '/topics/latest', 'topic', 'assistant', '/app/chat?topicId=conversation-1'],
-    ['core.agent', '/agent-sessions/latest', 'session', 'agent', '/app/agents?sessionId=conversation-1']
-  ])(
-    'resolves %s to a stable conversation before opening',
-    async (providerId, endpoint, field, conversationType, url) => {
-      mocks.dataGet.mockImplementation(async (path, options) => {
-        const owner = options?.query as Record<string, string> | undefined
-        return {
-          [field]: {
-            id:
-              path === endpoint && owner?.[`${conversationType}Id`] === 'owner-1'
-                ? 'conversation-1'
-                : 'other-owner-conversation'
-          }
-        } as never
+  it('resolves the assistant to a stable conversation before opening', async () => {
+    mocks.dataGet.mockImplementation(async (path, options) => {
+      const owner = options?.query as Record<string, string> | undefined
+      return {
+        topic: {
+          id:
+            path === '/topics/latest' && owner?.assistantId === 'owner-1'
+              ? 'conversation-1'
+              : 'other-owner-conversation'
+        }
+      } as never
+    })
+    await provider('core.assistant').activate(createSidebarShortcutTarget('core.assistant', 'owner-1'), gateway)
+    expect(openWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/app/chat?topicId=conversation-1',
+        conversation: { conversationType: 'assistant', conversationId: 'conversation-1' }
       })
-      await provider(providerId).activate(createSidebarShortcutTarget(providerId, 'owner-1'), gateway)
-      expect(openWorkspace).toHaveBeenCalledWith(
-        expect.objectContaining({
-          url,
-          conversation: { conversationType, conversationId: 'conversation-1' },
-          ...(providerId === 'core.agent' ? { metadata: { agentPinPending: true } } : {})
-        })
-      )
-    }
-  )
+    )
+  })
 
-  it.each(['core.assistant', 'core.agent'])('does not navigate when %s entry resolution fails', async (providerId) => {
+  it('does not navigate when assistant entry resolution fails', async () => {
     mocks.dataGet.mockRejectedValue(new Error('offline'))
     await expect(
-      provider(providerId).activate(createSidebarShortcutTarget(providerId, 'owner-1'), gateway)
+      provider('core.assistant').activate(createSidebarShortcutTarget('core.assistant', 'owner-1'), gateway)
     ).rejects.toThrow('offline')
     expect(openWorkspace).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['core.assistant', 'assistantId', '/app/chat?topicId=topic-1'],
-    ['core.agent', 'agentId', '/app/agents?sessionId=session-1']
-  ])('highlights %s by the current conversation owner after redirect', (providerId, ownerKey, url) => {
-    const target = createSidebarShortcutTarget(providerId, 'owner-1')
-    expect(provider(providerId).isActive?.(target, { url, [ownerKey]: 'owner-1' })).toBe(true)
-    expect(provider(providerId).isActive?.(target, { url, [ownerKey]: 'other-owner' })).toBe(false)
+  it('highlights the assistant by the current conversation owner after redirect', () => {
+    const target = createSidebarShortcutTarget('core.assistant', 'owner-1')
+    const url = '/app/chat?topicId=topic-1'
+    expect(provider('core.assistant').isActive?.(target, { url, assistantId: 'owner-1' })).toBe(true)
+    expect(provider('core.assistant').isActive?.(target, { url, assistantId: 'other-owner' })).toBe(false)
   })
 
   it.each(['core.skill', 'core.mcp-server', 'core.provider'])('does not register %s', (providerId) => {
     expect(CORE_SIDEBAR_SHORTCUT_PROVIDERS.some((candidate) => candidate.id === providerId)).toBe(false)
   })
 
-  it('opens an ACP preset manager without requiring installation or a saved Agent', async () => {
+  it('opens an ACP preset manager without requiring installation', async () => {
     const target = createSidebarShortcutTarget('core.local-agent', 'cortex-code')
     const shortcutProvider = provider('core.local-agent')
     const resources = await shortcutProvider.resolveMany([target])
@@ -149,20 +138,11 @@ describe('core sidebar shortcut providers', () => {
     expect(shortcutProvider.isActive?.(target, { url: '/settings/local-agents?id=cortex-code' })).toBe(true)
   })
 
-  it('resolves custom local Agents and does not navigate to deleted entries', async () => {
-    const target = createSidebarShortcutTarget('core.local-agent', 'custom-id')
-    mocks.dataGet.mockResolvedValue({ items: [{ id: 'custom-id', type: 'local', name: 'Custom ACP' }] })
-    const shortcutProvider = provider('core.local-agent')
-    await shortcutProvider.activate(target, gateway)
-    expect(openWorkspace).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: '/settings/local-agents?id=custom-id',
-        title: 'Custom ACP'
-      })
+  it('does not navigate to a local agent preset that is not offered', async () => {
+    await provider('core.local-agent').activate(
+      createSidebarShortcutTarget('core.local-agent', 'retired-preset'),
+      gateway
     )
-    openWorkspace.mockClear()
-    mocks.dataGet.mockResolvedValue({ items: [] })
-    await shortcutProvider.activate(target, gateway)
     expect(openWorkspace).not.toHaveBeenCalled()
   })
 
@@ -234,16 +214,6 @@ describe('core sidebar shortcut providers', () => {
       labels: ['Second base', 'First base']
     },
     {
-      providerId: 'core.agent-session',
-      endpoint: '/agent-sessions',
-      resourceIds: ['session-1', 'session-2'],
-      items: [
-        { id: 'session-2', name: 'Second session' },
-        { id: 'session-1', name: 'First session' }
-      ],
-      labels: ['Second session', 'First session']
-    },
-    {
       providerId: 'core.file-entry',
       endpoint: '/files/entries',
       resourceIds: ['018f47d2-e657-7b4c-a7c1-8b52cbb9d114', '018f47d2-e657-7b4c-a7c1-8b52cbb9d115'],
@@ -274,7 +244,6 @@ describe('core sidebar shortcut providers', () => {
   it.each([
     ['core.knowledge-base', 'base-1', '/app/knowledge?baseId=base-1'],
     ['core.topic', 'topic-1', '/app/chat?topicId=topic-1'],
-    ['core.agent-session', 'session-1', '/app/agents?sessionId=session-1'],
     ['core.code-cli', CodeCli.CLAUDE_CODE, '/settings/local-agents?tool=claude-code'],
     [
       'core.file-entry',

@@ -7,9 +7,7 @@ const pathnameOf = (url: string) => parseAppRouteUrl(url)?.pathname ?? ''
  * Route to i18n key mapping for default tab titles
  */
 const routeTitleKeys: Record<string, string> = {
-  '/app/chat': 'agent.session.group.conversation',
-  '/app/agents': 'title.work',
-  '/app/scheduled-tasks': 'settings.scheduledTasks.title',
+  '/app/chat': 'title.chat',
   '/app/paintings': 'title.paintings',
   '/app/marketplace': 'title.marketplace',
   '/app/translate': 'title.translate',
@@ -89,8 +87,8 @@ export function isTopLevelRoute(url: string): boolean {
   return !!parsedUrl && !parsedUrl.search && !parsedUrl.hash && routeTitleKeys[parsedUrl.pathname] !== undefined
 }
 
-/** Routes whose tab title + icon are owned by the page (topic / session name + emoji). */
-const PAGE_TITLED_ROUTE_BASE_PATHS = new Set(['/app/chat', '/app/agents'])
+/** Routes whose tab title + icon are owned by the page (topic name + emoji). */
+const PAGE_TITLED_ROUTE_BASE_PATHS = new Set(['/app/chat'])
 
 export function isPageTitledRoute(url: string): boolean {
   const pathname = pathnameOf(url)

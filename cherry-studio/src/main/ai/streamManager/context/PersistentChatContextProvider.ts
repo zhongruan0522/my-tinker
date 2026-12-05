@@ -107,7 +107,7 @@ function resolveAssistantIdentity(assistantId: string | undefined) {
  * The assistant-layer context-settings override, snapshotted once per prepare
  * and handed to BOTH consumers (durable compaction + the persist-time trim) so
  * the two lanes stay on the same effective settings. Missing/deleted assistant
- * (incl. agent-session agentIds) degrades to "inherit globals".
+ * degrades to "inherit globals".
  */
 function resolveAssistantContextOverride(assistantId: string | undefined): ContextSettingsOverride | null | undefined {
   if (!assistantId) return undefined
@@ -241,7 +241,6 @@ export class PersistentChatContextProvider implements ChatContextProvider {
     req: MainDispatchRequest,
     ctx: DispatchContext
   ): Promise<PreparedDispatch> {
-    if (req.trigger === 'edit-agent-message') throw new Error('Agent editing requires an Agent session')
     assertUniqueMentionedModelIds('mentionedModelIds' in req ? req.mentionedModelIds : undefined)
 
     // 1. Resolve context
@@ -509,7 +508,6 @@ export class PersistentChatContextProvider implements ChatContextProvider {
           applyTurnInputAttributes(rootSpan, {
             modelId,
             topicId: req.topicId,
-            operation: 'chat',
             messages: request.messages
           })
         }
@@ -594,7 +592,6 @@ export class PersistentChatContextProvider implements ChatContextProvider {
       applyTurnInputAttributes(rootSpan, {
         modelId: model.id,
         topicId: req.topicId,
-        operation: 'chat',
         messages: request.messages
       })
 

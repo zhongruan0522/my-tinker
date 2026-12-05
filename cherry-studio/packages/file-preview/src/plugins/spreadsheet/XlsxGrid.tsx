@@ -54,11 +54,6 @@ const cornersToRect = (anchor: CellRef, active: CellRef): CellRangeRect => ({
   right: Math.max(anchor.col, active.col)
 })
 
-/** Rect equality by value: hover and selection are compared by their four coordinates, never by object identity. */
-const sameRect = (a: CellRangeRect | null, b: CellRangeRect | null): boolean =>
-  a === b ||
-  (a !== null && b !== null && a.top === b.top && a.left === b.left && a.bottom === b.bottom && a.right === b.right)
-
 /** A selection is one logical cell when it is 1x1, or when it is exactly the merged range holding its anchor. */
 const isSingleLogicalCell = (rect: CellRangeRect, anchorMerge: MergeRangeLike | undefined): boolean => {
   if (rect.top === rect.bottom && rect.left === rect.right) return true
@@ -80,13 +75,6 @@ export interface XlsxGridProps {
   zoom: number
   /** Fires once per committed selection (pointer release, click, key up), never during a drag. */
   onSelectCell?: (info: SelectedCellInfo | null) => void
-  /**
-   * Region-pick mode switch. Switching it on clears the current selection so a pick starts from nothing, and
-   * while it stays on the cell (or merged range) under the pointer is highlighted. Switching it off keeps the
-   * pick and only drops the hover highlight. Picks themselves commit through `onSelectCell` exactly as they
-   * do with it off.
-   */
-  pickerActive?: boolean
   /** Chart rendering hook. Returns a cleanup function; the panel passes in a ChartRenderer implementation. */
   renderChart?: (chart: ChartModel, container: HTMLElement) => () => void
 }
@@ -342,18 +330,14 @@ const ChartHost = ({ chart, renderChart }: ChartHostProps) => {
 const isFloatingObject = (target: EventTarget | null) =>
   target instanceof Element && target.closest('[data-xlsx-floating]') !== null
 
-const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, renderChart }: XlsxGridProps) => {
+const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, renderChart }: XlsxGridProps) => {
   const { options } = usePreviewHost()
   const scrollElRef = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<GridSelection | null>(null)
-  /** Cell or merged range under the pointer while picking. Null whenever the picker is off. */
-  const [hoverRect, setHoverRect] = useState<CellRangeRect | null>(null)
   // Pointer and key handlers extend the live selection, so they read it from a ref instead of the render snapshot.
   const selectionRef = useRef<GridSelection | null>(null)
   const dragRef = useRef<{ pointerId: number; selection: GridSelection } | null>(null)
   const touchTapRef = useRef<number | null>(null)
-  /** Last pointer client position while picking, so a scroll can re-resolve the hover with the pointer standing still. */
-  const lastPointerRef = useRef<{ x: number; y: number } | null>(null)
   const suppressClickRef = useRef(false)
   const pendingKeyCommitRef = useRef(false)
   const [viewport, setViewport] = useState<ViewportRect>({ top: 0, left: 0, bottom: 0, right: 0 })
@@ -540,26 +524,6 @@ const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, 
     commitSelection(null)
   }, [applySelection, commitSelection])
 
-  // Only the off -> on edge clears: clearSelection's identity changes on every scroll (through findMerge ->
-  // visibleMergeByCell), so depending on it directly would wipe the user's pick each time the grid scrolls.
-  const pickerWasActiveRef = useRef(false)
-  const previousSheetRef = useRef(sheet)
-  useEffect(() => {
-    if (previousSheetRef.current === sheet) return
-    previousSheetRef.current = sheet
-    clearSelection()
-  }, [sheet, clearSelection])
-  useEffect(() => {
-    const isActive = Boolean(pickerActive)
-    if (pickerWasActiveRef.current === isActive) return
-    pickerWasActiveRef.current = isActive
-    if (isActive) clearSelection()
-    else {
-      lastPointerRef.current = null
-      setHoverRect(null)
-    }
-  }, [pickerActive, clearSelection])
-
   // Keyboard navigation may target an unmounted virtualized cell, so scroll to it after moving.
   const moveSelection = useCallback(
     (dRow: number, dCol: number) => {
@@ -704,66 +668,26 @@ const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, 
         touchTapRef.current = e.pointerId
         return
       }
-      // The selection visuals own the screen from here, so the hover highlight steps aside.
-      if (pickerActive) setHoverRect(null)
       const next = selectionAtPointer(e.clientX, e.clientY, e.shiftKey)
       if (!next) return
       applySelection(next)
       dragRef.current = { pointerId: e.pointerId, selection: next }
       e.currentTarget.setPointerCapture?.(e.pointerId)
     },
-    [applySelection, pickerActive, selectionAtPointer]
+    [applySelection, selectionAtPointer]
   )
 
-  // pointermove fires at display refresh rate, so an unchanged hover keeps the current rect and never reaches render.
-  const updateHoverRect = useCallback((next: CellRangeRect | null) => {
-    setHoverRect((current) => (sameRect(current, next) ? current : next))
-  }, [])
-
-  // cellAtPointer reads scrollTop/scrollLeft live, so the same client point resolves exactly after a scroll too.
-  const resolveHover = useCallback(
-    (clientX: number, clientY: number) => {
-      const hovered = cellAtPointer(clientX, clientY)
-      if (!hovered || hovered.inHeader || hovered.row > sheet.rowCount || hovered.col > sheet.colCount) {
-        updateHoverRect(null)
-        return
-      }
-      // A merged range highlights as the one unit a click on it would pick.
-      const hoveredMerge = findMerge(hovered.row, hovered.col)
-      updateHoverRect(hoveredMerge ?? { top: hovered.row, left: hovered.col, bottom: hovered.row, right: hovered.col })
-    },
-    [cellAtPointer, findMerge, sheet.colCount, sheet.rowCount, updateHoverRect]
-  )
-
-  // A scroll slides a different cell under a stationary pointer, which emits no pointermove of its own, so the
-  // highlight is recomputed here from the last position instead of being left on the cell that used to be there.
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       setViewport(readViewport(e.currentTarget))
-      const last = lastPointerRef.current
-      if (!pickerActive || dragRef.current || !last) return
-      resolveHover(last.x, last.y)
     },
-    [pickerActive, readViewport, resolveHover]
+    [readViewport]
   )
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       const drag = dragRef.current
-      if (!drag) {
-        // No drag in flight: while picking, the highlight follows the pointer. With the picker off the grid has
-        // no hover visual at all, so a plain move stays the no-op it has always been.
-        if (!pickerActive) return
-        if (isFloatingObject(e.target)) {
-          // A chart or image is not a pickable cell, so entering one ends the hover and forgets the position.
-          lastPointerRef.current = null
-          updateHoverRect(null)
-          return
-        }
-        lastPointerRef.current = { x: e.clientX, y: e.clientY }
-        resolveHover(e.clientX, e.clientY)
-        return
-      }
+      if (!drag) return
       if (drag.pointerId !== e.pointerId) return
       const target = cellAtPointer(e.clientX, e.clientY)
       if (!target) return
@@ -782,16 +706,7 @@ const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, 
       dragRef.current = { pointerId: drag.pointerId, selection: next }
       applySelection(next)
     },
-    [
-      applySelection,
-      cellAtPointer,
-      findMerge,
-      pickerActive,
-      resolveHover,
-      sheet.colCount,
-      sheet.rowCount,
-      updateHoverRect
-    ]
+    [applySelection, cellAtPointer, findMerge, sheet.colCount, sheet.rowCount]
   )
 
   // Every pointer termination commits what the grid already shows: pointerdown moves the visual selection
@@ -827,12 +742,6 @@ const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, 
     commitSelection(drag.selection)
   }, [commitSelection])
 
-  // The pointer left the grid, so there is no cell under it to highlight any more.
-  const handlePointerLeave = useCallback(() => {
-    lastPointerRef.current = null
-    if (pickerActive) setHoverRect(null)
-  }, [pickerActive])
-
   const handleClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!suppressClickRef.current) return
     suppressClickRef.current = false
@@ -851,21 +760,6 @@ const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, 
     [selectionRect, rowLayout, colLayout]
   )
 
-  const hoverRectPx = useMemo(
-    () => (hoverRect ? mergeRectPx(hoverRect, rowLayout, colLayout) : null),
-    [hoverRect, rowLayout, colLayout]
-  )
-  // The picked unit keeps its own outline, so containment — not equality — is the guard: a single cell inside
-  // a picked A2:B2 must stay hover-free too, the way the block producers' `:not([data-*-picked])` rules do.
-  const hoverInsidePick = Boolean(
-    hoverRect &&
-    selectionRect &&
-    hoverRect.top >= selectionRect.top &&
-    hoverRect.bottom <= selectionRect.bottom &&
-    hoverRect.left >= selectionRect.left &&
-    hoverRect.right <= selectionRect.right
-  )
-
   const opaqueHeaders = options?.xlsx?.opaqueHeaders === true
   const headerBackground = opaqueHeaders
     ? {
@@ -881,8 +775,7 @@ const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, 
     <div
       ref={scrollElCallback}
       data-testid="xlsx-grid-scroll"
-      data-picker={pickerActive ? 'true' : undefined}
-      className={cn('relative h-full w-full overflow-auto bg-background', pickerActive && 'cursor-cell')}
+      className="relative h-full w-full overflow-auto bg-background"
       onScroll={handleScroll}
       onKeyDown={handleKeyDown}
       onKeyUp={commitPendingKeySelection}
@@ -891,7 +784,6 @@ const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, 
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
-      onPointerLeave={handlePointerLeave}
       onClickCapture={handleClickCapture}
       role="grid"
       aria-label={sheet.name}
@@ -1101,17 +993,6 @@ const XlsxGrid = ({ sheet, styles, imageUrls, zoom, onSelectCell, pickerActive, 
               )
             })}
           </div>
-
-          {/* Hover highlight while picking. It carries no z-index and precedes the selection visuals in DOM
-              order, so a pick always paints above it. */}
-          {pickerActive && hoverRectPx && !hoverInsidePick && (
-            <div
-              aria-hidden
-              data-testid="xlsx-grid-hover-cell"
-              className="pointer-events-none absolute bg-primary/5 outline-2 outline-primary/40"
-              style={{ top: hoverRectPx.y, left: hoverRectPx.x, width: hoverRectPx.width, height: hoverRectPx.height }}
-            />
-          )}
 
           {/* Selection visuals, last in DOM order and below the sticky headers. A single cell gets the content
               overlay; a multi-cell range only gets an outline, since there is no one cell whose text to expand. */}

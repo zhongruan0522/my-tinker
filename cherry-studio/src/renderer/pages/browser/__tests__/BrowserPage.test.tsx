@@ -208,6 +208,6 @@ it('opens a typed local HTML URL in a new artifact guest and persists the route'
   await waitFor(() => expect(view.router.state.location.search).toEqual({ url: 'file:///tmp/local%20page.html' }))
   const guest = screen.getByTestId('webview-browser-guest')
   expect(guest).not.toBe(oldGuest)
-  expect(guest).toHaveAttribute('partition', 'agent-html-artifact')
+  expect(guest).toHaveAttribute('partition', 'html-file')
   expect(guest).toHaveAttribute('src', 'file:///tmp/local%20page.html')
 })

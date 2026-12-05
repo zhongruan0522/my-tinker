@@ -13,18 +13,18 @@ describe('CollapsibleSearchBar', () => {
     render(
       <CollapsibleSearchBar
         onSearch={onSearch}
-        tooltip="Search tasks"
+        tooltip="Search conversations"
         clearLabel="Clear search"
-        placeholder="Search scheduled tasks"
+        placeholder="Search conversations"
         animated={false}
       />
     )
 
-    const input = screen.getByRole('searchbox', { hidden: true, name: 'Search tasks' })
+    const input = screen.getByRole('searchbox', { hidden: true, name: 'Search conversations' })
     expect(input).toHaveAttribute('tabindex', '-1')
 
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Search tasks' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Search conversations' })).toHaveFocus()
 
     await user.keyboard('{Enter}')
     expect(input).toHaveFocus()
@@ -33,7 +33,7 @@ describe('CollapsibleSearchBar', () => {
     expect(onSearch).toHaveBeenLastCalledWith('daily')
 
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
-    expect(screen.getByRole('button', { name: 'Search tasks' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Search conversations' })).toHaveFocus()
   })
 
   it('reflects search text cleared by its parent', async () => {
@@ -47,8 +47,8 @@ describe('CollapsibleSearchBar', () => {
           <CollapsibleSearchBar
             value={value}
             onSearch={setValue}
-            tooltip="Search tasks"
-            placeholder="Search scheduled tasks"
+            tooltip="Search conversations"
+            placeholder="Search conversations"
             animated={false}
           />
           <button type="button" onClick={() => setValue('')}>
@@ -60,8 +60,8 @@ describe('CollapsibleSearchBar', () => {
 
     render(<Harness />)
 
-    await user.click(screen.getByRole('button', { name: 'Search tasks' }))
-    const input = screen.getByRole('searchbox', { name: 'Search tasks' })
+    await user.click(screen.getByRole('button', { name: 'Search conversations' }))
+    const input = screen.getByRole('searchbox', { name: 'Search conversations' })
     await user.type(input, 'daily')
     expect(input).toHaveValue('daily')
 

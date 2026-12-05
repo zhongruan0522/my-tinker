@@ -1,9 +1,9 @@
-import { ARTIFACT_RIGHT_PANE_MIN_WIDTH, CHAT_CENTER_FLOOR_WIDTH, CHAT_CENTER_MIN_USABLE_WIDTH } from './paneLayout'
+import { INSPECTOR_RIGHT_PANE_MIN_WIDTH, CHAT_CENTER_FLOOR_WIDTH, CHAT_CENTER_MIN_USABLE_WIDTH } from './paneLayout'
 
 const CENTER_MIN = CHAT_CENTER_MIN_USABLE_WIDTH
 
-/** The pane's own floor; panes declare it, so a list never inherits the artifact pane's. */
-const DEFAULT_PANE_MIN = ARTIFACT_RIGHT_PANE_MIN_WIDTH
+/** The pane's own floor; panes declare it, so a list never inherits the inspector's. */
+const DEFAULT_PANE_MIN = INSPECTOR_RIGHT_PANE_MIN_WIDTH
 
 /**
  * Docked right-pane width for a given main-region width. Yield order: the pane

@@ -86,7 +86,7 @@ export function BrowserSettings() {
       <SettingGroup>
         <SettingTitle>{t('settings.browser.title')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-browser-agent-control" className="scroll-mt-6 flex-nowrap">
+        <SettingRow id="setting-browser-control" className="scroll-mt-6 flex-nowrap">
           <div className="min-w-0">
             <SettingRowTitle className="flex items-center gap-1.5">
               <span id="browser-control-title">{t('settings.browser.control')}</span>{' '}
@@ -97,7 +97,7 @@ export function BrowserSettings() {
             </SettingRowTitle>
           </div>
           <Switch
-            id="browser-agent-control"
+            id="browser-control"
             aria-labelledby="browser-control-title"
             aria-describedby="browser-control-help"
             checked={enabled}

@@ -38,7 +38,6 @@ function rowToApiGatewayPairedDevice(row: ApiGatewayPairedDeviceRow): ApiGateway
 function authorizationFor(row: ApiGatewayPairedDeviceRow): RemoteAuthorization {
   const grants: RemoteAuthorization['grants'] = []
   if (row.configurationGrantId) grants.push({ domain: 'configuration', grantId: row.configurationGrantId })
-  if (row.agentGrantId) grants.push({ domain: 'agent', grantId: row.agentGrantId })
   return { grants }
 }
 
@@ -75,8 +74,7 @@ export class ApiGatewayPairedDeviceService {
       const values = {
         ...metadata,
         peerIdentity: input.peerIdentity,
-        configurationGrantId: capabilities.includes('configuration') ? randomUUID() : null,
-        agentGrantId: capabilities.includes('agent') ? randomUUID() : null
+        configurationGrantId: capabilities.includes('configuration') ? randomUUID() : null
       }
       return existing
         ? tx
@@ -105,11 +103,10 @@ export class ApiGatewayPairedDeviceService {
     return authorization.grants.length ? authorization : undefined
   }
 
-  revokeRemoteCapability(deviceId: string, capability: RemoteCapability): void {
-    const values = capability === 'agent' ? { agentGrantId: null } : { configurationGrantId: null }
+  revokeRemoteCapability(deviceId: string): void {
     const row = this.db
       .update(apiGatewayPairedDeviceTable)
-      .set(values)
+      .set({ configurationGrantId: null })
       .where(eq(apiGatewayPairedDeviceTable.id, deviceId))
       .returning()
       .get()

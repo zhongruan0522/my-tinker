@@ -1,13 +1,11 @@
 import {
   Code,
-  Clock,
   FileSearch,
   Folder,
   Globe,
   Languages,
   LayoutGrid,
   MessageCircle,
-  MousePointerClick,
   NotepadText,
   Palette,
   Rocket,
@@ -28,8 +26,6 @@ export type IconComponent = React.FC<{ size?: number; strokeWidth?: number; clas
 export const ROUTE_ICONS: Record<string, IconComponent> = {
   '/app/chat': MessageCircle,
   '/app/browser': Globe,
-  '/app/agents': MousePointerClick,
-  '/app/scheduled-tasks': Clock,
   '/app/paintings': Palette,
   '/app/marketplace': Store,
   '/app/translate': Languages,

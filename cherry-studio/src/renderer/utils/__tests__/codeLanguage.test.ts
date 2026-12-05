@@ -38,8 +38,8 @@ describe('codeLanguage', () => {
     })
 
     it('does not read a dot that belongs to a directory name', () => {
-      // The result is rendered as the language label of the file preview and of the agent's
-      // read/write tool calls, so a path fragment leaking in here shows up verbatim in the UI.
+      // The result is rendered as the language label of the file preview, so a path fragment
+      // leaking in here shows up verbatim in the UI.
       expect(getLanguageByFilePath('/home/john.doe/notes')).toBe('text')
       expect(getLanguageByFilePath('src/v1.2/README')).toBe('text')
       expect(getLanguageByFilePath('/home/john.doe/notes.md')).toBe('Markdown')

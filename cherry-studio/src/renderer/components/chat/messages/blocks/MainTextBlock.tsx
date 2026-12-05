@@ -6,7 +6,7 @@ import type { Components } from 'streamdown'
 import { Flex, type MarkdownSource } from '@cherrystudio/ui'
 import type { ChatInputTokenKind, ChatTokenView } from '@renderer/components/composer/chatTokenView'
 import { ComposerToken, type ReadOnlyComposerFileTokenPreview } from '@renderer/components/composer/tokenView'
-import { useProjectionPart } from '@renderer/hooks/agent/useProjectionPart'
+import { useProjectionPart } from '@renderer/hooks/chatMessageProjection/useProjectionPart'
 import { useSmoothStream } from '@renderer/hooks/useSmoothStream'
 import type { Citation } from '@renderer/types/message'
 import type { Model } from '@renderer/types/model'
@@ -48,7 +48,6 @@ interface Props {
   onReadOnlyFilePreviewActivate?: ReadOnlyFilePreviewActivate
   hiddenComposerTokens?: ReadonlySet<ComposerMessageToken>
   userContentExpanded?: boolean
-  onPlayoutSettledChange?: (partId: string, settled: boolean) => void
   onUserContentExpandedChange?: (expanded: boolean) => void
 }
 
@@ -363,7 +362,6 @@ const MainTextBlock: React.FC<Props> = ({
   onReadOnlyFilePreviewActivate,
   hiddenComposerTokens,
   userContentExpanded,
-  onPlayoutSettledChange,
   onUserContentExpandedChange
 }) => {
   const current = useProjectionPart(id, livePart)
@@ -400,17 +398,6 @@ const MainTextBlock: React.FC<Props> = ({
   useEffect(() => {
     updateSmoothStream(content, !isStreaming)
   }, [content, isStreaming, updateSmoothStream])
-
-  const isPlayoutSettled = !isStreaming && smoothedContent === content
-  useEffect(() => {
-    onPlayoutSettledChange?.(id, isPlayoutSettled)
-  }, [id, isPlayoutSettled, onPlayoutSettledChange])
-  useEffect(
-    () => () => {
-      onPlayoutSettledChange?.(id, true)
-    },
-    [id, onPlayoutSettledChange]
-  )
 
   const block: MarkdownSource = {
     id,

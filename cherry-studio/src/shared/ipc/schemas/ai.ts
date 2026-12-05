@@ -1,29 +1,20 @@
 import type { EmbeddingModelUsage, LanguageModelUsage, ModelMessage } from 'ai'
 import * as z from 'zod'
 
-import type { RuntimeAccountResult, SubscriptionUsageResult } from '@cherrystudio/agent-runtime'
+import type { RuntimeAccountResult } from '@cherrystudio/agent-runtime'
 import { imageParamsSchema } from '@cherrystudio/provider-registry'
-import type { AgentAttachmentSelection } from '@cherrystudio/remote-protocol/agent'
-import { AgentConfigChangePreviewSchema } from '@shared/ai/agentConfigToolOutput'
-import { agentImportSnapshotSchema, type AgentImportSnapshot } from '@shared/ai/agentImport'
-import type { AgentDelegationSnapshot } from '@shared/ai/agentSessionDelivery'
-import type { ClaudeCodeBinaryStatus } from '@shared/ai/claudeCodeBinary'
 import {
   LocalAgentAccountSchema,
   LocalAgentConfigurationSchema,
-  LocalAgentLaunchSettingsSchema,
   LocalAgentInstallResultSchema,
   LocalAgentModelCatalogSchema,
   LocalAgentUninstallResultSchema,
   LocalAgentUninstallComponentSchema,
   LocalAgentCheckResultSchema,
-  type LocalAgentSessionInfo,
-  type LocalAgentSessionView,
-  type LocalAgentNotice,
   type LocalAgentDetection
 } from '@shared/ai/localAgent'
 import type { ProjectionNotification, MessageProjectionView, ProjectionTarget } from '@shared/ai/messageProjection'
-import { ProfileStarterModeSchema, ProfileStartersSchema } from '@shared/ai/profileStarters'
+import { ProfileStartersSchema } from '@shared/ai/profileStarters'
 import type {
   AiStreamAttachResponse,
   AiStreamOpenResponse,
@@ -35,30 +26,8 @@ import type {
   StreamDonePayload,
   StreamErrorPayload
 } from '@shared/ai/transport'
-import { AgentChannelDraftSchema } from '@shared/data/api/schemas/agentChannels'
-import {
-  AgentBaseSchema,
-  AgentEntitySchema,
-  AgentSkillIdSetSchema,
-  CreateLocalAgentBindingSchema,
-  ScheduledTaskEntitySchema,
-  TimeoutMinutesAtomSchema,
-  UpdateAgentSchema,
-  UpdateLocalAgentBindingSchema
-} from '@shared/data/api/schemas/agents'
-import {
-  AgentSessionEntitySchema,
-  type ReusableAgentSessionPlaceholdersResponse,
-  ReuseOrCreateAgentSessionSchema
-} from '@shared/data/api/schemas/agentSessions'
-import {
-  AgentSessionWorkspaceSourceSchema,
-  AgentWorkspaceEntitySchema,
-  AgentWorkspaceNameSchema
-} from '@shared/data/api/schemas/agentWorkspaces'
-import { JobScheduleNameAtomSchema, TriggerSchema } from '@shared/data/api/schemas/jobs'
 import { CreateTopicSchema } from '@shared/data/api/schemas/topics'
-import { ContentHashSchema, CleanupPolicySchema, type FileEntry, FileEntrySchema } from '@shared/data/types/file'
+import { CleanupPolicySchema, type FileEntry, FileEntrySchema } from '@shared/data/types/file'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import {
   ImageGenerationModeSchema,
@@ -68,7 +37,7 @@ import {
 } from '@shared/data/types/model'
 import { TopicSchema } from '@shared/data/types/topic'
 import { ReasoningEffortOptionSchema } from '@shared/types/aiSdk'
-import { AbsoluteFilePathSchema, FileVersionSchema } from '@shared/types/file'
+import { AbsoluteFilePathSchema } from '@shared/types/file'
 import {
   LOCAL_AGENT_WEB_UI_IDS,
   type ManagedToolStatusState,
@@ -76,7 +45,7 @@ import {
 } from '@shared/types/managedTool'
 
 import { defineRoute } from '../define'
-import { ImageBytesSchema } from './entityImage'
+const localAgentRequestConfigSchema = LocalAgentConfigurationSchema
 
 /**
  * AI IPC schemas — `AiService`'s non-streaming model operations (text/embedding/image
@@ -87,8 +56,7 @@ import { ImageBytesSchema } from './entityImage'
  * Routes are namespaced `ai.<subdomain>[.<resource>].<verb>` — the subtree groups by
  * domain, not by owning service: `text` / `embedding` / `image` (one-shot calls by
  * output modality), `provider.model` (catalog + probe), `stream` (chat link and its
- * events), `tool` (deferred results, approvals), `agent.session` / `agent.task`,
- * and `topic` (auto-naming events).
+ * events), `tool` (deferred results, approvals), and `topic` (auto-naming events).
  *
  * Inputs mirror the **wire shape** the renderer actually sends, i.e. the
  * clone-safe subset of the in-process request types: the in-process-only
@@ -99,70 +67,10 @@ import { ImageBytesSchema } from './entityImage'
  * `output`, and these are built by trusted main, so a field mirror buys nothing.
  */
 
-export const HeartbeatDocumentSchema = z.strictObject({
-  content: z.string(),
-  version: FileVersionSchema,
-  contentHash: ContentHashSchema
-})
-export type HeartbeatDocument = z.infer<typeof HeartbeatDocumentSchema>
-export const HeartbeatRunResultSchema = z.enum(['started', 'empty', 'disabled', 'busy', 'paused'])
-export type HeartbeatRunResult = z.infer<typeof HeartbeatRunResultSchema>
-
-const localAgentRequestConfigSchema = LocalAgentConfigurationSchema.extend({ agentId: z.string().min(1).optional() })
-
-export const CreateAgentCommandSchema = AgentBaseSchema.extend({
-  model: UniqueModelIdSchema.nullable(),
-  type: AgentEntitySchema.shape.type,
-  localRuntime: CreateLocalAgentBindingSchema.optional(),
-  avatarImage: ImageBytesSchema.optional(),
-  /**
-   * Create-only: ids of pre-existing global skills to enable for the new
-   * Agent. Join rows are written in the same DB transaction as the Agent.
-   */
-  skillIds: AgentSkillIdSetSchema.optional(),
-  /**
-   * Create-only: channels owned by the new Agent, created in the same DB transaction.
-   * QR-login channels are always created inactive.
-   */
-  channels: z.array(AgentChannelDraftSchema).optional()
-}).refine(
-  (value) =>
-    value.type === 'local' ? !!value.localRuntime && value.model === null : !value.localRuntime && value.model !== null,
-  { message: 'Local agents require localRuntime; provider agents require a model' }
-)
-export type CreateAgentCommand = z.infer<typeof CreateAgentCommandSchema>
-
-/**
- * Agent scheduled-task command DTOs. The task *command* surface lives here on
- * IpcApi (`ai.agent.task.*` → AgentJobsService); the read surface stays on
- * DataApi (`GET /agents/:agentId/tasks…`). Entity/read-model schemas remain in
- * `@shared/data/api/schemas/agents` — only the command inputs are owned here.
- */
-const agentTaskFormSchema = z.strictObject({
-  name: JobScheduleNameAtomSchema,
-  prompt: z.string().min(1),
-  trigger: TriggerSchema,
-  workspace: AgentSessionWorkspaceSourceSchema,
-  timeoutMinutes: TimeoutMinutesAtomSchema,
-  /**
-   * Continue one sticky session across fires instead of creating a fresh one.
-   * Defaults to off. To start a clean conversation, disable and save, then
-   * enable and save in a separate update.
-   */
-  reuseSession: z.boolean().optional(),
-  channelIds: z.array(z.string()).optional()
-})
-export type AgentTaskForm = z.infer<typeof agentTaskFormSchema>
-
-/** Edit-save patch: form fields only — pause/resume are separate commands, so no `enabled` here. */
-const agentTaskPatchSchema = agentTaskFormSchema.partial()
-export type AgentTaskPatch = z.infer<typeof agentTaskPatchSchema>
-
-/** Task identity carried by every by-id command; `agentId` doubles as the ownership guard input. */
-const agentTaskRefSchema = z.strictObject({
-  agentId: z.string().min(1),
-  taskId: z.string().min(1)
-})
+const projectionTargetSchema = z.strictObject({
+  kind: z.literal('topic'),
+  topicId: z.string().min(1)
+}) satisfies z.ZodType<ProjectionTarget>
 
 /** Clone-safe subset of `AiTransportOptions` (no signal). */
 const aiTransportOptionsSchema = z.object({
@@ -244,58 +152,8 @@ const mentionedModelIdsSchema = z
   })
   .optional()
 
-const projectionTargetSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('topic'), topicId: z.string().min(1) }),
-  z.strictObject({ kind: z.literal('child'), sessionId: z.string().min(1), toolCallId: z.string().min(1) })
-]) satisfies z.ZodType<ProjectionTarget>
-
-const predictionRequest = z.strictObject({
-  sessionId: z.string().min(1),
-  replyId: z.string().min(1),
-  requestId: z.uuid()
-})
-
 export const aiRequestSchemas = {
-  'ai.agent.delegation.read': defineRoute({
-    input: z.strictObject({ originSessionId: z.string().min(1), requestId: z.string().min(1) }),
-    output: z.custom<AgentDelegationSnapshot>()
-  }),
-  'ai.agent.delegation.cancel': defineRoute({
-    input: z.strictObject({ originSessionId: z.string().min(1), requestId: z.string().min(1) }),
-    output: z.void()
-  }),
-  'ai.agent.delegation.respond': defineRoute({
-    input: z.strictObject({
-      originSessionId: z.string().min(1),
-      requestId: z.string().min(1),
-      approvalId: z.string().min(1),
-      approved: z.boolean(),
-      reason: z.string().optional(),
-      updatedInput: z.record(z.string(), z.unknown()).optional()
-    }),
-    output: z.boolean()
-  }),
-  'ai.agent.session.predict_prompt': defineRoute({
-    input: z.union([
-      predictionRequest.extend({ modelId: UniqueModelIdSchema }),
-      predictionRequest.extend({ localModelId: z.string().min(1) })
-    ]),
-    output: z.object({ supported: z.boolean(), text: z.string() })
-  }),
-  'ai.agent.session.abort_prediction': defineRoute({
-    input: z.strictObject({ sessionId: z.string().min(1), requestId: z.uuid() }),
-    output: z.void()
-  }),
-  'ai.agent.import.prepare': defineRoute({
-    input: z.strictObject({}),
-    output: agentImportSnapshotSchema.nullable()
-  }),
-  'ai.agent.import.status': defineRoute({
-    input: z.strictObject({}),
-    output: agentImportSnapshotSchema.nullable()
-  }),
-  'ai.agent.import.start': defineRoute({ input: z.strictObject({ id: z.uuid() }), output: agentImportSnapshotSchema }),
-  'ai.agent.import.cancel': defineRoute({ input: z.strictObject({ id: z.uuid() }), output: z.void() }),
+  // ── Chat topic message projection (AiStreamManager) ──
   'ai.projection.attach': defineRoute({
     input: z.strictObject({ target: projectionTargetSchema, subscriptionId: z.uuid() }),
     output: z.custom<MessageProjectionView | null>()
@@ -304,17 +162,7 @@ export const aiRequestSchemas = {
     input: z.strictObject({ target: projectionTargetSchema, subscriptionId: z.uuid() }),
     output: z.void()
   }),
-  'ai.agent.child.message': defineRoute({
-    input: z.strictObject({ sessionId: z.string(), contextId: z.string(), text: z.string().trim().min(1) }),
-    output: z.void()
-  }),
-  'ai.claude_code.binary.status': defineRoute({ input: z.void(), output: z.custom<ClaudeCodeBinaryStatus>() }),
-  'ai.claude_code.binary.ensure': defineRoute({ input: z.void(), output: z.custom<ClaudeCodeBinaryStatus>() }),
-  'ai.claude_code.binary.retry': defineRoute({ input: z.void(), output: z.custom<ClaudeCodeBinaryStatus>() }),
-  'ai.agent.attachment_selections.list': defineRoute({
-    input: z.object({ sessionId: z.string() }),
-    output: z.custom<AgentAttachmentSelection[]>()
-  }),
+
   // ── One-shot model calls, grouped by output modality (AiService) ──
   'ai.text.generate': defineRoute({
     input: z.strictObject({
@@ -337,7 +185,6 @@ export const aiRequestSchemas = {
   'ai.profile_starters.generate': defineRoute({
     input: z.strictObject({
       ownerId: z.string().min(1),
-      mode: ProfileStarterModeSchema,
       identityHash: z.string().min(1).max(64),
       system: z.string(),
       prompt: z.string()
@@ -488,36 +335,6 @@ export const aiRequestSchemas = {
     ]) satisfies z.ZodType<AiToolApprovalRespondResponse>
   }),
 
-  // ── Agent session warm-connection lifecycle ──
-  'ai.local_agents.select_session_model': defineRoute({
-    input: z.strictObject({ sessionId: z.string().min(1), modelId: z.string().min(1) }),
-    output: z.custom<LocalAgentSessionInfo>()
-  }),
-  'ai.local_agents.set_config_option': defineRoute({
-    input: z.strictObject({
-      sessionId: z.string().min(1),
-      configId: z.string().min(1),
-      value: z.union([z.string(), z.boolean()])
-    }),
-    output: z.custom<LocalAgentSessionInfo>()
-  }),
-  'ai.local_agents.set_thought_level': defineRoute({
-    input: z.strictObject({
-      sessionId: z.string().min(1),
-      configId: z.string().min(1),
-      value: z.string(),
-      modelId: z.string().min(1).optional()
-    }),
-    output: z.custom<LocalAgentSessionInfo>()
-  }),
-  'ai.local_agents.session_info': defineRoute({
-    input: z.object({ sessionId: z.string() }),
-    output: z.custom<LocalAgentSessionView>()
-  }),
-  'ai.local_agents.set_session_interactive': defineRoute({
-    input: z.strictObject({ sessionId: z.string().min(1), active: z.boolean() }),
-    output: z.void()
-  }),
   'ai.local_agents.detect': defineRoute({ input: z.object({}), output: z.custom<LocalAgentDetection[]>() }),
   'ai.local_agents.web_start': defineRoute({
     input: localAgentRequestConfigSchema,
@@ -557,38 +374,6 @@ export const aiRequestSchemas = {
     }),
     output: LocalAgentInstallResultSchema
   }),
-  'ai.local_agents.subscription_usage': defineRoute({
-    input: z.strictObject({ agentId: z.string().min(1), sessionId: z.string().min(1).optional() }),
-    output: z.discriminatedUnion('status', [
-      z.object({
-        status: z.literal('available'),
-        readAt: z.number(),
-        balances: z
-          .array(
-            z.object({
-              id: z.string(),
-              label: z.string(),
-              amount: z.number().nonnegative(),
-              currency: z.string().regex(/^[A-Z]{3}$/)
-            })
-          )
-          .optional(),
-        windows: z.array(
-          z.object({
-            id: z.string(),
-            label: z.string(),
-            groupLabel: z.string().optional(),
-            usedRatio: z.number().nonnegative(),
-            durationMinutes: z.number().positive().optional(),
-            resetsAt: z.number().optional()
-          })
-        )
-      }),
-      z.object({ status: z.literal('signed-out') }),
-      z.object({ status: z.literal('unsupported') }),
-      z.object({ status: z.literal('unavailable') })
-    ]) satisfies z.ZodType<SubscriptionUsageResult>
-  }),
   'ai.local_agents.read_account': defineRoute({
     input: localAgentRequestConfigSchema,
     output: z.discriminatedUnion('status', [
@@ -609,7 +394,6 @@ export const aiRequestSchemas = {
   'ai.local_agents.authenticate': defineRoute({
     input: z.strictObject({
       requestId: z.uuid(),
-      agentId: z.string().min(1).optional(),
       config: LocalAgentConfigurationSchema,
       methodId: z.string().min(1),
       secret: z.string().min(1).optional(),
@@ -624,15 +408,6 @@ export const aiRequestSchemas = {
   'ai.local_agents.respond_auth_consent': defineRoute({
     input: z.strictObject({ requestId: z.uuid(), promptId: z.uuid(), decision: z.enum(['accept', 'decline']) }),
     output: z.void()
-  }),
-  'ai.local_agents.select_model': defineRoute({
-    input: z.strictObject({
-      agentId: z.string().min(1),
-      nativeModel: z.string().min(1).optional(),
-      sourceModelId: LocalAgentConfigurationSchema.shape.sourceModelId,
-      sourceModelViaGateway: LocalAgentConfigurationSchema.shape.sourceModelViaGateway
-    }),
-    output: AgentEntitySchema
   }),
   'ai.local_agents.models': defineRoute({ input: localAgentRequestConfigSchema, output: LocalAgentModelCatalogSchema }),
   'ai.local_agents.open_terminal': defineRoute({
@@ -649,234 +424,7 @@ export const aiRequestSchemas = {
     input: localAgentRequestConfigSchema,
     output: LocalAgentCheckResultSchema
   }),
-  'ai.local_agents.update_settings': defineRoute({
-    input: z.strictObject({
-      agentId: z.string().min(1),
-      name: UpdateAgentSchema.shape.name,
-      settings: UpdateLocalAgentBindingSchema
-    }),
-    output: AgentEntitySchema
-  }),
-  'ai.agent.create': defineRoute({
-    input: CreateAgentCommandSchema,
-    output: AgentEntitySchema
-  }),
-  /** What a pending Agent or Assistant create or settings call would do, for its approval card. */
-  'ai.agent.preview_config_change': defineRoute({
-    input: z.strictObject({ approvalId: z.string().min(1) }),
-    output: AgentConfigChangePreviewSchema
-  }),
-  'ai.agent.restore': defineRoute({
-    input: z.object({ agentId: z.string(), launchSettings: LocalAgentLaunchSettingsSchema.optional() }),
-    output: AgentEntitySchema
-  }),
-  'ai.agent.delete': defineRoute({
-    input: z.strictObject({
-      agentId: z.string().min(1),
-      deleteSessions: z.boolean().default(false),
-      permanent: z.boolean().optional()
-    }),
-    output: z.strictObject({ deleted: z.boolean(), deletedSessionIds: z.array(z.string()).optional() })
-  }),
-  'ai.agent.delete_permanently': defineRoute({
-    input: z.strictObject({ agentId: z.string().min(1), deleteSessions: z.boolean() }),
-    output: z.strictObject({ deleted: z.boolean(), deletedSessionIds: z.array(z.string()).optional() })
-  }),
-  'ai.agent.sessions.delete': defineRoute({
-    input: z.strictObject({ agentId: z.string().min(1) }),
-    output: z.strictObject({ deletedIds: z.array(z.string()) })
-  }),
-  'ai.agent.support_session.create': defineRoute({
-    input: z.void(),
-    output: z.strictObject({ sessionId: z.string().min(1) })
-  }),
-  'ai.agent.assistant_session.create': defineRoute({
-    input: z.strictObject({ workspace: AgentSessionWorkspaceSourceSchema.optional() }),
-    output: z.strictObject({ sessionId: z.string().min(1) })
-  }),
-  'ai.agent.skill_session.create': defineRoute({
-    input: z.strictObject({ skillId: z.string().min(1) }),
-    output: z.strictObject({ sessionId: z.string().min(1) })
-  }),
-  'ai.agent.session.commands': defineRoute({
-    input: z.strictObject({ sessionId: z.string().min(1), refresh: z.boolean().optional() }),
-    output: z.void()
-  }),
-  'ai.agent.session.fork': defineRoute({
-    input: z.strictObject({
-      sourceSessionId: z.uuid(),
-      messageId: z.uuid()
-    }),
-    output: z.strictObject({ sessionId: z.uuid() })
-  }),
-  'ai.agent.session.edit_target': defineRoute({
-    input: z.strictObject({ sessionId: z.uuid(), messageId: z.uuid() }),
-    output: z.strictObject({ messageId: z.uuid(), version: z.string(), parts: z.array(z.custom<CherryMessagePart>()) })
-  }),
-  'ai.agent.session.change_followups': defineRoute({
-    input: z.strictObject({
-      topicId: z.string().min(1),
-      change: z.discriminatedUnion('type', [
-        z.strictObject({
-          type: z.literal('begin-edit'),
-          inputId: z.uuid(),
-          revision: z.int().nonnegative(),
-          token: z.uuid()
-        }),
-        z.strictObject({ type: z.literal('cancel-edit'), inputId: z.uuid(), token: z.uuid() }),
-        z.strictObject({
-          type: z.literal('edit'),
-          inputId: z.uuid(),
-          revision: z.int().nonnegative(),
-          token: z.uuid(),
-          parts: z.array(z.custom<CherryMessagePart>())
-        }),
-        z.strictObject({ type: z.literal('reorder'), before: z.array(z.uuid()), after: z.array(z.uuid()) }),
-        z.strictObject({ type: z.literal('withdraw'), inputId: z.uuid() }),
-        z.strictObject({ type: z.literal('steer'), inputId: z.uuid() }),
-        z.strictObject({ type: z.literal('resume') })
-      ])
-    }),
-    output: z.boolean()
-  }),
-  'ai.agent.session.set_pending_input_count': defineRoute({
-    input: z.strictObject({ sessionId: z.uuid(), count: z.number().int().nonnegative() }),
-    output: z.void()
-  }),
-  'ai.agent.session.edit_resend': defineRoute({
-    input: z.strictObject({
-      sessionId: z.uuid(),
-      target: z.strictObject({ messageId: z.uuid(), version: z.string().min(1) }),
-      userMessageParts: z.array(z.custom<CherryMessagePart>()),
-      reasoningEffort: ReasoningEffortOptionSchema.optional(),
-      serviceTier: ServiceTierSelectionSchema.optional(),
-      fastMode: z.boolean().optional()
-    }),
-    output: z.custom<AiStreamOpenResponse>()
-  }),
-  'ai.agent.session.delete': defineRoute({
-    input: z.strictObject({
-      sessionIds: z.array(z.string().min(1)).min(1).max(200),
-      permanent: z.boolean().optional()
-    }),
-    output: z.strictObject({ deletedIds: z.array(z.string()) })
-  }),
-  'ai.agent.session.restore': defineRoute({
-    input: z.strictObject({ sessionId: z.string().min(1) }),
-    output: AgentSessionEntitySchema
-  }),
-  'ai.agent.session.delete_permanently': defineRoute({
-    input: z.strictObject({ sessionIds: z.array(z.string().min(1)).min(1).max(200) }),
-    output: z.strictObject({ deletedIds: z.array(z.string()) })
-  }),
-  'ai.agent.session.reuse_or_create': defineRoute({
-    input: ReuseOrCreateAgentSessionSchema,
-    output: z.custom<ReusableAgentSessionPlaceholdersResponse>()
-  }),
-  'ai.agent.workspace.register': defineRoute({
-    input: z.strictObject({
-      path: z.string().trim().pipe(AbsoluteFilePathSchema),
-      name: AgentWorkspaceNameSchema.optional()
-    }),
-    output: AgentWorkspaceEntitySchema
-  }),
-  'ai.agent.workspace.delete': defineRoute({
-    input: z.strictObject({ workspaceId: z.string().min(1) }),
-    output: z.strictObject({ deletedIds: z.array(z.string()) })
-  }),
 
-  // ── Agent session runtime queries & commands ──
-  'ai.agent.session.run_slash_command': defineRoute({
-    input: z.strictObject({
-      sessionId: z.string().min(1),
-      text: z.string().min(1),
-      generation: z.string().min(1).optional(),
-      commandName: z.string().min(1).optional()
-    }),
-    output: z.strictObject({
-      accepted: z.boolean(),
-      unrecognized: z.literal(true).optional(),
-      commandName: z.string().optional(),
-      generation: z.string().optional(),
-      notice: z
-        .strictObject({
-          severity: z.enum(['info', 'warning', 'error']),
-          title: z.string(),
-          description: z.string().optional()
-        })
-        .optional()
-    })
-  }),
-  'ai.agent.session.compact': defineRoute({
-    input: z.strictObject({
-      sessionId: z.string().min(1),
-      generation: z.string().min(1),
-      instructions: z.string().trim().min(1).optional()
-    }),
-    output: z.boolean()
-  }),
-  // Takes a fresh context-usage reading for a UI about to show it. Best-effort and throttled in main:
-  // a session with no live connection keeps its last published value. The result arrives on the
-  // session's shared-cache key, not here.
-  'ai.agent.session.refresh_context_usage': defineRoute({
-    input: z.strictObject({ sessionId: z.string().min(1) }),
-    output: z.void()
-  }),
-  // Stops one background task, not the turn. False when the session has no live connection or its
-  // runtime cannot stop tasks; the outcome itself arrives as a `task_notification`.
-  'ai.agent.session.stop_background_task': defineRoute({
-    input: z.strictObject({ sessionId: z.string().min(1), taskId: z.string().min(1) }),
-    output: z.boolean()
-  }),
-  // Opens a path a session's tools reported. `path` may be relative to the session's workspace —
-  // main owns that resolution, so the renderer never joins paths itself.
-  'ai.agent.session.open_path': defineRoute({
-    input: z.strictObject({ sessionId: z.string().min(1), path: z.string().min(1) }),
-    output: z.void()
-  }),
-
-  // ── Agent scheduled-task commands (AgentJobsService is the sole command owner) ──
-  // Mixed-effect mutations (schedule row + channel subscriptions + timer) belong on
-  // IpcApi, not DataApi — the Job DataApi is GET-only.
-  'ai.agent.heartbeat.read': defineRoute({
-    input: z.strictObject({ agentId: z.string().min(1) }),
-    output: HeartbeatDocumentSchema
-  }),
-  'ai.agent.heartbeat.write': defineRoute({
-    input: HeartbeatDocumentSchema.extend({ agentId: z.string().min(1) }),
-    output: HeartbeatDocumentSchema
-  }),
-  'ai.agent.heartbeat.run': defineRoute({
-    input: z.strictObject({ agentId: z.string().min(1) }),
-    output: HeartbeatRunResultSchema
-  }),
-  'ai.agent.task.create': defineRoute({
-    input: agentTaskFormSchema.extend({ agentId: z.string().min(1) }),
-    // Commands return the authoritative committed read model so the caller
-    // never has to re-read through DataApi to learn what was persisted.
-    output: ScheduledTaskEntitySchema
-  }),
-  'ai.agent.task.update': defineRoute({
-    input: agentTaskRefSchema.extend({ patch: agentTaskPatchSchema }),
-    output: ScheduledTaskEntitySchema
-  }),
-  'ai.agent.task.pause': defineRoute({
-    input: agentTaskRefSchema,
-    output: ScheduledTaskEntitySchema
-  }),
-  'ai.agent.task.resume': defineRoute({
-    input: agentTaskRefSchema,
-    output: ScheduledTaskEntitySchema
-  }),
-  'ai.agent.task.delete': defineRoute({
-    input: agentTaskRefSchema,
-    output: z.void()
-  }),
-  'ai.agent.task.run': defineRoute({
-    // No caller reads the trigger result, so the route is void.
-    input: agentTaskRefSchema,
-    output: z.void()
-  }),
   'ai.temporary_topic.create': defineRoute({ input: CreateTopicSchema, output: TopicSchema }),
   'ai.temporary_topic.delete': defineRoute({ input: z.strictObject({ id: z.string().min(1) }), output: z.void() }),
   'ai.temporary_topic.persist': defineRoute({ input: z.strictObject({ id: z.string().min(1) }), output: z.void() })
@@ -891,24 +439,15 @@ export const aiRequestSchemas = {
 export type AiEventSchemas = {
   'ai.local_agents.auth_prompt': { requestId: string; url?: string; code?: string }
   'ai.local_agents.auth_consent': { requestId: string; promptId: string; prompt?: { url: string; message: string } }
-  'ai.local_agents.notice': { sessionId: string; notice: LocalAgentNotice }
-  'ai.local_agents.session_updated': LocalAgentSessionView & {
-    sessionId: string
-    restoreUnavailable?: boolean
-  }
-  'ai.agent.import.progress': AgentImportSnapshot
   'ai.projection.changed': { subscriptionId: string; update: ProjectionNotification }
-  'ai.claude_code.binary.changed': ClaudeCodeBinaryStatus
-  'ai.agent.attachment_selections.changed': { sessionId: string }
   'ai.stream.chunk': StreamChunkPayload
   'ai.stream.done': StreamDonePayload
   'ai.stream.error': StreamErrorPayload
   // Directed `send` to the caller of a streamed one-shot `ai.text.generate`, keyed by its requestId.
   'ai.text.delta': { requestId: string; delta: string }
-  // Auto-rename push (broadcast): a background job renamed a topic / agent session; any
+  // Auto-rename push (broadcast): a background job renamed a topic; any
   // window showing it should invalidate its cache.
   'ai.topic.auto_renamed': { topicId: string }
-  'ai.agent.session.auto_renamed': { sessionId: string }
   // Auto-rename failure (broadcastToType Main): a background naming job's summarization call
   // failed (e.g. the naming model returned an auth error). Delivered to the main window only
   // — the job has no origin window — which surfaces it as a toast so the failure isn't silent.

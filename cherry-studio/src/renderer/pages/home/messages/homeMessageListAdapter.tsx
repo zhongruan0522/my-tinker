@@ -264,7 +264,7 @@ export function useHomeMessageListProviderValue({
     getDoctorSubject,
     selectAllPagination
   })
-  // The conversation's current Assistant / Agent, not the snapshot each message header shows.
+  // The conversation's current Assistant, not the snapshot each message header shows.
   const toggleAuthorProfile = useProfilePaneToggle()?.toggle
 
   useEffect(() => {

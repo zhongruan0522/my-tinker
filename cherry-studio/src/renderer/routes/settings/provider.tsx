@@ -11,7 +11,6 @@ export const providerSettingsSearchSchema = z.object({
     .union([z.string(), z.record(z.string(), z.unknown())])
     .transform((value) => (typeof value === 'string' ? value : JSON.stringify(value)))
     .optional(),
-  filter: z.string().optional(),
   id: z.string().optional()
 })
 

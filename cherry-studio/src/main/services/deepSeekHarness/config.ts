@@ -401,12 +401,11 @@ function renderGatewayPatch(
 
 /**
  * Renders a `--patch` overlay that routes one DSH process to the Cherry gateway. The user's DSH home is
- * read but never written; `plugin` is the profile entry that selects the model.
+ * read but never written; the `agent-default-model` profile entry selects the model.
  */
 export async function renderDeepSeekHarnessGatewayPatch(
   configDir: AbsoluteFilePath,
   projection: DeepSeekHarnessProjection,
-  plugin: 'acp' | 'agent-default-model',
   credentialRef: string
 ): Promise<string> {
   const files = configFiles(configDir)
@@ -416,10 +415,9 @@ export async function renderDeepSeekHarnessGatewayPatch(
     readSnapshot(files.acp)
   ])
   const rendered = { ...profile, written: renderHomeProfile(profile, settings, acp, projection) }
-  const selection = plugin === 'acp' ? { ...acp, written: renderProfile(acp, projection, 'acp') } : rendered
   return renderGatewayPatch(
     [
-      [plugin, selection],
+      ['agent-default-model', rendered],
       ['llm-pi-ai', rendered]
     ],
     projection.route,

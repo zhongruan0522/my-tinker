@@ -2,13 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import type { ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
 
-import type {
-  HistoryBulkMoveTarget,
-  HistoryRecordsMode,
-  HistorySourceOption,
-  HistorySourceStatus,
-  HistoryStatusOption
-} from './historyRecordsTypes'
+import type { HistoryBulkMoveTarget, HistorySourceOption } from './historyRecordsTypes'
 
 /** Callback the row passes to the menu preset so a menu item can open the rename dialog. */
 export type HistoryOpenRename = (id: string, name: string) => void
@@ -29,13 +23,13 @@ export interface HistoryBulkDeleteResult {
   failed: Array<{ id: string; error: string }>
 }
 
-/** i18n strings that differ between assistant (topic) and agent (session) modes. */
+/** i18n strings of the history records view. */
 export interface HistoryRecordsStrings {
-  /** Filter-bar source field label ("Assistant" / "Agent"). */
+  /** Filter-bar source field label. */
   sourceLabel: string
   /** Keyword search placeholder. */
   searchPlaceholder: string
-  /** Title-column header label ("Topic" / "Session"). */
+  /** Title-column header label. */
   titleColumnLabel: string
   emptyTitle: string
   emptyDescription: string
@@ -48,18 +42,14 @@ export interface HistoryRecordsStrings {
 }
 
 /**
- * Captures every genuine difference between the two history modes (assistant topics vs. agent
- * sessions) as data, so the controller, content, filter bar, toolbar, and list stay generic.
+ * Describes the records shown in the history view as data, so the controller, content, filter
+ * bar, toolbar, and list stay generic.
  */
 export interface HistoryRecordDescriptor<T> {
-  mode: HistoryRecordsMode
-
   // --- identity + filtering (consumed by useHistoryRecordsController) ---
   getId: (item: T) => string
   isPinned: (id: string) => boolean
   getSourceId: (item: T) => string
-  /** Agent mode only: derive the stream status used by the status filter. */
-  statusOf?: (item: T) => HistorySourceStatus
   matchesSearch: (item: T, keywords: string) => boolean
   /** Runs the mode's bulk-delete mutations and reports each item's outcome. */
   onBulkDelete: (ids: string[]) => Promise<HistoryBulkDeleteResult>
@@ -83,18 +73,15 @@ export interface HistoryRecordDescriptor<T> {
   renderRowMenu: (item: T, row: ReactElement, actions: HistoryRowActions) => ReactElement
 
   // --- filter bar + toolbar ---
-  /** Valid source ids (assistants/agents that exist) — drives the "selected source vanished" reset. */
+  /** Valid source ids (assistants that exist) — drives the "selected source vanished" reset. */
   sources: HistorySourceOption[]
-  /** Renders the shared assistant/agent selector as the source filter (null = all). */
+  /** Renders the assistant selector as the source filter (null = all). */
   renderSourceFilter: (selectedId: string | null, onSelect: (id: string | null) => void) => ReactNode
-  statusOptions?: HistoryStatusOption[]
   bulkMoveTargets?: readonly HistoryBulkMoveTarget[]
-  /** Assistant mode only: move `ids` to `targetId`; resolves to the ids actually moved (for selection pruning). */
+  /** Move `ids` to `targetId`; resolves to the ids actually moved (for selection pruning). */
   onBulkMove?: (targetId: string, ids: string[]) => Promise<readonly string[] | undefined>
 
   // --- rename dialog + strings ---
   onRename: (id: string, name: string) => void | Promise<void>
   strings: HistoryRecordsStrings
 }
-
-export type { HistorySourceStatus }

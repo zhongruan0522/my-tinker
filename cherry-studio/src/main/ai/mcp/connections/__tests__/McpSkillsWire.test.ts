@@ -3,8 +3,6 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { createMcpSkillsFixture } from '@test-helpers/mcpSkills'
 import { describe, expect, it, vi } from 'vitest'
 
-import { verifyMcpSkillFile } from '@main/ai/skills/mcpSkillContent'
-
 import { ClientMcpConnection } from '../ClientMcpConnection'
 
 async function connect(fixture: ReturnType<typeof createMcpSkillsFixture>, legacy = false) {
@@ -63,7 +61,7 @@ describe('MCP Skills wire contract', () => {
     }
   })
 
-  it('pages the catalog without fetching files, then verifies a requested file', async () => {
+  it('pages the catalog without fetching files, then reads a requested file', async () => {
     const fixture = createMcpSkillsFixture()
     const connection = await connect(fixture)
     try {
@@ -74,13 +72,6 @@ describe('MCP Skills wire contract', () => {
       const result = await connection.readResource(entry.uri, 'refresh')
       const content = result.contents[0]
       expect(content).toHaveProperty('text', fixture.files.get(fixture.uri))
-      if (!('text' in content)) throw new Error('Expected text')
-      verifyMcpSkillFile(entry, entry.uri, Buffer.from(content.text))
-      fixture.files.set(entry.uri, 'unverified replacement')
-      const changed = await connection.readResource(entry.uri, 'refresh')
-      const changedContent = changed.contents[0]
-      if (!('text' in changedContent)) throw new Error('Expected text')
-      expect(() => verifyMcpSkillFile(entry, entry.uri, Buffer.from(changedContent.text))).toThrow('verification')
     } finally {
       await connection.close()
     }

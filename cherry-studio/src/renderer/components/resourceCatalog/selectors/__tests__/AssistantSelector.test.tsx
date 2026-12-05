@@ -153,21 +153,14 @@ vi.mock('react-i18next', async (importOriginal) => {
           'common.required_field': 'Required',
           'common.save': 'Save',
           'assistants.edit.title': 'Edit assistant',
-          'library.config.basic.field.description.hint': 'Short assistant summary.',
           'library.config.basic.field.description.placeholder': 'Describe this assistant',
-          'library.config.basic.field.model.hint': 'Default chat model.',
-          'library.config.basic.field.name.hint': 'Shown in the selector.',
           'library.config.basic.field.name.placeholder': 'Name this assistant',
-          'library.config.basic.field.tags.hint': 'Group related assistants.',
           'library.config.basic.model_clear': 'Clear',
           'library.config.basic.model_pick': 'Pick model',
           'library.config.basic.model_not_found': 'Model {{id}} is unavailable.',
           'library.config.basic.group': 'Group',
           'library.config.basic.group_empty': 'No groups',
           'library.config.basic.group_placeholder': 'Select group',
-          'library.config.basic.tag_empty': 'No tags',
-          'library.config.basic.tag_placeholder': 'Select tag',
-          'library.config.basic.tag_search': 'Search tags',
           'library.config.prompt.label': 'System Prompt',
           'library.config.prompt.placeholder': 'Tell this assistant how to respond',
           'selector.assistant.create_new': 'Create assistant',
@@ -187,14 +180,11 @@ vi.mock('react-i18next', async (importOriginal) => {
           'library.config.dialogs.create.back': 'Back',
           'library.config.dialogs.create.next': 'Next',
           'library.config.dialogs.create.step.basic': 'Basic info',
-          'library.config.dialogs.create.step.capability': 'Capabilities',
           'library.config.dialogs.create.step.knowledge': 'Knowledge',
-          'library.config.dialogs.edit.assistant_description': 'Edit the essentials for this assistant.',
           'library.config.dialogs.edit.assistant_title': 'Edit Assistant',
           'library.config.dialogs.edit.prompt_tab': 'System Prompt',
           'library.config.dialogs.edit.save_failed': 'Save failed',
-          'selector.create_dialog.refresh_failed': 'Created, but refresh failed',
-          'selector.edit_dialog.refresh_failed': 'Saved, but refresh failed'
+          'selector.create_dialog.refresh_failed': 'Created, but refresh failed'
         })[key] ?? key
     })
   }

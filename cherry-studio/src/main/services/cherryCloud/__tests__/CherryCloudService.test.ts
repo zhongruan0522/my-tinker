@@ -1333,7 +1333,7 @@ describe('CherryCloudService', () => {
       {
         ...accountSnapshot,
         entitlements: [
-          { ...accountSnapshot.entitlements[1], model_ids: ['general', 'chat-only', 'translate-only', 'work-only'] }
+          { ...accountSnapshot.entitlements[1], model_ids: ['general', 'chat-only', 'translate-only', 'cli-only'] }
         ],
         quota_pools: []
       },
@@ -1342,14 +1342,14 @@ describe('CherryCloudService', () => {
           catalogModel('general', ['chat', 'translate']),
           catalogModel('chat-only', ['agent', 'chat']),
           catalogModel('translate-only', ['translate']),
-          catalogModel('work-only', ['agent'])
+          catalogModel('cli-only', ['agent'])
         ]
       }
     )
 
     await expect(service['syncEntitledModels']()).resolves.toMatchObject({
       availableModelIds: {
-        agent: ['cherryai-subscription::chat-only', 'cherryai-subscription::work-only'],
+        agent: ['cherryai-subscription::chat-only', 'cherryai-subscription::cli-only'],
         general: ['cherryai-subscription::general']
       }
     })

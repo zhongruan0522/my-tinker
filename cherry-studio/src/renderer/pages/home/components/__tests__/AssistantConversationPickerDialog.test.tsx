@@ -49,7 +49,7 @@ vi.mock('@renderer/components/resourceCatalog/dialogs/create', () => ({
   ResourceCreateWizard: (props: any) => {
     mocks.createDialogProps = props
     return (
-      <div data-testid="create-dialog" data-open={String(props.open)} data-kind={props.kind}>
+      <div data-testid="create-dialog" data-open={String(props.open)}>
         <button
           type="button"
           onClick={() =>

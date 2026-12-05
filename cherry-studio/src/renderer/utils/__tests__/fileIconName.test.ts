@@ -8,7 +8,7 @@ import { getFileIconName } from '../fileIconName'
 
 describe('getFileIconName', () => {
   it('strips the directory part of Windows paths too', () => {
-    // Artifact cards render tool-provided absolute paths, which are backslash
+    // Tool results render tool-provided absolute paths, which are backslash
     // separated on Windows. Splitting on `/` only left the whole path in place,
     // so even a name-only match like `Dockerfile` degraded to the generic icon.
     expect(getFileIconName('C:\\proj\\Dockerfile')).toBe('docker')

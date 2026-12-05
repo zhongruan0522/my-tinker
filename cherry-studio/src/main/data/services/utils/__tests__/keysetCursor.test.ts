@@ -151,7 +151,7 @@ describe('keysetOrdering — direction coverage against real SQLite', () => {
     expect(rows.map((r) => r.id)).toEqual(['c', 'd'])
   })
 
-  it('AgentSessionMessage LIST shape — num_key DESC, id DESC ({ major: desc, tie: desc })', async () => {
+  it('num_key DESC, id DESC ({ major: desc, tie: desc })', async () => {
     const ordering = keysetOrdering(fxTable.numKey, fxTable.id, { major: 'desc', tie: 'desc' })
     const rows = await dbh.db
       .select({ id: fxTable.id })
@@ -161,7 +161,7 @@ describe('keysetOrdering — direction coverage against real SQLite', () => {
     expect(rows.map((r) => r.id)).toEqual(['b', 'd'])
   })
 
-  it('AgentSession / Painting shape — str_key ASC, id ASC ({ major: asc, tie: asc })', async () => {
+  it('Painting shape — str_key ASC, id ASC ({ major: asc, tie: asc })', async () => {
     const ordering = keysetOrdering(fxTable.strKey, fxTable.id, { major: 'asc', tie: 'asc' })
     const rows = await dbh.db
       .select({ id: fxTable.id })

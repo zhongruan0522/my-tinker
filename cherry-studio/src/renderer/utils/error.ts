@@ -2,10 +2,9 @@ import { AISDKError, APICallError, type NoSuchToolError } from 'ai'
 import { InvalidToolInputError } from 'ai'
 import { type AxiosError, isAxiosError } from 'axios'
 import { t } from 'i18next'
-import type * as z from 'zod'
+import * as z from 'zod'
 import { ZodError } from 'zod'
 
-import { type AgentServerError, AgentServerErrorSchema } from '@renderer/types/agent'
 import type {
   AiSdkErrorUnion,
   SerializedAiSdkError,
@@ -15,7 +14,7 @@ import type {
 } from '@renderer/types/error'
 import { isSerializedAiSdkApiCallError, isSerializedAiSdkRetryError } from '@renderer/types/error'
 import { getSafeProviderErrorMessage, serializeNestedProviderError } from '@shared/ai/providerError'
-import { aiErrorDetail, aiStreamAdmissionReason, isAgentSessionArchiveBusyError } from '@shared/ipc/errors/ai'
+import { aiErrorDetail, aiStreamAdmissionReason } from '@shared/ipc/errors/ai'
 import { CliConfigError } from '@shared/utils/cliConfig'
 import { getSafeLocalErrorMessage } from '@shared/utils/localError'
 import { safeSerialize } from '@shared/utils/serialize'
@@ -25,6 +24,17 @@ import { parseJSON } from './json'
 
 export { getErrorDetails } from './errorDetails'
 
+/** Error envelope `{ error: { message, type, code } }` returned by failing HTTP APIs. */
+const ServerErrorEnvelopeSchema = z.object({
+  error: z.object({
+    message: z.string(),
+    type: z.string(),
+    code: z.string()
+  })
+})
+
+type ServerErrorEnvelope = z.infer<typeof ServerErrorEnvelopeSchema>
+
 export function formatErrorMessage(error: unknown): string {
   if (error instanceof CliConfigError) return t(error.key, error.params)
   if (error instanceof ZodError) {
@@ -33,9 +43,9 @@ export function formatErrorMessage(error: unknown): string {
   if (isAxiosError(error)) {
     return formatAxiosError(error)
   }
-  const parseResult = AgentServerErrorSchema.safeParse(error)
+  const parseResult = ServerErrorEnvelopeSchema.safeParse(error)
   if (parseResult.success) {
-    return formatAgentServerError(parseResult.data)
+    return formatServerErrorEnvelope(parseResult.data)
   }
   return formatErrorDetails(error)
 }
@@ -59,7 +69,6 @@ export function formatErrorMessageWithPrefix(error: unknown, prefix: string): st
 }
 
 function getActionableAiErrorMessage(error: unknown): string | undefined {
-  if (isAgentSessionArchiveBusyError(error)) return t('recycle_bin.move.blocked_generation')
   switch (aiStreamAdmissionReason(error)) {
     case 'SINGLE_MODEL_REQUIRED':
       return t('message.error.stream_admission.single_model_required')
@@ -355,7 +364,7 @@ export function providerErrorText(error: SerializedError | undefined): string {
   return payload || retryProviderText(error) || getSafeProviderErrorMessage({ message: error.message })
 }
 
-export const formatAgentServerError = (error: AgentServerError) =>
+export const formatServerErrorEnvelope = (error: ServerErrorEnvelope) =>
   `${t('common.error')}: ${error.error.code} ${error.error.message}`
 export const formatAxiosError = (error: AxiosError) => {
   if (!error.response) {

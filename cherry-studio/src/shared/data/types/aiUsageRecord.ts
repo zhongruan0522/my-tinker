@@ -19,7 +19,7 @@ const FinitePositiveIntegerSchema = z.number().int().positive().refine(Number.is
 export const AiUsageRecordKindSchema = z.enum(['invocation', 'legacy-aggregate'])
 export type AiUsageRecordKind = z.infer<typeof AiUsageRecordKindSchema>
 
-export const AiUsageRecordMessageKindSchema = z.enum(['chat', 'agent-session'])
+export const AiUsageRecordMessageKindSchema = z.enum(['chat'])
 export type AiUsageRecordMessageKind = z.infer<typeof AiUsageRecordMessageKindSchema>
 
 export const AiUsageRecordCostSourceSchema = z.enum(['provider', 'computed'])
@@ -107,10 +107,9 @@ export type AiUsageRecordModality = z.infer<typeof AiUsageRecordModalitySchema>
 /**
  * User-facing source that produced the usage:
  * - `assistant`: regular chat topic owned by an assistant
- * - `agent`: agent session message
  * - `mini-app`: locally installed mini app
  */
-export const AiUsageRecordSourceTypeSchema = z.enum(['assistant', 'agent', 'mini-app'])
+export const AiUsageRecordSourceTypeSchema = z.enum(['assistant', 'mini-app'])
 export type AiUsageRecordSourceType = z.infer<typeof AiUsageRecordSourceTypeSchema>
 
 export const AiUsageRecordEntrySchema = z.strictObject({

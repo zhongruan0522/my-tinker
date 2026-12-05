@@ -76,7 +76,7 @@ describe('SettingsFocusUrl', () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
-  it('re-injects when focus reappears (second agent deep link into the same tab)', () => {
+  it('re-injects when focus reappears (second deep link into the same tab)', () => {
     searchMock.focusId = 'setting-general-proxy'
     const view = render(<SettingsFocusUrl />)
     expect(navigateMock).toHaveBeenCalledTimes(1)

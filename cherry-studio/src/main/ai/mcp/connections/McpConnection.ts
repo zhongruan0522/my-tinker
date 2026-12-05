@@ -23,7 +23,6 @@ import type { McpSkill } from '@shared/types/mcpSkills'
 export interface McpInteractionContext {
   windowId?: string
   topicId?: string
-  sessionId?: string
   requestId?: string
   model?: string
   roots?: ReadonlyArray<Root>

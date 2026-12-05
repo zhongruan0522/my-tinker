@@ -52,7 +52,7 @@ export const resourceDialogHeaderClassName =
   'flex shrink-0 items-center gap-3 border-border-subtle border-b px-6 py-3.5 pr-12'
 export const resourceDialogTitleClassName = 'truncate text-sm'
 
-export type ModelLabelKey = 'modelId' | 'planModelId' | 'smallModelId' | 'contextCompressModelId'
+export type ModelLabelKey = 'modelId' | 'contextCompressModelId'
 export type ModelLabels = Record<ModelLabelKey, string | null>
 
 export type EditDialogBaseProps = {
@@ -60,7 +60,7 @@ export type EditDialogBaseProps = {
   onOpenChange: (open: boolean) => void
   modelFilter?: ModelSelectorFilter
   isModelDisabled?: ModelSelectorFilter
-  /** Deep-link ID (e.g. `tools.mcp`, `channels`) naming the page to open; unknown IDs open the main page. */
+  /** Deep-link ID (e.g. `prompt`, `tools.knowledge`) naming the page to open; unknown IDs open the main page. */
   initialTab?: string
 }
 
@@ -298,7 +298,6 @@ export function CompactModelField({
   emptyLabel,
   filter,
   isModelDisabled,
-  includeAgentOnlyModels = false,
   portalContainer,
   modelLabels,
   setModelLabels,
@@ -319,7 +318,6 @@ export function CompactModelField({
   emptyLabel?: string
   filter?: ModelSelectorFilter
   isModelDisabled?: ModelSelectorFilter
-  includeAgentOnlyModels?: boolean
   portalContainer: HTMLElement | null
   modelLabels: ModelLabels
   setModelLabels: (labels: ModelLabels) => void
@@ -379,7 +377,6 @@ export function CompactModelField({
             <div className="group/model-field relative flex w-full min-w-0 items-center">
               <ModelSelector
                 multiple={false}
-                includeAgentOnlyModels={includeAgentOnlyModels}
                 selectionType="id"
                 value={selectorValue}
                 filter={filter}

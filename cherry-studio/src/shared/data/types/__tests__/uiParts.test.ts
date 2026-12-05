@@ -63,7 +63,7 @@ describe('CherryReasoningMetaSchema', () => {
 describe('CherryToolMetaSchema', () => {
   it('accepts transport/toolName/tool', () => {
     const ok = CherryToolMetaSchema.safeParse({
-      transport: 'claude-agent',
+      transport: 'test-transport',
       toolName: 'web_search',
       tool: { serverId: 's1', serverName: 'search', type: 'mcp' }
     })
@@ -210,12 +210,12 @@ describe('readCherryMeta', () => {
       type: 'tool-fetch_url',
       toolCallId: 'tc1',
       providerMetadata: {
-        cherry: { transport: 'claude-agent', tool: { serverId: 's1', type: 'mcp' as const } }
+        cherry: { transport: 'test-transport', tool: { serverId: 's1', type: 'mcp' as const } }
       }
     } as unknown as CherryMessagePart
     const meta = readCherryMeta(part)
     expect(meta).toEqual({
-      transport: 'claude-agent',
+      transport: 'test-transport',
       tool: { serverId: 's1', type: 'mcp' }
     })
   })
@@ -225,9 +225,9 @@ describe('readCherryMeta', () => {
       type: 'dynamic-tool',
       toolName: 'x',
       toolCallId: 'tc2',
-      providerMetadata: { cherry: { transport: 'claude-agent' } }
+      providerMetadata: { cherry: { transport: 'test-transport' } }
     } as unknown as Extract<CherryMessagePart, { type: 'dynamic-tool' }>
-    expect(readCherryMeta(part)?.transport).toBe('claude-agent')
+    expect(readCherryMeta(part)?.transport).toBe('test-transport')
   })
 
   it('reads CherryFileMeta from a file part with token source id', () => {

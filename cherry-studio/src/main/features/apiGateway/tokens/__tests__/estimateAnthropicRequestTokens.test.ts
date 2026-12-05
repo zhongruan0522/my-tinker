@@ -53,7 +53,7 @@ beforeEach(() => {
 })
 
 describe('estimateAnthropicRequestTokens', () => {
-  it('resolves an internal Work token-count request through the agent route', async () => {
+  it('resolves an internal token-count request through the scoped gateway address', async () => {
     resolveTo(textModel)
 
     await estimateAnthropicRequestTokens(body([{ role: 'user', content: 'hello' }]), undefined, true)

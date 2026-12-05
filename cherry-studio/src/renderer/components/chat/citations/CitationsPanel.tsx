@@ -37,7 +37,7 @@ export const CitationsPanelContent: React.FC<CitationsPanelContentProps> = ({ ci
               <WebCitationCard citation={citation} previewSession={previewSession} actions={actions} />
             </div>
           ) : (
-            // knowledge and memory citations share the document card
+            // knowledge citations use the document card
             <div className="max-w-150 px-3">
               <KnowledgeCitationCard citation={citation} actions={actions} />
             </div>

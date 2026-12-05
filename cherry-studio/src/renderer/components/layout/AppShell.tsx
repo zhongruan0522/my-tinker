@@ -26,8 +26,7 @@ import { AppShellTabBar } from './AppShellTabBar'
 import { TabRouter } from './TabRouter'
 
 // Routes whose pages stay usable below the global minimum window width.
-const isCompactMinWidthRoute = (url?: string): boolean =>
-  !!url && (url.startsWith('/app/chat') || url.startsWith('/app/agents') || url.startsWith('/app/scheduled-tasks'))
+const isCompactMinWidthRoute = (url?: string): boolean => !!url && url.startsWith('/app/chat')
 
 export const AppShell = () => (
   <NotificationCenterProvider>
@@ -205,7 +204,7 @@ const AppShellContent = () => {
     recordRouteVisit(activeTab)
   }, [activeTab, recordRouteVisit])
 
-  // Chat / agent tabs are page-titled (topic / session name + emoji), so navigation keeps them.
+  // Chat tabs are page-titled (topic name + emoji), so navigation keeps them.
   const handleUrlChange = (tabId: string, url: string) => {
     const isPageTitled = isPageTitledRoute(url)
     const tab = tabs.find((candidate) => candidate.id === tabId)

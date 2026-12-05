@@ -5,26 +5,24 @@ import { BeatLoader } from 'react-spinners'
 
 import { Accordion, Button, Tooltip } from '@cherrystudio/ui'
 import { DiagnosticsPanel } from '@renderer/components/DiagnosticsPanel'
-import { DoctorAgentAccordionItem, DoctorCheckAccordionItems, DoctorCheckNotices } from '@renderer/components/doctor'
+import { DoctorCheckAccordionItems, DoctorCheckNotices } from '@renderer/components/doctor'
 import type { DoctorController } from '@renderer/hooks/doctor'
 import { getProviderLabelKey } from '@renderer/i18n/label'
 import type { DoctorSubjectRef } from '@shared/types/doctor'
-import type { DoctorAgentIncident } from '@shared/types/doctorAgent'
-import { doctorAgentKey, doctorCheckTitleKey } from '@shared/utils/doctor'
+import { doctorCheckTitleKey } from '@shared/utils/doctor'
 
 import { actionRequiredRows, ErrorConnectivitySteps } from './ErrorConnectivitySteps'
 
 interface ErrorDiagnosisPanelProps {
   readonly doctorController: DoctorController
   readonly subject: DoctorSubjectRef
-  readonly incident?: DoctorAgentIncident
 }
 
 function FixedSummary({ children, enabled }: { children?: ReactNode; enabled: boolean }) {
   return enabled ? <span className="text-success">{children}</span> : null
 }
 
-export function ErrorDiagnosisPanel({ doctorController, subject, incident }: ErrorDiagnosisPanelProps) {
+export function ErrorDiagnosisPanel({ doctorController, subject }: ErrorDiagnosisPanelProps) {
   const { t } = useTranslation()
   const { interaction } = doctorController.session
   const showConnectivitySteps = subject.kind !== 'global'
@@ -148,10 +146,6 @@ export function ErrorDiagnosisPanel({ doctorController, subject, incident }: Err
       {showConnectivitySteps ? (
         <div>
           <Accordion type="single" collapsible className="[&>[data-slot=accordion-item]:first-child]:border-t-0">
-            <DoctorAgentAccordionItem
-              agentKey={doctorAgentKey(doctorController.scope, incident)}
-              reportRunId={doctorController.viewModel.report?.runId}
-            />
             <ErrorConnectivitySteps controller={doctorController} />
             {extraFindings}
           </Accordion>
@@ -189,10 +183,6 @@ export function ErrorDiagnosisPanel({ doctorController, subject, incident }: Err
             />
           </p>
           <Accordion type="single" collapsible>
-            <DoctorAgentAccordionItem
-              agentKey={doctorAgentKey(doctorController.scope, incident)}
-              reportRunId={doctorController.viewModel.report?.runId}
-            />
             {extraFindings}
           </Accordion>
           {doctorController.viewModel.pendingChecks.length > 0 ? (

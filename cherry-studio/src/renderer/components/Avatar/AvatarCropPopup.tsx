@@ -21,7 +21,7 @@ const MAX_ZOOM = 4
 
 export interface AvatarCropOptions {
   file: File
-  /** How the avatar is shown: the user avatar is round, Agent and Assistant avatars are square. */
+  /** How the avatar is shown: the user avatar is round, Assistant avatars are square. */
   shape: 'square' | 'round'
 }
 

@@ -5,7 +5,7 @@ import { createUpdateTimestamps, orderKeyColumns, scopedOrderKeyIndex, uuidPrima
 /**
  * Group table - general-purpose grouping for entities
  *
- * Supports grouping of topics, sessions, and assistants.
+ * Supports grouping of topics and assistants.
  * Each group belongs to a specific entity type; ordering is scoped per entityType
  * via a fractional-indexing `orderKey` (see services/utils/orderKey.ts).
  */

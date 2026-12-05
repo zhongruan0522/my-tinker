@@ -592,7 +592,7 @@ export interface FileIpcApi {
    *
    * ## Intended uses
    *
-   * - Agent context embedding (passing a path string to an LLM prompt)
+   * - LLM context embedding (passing a path string to a prompt)
    * - Drag-drop to external apps (via `webContents.startDrag`)
    * - Subprocess spawn / third-party CLI that only accepts path arguments
    * - "Open in external editor" UX

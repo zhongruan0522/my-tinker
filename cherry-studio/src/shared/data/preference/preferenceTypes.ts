@@ -2,10 +2,9 @@ import * as z from 'zod'
 
 import type { DirectEndpoint } from '@cherrystudio/remote-protocol'
 import type { RemoteProviderId, WebSearchCapability as SharedWebSearchCapability } from '@cherrystudio/web-search'
-import type { AgentSessionWorkspaceSource } from '@shared/data/api/schemas/agentWorkspaces'
 import type { BootConfigPreferenceKeys } from '@shared/data/bootConfig/bootConfigTypes'
-import type { AgentLanguage } from '@shared/data/types/agentLanguage'
 import type { UniqueModelId } from '@shared/data/types/model'
+import type { ReplyLanguage } from '@shared/data/types/replyLanguage'
 import { CodeCli } from '@shared/types/codeCli'
 import type { ShortcutBinding } from '@shared/utils/shortcut'
 
@@ -40,20 +39,15 @@ export type PreferenceShortcutType = {
 /** Global menu presentation mode: native system menus or Cherry custom menus. */
 export type MenuPresentationMode = 'native' | 'cherry'
 
-/** Side of a wide Agent file pane that holds the file tree. */
-export type AgentFilePaneTreePosition = 'left' | 'right'
-
-export type AgentDetailsSectionConfig = { id: string; visible: boolean }
-
 export type OnboardingProviderSetupStatus = 'pending' | 'completed' | 'skipped'
 
 export type RetryFallbackModelId = UniqueModelId
 
 /**
- * Global default Agent reply language (`agent.language`). Human-readable label
+ * Global default Assistant reply language (`assistant.language`). Human-readable label
  * ("English", "ไทย"), not an app locale code; null = no constraint injected.
  */
-export type AgentLanguagePreference = AgentLanguage
+export type ReplyLanguagePreference = ReplyLanguage
 
 export enum SelectionTriggerMode {
   Selected = 'selected',
@@ -67,12 +61,11 @@ export enum SelectionFilterMode {
   Blacklist = 'blacklist'
 }
 
-export const SELECTION_ACTION_RUNNERS = ['default', 'assistant', 'agent'] as const
+export const SELECTION_ACTION_RUNNERS = ['default', 'assistant'] as const
 export type SelectionActionRunner = (typeof SELECTION_ACTION_RUNNERS)[number]
 export const SELECTION_ACTION_RUNNER = {
   DEFAULT: 'default',
-  ASSISTANT: 'assistant',
-  AGENT: 'agent'
+  ASSISTANT: 'assistant'
 } as const satisfies Record<string, SelectionActionRunner>
 
 /**
@@ -86,13 +79,9 @@ export type SelectionActionItem = {
   isBuiltIn: boolean
   icon?: string
   prompt?: string
-  /** What runs a custom action. `assistantId` and `agentId` keep each runner's last choice. */
+  /** What runs a custom action. `assistantId` keeps the assistant runner's last choice. */
   runner?: SelectionActionRunner
   assistantId?: string
-  /** `ask-agent` without one uses Cherry Assistant (the agent whose `builtin_role` is `assistant`). */
-  agentId?: string
-  /** Missing means the system workspace. */
-  agentWorkspace?: AgentSessionWorkspaceSource
   selectedText?: string
   /**
    * Platform identifier of the selection's source application: the executable name on Windows,
@@ -144,14 +133,10 @@ export type TopicDisplayMode = 'time' | 'assistant'
 
 export type TopicTabPosition = 'left' | 'right'
 
-export type AgentSessionDisplayMode = 'time' | 'agent' | 'workdir'
-
 export type BrowserStartPageMode = 'blank' | 'last' | 'custom'
 
 export const SIDEBAR_FAVORITES = [
   'assistants',
-  'agents',
-  'scheduled_tasks',
   'paintings',
   'marketplace',
   'translate',
@@ -177,7 +162,6 @@ export type SidebarFavorite = (typeof SIDEBAR_FAVORITES)[number]
 export type SidebarFavoriteItem =
   | { type: 'app'; id: SidebarFavorite }
   | { type: 'mini_app'; id: string }
-  | { type: 'agent'; id: string }
   | { type: 'assistant'; id: string }
 
 export interface ResourceLocator {

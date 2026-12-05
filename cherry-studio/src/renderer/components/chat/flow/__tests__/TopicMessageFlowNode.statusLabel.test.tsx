@@ -110,7 +110,7 @@ describe('TopicMessageFlowNode status label', () => {
     renderNode({ status: 'paused' })
 
     expect(screen.getByText('已暂停', { selector: 'span.truncate' })).toBeInTheDocument()
-    expect(screen.queryByText('agent.task.status.paused')).not.toBeInTheDocument()
+    expect(screen.queryByText('chat.message.flow.status.paused')).not.toBeInTheDocument()
   })
 
   it('does not log a missing key for any status label branch', () => {

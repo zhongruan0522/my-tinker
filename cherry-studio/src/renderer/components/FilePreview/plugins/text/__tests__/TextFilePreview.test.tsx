@@ -29,7 +29,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))
 
-const filePath = '/tmp/workspace/example.ts' as AbsoluteFilePath
+const filePath = '/tmp/project/example.ts' as AbsoluteFilePath
 
 function renderPreview(refreshKey = 0, size = 24) {
   return render(

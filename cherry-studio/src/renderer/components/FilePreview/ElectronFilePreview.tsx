@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { PreviewSelection } from '@cherrystudio/file-preview/core'
 import { Preview } from '@cherrystudio/file-preview/react'
 import type { PreviewDiagnostic, PreviewOptions, PreviewResources } from '@cherrystudio/file-preview/react'
 import { loggerService } from '@logger'
@@ -12,7 +11,6 @@ import { AbsoluteFilePathSchema } from '@shared/types/file'
 import { createFilePathHandle } from '@shared/utils/file'
 
 import { createElectronPreviewSource } from './electronPreviewSource'
-import { createSelectionReference } from './selectionReference'
 import type { FilePreviewPluginProps } from './types'
 
 const logger = loggerService.withContext('FilePreview')
@@ -59,8 +57,7 @@ export default function ElectronFilePreview({
   fileName,
   metadata,
   metadataRequest,
-  refreshKey,
-  onSelectionReference
+  refreshKey
 }: FilePreviewPluginProps) {
   const { i18n, t } = useTranslation()
   const sourceMetadata = metadataRequest ?? metadata
@@ -86,25 +83,6 @@ export default function ElectronFilePreview({
       }
     }),
     [filePath]
-  )
-  const onSelection = useCallback(
-    (selection: PreviewSelection | null) => {
-      if (!selection) {
-        onSelectionReference?.(null)
-      } else if (typeof sourceMetadata === 'function') {
-        const metadataPromise = sourceMetadata()
-        void metadataPromise.then(
-          (loadedMetadata) => {
-            if (sourceMetadata() !== metadataPromise || loadedMetadata?.kind !== 'file') return
-            onSelectionReference?.(createSelectionReference({ filePath, metadata: loadedMetadata, selection }))
-          },
-          () => {}
-        )
-      } else {
-        onSelectionReference?.(createSelectionReference({ filePath, metadata: sourceMetadata, selection }))
-      }
-    },
-    [filePath, sourceMetadata, onSelectionReference]
   )
   const onDiagnostic = useCallback(
     (diagnostic: PreviewDiagnostic) => {
@@ -133,7 +111,6 @@ export default function ElectronFilePreview({
       locale={i18n.language}
       resources={resources}
       options={previewOptions}
-      onSelection={onSelectionReference ? onSelection : undefined}
       onDiagnostic={onDiagnostic}
       onRequestOpen={onRequestOpen}
     />

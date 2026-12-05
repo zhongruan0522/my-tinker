@@ -145,7 +145,7 @@ it.each(['retry', 'discard'] as const)('recovers a detached failed draft through
 })
 
 // Conflict recovery must not offer a retry that can never succeed or overwrite external edits.
-it.each(['notes', 'skill:test', 'agent-artifact:test'])(
+it.each(['notes', 'skill:test', 'file:test'])(
   'offers Notes navigation only for a Notes conflict (%s)',
   async (ownerId) => {
     const { user, view } = await edit(ownerId)

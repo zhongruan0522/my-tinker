@@ -3,7 +3,7 @@ import type { InstalledSkill } from '@shared/data/api/schemas/skills'
 import { normalizeFolderKey } from './skillPaths'
 
 /** Bundled skills whose tools only exist inside Cherry; never project them to ~/.agents/skills. */
-export const CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS = ['cherry-browser', 'cherry-computer', 'cherry-tool-guide'] as const
+export const CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS = ['cherry-browser'] as const
 
 const CHERRY_RUNTIME_ONLY = new Set<string>(CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS)
 

@@ -243,10 +243,10 @@ describe('useMainWindowNavigation', () => {
   })
 
   it('opens a regular tab for non-settings navigation init data', () => {
-    mocks.initData = { kind: 'navigation', to: '/agents', requestId: 1 }
+    mocks.initData = { kind: 'navigation', to: '/paintings', requestId: 1 }
     render(<MainWindowNavigationHarness />)
 
-    expect(mocks.openTab).toHaveBeenCalledWith('/agents')
+    expect(mocks.openTab).toHaveBeenCalledWith('/paintings')
   })
 
   it('re-attaches a tab from tab-attach init data and acknowledges it', () => {
@@ -330,11 +330,11 @@ describe('useMainWindowNavigation', () => {
     window.dispatchEvent(
       new CustomEvent(OPEN_MAIN_ROUTE_EVENT, {
         cancelable: true,
-        detail: { path: '/agents' }
+        detail: { path: '/paintings' }
       })
     )
 
-    expect(mocks.openTab).toHaveBeenCalledWith('/agents')
+    expect(mocks.openTab).toHaveBeenCalledWith('/paintings')
   })
 
   it('removes the main-route event bridge on unmount', () => {
@@ -343,7 +343,7 @@ describe('useMainWindowNavigation', () => {
 
     const event = new CustomEvent(OPEN_MAIN_ROUTE_EVENT, {
       cancelable: true,
-      detail: { path: '/agents' }
+      detail: { path: '/paintings' }
     })
     window.dispatchEvent(event)
 

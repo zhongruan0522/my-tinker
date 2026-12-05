@@ -147,7 +147,7 @@ const formatMessageAsPlainText = (
   message: ExportableMessage,
   getTokenText?: (token: ComposerMessageToken, index: number) => string
 ): string => {
-  // Assistant/agent rows lead with the frozen producing author (survives rename/delete), like the header.
+  // Assistant rows lead with the frozen producing author (survives rename/delete), like the header.
   const author = 'messageSnapshot' in message ? message.messageSnapshot : undefined
   const roleText = message.role === 'user' ? 'User:' : `${author?.name ?? 'Assistant'}:`
   const plainTextContent = markdownToPlainText(copyableTextContent(message, getTokenText)).trim()

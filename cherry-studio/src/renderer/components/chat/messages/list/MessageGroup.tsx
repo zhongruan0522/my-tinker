@@ -49,10 +49,6 @@ interface Props {
   isLatestAssistantGroup?: boolean
   directAssistantModelsByUserId?: ReadonlyMap<string, Model[]>
   onMultiModelMessageStyleChange?: (style: MultiModelMessageStyle) => void
-  messageTail?: {
-    messageId: string
-    content: ReactNode
-  }
 }
 
 function pickPreferredSelectedMessage(
@@ -78,8 +74,7 @@ const MessageGroup = ({
   registerMessageElement,
   isLatestAssistantGroup = false,
   directAssistantModelsByUserId,
-  onMultiModelMessageStyleChange,
-  messageTail
+  onMultiModelMessageStyleChange
 }: Props) => {
   const messageLength = messages.length
 
@@ -108,16 +103,6 @@ const MessageGroup = ({
 
   const isMultiModelGroup = isAssistantMultiModelGroup(messages)
   const isGrouped = isMultiSelectMode ? false : isMultiModelGroup
-  const isHistoricalProcessGroup =
-    !!messages[0]?.historicalProcessGroupId &&
-    messages.every((message) => message.historicalProcessGroupId === messages[0].historicalProcessGroupId)
-  const historicalParts = useMemo(
-    () =>
-      isHistoricalProcessGroup
-        ? messages.flatMap((message) => messagePartsAt(partsByMessageId, message.id) ?? EMPTY_MESSAGE_PARTS)
-        : EMPTY_MESSAGE_PARTS,
-    [isHistoricalProcessGroup, messages, partsByMessageId]
-  )
 
   // States — initialize from Cache, then tracked in React state
   const [_multiModelMessageStyle, setMultiModelMessageStyle] = useState<MultiModelMessageStyle>(() =>
@@ -138,12 +123,6 @@ const MessageGroup = ({
       registerMessageElement?.(messageId, element)
     },
     [registerMessageElement]
-  )
-  const registerHistoricalElement = useCallback(
-    (_messageId: string, element: HTMLElement | null) => {
-      for (const message of messages) registerRenderedMessageElement(message.id, element)
-    },
-    [messages, registerRenderedMessageElement]
   )
 
   const multiModelMessageStyle = useMemo(
@@ -384,7 +363,6 @@ const MessageGroup = ({
         isLatestAssistantMessage: isLatestAssistantGroup && message.role === 'assistant',
         showModelIdentity: !isMultiModelGroup || multiModelMessageStyle !== 'fold',
         lockedMentionedModels: directAssistantModelsByUserId?.get(message.id),
-        messageTail: messageTail?.messageId === message.id ? messageTail.content : undefined,
         message,
         messageParts: partsByMessageId
           ? (messagePartsAt(partsByMessageId, message.id) ?? EMPTY_MESSAGE_PARTS)
@@ -460,27 +438,11 @@ const MessageGroup = ({
       groupContextMessageId,
       gridPopoverTrigger,
       partsByMessageId,
-      messageTail,
       captureMode,
       currentTabId,
       registerRenderedMessageElement
     ]
   )
-
-  if (isHistoricalProcessGroup && messages.length > 1 && !isMultiSelectMode && !captureMode) {
-    const anchor = messages[messages.length - 1]
-    return (
-      <GroupContainer>
-        <MessageWrapper
-          id={`message-${currentTabId ? `${currentTabId}-` : ''}${anchor.id}`}
-          data-message-id={anchor.id}
-          messageId={anchor.id}
-          onElementChange={registerHistoricalElement}>
-          <MessageItem message={anchor} messageParts={historicalParts} hideMenuBar />
-        </MessageWrapper>
-      </GroupContainer>
-    )
-  }
 
   return (
     <GroupContainer
@@ -668,7 +630,6 @@ export default memo(MessageGroup, (prev, next) => {
     prev.captureMode === next.captureMode &&
     prev.isLatestAssistantGroup === next.isLatestAssistantGroup &&
     prev.directAssistantModelsByUserId === next.directAssistantModelsByUserId &&
-    prev.messageTail === next.messageTail &&
     messageArrayShallowEqual(prev.messages, next.messages) &&
     messagePartsShallowEqual(prev.partsByMessageId, next.partsByMessageId, prev.messages)
   )

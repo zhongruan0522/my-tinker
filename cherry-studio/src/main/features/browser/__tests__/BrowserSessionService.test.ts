@@ -56,7 +56,7 @@ describe('Browser session ownership', () => {
 
   it('waits for WebMCP cancellation before reconnecting to the same borrowed guest', async () => {
     const { guest, mock } = createGuest()
-    const previous = await service.acquire(guest, 'old-agent', { ownership: 'borrowed' })
+    const previous = await service.acquire(guest, 'previous-owner', { ownership: 'borrowed' })
     await previous.send('Runtime.enable')
     const cancellation = new Signal<void>()
     mock.debugger.sendCommand.mockImplementation(async (method) => {
@@ -65,9 +65,9 @@ describe('Browser session ownership', () => {
       return {}
     })
     void previous.cancelWebTool('pending-invocation')
-    service.release(guest, 'old-agent')
+    service.release(guest, 'previous-owner')
 
-    const reconnect = service.acquire(guest, 'new-agent', { ownership: 'borrowed' }).then(async (session) => {
+    const reconnect = service.acquire(guest, 'next-owner', { ownership: 'borrowed' }).then(async (session) => {
       await session.send('Runtime.enable')
       return session
     })
@@ -79,7 +79,7 @@ describe('Browser session ownership', () => {
     expect(current.isAvailable()).toBe(true)
     expect(current).not.toBe(previous)
     expect(await annotation).toBe(current)
-    service.release(guest, 'new-agent')
+    service.release(guest, 'next-owner')
     expect(current.isAvailable()).toBe(true)
     service.release(guest, 'annotation')
     expect(mock.debugger.isAttached()).toBe(false)
@@ -88,15 +88,15 @@ describe('Browser session ownership', () => {
 
   it('reconnects after the bounded cancellation timeout when Chromium does not acknowledge', async () => {
     const { guest, mock } = createGuest()
-    const previous = await service.acquire(guest, 'old-agent', { ownership: 'borrowed' })
+    const previous = await service.acquire(guest, 'previous-owner', { ownership: 'borrowed' })
     await previous.send('Runtime.enable')
     const send = mock.debugger.sendCommand.getMockImplementation()!
     mock.debugger.sendCommand.mockImplementation((method, params) =>
       method === 'WebMCP.cancelInvocation' ? new Promise(() => undefined) : send(method, params)
     )
     void previous.cancelWebTool('pending-invocation')
-    service.release(guest, 'old-agent')
-    const reconnect = service.acquire(guest, 'new-agent', { ownership: 'borrowed' })
+    service.release(guest, 'previous-owner')
+    const reconnect = service.acquire(guest, 'next-owner', { ownership: 'borrowed' })
     await vi.advanceTimersByTimeAsync(999)
     expect(service.get(guest.id)).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
@@ -107,7 +107,7 @@ describe('Browser session ownership', () => {
 
   it.each(['destroy', 'stop'])('rejects a waiting acquisition after %s', async (reason) => {
     const { guest, mock } = createGuest()
-    const previous = await service.acquire(guest, 'old-agent', { ownership: 'borrowed' })
+    const previous = await service.acquire(guest, 'previous-owner', { ownership: 'borrowed' })
     await previous.send('Runtime.enable')
     const cancellation = new Signal<void>()
     mock.debugger.sendCommand.mockImplementation(async (method) => {
@@ -115,8 +115,8 @@ describe('Browser session ownership', () => {
       return {}
     })
     void previous.cancelWebTool('pending-invocation')
-    service.release(guest, 'old-agent')
-    const reconnect = service.acquire(guest, 'new-agent', { ownership: 'borrowed' })
+    service.release(guest, 'previous-owner')
+    const reconnect = service.acquire(guest, 'next-owner', { ownership: 'borrowed' })
     const rejected = expect(reconnect).rejects.toMatchObject({ code: 'debugger_unavailable' })
     const stopping = reason === 'stop' ? service._doStop() : undefined
     if (reason === 'destroy') mock.close()
@@ -277,7 +277,7 @@ describe('Browser data cleanup', () => {
     expect(browserHistoryService.list({ offset: 0, limit: 10 }).items).toEqual([])
   })
 
-  it('clears rebuildable agent-browser caches while preserving persistent website data', async () => {
+  it('clears rebuildable browser caches while preserving persistent website data', async () => {
     const profile = session.fromPartition('persist:agent-browser')
     const data = new Set(['http', 'cacheStorage', 'shader', 'code', 'cookies', 'indexedDB', 'localStorage'])
     vi.spyOn(profile, 'clearCache').mockImplementation(async () => {

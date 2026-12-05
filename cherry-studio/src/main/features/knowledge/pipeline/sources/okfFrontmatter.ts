@@ -1,7 +1,7 @@
 /**
  * OKF (Open Knowledge Format) YAML frontmatter for app-written knowledge
  * snapshots (url + note). Flat, top-level keys — no app-private namespace — so
- * the file is a standard, portable OKF document: human-readable, agent-parseable
+ * the file is a standard, portable OKF document: human-readable, machine-parseable
  * (see https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md).
  *
  * The block makes the file self-describing independently of any database row.

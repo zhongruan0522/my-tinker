@@ -44,7 +44,7 @@ import {
   diffAssistantSaveIntent,
   initialAssistantFormState
 } from '@renderer/utils/resourceCatalog'
-import { AGENT_PROMPT } from '@shared/ai/prompts'
+import { ASSISTANT_PROMPT } from '@shared/ai/prompts'
 import { DEFAULT_ASSISTANT_SETTINGS, MAX_TOOL_CALLS, MIN_TOOL_CALLS } from '@shared/data/types/assistant'
 import {
   MAX_COMPRESS_THRESHOLD_PERCENT,
@@ -165,8 +165,6 @@ function defaultValuesForAssistant(resource: AssistantEditDialogResource): Assis
 function modelLabelsForAssistant(resource: AssistantEditDialogResource): ModelLabels {
   return {
     modelId: resource.modelName ?? null,
-    planModelId: null,
-    smallModelId: null,
     contextCompressModelId: null
   }
 }
@@ -235,7 +233,7 @@ function AssistantEditDialogContent({
   initialTab
 }: EditDialogBaseProps & { resource: AssistantEditDialogResource }) {
   const { t } = useTranslation()
-  const [page, setPage] = useState<EditPage>(() => resolveInitialEditPage('assistant', initialTab, ASSISTANT_SUB_PAGES))
+  const [page, setPage] = useState<EditPage>(() => resolveInitialEditPage(initialTab, ASSISTANT_SUB_PAGES))
   const [createGroupDialogOpen, setCreateGroupDialogOpen] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [dialogContentElement, setDialogContentElement] = useState<HTMLDivElement | null>(null)
@@ -273,7 +271,7 @@ function AssistantEditDialogContent({
     formBaselineRef.current = initialAssistantFormState(resource)
     setFormBaseline(formBaselineRef.current)
     form.clearErrors()
-    setPage(resolveInitialEditPage('assistant', initialTab, ASSISTANT_SUB_PAGES))
+    setPage(resolveInitialEditPage(initialTab, ASSISTANT_SUB_PAGES))
     setConfirmDiscard(false)
     setCreateGroupDialogOpen(false)
     setModelLabels(modelLabelsForAssistant(resource))
@@ -404,13 +402,7 @@ function AssistantEditDialogContent({
     knowledge: t('library.config.dialogs.edit.knowledge_tab'),
     mcp: t('library.config.dialogs.edit.page.mcp'),
     context: t('library.config.dialogs.edit.page.context'),
-    parameters: t('library.config.basic.custom_params'),
-    tools: '',
-    skills: '',
-    channels: '',
-    tasks: '',
-    heartbeat: '',
-    memory: ''
+    parameters: t('library.config.basic.custom_params')
   }
 
   return (
@@ -565,7 +557,7 @@ function AssistantPromptField({
   const { actions: promptActions, running: polishing } = usePromptPolish({
     value: prompt,
     fallbackSource: name,
-    emptyValueSystemPrompt: AGENT_PROMPT,
+    emptyValueSystemPrompt: ASSISTANT_PROMPT,
     existingValueSystemPrompt: RESOURCE_PROMPT_POLISH_SYSTEM_PROMPT,
     onChange: handlePromptActionChange
   })
@@ -630,7 +622,7 @@ function AssistantSettingsCards({
   const modelDefault = t('library.config.basic.default_value')
   const labels = {
     knowledge: t('library.config.dialogs.edit.knowledge_tab'),
-    mcp: t('library.config.agent.section.tools.tab.mcp'),
+    mcp: t('library.config.tools.tab.mcp'),
     mcpServers: t('library.config.dialogs.edit.page.mcp'),
     browser: t('settings.browser.title'),
     temperature: t('library.config.basic.temperature'),
@@ -775,7 +767,7 @@ function AssistantSettingsCards({
         </SettingsRow>
         {/* The "Other language…" input spans the next grid row, under the name and the select. */}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-1.5 [&>input]:col-span-2 [&>input]:mt-2">
-          <span className="text-foreground text-sm">{t('library.config.agent.field.language.label')}</span>
+          <span className="text-foreground text-sm">{t('library.config.basic.field.language.label')}</span>
           <ReplyLanguageSelect
             value={{ languageMode: values.languageMode, languageCustom: values.languageCustom }}
             onChange={(patch) => setFormValues<AssistantEditFormValues>(form, patch)}

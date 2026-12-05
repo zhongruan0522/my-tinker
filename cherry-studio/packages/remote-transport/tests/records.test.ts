@@ -6,25 +6,11 @@ import { expect, it } from 'vitest'
 import { createNativeNoiseCrypto } from '../src/crypto'
 import { decodeRecord, encodeRecord } from '../src/records'
 
-it('round trips a MiB block while keeping control records bounded and existing JSON framing unchanged', () => {
-  const chunk = {
-    kind: 'upload',
-    requestId: 'r',
-    uploadId: 'u',
-    writerEpoch: '2',
-    offset: '1048576',
-    bytes: native.randomBytes(1024 * 1024)
-  }
-  const decoded = decodeRecord(encodeRecord(chunk)) as typeof chunk
-  expect(Buffer.from(decoded.bytes).equals(chunk.bytes)).toBe(true)
-  expect(decoded.offset).toBe(chunk.offset)
-  expect(() => encodeRecord({ ...chunk, bytes: new Uint8Array(1024 * 1024 + 1) })).toThrow()
+it('bounds each record and round trips JSON unchanged', () => {
   expect(() => encodeRecord({ text: 'x'.repeat(65536) })).toThrow()
   const json = encodeRecord({ hello: '世界' })
   expect(JSON.parse(new TextDecoder().decode(json))).toEqual({ hello: '世界' })
   expect(decodeRecord(json)).toEqual({ hello: '世界' })
-  const invalid = encodeRecord(chunk).subarray(0, 3)
-  expect(() => decodeRecord(invalid)).toThrow()
 })
 
 it('native Noise crypto interoperates with the existing implementation and rejects altered ciphertext', () => {

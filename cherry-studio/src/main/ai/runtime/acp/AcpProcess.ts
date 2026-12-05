@@ -12,7 +12,7 @@ import { acpPreset } from './acpPresets'
 
 const logger = loggerService.withContext('AcpProcess')
 type ClientLifetime = Pick<AcpClient, 'signal' | 'close'>
-type Launch = Omit<Awaited<ReturnType<typeof resolveAcpLaunch>>, 'modelBinding'>
+type Launch = Awaited<ReturnType<typeof resolveAcpLaunch>>
 
 export class AcpProcess {
   private connection?: ReturnType<typeof launchAcpStdio>
@@ -28,8 +28,7 @@ export class AcpProcess {
     launch: Launch,
     cwd: string,
     signal: AbortSignal,
-    attach: (stdin: Writable, stdout: Readable, info: { name: string; version: string }) => T,
-    exited?: (error: Error) => void
+    attach: (stdin: Writable, stdout: Readable, info: { name: string; version: string }) => T
   ) {
     signal.throwIfAborted()
     const acquireGateway = acpPreset(config.presetId)?.acquireGateway
@@ -45,14 +44,8 @@ export class AcpProcess {
       { executable: launch.executable, args: launch.args, cwd, env: launch.env },
       spawnLocalAgentStdio,
       ({ stdin, stdout }) => attach(stdin, stdout, { name: 'cherry-studio', version: app.getVersion() }),
-      (error) => {
-        try {
-          exited?.(error)
-        } finally {
-          void this.releaseGateway()?.catch((error) =>
-            logger.warn('Failed to release the ACP process lease', { error })
-          )
-        }
+      () => {
+        void this.releaseGateway()?.catch((error) => logger.warn('Failed to release the ACP process lease', { error }))
       }
     )
     this.connection = connection

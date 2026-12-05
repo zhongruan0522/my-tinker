@@ -4,7 +4,6 @@ import { join } from 'node:path'
 
 import type { Page } from '@playwright/test'
 
-import type { AgentEntity } from '@shared/data/api/schemas/agents'
 import { AssistantSchema } from '@shared/data/types/assistant'
 import { type BranchMessagesResponse, MessageSchema } from '@shared/data/types/message'
 import { createUniqueModelId } from '@shared/data/types/model'
@@ -42,7 +41,6 @@ test(...caseDefinition('MP-22'), async ({ app, mainWindow }, testInfo) => {
   const historyText = `MP-22 historical message ${suffix}`
   const assistantIds: string[] = []
   const topicIds: string[] = []
-  let agentId: string | undefined
   const preferences = await page.evaluate(async () => ({
     menu: await window.api.preference.get('menu.presentation_mode'),
     mode: await window.api.preference.get('topic.tab.display_mode'),
@@ -148,24 +146,6 @@ test(...caseDefinition('MP-22'), async ({ app, mainWindow }, testInfo) => {
       assistantIds.push(assistant.id)
       await addTopic(assistant.id, `${name} topic`)
     }
-    const agent = await page.evaluate(
-      ({ name, model }) => window.api.ipcApi.request('ai.agent.create', { name, model, type: 'pi' }),
-      { name: app.resourceName(`Archive agent ${suffix}`), model: modelId }
-    )
-    const agentResult = agent as IpcResult<AgentEntity>
-    if (!agentResult.ok) throw new Error(JSON.stringify(agentResult.error))
-    agentId = agentResult.data.id
-    const session = await page.evaluate(
-      (agentId) =>
-        window.api.dataApi.request({
-          id: 'mp22-session',
-          method: 'POST',
-          path: '/agent-sessions',
-          body: { agentId, name: 'MP-22 archive session', workspace: { type: 'system' } }
-        }),
-      agentId
-    )
-    expect(session.status).toBe(201)
     for (const id of [...assistantIds].reverse()) {
       const ordered = await page.evaluate(
         (id) =>
@@ -386,36 +366,10 @@ test(...caseDefinition('MP-22'), async ({ app, mainWindow }, testInfo) => {
       await screenshot('MP-22 archive selection after restart')
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     })
-
-    await test.step('Agent archive selection remains unchecked on every opening', async () => {
-      await selectSidebarApp(page, 'Work')
-      const agentRow = page
-        .locator('[data-ui~="agent.view"]:visible')
-        .locator(
-          '[data-ui~="chat.group-header"]:not(:has([data-ui~="chat.group-header"])), [data-testid="resource-entity-rail-row"]'
-        )
-        .filter({ hasText: `Archive agent ${suffix}` })
-        .first()
-      for (let attempt = 0; attempt < 2; attempt++) {
-        await agentRow.click({ button: 'right' })
-        await page.getByRole('menuitem', { name: 'Archive', exact: true }).click()
-        const dialog = archiveDialog()
-        const checkbox = dialog.getByRole('checkbox', { name: 'Also archive related sessions', exact: true })
-        await expect(checkbox).not.toBeChecked()
-        await checkbox.check()
-        await screenshot(`MP-22 agent archive opening ${attempt + 1}`)
-        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-      }
-      await agentRow.click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Archive', exact: true }).click()
-      await expect(archiveDialog().getByRole('checkbox')).not.toBeChecked()
-      await archiveDialog().getByRole('button', { name: 'Archive', exact: true }).click()
-      await expect(agentRow).toHaveCount(0)
-    })
   } finally {
     await page.keyboard.press('Escape').catch(() => undefined)
     await page.evaluate(
-      async ({ assistantIds, topicIds, providerId, agentId, preferences }) => {
+      async ({ assistantIds, topicIds, providerId, preferences }) => {
         for (const assistantId of assistantIds) {
           const permanentlyDeletedAssistant = (await window.api.ipcApi.request('trash.assistant.delete_permanently', {
             assistantId,
@@ -456,35 +410,6 @@ test(...caseDefinition('MP-22'), async ({ app, mainWindow }, testInfo) => {
             if (purge.status !== 204 && purge.status !== 404) throw new Error('cleanup left case topics in the trash')
           }
         }
-        if (agentId) {
-          let deleted = false
-          for (let attempt = 0; attempt < 11; attempt++) {
-            const result = (await window.api.ipcApi.request('ai.agent.delete', {
-              agentId,
-              deleteSessions: true,
-              permanent: true
-            })) as IpcResult<{ deleted: boolean }>
-            if (!result.ok) throw new Error('cleanup failed to purge the case agent')
-            if (result.data.deleted) {
-              deleted = true
-              break
-            }
-            if (attempt < 10) await new Promise((resolve) => setTimeout(resolve, 1_000))
-          }
-          if (!deleted) {
-            const result = (await window.api.ipcApi.request('ai.agent.delete_permanently', {
-              agentId,
-              deleteSessions: true
-            })) as IpcResult<{ deleted: boolean }>
-            if (!result.ok || !result.data.deleted) throw new Error('cleanup failed to delete the case agent')
-          }
-          const reread = await window.api.dataApi.request({
-            id: 'cleanup-agent-verify',
-            method: 'GET',
-            path: `/agents/${agentId}`
-          })
-          if (reread.status !== 404) throw new Error('cleanup left the case agent readable')
-        }
         await window.api.dataApi.request({
           id: 'mp22-cleanup-provider',
           method: 'DELETE',
@@ -496,7 +421,7 @@ test(...caseDefinition('MP-22'), async ({ app, mainWindow }, testInfo) => {
           'assistant.tab.sort_type': preferences.sort
         })
       },
-      { assistantIds, topicIds, providerId, agentId, preferences }
+      { assistantIds, topicIds, providerId, preferences }
     )
   }
 })

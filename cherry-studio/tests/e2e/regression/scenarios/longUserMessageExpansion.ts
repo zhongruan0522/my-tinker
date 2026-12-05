@@ -146,7 +146,7 @@ export async function longUserMessageExpansion(
     enabled = true
     await expect(toggle()).toHaveAttribute('data-state', 'checked')
     await openTopic()
-    // The untouched message proves the new default independently of manual session choices.
+    // The untouched message proves the new default independently of manual message choices.
     await expanded(1)
     await collapsed(0)
     await screenshot('MP-147 enabled expands untouched message')

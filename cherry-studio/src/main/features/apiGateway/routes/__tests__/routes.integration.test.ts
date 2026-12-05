@@ -17,7 +17,6 @@ const {
   mockGetModels,
   mockEstimateAnthropicRequestTokens,
   mockIsInternalRequest,
-  mockAcquireInternalRequestBudget,
   mockGetCredentialScope,
   scopedCredentials,
   mockPreferenceGet,
@@ -28,10 +27,9 @@ const {
   mockEstimateAnthropicRequestTokens: vi.fn(async () => 42),
   mockIsInternalRequest: vi.fn((headers: Headers) => {
     const tokens = [headers.get('x-api-key'), headers.get('authorization'), headers.get('x-goog-api-key')]
-    if (tokens.some((value) => value === 'internal-agent-key' || value === 'Bearer internal-agent-key')) return true
+    if (tokens.some((value) => value === 'internal-key' || value === 'Bearer internal-key')) return true
     return tokens.some((value) => scopedCredentials.has(value?.replace(/^Bearer /, '') ?? ''))
   }),
-  mockAcquireInternalRequestBudget: vi.fn<(headers: Headers, signal: AbortSignal) => Promise<() => void>>(),
   mockGetCredentialScope: vi.fn((headers: Headers) =>
     scopedCredentials.get(
       headers.get('x-api-key') ??
@@ -56,9 +54,6 @@ vi.mock('@application', async () => {
     PreferenceService: { ...MockMainPreferenceServiceExport.preferenceService, get: mockPreferenceGet },
     ApiGatewayService: {
       isInternalRequest: mockIsInternalRequest,
-      getAgentSessionId: (headers: Headers) =>
-        headers.get('x-api-key') === 'internal-agent-key' ? headers.get('x-cherry-agent-session-id') : undefined,
-      acquireInternalRequestBudget: mockAcquireInternalRequestBudget,
       getCredentialScope: mockGetCredentialScope
     }
   }
@@ -248,82 +243,12 @@ describe('API gateway routes (integration)', () => {
   })
 
   describe('Anthropic token counting', () => {
-    const path = '/v1/messages/count_tokens'
-    const input = { model: 'anthropic:claude', messages: [{ role: 'user', content: 'hello' }] }
-    const sessionHeaders = { ...AUTH, 'x-api-key': 'internal-agent-key', 'x-cherry-agent-session-id': 'session' }
-
-    it('waits for Agent admission while public token counting can proceed', async () => {
-      const admission = Promise.withResolvers<() => void>()
-      const release = vi.fn()
-      mockAcquireInternalRequestBudget.mockReturnValueOnce(admission.promise)
-
-      const queued = post(internalApp, path, input, sessionHeaders)
-      try {
-        await vi.waitFor(() => expect(mockAcquireInternalRequestBudget).toHaveBeenCalledOnce())
-        expect(mockEstimateAnthropicRequestTokens).not.toHaveBeenCalled()
-        const publicHeaders = { ...AUTH, 'x-cherry-agent-session-id': 'session' }
-        await expect(post(app, path, input, publicHeaders).then(read)).resolves.toEqual({
-          status: 200,
-          body: { input_tokens: 42 }
-        })
-        expect(mockAcquireInternalRequestBudget).toHaveBeenCalledOnce()
-      } finally {
-        admission.resolve(release)
-        await queued
-      }
-
-      await expect(queued.then(read)).resolves.toEqual({ status: 200, body: { input_tokens: 42 } })
-      expect(release).toHaveBeenCalledOnce()
-    })
-
-    it('returns Agent budget when token estimation fails', async () => {
-      const release = vi.fn()
-      mockAcquireInternalRequestBudget.mockResolvedValueOnce(release)
-      mockEstimateAnthropicRequestTokens.mockRejectedValueOnce(
-        Object.assign(new Error('Invalid input'), { statusCode: 400 })
-      )
-
-      const { status, body } = await read(await post(internalApp, path, input, sessionHeaders))
-      expect(status).toBe(400)
-      expect(body).toMatchObject({ type: 'error', error: { type: 'invalid_request_error' } })
-      expect(release).toHaveBeenCalledOnce()
-    })
-
-    it('cancels a waiting Agent request before estimation', async () => {
-      const controller = new AbortController()
-      mockAcquireInternalRequestBudget.mockImplementationOnce(
-        (_headers, signal) =>
-          new Promise((_resolve, reject) => {
-            signal.throwIfAborted()
-            signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-          })
-      )
-
-      const queued = internalApp.handle(
-        new Request(`http://localhost${path}`, {
-          method: 'POST',
-          headers: sessionHeaders,
-          body: JSON.stringify(input),
-          signal: controller.signal
-        })
-      )
-      try {
-        await vi.waitFor(() => expect(mockAcquireInternalRequestBudget).toHaveBeenCalledOnce())
-      } finally {
-        controller.abort()
-        await queued
-      }
-
-      expect((await queued).status).toBe(504)
-      expect(mockEstimateAnthropicRequestTokens).not.toHaveBeenCalled()
-    })
-
     it('resolves Cherry Cloud models as an internal request', async () => {
       const response = await post(
         internalApp,
         '/v1/messages/count_tokens',
         { model: 'cherryai-subscription:claude', messages: [{ role: 'user', content: 'hello' }] },
-        { ...AUTH, 'x-api-key': 'internal-agent-key' }
+        { ...AUTH, 'x-api-key': 'internal-key' }
       )
 
       expect(response.status).toBe(200)
@@ -562,54 +487,6 @@ describe('API gateway routes (integration)', () => {
       expect(mockProcessMessage).toHaveBeenCalledOnce()
     })
 
-    it('ignores the internal Fast header from a public API-key client', async () => {
-      await read(
-        await post(
-          app,
-          '/v1/messages',
-          { model: 'anthropic:claude', messages: [{ role: 'user', content: 'hi' }] },
-          { ...AUTH, 'x-cherry-fast-mode': 'true' }
-        )
-      )
-
-      expect(mockProcessMessage.mock.lastCall?.[0]).toMatchObject({ fastMode: false })
-    })
-
-    it('accepts Fast only from an internal consumer', async () => {
-      await read(
-        await post(
-          internalApp,
-          '/v1/messages',
-          { model: 'anthropic:claude', messages: [{ role: 'user', content: 'hi' }] },
-          {
-            ...AUTH,
-            'x-api-key': 'internal-agent-key',
-            'x-cherry-fast-mode': 'true'
-          }
-        )
-      )
-
-      expect(mockProcessMessage.mock.lastCall?.[0]).toMatchObject({ fastMode: true })
-    })
-
-    it('queues internal Agent messages while a public request can proceed', async () => {
-      const admission = Promise.withResolvers<() => void>()
-      const enteredQueue = Promise.withResolvers<void>()
-      mockAcquireInternalRequestBudget.mockImplementationOnce(() => {
-        enteredQueue.resolve()
-        return admission.promise
-      })
-      const input = { model: 'anthropic:claude', messages: [{ role: 'user', content: 'hi' }] }
-      const headers = { ...AUTH, 'x-cherry-agent-session-id': 'session' }
-      const queued = post(internalApp, '/v1/messages', input, { ...headers, 'x-api-key': 'internal-agent-key' })
-      await enteredQueue.promise
-      expect((await post(app, '/v1/messages', input, headers)).status).toBe(200)
-      const release = () => {}
-      admission.resolve(release)
-      expect((await queued).status).toBe(200)
-      expect(mockProcessMessage.mock.lastCall?.[1]).toBe(release)
-    })
-
     it('GET /v1/models returns the model list', async () => {
       const { status, body } = await read(await get(app, '/v1/models'))
       expect(status).toBe(200)
@@ -787,7 +664,7 @@ describe('API gateway routes (integration)', () => {
         geminiBody,
         {
           ...AUTH,
-          'x-api-key': 'internal-agent-key'
+          'x-api-key': 'internal-key'
         }
       )
 
@@ -959,7 +836,7 @@ describe('local model access on real HTTP sockets', () => {
         req.on('error', reject).end()
       })
       expect(untrustedHostStatus).toBe(401)
-      expect((await fetch(models, { headers: { authorization: 'Bearer internal-agent-key' } })).status).toBe(403)
+      expect((await fetch(models, { headers: { authorization: 'Bearer internal-key' } })).status).toBe(403)
       expect((await fetch(`${url}/v1/knowledge-bases`)).status).toBe(401)
       const gemini = await fetch(`${url}/v1beta/models/deepseek:deepseek-chat:generateContent`, {
         method: 'POST',
@@ -986,10 +863,10 @@ describe('internal consumer authorization', () => {
     const internal = buildApp({ surface: 'internal' })
     const publicApp = buildApp()
 
-    expect((await send(internal, 'Bearer internal-agent-key')).status).toBe(200)
+    expect((await send(internal, 'Bearer internal-key')).status).toBe(200)
     expect((await send(internal, 'Bearer test-key')).status).toBe(403)
     expect((await send(publicApp, 'Bearer test-key')).status).toBe(200)
-    expect((await send(publicApp, 'Bearer internal-agent-key')).status).toBe(403)
+    expect((await send(publicApp, 'Bearer internal-key')).status).toBe(403)
   })
 
   it('accepts an internal key without the user-facing API key', async () => {
@@ -1003,7 +880,7 @@ describe('internal consumer authorization', () => {
         })
       )
 
-    expect((await send('Bearer internal-agent-key')).status).toBe(200)
+    expect((await send('Bearer internal-key')).status).toBe(200)
     expect((await send('Bearer unknown-key')).status).toBe(403)
   })
 
@@ -1065,7 +942,7 @@ describe('internal consumer authorization', () => {
 
     const gemini = { contents: [{ role: 'user', parts: [{ text: 'hi' }] }] }
     const chat = { model: 'openai:gpt-4o', messages: [{ role: 'user', content: 'hi' }] }
-    expect((await post('/v1beta/models/openai:gpt-4o:generateContent?key=internal-agent-key', gemini)).status).toBe(403)
-    expect((await post('/v1/chat/completions?access_token=internal-agent-key', chat)).status).toBe(403)
+    expect((await post('/v1beta/models/openai:gpt-4o:generateContent?key=internal-key', gemini)).status).toBe(403)
+    expect((await post('/v1/chat/completions?access_token=internal-key', chat)).status).toBe(403)
   })
 })

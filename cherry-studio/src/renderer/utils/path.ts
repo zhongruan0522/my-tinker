@@ -8,8 +8,7 @@
  * ordinary filename character and is preserved. They are case-SENSITIVE on the
  * path body and do not honour a case-insensitive mount. They are not a security
  * or reachability primitive —
- * when true on-disk identity matters, use the main-process `fs.realpath` gate
- * (`WorkspaceFileGuard.resolveWorkspaceFile`) or `isSameFile`
+ * when true on-disk identity matters, use the main-process `isSameFile`
  * (`src/main/utils/file/fs.ts`) instead.
  */
 
@@ -31,8 +30,8 @@ const isWindowsDrivePath = (path: string) => /^[A-Za-z]:[/\\]/.test(path)
  * other way (to `\`); it bridges that form to the `/` form used by the tree
  * layer, `file://` URLs, and the relative paths returned below. It must NOT be
  * applied to POSIX paths: there a backslash is a legal filename character, so
- * folding it would make `/workspace/a\b.txt` — one file named `a\b.txt` — compare
- * equal to `/workspace/a/b.txt`, an entirely different file.
+ * folding it would make `/data/a\b.txt` — one file named `a\b.txt` — compare
+ * equal to `/data/a/b.txt`, an entirely different file.
  * `canonicalizeFilePath` already draws this distinction (its POSIX branch splits
  * on `/` only); the job here is to preserve it, not undo it.
  *

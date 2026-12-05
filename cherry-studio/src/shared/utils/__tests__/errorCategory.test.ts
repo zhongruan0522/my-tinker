@@ -204,7 +204,7 @@ describe('classifyErrorCategory content-filter rejection wording', () => {
     ['MCP server content filter failed to initialize', 'mcp'],
     ['OCR content filtering engine not initialized', 'ocr'],
     ['Failed to parse content filtering configuration', 'parse'],
-    ['MCP server blocked by our policy: executable is outside allowed workspace', 'mcp'],
+    ['MCP server blocked by our policy: executable path is not permitted', 'mcp'],
     ['content moderation service timeout', 'network']
   ] as const)('preserves the diagnosis for %s', (text, category) => {
     expect(classifyErrorCategory({ text })).toBe(category)

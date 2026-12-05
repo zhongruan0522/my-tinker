@@ -17,7 +17,7 @@ describe('doctorSessionReducer', () => {
     const confirming = doctorSessionReducer(initial, {
       type: 'confirm-evidence',
       runId: 'run-1',
-      checkId: 'runtime-claude-login'
+      checkId: 'install-native-modules'
     })
 
     expect(doctorSessionReducer(confirming, { type: 'cancel-confirmation' }).interaction).toEqual({ kind: 'idle' })
@@ -29,7 +29,7 @@ describe('doctorSessionReducer', () => {
     const revealed = doctorSessionReducer(initial, {
       type: 'reveal-evidence',
       runId: 'run-1',
-      checkId: 'runtime-claude-login'
+      checkId: 'install-native-modules'
     })
     const expanded = doctorSessionReducer(revealed, {
       type: 'reveal-evidence',
@@ -39,13 +39,13 @@ describe('doctorSessionReducer', () => {
 
     expect(expanded.evidenceGrant).toEqual({
       runId: 'run-1',
-      checkIds: ['runtime-claude-login', 'logs-recent-findings']
+      checkIds: ['install-native-modules', 'logs-recent-findings']
     })
     expect(
       doctorSessionReducer(expanded, {
         type: 'reveal-evidence',
         runId: 'run-1',
-        checkId: 'runtime-claude-login'
+        checkId: 'install-native-modules'
       })
     ).toBe(expanded)
   })
@@ -55,16 +55,16 @@ describe('doctorSessionReducer', () => {
     const firstRun = doctorSessionReducer(initial, {
       type: 'reveal-evidence',
       runId: 'run-1',
-      checkId: 'runtime-claude-login'
+      checkId: 'install-native-modules'
     })
 
     const secondRun = doctorSessionReducer(firstRun, {
       type: 'reveal-evidence',
       runId: 'run-2',
-      checkId: 'runtime-claude-login'
+      checkId: 'install-native-modules'
     })
 
-    expect(secondRun.evidenceGrant).toEqual({ runId: 'run-2', checkIds: ['runtime-claude-login'] })
+    expect(secondRun.evidenceGrant).toEqual({ runId: 'run-2', checkIds: ['install-native-modules'] })
   })
 
   it('keeps one report draft while switching panels', () => {
@@ -121,7 +121,7 @@ describe('doctorSessionReducer', () => {
     const result = doctorSessionReducer(fixing, {
       type: 'confirm-evidence',
       runId: 'run-1',
-      checkId: 'runtime-claude-login'
+      checkId: 'install-native-modules'
     })
 
     expect(result).toBe(fixing)

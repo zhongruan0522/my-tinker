@@ -17,11 +17,7 @@ const plugins: readonly FilePreviewPlugin[] = [
   wordFilePreviewPlugin
 ]
 
-export const previewFormats = plugins.map(({ id, extensions, supportsSelectionReference }) => ({
-  id,
-  extensions,
-  supportsSelectionReference: supportsSelectionReference === true
-}))
+export const previewFormats = plugins.map(({ id, extensions }) => ({ id, extensions }))
 
 export function resolvePreviewPlugin(name: string, mediaType?: string) {
   const normalizedMediaType = mediaType?.split(';', 1)[0].trim().toLowerCase()
@@ -38,8 +34,4 @@ export function resolvePreviewPlugin(name: string, mediaType?: string) {
 
 export function supportsPreview(name: string, mediaType?: string): boolean {
   return resolvePreviewPlugin(name, mediaType) !== null
-}
-
-export function canSelectPreview(name: string, mediaType?: string): boolean {
-  return resolvePreviewPlugin(name, mediaType)?.supportsSelectionReference === true
 }

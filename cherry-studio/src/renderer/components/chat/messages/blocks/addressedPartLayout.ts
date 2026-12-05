@@ -18,7 +18,7 @@ export interface ToolFold {
 }
 export interface HistoryRun {
   key: string
-  kind: 'process' | 'content' | 'images' | 'video' | 'barrier'
+  kind: 'process' | 'content' | 'images' | 'video'
   entries: Range<AddressedEntry>
   end: AddressedEntry
   toolCount?: number
@@ -31,7 +31,7 @@ export interface HistoryRun {
   folds?: Runs<ToolFold>
 }
 export type HistorySection =
-  | { key: string; kind: 'process'; runs: Runs<HistoryRun>; hasUnsettledPart: boolean }
+  | { key: string; kind: 'process'; runs: Runs<HistoryRun> }
   | { key: string; kind: 'inline'; entry: AddressedEntry }
 
 export interface PartLayout {
@@ -54,7 +54,7 @@ export function joinToolFolds(left: ToolFold, right: ToolFold): ToolFold | undef
 }
 
 function joinHistory(left: HistoryRun, right: HistoryRun): HistoryRun | undefined {
-  if (left.kind !== right.kind || left.kind === 'content' || left.kind === 'barrier') return
+  if (left.kind !== right.kind || left.kind === 'content') return
   if (
     left.kind === 'video' &&
     left.end.part.type === 'data-video' &&
@@ -85,8 +85,7 @@ const joinSections = (a?: Runs<HistorySection>, b?: Runs<HistorySection>) =>
     left.kind === 'process' && right.kind === 'process'
       ? {
           ...left,
-          runs: joinRuns(left.runs, right.runs, joinHistory)!,
-          hasUnsettledPart: left.hasUnsettledPart || right.hasUnsettledPart
+          runs: joinRuns(left.runs, right.runs, joinHistory)!
         }
       : undefined
   )
@@ -147,11 +146,11 @@ export function layoutPart(
   const process = kind === 'process'
   const section: HistorySection = keepInline
     ? { key, kind: 'inline', entry }
-    : { key, kind: 'process', runs: { first: run }, hasUnsettledPart }
+    : { key, kind: 'process', runs: { first: run } }
   return {
     history: process ? { first: section } : undefined,
     tailHistory: process ? undefined : { first: section },
-    tail: process || kind === 'barrier' ? undefined : entries,
+    tail: process ? undefined : entries,
     lastProcess: process ? key : undefined,
     lastBody: key,
     openTail: part.type === 'data-code' || (part.type === 'text' && part.state === 'streaming') ? key : undefined

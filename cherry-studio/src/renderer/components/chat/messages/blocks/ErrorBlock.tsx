@@ -139,14 +139,8 @@ const MessageErrorInfo: React.FC<{
   error: Props['error']
   message: MessageListItem
 }> = ({ partId, error, message }) => {
-  const {
-    diagnoseMessageError,
-    removeMessageErrorPart,
-    openErrorDetail,
-    navigateErrorTarget,
-    notifyError,
-    renderLocalAgentUpgrade
-  } = useMessageListActions()
+  const { diagnoseMessageError, removeMessageErrorPart, openErrorDetail, navigateErrorTarget, notifyError } =
+    useMessageListActions()
   const { setTimeoutTimer } = useTimer()
   const { t, i18n } = useTranslation()
   const [dataCollectionEnabled] = usePreference('app.privacy.data_collection.enabled')
@@ -307,7 +301,6 @@ const MessageErrorInfo: React.FC<{
 
       {/* Footer */}
       <div className="mt-2.5 ml-5.75 flex flex-wrap items-center gap-2">
-        {classification.i18nKey === 'error.diagnosis.codex_model_unsupported' && renderLocalAgentUpgrade?.()}
         {canDiagnose && (
           <Button size="sm" type="button" variant="outline" disabled={isDiagnosing} onClick={onDiagnose}>
             {t(isDiagnosing ? 'error.diagnosis.ai_loading' : 'error.diagnosis.ai_button')}

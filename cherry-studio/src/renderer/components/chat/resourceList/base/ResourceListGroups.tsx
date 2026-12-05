@@ -239,7 +239,7 @@ export function GroupHeader({ group, className, ref, style, onContextMenu, ...pr
   // An entity header stands in for the conversation it holds — but only while that row is off screen
   // (collapsed group, or trimmed away by show-more). When the row is rendered it carries the fill
   // itself, and two identical pills for one conversation read as two selections. A bucket header (a
-  // folder, a time range, "unlinked agent") never stands in: it is a container, not the thing you
+  // folder, a time range, "unlinked assistant") never stands in: it is a container, not the thing you
   // opened, so it keeps its own voice.
   const showsSelectedSurface = selected && !groupState.selectedVisible && !isBucketHeader
   const hasLeadingSlot = Boolean(groupHeaderIcon || groupHeaderLeadingAction)
@@ -285,8 +285,8 @@ export function GroupHeader({ group, className, ref, style, onContextMenu, ...pr
   const resolveHeaderContextMenuItems = useCallback(() => headerContextMenuItems ?? [], [headerContextMenuItems])
 
   if (!group.label) return null
-  // Type separates kinds of header, not click behaviour: rows naming a manageable entity (agent,
-  // assistant, workdir — the ones carrying hover actions) read as list content, while structural
+  // Type separates kinds of header, not click behaviour: rows naming a manageable entity (assistant,
+  // knowledge base — the ones carrying hover actions) read as list content, while structural
   // buckets (time ranges, pinned) take the same recessed typography as the section headers above
   // them, so the list has exactly two voices instead of three.
   const groupHeaderLabelClassName = cn(

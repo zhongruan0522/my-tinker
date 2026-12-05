@@ -128,7 +128,7 @@ describe('FilePreview workbook refresh', () => {
     expect(screen.queryByRole('grid', { name: 'Sales' })).not.toBeInTheDocument()
   })
 
-  it('waits for fresh metadata after Activity reconnects and stamps selections with that same request', async () => {
+  it('waits for fresh metadata after Activity reconnects', async () => {
     const reconnectedMetadata = Promise.withResolvers<ReturnType<typeof metadata>>()
     const getMetadata = vi
       .fn()
@@ -140,10 +140,9 @@ describe('FilePreview workbook refresh', () => {
       if (channel === 'file.read') return read()
       throw new Error(`Unexpected IPC request: ${channel}`)
     })
-    const onSelectionReference = vi.fn()
     const preview = (visible: boolean) => (
       <Activity mode={visible ? 'visible' : 'hidden'}>
-        <FilePreview filePath={filePath} onSelectionReference={onSelectionReference} />
+        <FilePreview filePath={filePath} />
       </Activity>
     )
     const view = render(preview(true))
@@ -165,20 +164,6 @@ describe('FilePreview workbook refresh', () => {
     expect(grid.scrollLeft).toBe(240)
     expect(getMetadata).toHaveBeenCalledTimes(2)
     expect(read).toHaveBeenCalledTimes(2)
-
-    fireEvent.scroll(grid, { target: { scrollTop: 0, scrollLeft: 0 } })
-    grid.focus()
-    fireEvent.keyDown(grid, { key: 'Enter' })
-    fireEvent.keyDown(grid, { key: 'ArrowDown' })
-    fireEvent.keyUp(grid, { key: 'ArrowDown' })
-    await waitFor(() =>
-      expect(onSelectionReference).toHaveBeenLastCalledWith({
-        path: filePath,
-        anchor: { format: 'xlsx', sheet: 'Sales', range: 'A2' },
-        excerpt: 'Quarter',
-        fileStamp: { size: 1, mtimeMs: 2 }
-      })
-    )
   })
 })
 

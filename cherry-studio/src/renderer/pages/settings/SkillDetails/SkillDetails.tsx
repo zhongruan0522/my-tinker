@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowLeft, FolderOpen, MoreHorizontal, Play, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, FolderOpen, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
@@ -26,7 +26,6 @@ import { SkillSourceBadge } from '@renderer/components/resourceCatalog/catalog'
 import { SettingDescription, SettingsContentBody } from '@renderer/components/SettingsPrimitives'
 import { useDataChange, useQuery } from '@renderer/data/hooks/useDataApi'
 import { useSkillMutationsById } from '@renderer/hooks/resourceCatalog'
-import { useSkillLauncher } from '@renderer/hooks/useSkillLauncher'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { IpcError } from '@shared/ipc/errors/IpcError'
@@ -40,7 +39,6 @@ const logger = loggerService.withContext('SkillDetails')
 export function SkillDetails({ skillId }: { skillId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const launchSkill = useSkillLauncher()
   // Received from the list route; handed back on return so the list restores the active tab.
   const { scope }: { scope?: 'all' | 'system' | 'builtin' } = useSearch({ strict: false })
   const { data: skill, isLoading, error, refetch } = useQuery('/skills/:skillId', { params: { skillId } })
@@ -237,10 +235,6 @@ export function SkillDetails({ skillId }: { skillId: string }) {
         <div
           data-ui="skill-detail-actions"
           className="col-start-2 flex shrink-0 items-center gap-1.5 lg:col-start-3 lg:row-start-1">
-          <Button size="sm" onClick={() => void launchSkill(skill)} className="gap-1.5">
-            <Play size={13} />
-            {t('settings.skills.tryNow')}
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label={t('common.more')} className="text-muted-foreground">

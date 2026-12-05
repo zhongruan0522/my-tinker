@@ -181,7 +181,7 @@ describe('CS_DEV_USER_DATA_SUFFIX validation', () => {
 
   // Spaces and non-ASCII are legal inside one component on every platform we
   // ship, so they must survive validation.
-  it.each([['Dev2'], ['dev-agent_1'], ['.Dev'], ['2.0-rc.1'], ['Dev Oslo'], ['开发']])(
+  it.each([['Dev2'], ['dev-cli_1'], ['.Dev'], ['2.0-rc.1'], ['Dev Oslo'], ['开发']])(
     'accepts path component %j',
     async (value) => {
       stubPlatform('darwin')

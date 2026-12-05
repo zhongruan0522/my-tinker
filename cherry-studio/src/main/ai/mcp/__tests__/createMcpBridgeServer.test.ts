@@ -214,9 +214,9 @@ describe('createMcpBridgeServer', () => {
   it('relays a cache update as tools/list_changed and serves the refreshed list on re-list', async () => {
     // Proves the bridge's half of the healing loop with a real MCP client over a real
     // transport: initial list empty → cache update → notification received → re-list sees
-    // the tools. The other half — the Agent SDK CLI auto-re-listing when it receives the
-    // notification — is SDK behavior (verified against 0.3.185) that this test does NOT
-    // cover; it stands in with a manual re-list.
+    // the tools. The other half — the client re-listing when it receives the
+    // notification — is client behavior that this test does NOT cover; it stands in with a
+    // manual re-list.
     const bridge = createMcpBridgeServer('server-1')
     const client = await connectClient(bridge)
 

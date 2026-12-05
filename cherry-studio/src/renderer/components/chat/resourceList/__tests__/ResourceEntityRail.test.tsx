@@ -169,7 +169,6 @@ describe('ResourceEntityRail', () => {
         getContextMenuActions={() => [EDIT_ACTION]}
         items={ITEMS}
         selectedId="assistant-a"
-        variant="assistant"
         onAdd={vi.fn()}
         onContextMenuAction={onContextMenuAction}
         onSelect={vi.fn()}
@@ -208,7 +207,6 @@ describe('ResourceEntityRail', () => {
           },
           ITEMS[1]
         ]}
-        variant="assistant"
         onAdd={vi.fn()}
         onContextMenuAction={onContextMenuAction}
         onSelect={onSelect}
@@ -238,7 +236,6 @@ describe('ResourceEntityRail', () => {
         ariaLabel="Assistants"
         items={ITEMS}
         selectedId="assistant-a"
-        variant="assistant"
         onAdd={vi.fn()}
         onSelect={onSelect}
         onSelectedClick={onSelectedClick}
@@ -264,7 +261,6 @@ describe('ResourceEntityRail', () => {
         ariaLabel="Assistants"
         items={ITEMS}
         selectedId="assistant-a"
-        variant="assistant"
         onAdd={vi.fn()}
         onSelect={onSelect}
         onSelectedClick={onSelectedClick}
@@ -297,7 +293,6 @@ describe('ResourceEntityRail', () => {
         items={ITEMS}
         selectedId={null}
         selectedClickId="assistant-a"
-        variant="assistant"
         onAdd={vi.fn()}
         onSelect={onSelect}
         onSelectedClick={onSelectedClick}
@@ -321,7 +316,6 @@ describe('ResourceEntityRail', () => {
         items={ITEMS}
         selectedId="assistant-a"
         selectionSuppressed
-        variant="assistant"
         onAdd={vi.fn()}
         onSelect={onSelect}
         onSelectedClick={onSelectedClick}
@@ -349,7 +343,6 @@ describe('ResourceEntityRail', () => {
         selectedId="assistant-a"
         selectedClickId={null}
         selectionSuppressed
-        variant="assistant"
         onAdd={vi.fn()}
         onSelect={onSelect}
         onSelectedClick={onSelectedClick}
@@ -376,7 +369,6 @@ describe('ResourceEntityRail', () => {
         ariaLabel="Assistants"
         getContextMenuActions={() => [EDIT_ACTION]}
         items={ITEMS}
-        variant="assistant"
         onAdd={vi.fn()}
         onContextMenuAction={onContextMenuAction}
         onSelect={onSelect}
@@ -403,7 +395,6 @@ describe('ResourceEntityRail', () => {
           { id: 'work-a', name: 'Work A', icon: <span />, groupId: 'group-work', groupName: 'work' },
           { id: 'home-a', name: 'Home A', icon: <span />, groupId: 'group-home', groupName: 'home' }
         ]}
-        variant="assistant"
         onAdd={vi.fn()}
         onSelect={vi.fn()}
       />
@@ -429,7 +420,6 @@ describe('ResourceEntityRail', () => {
           { id: 'work-a', name: 'Work A', icon: <span />, groupId: 'group-work', groupName: 'work' },
           { id: 'home-a', name: 'Home A', icon: <span />, groupId: 'group-home', groupName: 'home' }
         ]}
-        variant="assistant"
         onAdd={vi.fn()}
         onCollapsedStateChange={onCollapsedStateChange}
         onSelect={vi.fn()}
@@ -468,7 +458,6 @@ describe('ResourceEntityRail', () => {
             groupOrderKey: 'aa'
           }
         ]}
-        variant="assistant"
         onAdd={vi.fn()}
         onGroupReorder={onGroupReorder}
         onSelect={vi.fn()}
@@ -504,7 +493,6 @@ describe('ResourceEntityRail', () => {
           },
           { id: 'loose', name: 'Loose', icon: <span /> }
         ]}
-        variant="assistant"
         onAdd={vi.fn()}
         onSelect={vi.fn()}
       />
@@ -524,7 +512,6 @@ describe('ResourceEntityRail', () => {
           { id: 'work-a', name: 'Work A', icon: <span />, groupId: 'group-work', groupName: 'work' },
           { id: 'home-a', name: 'Home A', icon: <span />, groupId: 'group-home', groupName: 'home' }
         ]}
-        variant="assistant"
         onAdd={vi.fn()}
         onReorder={vi.fn()}
         onSelect={vi.fn()}
@@ -548,7 +535,6 @@ describe('ResourceEntityRail', () => {
           isItemEligible: (item) => item.id === 'assistant-a',
           onDelete
         }}
-        variant="assistant"
         onAdd={vi.fn()}
         onSelect={vi.fn()}
       />
@@ -557,22 +543,18 @@ describe('ResourceEntityRail', () => {
     expect(document.querySelector('[data-resource-list-permanent-delete]')).toBeInTheDocument()
   })
 
-  it.each([
-    ['assistant', 'selector.assistant.empty_text'],
-    ['agent', 'selector.agent.empty_text']
-  ] as const)('explains an empty %s rail instead of rendering a blank sidebar', (variant, emptyKey) => {
+  it('explains an empty rail instead of rendering a blank sidebar', () => {
     render(
       <ResourceEntityRail
         addLabel="New"
         ariaLabel="Entities"
         items={[]}
         selectedId={null}
-        variant={variant}
         onAdd={vi.fn()}
         onSelect={vi.fn()}
       />
     )
 
-    expect(screen.getByText(emptyKey)).toBeInTheDocument()
+    expect(screen.getByText('selector.assistant.empty_text')).toBeInTheDocument()
   })
 })

@@ -220,7 +220,7 @@ function ChatComposerContextUsage({ usage }: { usage?: ChatContextUsageSource | 
   if (!usage || !model || typeof maxTokens !== 'number' || maxTokens <= 0) return null
 
   const percentage = (usage.contextTokens / maxTokens) * 100
-  const label = t('agent.right_pane.info.context_usage')
+  const label = t('chat.context_usage.label')
 
   return (
     <NormalTooltip
@@ -425,7 +425,7 @@ const ChatComposerInner = ({
     customizeOpen: customizeToolbarOpen,
     setCustomizeOpen: setCustomizeToolbarOpen,
     customizeFooterAction
-  } = useComposerToolbarPinnedTools('chat.input.toolbar.pinned_tools')
+  } = useComposerToolbarPinnedTools()
   const [fontSize] = usePreference('chat.message.font_size')
   const [renderInputMessageAsMarkdown] = usePreference('chat.message.render_as_markdown')
   const [narrowMode] = usePreference('chat.narrow_mode')
@@ -1143,7 +1143,6 @@ const ChatComposerInner = ({
     [closeNoteReferences, getNoteReferenceItems, t]
   )
   const { sources: entityReferenceSources, hasPendingReference } = useEntityReferenceMentionSource({
-    entityType: 'topic',
     excludeId: topicId,
     additionalItems: additionalReferenceItems
   })
@@ -1239,7 +1238,7 @@ const ChatComposerInner = ({
 
     return items
   }, [addNewTopic, hasNewTopicAction, newTopicDisabled, screenshotEnabled, startScreenshot, t])
-  const mcpToolbarActive = isMcpToolbarActive({ scope: TopicType.Chat, assistant })
+  const mcpToolbarActive = isMcpToolbarActive({ assistant })
   const toolbarCustomTools = useMemo<ComposerToolbarCustomTool[]>(
     () => [
       ...(screenshotEnabled
@@ -1414,8 +1413,6 @@ const ChatComposerInner = ({
       const payload = buildComposerQueuedPayload(draft, {
         files,
         fileTokenId: chatComposerTokenId.file,
-        // Allow attachment-only sends (matches v1 Inputbar + the send-enabled condition above).
-        requireText: false,
         extra: () => ({
           mentionedModels: submittedMentionedModels.length
             ? submittedMentionedModels.map((currentModel) => currentModel.id)

@@ -75,16 +75,12 @@ describe('main i18n', () => {
 
     it('interpolates {{var}} placeholders', () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
-      expect(t('agent.session.workspace_status.inaccessible', { path: '/tmp/x' })).toBe(
-        'Workspace path is not accessible: /tmp/x'
-      )
+      expect(t('dialog.mini_app_export', { name: '/tmp/x' })).toBe('Export from /tmp/x')
     })
 
     it('leaves placeholders without a matching param intact', () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
-      expect(t('agent.session.workspace_status.inaccessible', { other: 'x' })).toBe(
-        'Workspace path is not accessible: {{path}}'
-      )
+      expect(t('dialog.mini_app_export', { other: 'x' })).toBe('Export from {{name}}')
     })
 
     it('returns the key itself when it is missing from the catalog', () => {

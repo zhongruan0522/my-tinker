@@ -199,7 +199,7 @@ describe('translateService.open', () => {
   it('rejects a streamId that does not carry the translate prefix', async () => {
     expect(() =>
       translateService.open(fakeSender, {
-        streamId: 'agent-session:bogus',
+        streamId: 'conversation:bogus',
         text: 'hello',
         targetLangCode: 'en-us'
       })

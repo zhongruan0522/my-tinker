@@ -196,7 +196,7 @@ describe('MessageMenuBar Markdown export', () => {
 
   it('includes Work mode reasoning when exporting with reasoning and omits it for standard Markdown', async () => {
     const ipc = projectionIpc()
-    const target = { kind: 'topic', topicId: 'agent_session_session-1' } as const
+    const target = { kind: 'topic', topicId: 'topic-1' } as const
     const release = messageProjectionService.subscribe(target, () => {})
     try {
       const attachment = ipc.attachments[0]

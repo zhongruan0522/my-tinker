@@ -53,8 +53,7 @@ export const imageGenerationJobHandler: JobHandler<ImageGenerationJobPayload> = 
   defaultQueue: (input) => `image-generation.${parseUniqueModelId(input.uniqueModelId).providerId}`,
   defaultConcurrency: 2,
   // The transport already retries transient poll errors internally; a job-level
-  // retry would re-submit and burn the user's vendor quota, so cap at 1 attempt
-  // (parity with agent.task).
+  // retry would re-submit and burn the user's vendor quota, so cap at 1 attempt.
   defaultRetryPolicy: { maxAttempts: 1, backoff: 'none', baseDelayMs: 0, maxDelayMs: 0 },
   defaultTimeoutMs: 30 * 60_000,
   async execute(ctx) {

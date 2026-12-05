@@ -32,7 +32,7 @@ describe('navigate protocol handler', () => {
   })
 
   it('blocks paths outside the route allowlist', () => {
-    handleNavigateProtocolUrl(new URL('cherrystudio://navigate/agents-legacy'))
+    handleNavigateProtocolUrl(new URL('cherrystudio://navigate/not-a-route'))
     expect(openRouteInMainWindowMock).not.toHaveBeenCalled()
     expect(openSettingsInMainWindowMock).not.toHaveBeenCalled()
   })
@@ -45,9 +45,9 @@ describe('navigate protocol handler', () => {
   })
 
   it('opens non-settings routes with the query string preserved', () => {
-    handleNavigateProtocolUrl(new URL('cherrystudio://navigate/agents?x=1&y=2'))
+    handleNavigateProtocolUrl(new URL('cherrystudio://navigate/knowledge?x=1&y=2'))
 
-    expect(openRouteInMainWindowMock).toHaveBeenCalledWith('/agents?x=1&y=2')
+    expect(openRouteInMainWindowMock).toHaveBeenCalledWith('/knowledge?x=1&y=2')
     expect(openSettingsInMainWindowMock).not.toHaveBeenCalled()
   })
 

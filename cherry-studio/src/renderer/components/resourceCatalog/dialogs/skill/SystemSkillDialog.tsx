@@ -18,18 +18,12 @@ import { useSystemSkills } from '@renderer/hooks/useSkills'
 import { toast } from '@renderer/services/toast'
 import type { SystemSkillCandidate } from '@shared/types/skill'
 
-type BaseProps = {
+type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-type Props = BaseProps &
-  (
-    | { mode: 'manage'; onEnabled?: never; selectedSkillIds?: never }
-    | { mode: 'agent-create'; onEnabled: (skillId: string) => void; selectedSkillIds: readonly string[] }
-  )
-
-export function SystemSkillDialog({ mode, open, onOpenChange, onEnabled, selectedSkillIds }: Props) {
+export function SystemSkillDialog({ open, onOpenChange }: Props) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const { skills, loading, error, importSkill, importing } = useSystemSkills(open)
@@ -48,15 +42,6 @@ export function SystemSkillDialog({ mode, open, onOpenChange, onEnabled, selecte
       if (installed) toast.success(t('library.system_skill.import_success', { name: skill.name }))
     },
     [importSkill, t]
-  )
-
-  const handleEnable = useCallback(
-    (skill: SystemSkillCandidate) => {
-      if (mode !== 'agent-create' || !skill.registeredSkillId) return
-      onEnabled(skill.registeredSkillId)
-      toast.success(t('library.system_skill.enable_success', { name: skill.name }))
-    },
-    [mode, onEnabled, t]
   )
 
   return (
@@ -105,11 +90,8 @@ export function SystemSkillDialog({ mode, open, onOpenChange, onEnabled, selecte
                 <SystemSkillRow
                   key={skill.id}
                   skill={skill}
-                  mode={mode}
                   importing={importing.has(skill.id)}
-                  selected={Boolean(skill.registeredSkillId && selectedSkillIds?.includes(skill.registeredSkillId))}
                   onImport={() => void handleImport(skill)}
-                  onEnable={() => handleEnable(skill)}
                 />
               ))}
             </ScrollArea>
@@ -122,35 +104,23 @@ export function SystemSkillDialog({ mode, open, onOpenChange, onEnabled, selecte
 
 function SystemSkillRow({
   skill,
-  mode,
   importing,
-  selected,
-  onImport,
-  onEnable
+  onImport
 }: {
   skill: SystemSkillCandidate
-  mode: 'manage' | 'agent-create'
   importing: boolean
-  selected: boolean
   onImport: () => void
-  onEnable: () => void
 }) {
   const { t } = useTranslation()
   const placementNames = Array.from(new Set(skill.placements.map((placement) => placement.sourceName))).join(', ')
   const imported = skill.status === 'registered'
-  const enabled = mode === 'agent-create' && selected
-  const disabled = importing || skill.status === 'conflict' || (mode === 'manage' ? imported : enabled)
+  const disabled = importing || skill.status === 'conflict' || imported
   const buttonLabel =
     skill.status === 'conflict'
       ? t('library.system_skill.conflict')
       : skill.status === 'available'
         ? t('library.system_skill.import')
-        : mode === 'manage'
-          ? t('library.system_skill.imported')
-          : enabled
-            ? t('library.system_skill.enabled')
-            : t('library.action.enable')
-  const onClick = skill.status === 'available' ? onImport : onEnable
+        : t('library.system_skill.imported')
 
   return (
     <div
@@ -169,10 +139,10 @@ function SystemSkillRow({
         ) : null}
         <p className="mt-1 truncate font-mono text-[11px] text-foreground-tertiary">{skill.directoryPath}</p>
       </div>
-      <Button variant="outline" size="sm" disabled={disabled} onClick={onClick} className="shrink-0">
+      <Button variant="outline" size="sm" disabled={disabled} onClick={onImport} className="shrink-0">
         {importing ? (
           <Loader2 className="size-3 animate-spin" />
-        ) : imported || enabled ? (
+        ) : imported ? (
           <Check className="size-3" />
         ) : (
           <Import className="size-3" />

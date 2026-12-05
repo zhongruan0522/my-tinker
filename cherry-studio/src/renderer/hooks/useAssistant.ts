@@ -55,8 +55,7 @@ export function useAssistantsApi(options: { enabled?: boolean } = {}) {
     enabled,
     query: { limit: ASSISTANTS_LIST_LIMIT }
   })
-  // Assistants created in main (e.g. by an Agent's create tool) announce themselves here;
-  // refresh every list variant so a searched or grouped library picks them up too.
+  // Assistants created in main announce themselves here; refresh every list variant so a searched or grouped library picks them up too.
   useDataChange(enabled ? '/assistants' : [], () => void invalidate('/assistants'))
 
   return {

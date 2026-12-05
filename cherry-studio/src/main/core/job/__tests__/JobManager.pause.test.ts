@@ -607,7 +607,7 @@ describe('JobManager pause / drainInFlight', () => {
             'pause.settle',
             makeGateHandler(counter, gate.promise, {
               onSettled: async () => {
-                // Model the agent.task breaker: a schedule write inside onSettled.
+                // Model a circuit breaker: a schedule write inside onSettled.
                 await sleep(50)
                 await application.get('JobManager').pauseJobScheduleById(breakerScheduleId)
                 settledDone = true

@@ -4,7 +4,6 @@ import { mockPreferenceState } from '@test-mocks/renderer/PreferenceService'
 import { mockUsePreference, MockUsePreferenceUtils } from '@test-mocks/renderer/usePreference'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as CherryStudioUi from '@cherrystudio/ui'
@@ -31,30 +30,6 @@ import {
 const preferenceKey = 'assistant.archive.related_topics'
 const defaultPreferenceImplementation = mockUsePreference.getMockImplementation()!
 
-interface HarnessProps {
-  targetId?: string
-}
-
-function ControlledHarness({ targetId = 'agent-1' }: HarnessProps) {
-  const [open, setOpen] = useState(true)
-
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)}>
-        Open deletion dialog
-      </button>
-      <DeleteConversationOwnerConfirmDialog
-        key={targetId}
-        type="agent"
-        open={open}
-        pending={false}
-        onOpenChange={setOpen}
-        onConfirm={() => {}}
-      />
-    </>
-  )
-}
-
 beforeEach(async () => {
   mockUsePreference.mockImplementation(defaultPreferenceImplementation)
   MockUsePreferenceUtils.resetMocks()
@@ -74,128 +49,20 @@ afterEach(() => {
 })
 
 describe('DeleteConversationOwnerConfirmDialog', () => {
-  it('defaults to deleting only the agent and submits the unchecked choice', async () => {
-    const user = userEvent.setup()
-    const onConfirm = vi.fn()
-
-    render(
-      <DeleteConversationOwnerConfirmDialog
-        type="agent"
-        open
-        pending={false}
-        onOpenChange={() => {}}
-        onConfirm={onConfirm}
-      />
-    )
-
-    const checkbox = screen.getByRole('checkbox', {
-      name: 'Also archive related sessions'
-    })
-    expect(checkbox).not.toBeChecked()
-
-    await user.click(screen.getByRole('button', { name: 'Archive' }))
-
-    expect(onConfirm).toHaveBeenCalledWith(false)
-  })
-
-  it('submits the checked choice for related sessions', async () => {
-    const user = userEvent.setup()
-    const onConfirm = vi.fn()
-
-    render(
-      <DeleteConversationOwnerConfirmDialog
-        type="agent"
-        open
-        pending={false}
-        onOpenChange={() => {}}
-        onConfirm={onConfirm}
-      />
-    )
-
-    await user.click(
-      screen.getByRole('checkbox', {
-        name: 'Also archive related sessions'
-      })
-    )
-    await user.click(screen.getByRole('button', { name: 'Archive' }))
-
-    expect(onConfirm).toHaveBeenCalledWith(true)
-  })
-
-  it('labels the cascade choice as related topics for assistants', () => {
-    render(
-      <DeleteConversationOwnerConfirmDialog
-        type="assistant"
-        open
-        pending={false}
-        onOpenChange={() => {}}
-        onConfirm={() => {}}
-      />
-    )
+  it('labels the cascade choice as related topics', () => {
+    render(<DeleteConversationOwnerConfirmDialog open pending={false} onOpenChange={() => {}} onConfirm={() => {}} />)
 
     expect(
       screen.getByRole('checkbox', {
         name: 'Also archive related topics'
       })
     ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('checkbox', {
-        name: 'Also archive related sessions'
-      })
-    ).not.toBeInTheDocument()
-  })
-
-  it('resets the cascade choice after closing and reopening', async () => {
-    const user = userEvent.setup()
-    render(<ControlledHarness />)
-
-    const checkbox = screen.getByRole('checkbox', {
-      name: 'Also archive related sessions'
-    })
-    await user.click(checkbox)
-    expect(checkbox).toBeChecked()
-
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(screen.getByRole('button', { name: 'Open deletion dialog' }))
-
-    expect(
-      screen.getByRole('checkbox', {
-        name: 'Also archive related sessions'
-      })
-    ).not.toBeChecked()
-  })
-
-  it('resets the cascade choice when the deletion target is remounted', async () => {
-    const user = userEvent.setup()
-    const props = {
-      type: 'agent' as const,
-      open: true,
-      pending: false,
-      onOpenChange: () => {},
-      onConfirm: () => {}
-    }
-    const { rerender } = render(<DeleteConversationOwnerConfirmDialog key="agent-1" {...props} />)
-
-    await user.click(
-      screen.getByRole('checkbox', {
-        name: 'Also archive related sessions'
-      })
-    )
-
-    rerender(<DeleteConversationOwnerConfirmDialog key="agent-2" {...props} />)
-
-    expect(
-      screen.getByRole('checkbox', {
-        name: 'Also archive related sessions'
-      })
-    ).not.toBeChecked()
   })
 
   it('remembers assistant choices in both directions and saves changes even when canceled', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()
     const props = {
-      type: 'assistant' as const,
       open: true,
       pending: false,
       onOpenChange: vi.fn(),
@@ -247,7 +114,6 @@ describe('DeleteConversationOwnerConfirmDialog', () => {
     const user = userEvent.setup()
     const setter = vi.fn().mockResolvedValue(undefined)
     const props = {
-      type: 'assistant' as const,
       open: true,
       pending: false,
       onOpenChange: vi.fn(),
@@ -270,36 +136,6 @@ describe('DeleteConversationOwnerConfirmDialog', () => {
     expect(props.onConfirm).toHaveBeenNthCalledWith(2, false)
   })
 
-  it('keeps agent choices transient while the remembered assistant choice is true', async () => {
-    const user = userEvent.setup()
-    MockUsePreferenceUtils.setPreferenceValue(preferenceKey, true)
-    const onConfirm = vi.fn()
-    const props = {
-      type: 'agent' as const,
-      open: true,
-      pending: false,
-      onOpenChange: vi.fn(),
-      onConfirm
-    }
-    const dialog = render(<DeleteConversationOwnerConfirmDialog {...props} />)
-    expect(screen.getByRole('checkbox')).not.toBeChecked()
-    await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: 'Archive' }))
-    expect(onConfirm).toHaveBeenCalledExactlyOnceWith(true)
-    dialog.rerender(<DeleteConversationOwnerConfirmDialog {...props} open={false} />)
-    dialog.rerender(<DeleteConversationOwnerConfirmDialog {...props} />)
-    expect(screen.getByRole('checkbox')).not.toBeChecked()
-    await user.click(screen.getByRole('checkbox'))
-    dialog.unmount()
-
-    const remounted = render(<DeleteConversationOwnerConfirmDialog {...props} />)
-    expect(screen.getByRole('checkbox')).not.toBeChecked()
-    expect(mockPreferenceState.get(preferenceKey)).toBe(true)
-    remounted.unmount()
-    render(<DeleteConversationOwnerConfirmDialog {...props} type="assistant" />)
-    expect(screen.getByRole('checkbox')).toBeChecked()
-  })
-
   it('consumes a rejected preference write and keeps the assistant dialog usable', async () => {
     const user = userEvent.setup()
     const error = new Error('write failed')
@@ -307,13 +143,7 @@ describe('DeleteConversationOwnerConfirmDialog', () => {
     const onConfirm = vi.fn()
     const onOpenChange = vi.fn()
     render(
-      <DeleteConversationOwnerConfirmDialog
-        type="assistant"
-        open
-        pending={false}
-        onOpenChange={onOpenChange}
-        onConfirm={onConfirm}
-      />
+      <DeleteConversationOwnerConfirmDialog open pending={false} onOpenChange={onOpenChange} onConfirm={onConfirm} />
     )
 
     await user.click(screen.getByRole('checkbox'))
@@ -337,18 +167,10 @@ describe('DeleteConversationOwnerConfirmDialog', () => {
     const onOpenChange = vi.fn()
     const onConfirm = vi.fn()
 
-    render(
-      <DeleteConversationOwnerConfirmDialog
-        type="agent"
-        open
-        pending
-        onOpenChange={onOpenChange}
-        onConfirm={onConfirm}
-      />
-    )
+    render(<DeleteConversationOwnerConfirmDialog open pending onOpenChange={onOpenChange} onConfirm={onConfirm} />)
 
     const checkbox = screen.getByRole('checkbox', {
-      name: 'Also archive related sessions'
+      name: 'Also archive related topics'
     })
     expect(checkbox).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled()
@@ -370,13 +192,13 @@ describe('DeleteConversationOwnerConfirmDialog', () => {
 })
 
 describe('deleteConversationOwnerPopup', () => {
-  it.each(['agent', 'assistant'] as const)('requires explicit confirmation for archiving an %s', async (type) => {
+  it('requires explicit confirmation for archiving an assistant', async () => {
     const user = userEvent.setup()
     const action = vi.fn()
     render(<PopupHost />)
     let result!: Promise<boolean>
     act(() => {
-      result = deleteConversationOwnerPopup.show({ type, action })
+      result = deleteConversationOwnerPopup.show({ action })
     })
     const checkbox = await screen.findByRole('checkbox')
     expect(checkbox).not.toBeChecked()
@@ -391,12 +213,15 @@ describe('deleteConversationOwnerPopup', () => {
   it('submits the archive cascade only after it is explicitly checked and confirmed', async () => {
     const user = userEvent.setup()
     const action = vi.fn()
-    render(<PopupHost />)
+    const view = render(<PopupHost />)
     let result!: Promise<boolean>
     act(() => {
-      result = deleteConversationOwnerPopup.show({ type: 'agent', action })
+      result = deleteConversationOwnerPopup.show({ action })
     })
+    // The preference mock applies the saved choice on the next render, as the live store does.
     await user.click(await screen.findByRole('checkbox'))
+    view.rerender(<PopupHost />)
+    expect(await screen.findByRole('checkbox')).toBeChecked()
     expect(action).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Archive' }))
     await expect(result).resolves.toBe(true)
@@ -413,8 +238,8 @@ describe('deleteConversationOwnerPopup', () => {
     let result!: Promise<boolean>
     let duplicate!: Promise<boolean>
     act(() => {
-      result = deleteConversationOwnerPopup.show({ type: 'assistant', action })
-      duplicate = deleteConversationOwnerPopup.show({ type: 'agent', action: ignoredAction })
+      result = deleteConversationOwnerPopup.show({ action })
+      duplicate = deleteConversationOwnerPopup.show({ action: ignoredAction })
     })
     expect(duplicate).toBe(result)
 
@@ -443,7 +268,6 @@ describe('permanent deletion confirmation', () => {
     render(
       <DeleteConversationOwnerConfirmDialog
         mode="permanent"
-        type="assistant"
         name="Field Notes"
         open
         pending={false}
@@ -472,8 +296,7 @@ describe('permanent deletion confirmation', () => {
     const { rerender } = render(
       <DeleteConversationOwnerConfirmDialog
         mode="permanent"
-        type="agent"
-        name="Dispatch"
+        name="Field Notes"
         open
         pending={false}
         onOpenChange={() => {}}
@@ -487,24 +310,23 @@ describe('permanent deletion confirmation', () => {
     rerender(
       <DeleteConversationOwnerConfirmDialog
         mode="permanent"
-        type="agent"
-        name="Dispatch"
+        name="Field Notes"
         open
         pending={false}
         onOpenChange={() => {}}
         onConfirm={checked}
       />
     )
-    expect(screen.getByRole('dialog', { name: 'Permanently delete agent "Dispatch"?' })).toBeInTheDocument()
-    expect(screen.getByText(/all of its scheduled tasks will be deleted/)).toBeInTheDocument()
-    expect(screen.getByText('Its conversations are kept and move to Unlinked Agent.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Permanently delete assistant "Field Notes"?' })).toBeInTheDocument()
+    expect(screen.getByText(/Knowledge bases and MCP servers themselves are kept/)).toBeInTheDocument()
+    expect(screen.getByText('Its topics are kept and move to Unlinked Assistant.')).toBeInTheDocument()
     await user.click(
       screen.getByRole('checkbox', {
-        name: 'Also permanently delete all of its conversations, including archived and pinned ones'
+        name: 'Also permanently delete all of its topics, including archived and pinned ones'
       })
     )
-    expect(screen.queryByText('Its conversations are kept and move to Unlinked Agent.')).not.toBeInTheDocument()
-    expect(screen.getByText(/working folders the app created for them will be deleted too/)).toBeInTheDocument()
+    expect(screen.queryByText('Its topics are kept and move to Unlinked Assistant.')).not.toBeInTheDocument()
+    expect(screen.getByText('These topics and their messages will be deleted too.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Delete Permanently' }))
     expect(checked).toHaveBeenCalledExactlyOnceWith(true)
   })
@@ -517,7 +339,6 @@ describe('permanent deletion confirmation', () => {
     render(
       <DeleteConversationOwnerConfirmDialog
         mode="permanent"
-        type="agent"
         name="Dispatch"
         open
         pending
@@ -537,14 +358,13 @@ describe('permanent deletion confirmation', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('confirms a topic or session by name with no cascade checkbox', async () => {
+  it('confirms a topic by name with no cascade checkbox', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()
     const onOpenChange = vi.fn()
 
     render(
       <PermanentConversationDeleteDialog
-        target="topic"
         name="Notes"
         open
         pending={false}
@@ -563,38 +383,6 @@ describe('permanent deletion confirmation', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('warns that a session in an app-managed workspace also deletes its folder from disk', () => {
-    const { rerender } = render(
-      <PermanentConversationDeleteDialog
-        target="session"
-        workspace={{ type: 'system', path: '/data/Agents/system/ws-1' }}
-        name="Deploy"
-        open
-        pending={false}
-        onOpenChange={() => {}}
-        onConfirm={() => {}}
-      />
-    )
-
-    expect(screen.getByText(/its sub-conversations will be permanently deleted/)).toBeInTheDocument()
-    expect(screen.getByText(/working folder will also be deleted from disk/)).toBeInTheDocument()
-
-    rerender(
-      <PermanentConversationDeleteDialog
-        target="session"
-        workspace={{ type: 'user', path: '/Users/jd/project' }}
-        name="Deploy"
-        open
-        pending={false}
-        onOpenChange={() => {}}
-        onConfirm={() => {}}
-      />
-    )
-
-    expect(screen.queryByText(/working folder will also be deleted from disk/)).not.toBeInTheDocument()
-    expect(screen.getByText(/\/Users\/jd\/project/)).toBeInTheDocument()
-  })
-
   it('does not delete a conversation until the permanent action is confirmed', async () => {
     const user = userEvent.setup()
     const action = vi.fn()
@@ -602,7 +390,7 @@ describe('permanent deletion confirmation', () => {
 
     let result!: Promise<boolean>
     act(() => {
-      result = permanentDeletePopup.show({ kind: 'conversation', target: 'topic', name: 'Notes', action })
+      result = permanentDeletePopup.show({ kind: 'conversation', name: 'Notes', action })
     })
 
     expect(await screen.findByRole('dialog', { name: 'Permanently delete "Notes"?' })).toBeInTheDocument()
@@ -621,7 +409,7 @@ describe('permanent deletion confirmation', () => {
 
     let result!: Promise<boolean>
     act(() => {
-      result = permanentDeletePopup.show({ kind: 'conversation', target: 'topic', name: 'Notes', action })
+      result = permanentDeletePopup.show({ kind: 'conversation', name: 'Notes', action })
     })
 
     await user.click(await screen.findByRole('button', { name: 'Delete Permanently' }))
@@ -638,10 +426,9 @@ describe('permanent deletion confirmation', () => {
     let result!: Promise<boolean>
     let duplicate!: Promise<boolean>
     act(() => {
-      result = permanentDeletePopup.show({ kind: 'conversation', target: 'topic', name: 'Notes', action })
+      result = permanentDeletePopup.show({ kind: 'conversation', name: 'Notes', action })
       duplicate = permanentDeletePopup.show({
         kind: 'owner',
-        type: 'agent',
         name: 'Dispatch',
         action: ignored
       })
@@ -667,7 +454,7 @@ describe('permanent deletion confirmation', () => {
 
     let result!: Promise<boolean>
     act(() => {
-      result = permanentDeletePopup.show({ kind: 'owner', type: 'assistant', name: 'Field Notes', action })
+      result = permanentDeletePopup.show({ kind: 'owner', name: 'Field Notes', action })
     })
 
     const confirm = await screen.findByRole('button', { name: 'Delete Permanently' })
@@ -689,7 +476,7 @@ describe('permanent deletion confirmation', () => {
 
     let result!: Promise<boolean>
     act(() => {
-      result = permanentDeletePopup.show({ kind: 'conversation', target: 'topic', name: 'Notes', action })
+      result = permanentDeletePopup.show({ kind: 'conversation', name: 'Notes', action })
     })
 
     await user.click(await screen.findByRole('button', { name: 'Delete Permanently' }))
@@ -715,7 +502,7 @@ describe('permanent deletion confirmation', () => {
 
     let result!: Promise<boolean>
     act(() => {
-      result = permanentDeletePopup.show({ kind: 'conversation', target: 'topic', name: 'Notes', action })
+      result = permanentDeletePopup.show({ kind: 'conversation', name: 'Notes', action })
     })
 
     await user.click(await screen.findByRole('button', { name: 'Delete Permanently' }))

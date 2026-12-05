@@ -20,18 +20,11 @@ import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 
 import { application } from '@application'
 import { notifyDataApiDataChange } from '@data/dataApiDataChange'
-import { agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
 import { type AiUsageRecordRow, aiUsageRecordTable, type InsertAiUsageRecordRow } from '@data/db/schemas/aiUsageRecord'
 import { messageTable } from '@data/db/schemas/message'
 import type { DbOrTx } from '@data/db/types'
 import { loggerService } from '@logger'
 import { Emitter } from '@main/core/lifecycle'
-import { AgentSessionCostSnapshotSchema } from '@shared/ai/agentSessionCost'
-import {
-  LocalAgentTurnUsageSchema,
-  type LocalAgentUsageQuery,
-  type LocalAgentUsageResponse
-} from '@shared/ai/localAgentUsage'
 import type {
   AiUsageRecordGroupBy,
   AiUsageRecordGroupIdentity,
@@ -435,11 +428,7 @@ function toStatsGroupIdentity(row: GroupIdentityRow, groupBy: AiUsageRecordGroup
 }
 
 function rangeConditions(query: { from: number; to: number }): SQL[] {
-  return [
-    sql`(${aiUsageRecordTable.providerId} IS NULL OR ${aiUsageRecordTable.providerId} NOT LIKE 'local-agent:%')`,
-    gte(aiUsageRecordTable.createdAt, query.from),
-    lte(aiUsageRecordTable.createdAt, query.to)
-  ]
+  return [gte(aiUsageRecordTable.createdAt, query.from), lte(aiUsageRecordTable.createdAt, query.to)]
 }
 
 function scopedCostSum(currency: Currency | undefined): SQL<number> {
@@ -537,71 +526,6 @@ function aggregateOrder(metric: AiUsageRecordMetric, currency: Currency | undefi
   }
 }
 
-/** Read bounded native observations without turning turn summaries into provider invocations. */
-function listLocalAgentUsage(query: LocalAgentUsageQuery): LocalAgentUsageResponse {
-  const db = application.get('DbService').getDb()
-  const field = query.scope === 'turn' ? 'localTurnUsage' : 'localSessionCost'
-  const cursor = decodeListCursor(query.cursor, asNumericKey, 'local-agent-usage')
-  const ordering = keysetOrdering(sql`reportedAt`, sql`scope || ':' || id`, { major: 'desc', tie: 'desc' })
-  const rows = db.all<{
-    id: string
-    sessionId: string | null
-    sessionName: string | null
-    agentName: string | null
-    model: string | null
-    reportedAt: number
-    payload: string
-    scope: 'turn' | 'legacy-turn' | 'session-cost'
-  }>(sql`
-    WITH native AS (
-      SELECT m.id, m.session_id AS sessionId, s.name AS sessionName, json_extract(m.message_snapshot, '$.name') AS agentName,
-        json_extract(m.data, ${`$.${field}.model`}) AS model,
-        json_extract(m.data, ${`$.${field}.reportedAt`}) AS reportedAt,
-        json_extract(m.data, ${`$.${field}`}) AS payload,
-        ${query.scope} AS scope,
-        row_number() OVER (
-          PARTITION BY COALESCE(s.agent_id, s.id), json_extract(m.data, ${`$.${field}.nativeSessionId`}),
-            CASE WHEN ${query.scope} = 'turn' THEN m.id ELSE '' END
-          ORDER BY json_extract(m.data, ${`$.${field}.reportedAt`}) DESC, m.id DESC
-        ) AS rank
-      FROM agent_session_message m JOIN agent_session s ON s.id = m.session_id
-      WHERE json_extract(m.data, ${`$.${field}.reportedAt`}) BETWEEN ${query.from} AND ${query.to}
-        AND (${query.scope} = 'session-cost' OR m.role = 'assistant') AND json_type(m.data, ${`$.${field}`}) = 'object'
-    ), observations AS (
-      SELECT id, sessionId, sessionName, agentName, model, reportedAt, payload, scope FROM native WHERE rank = 1
-      UNION ALL
-      SELECT id, NULL, NULL, source_name, model_name, created_at,
-        json_object('inputTokens', input_tokens, 'outputTokens', output_tokens, 'totalTokens', total_tokens),
-        'legacy-turn'
-      FROM ai_usage_record WHERE ${query.scope} = 'turn'
-        AND provider_id LIKE 'local-agent:%' AND created_at BETWEEN ${query.from} AND ${query.to}
-    )
-    SELECT * FROM observations WHERE ${cursor ? ordering.where(cursor) : sql`1 = 1`}
-    ORDER BY ${sql.join(ordering.orderBy, sql`, `)} LIMIT ${query.limit + 1}
-  `)
-  return {
-    nextCursor:
-      rows.length > query.limit
-        ? encodeCursor(rows[query.limit - 1].reportedAt, `${rows[query.limit - 1].scope}:${rows[query.limit - 1].id}`)
-        : undefined,
-    items: rows.slice(0, query.limit).map(({ payload, ...row }) => {
-      const value: unknown = JSON.parse(payload)
-      const summary = LocalAgentTurnUsageSchema.safeParse(value)
-      const cost = AgentSessionCostSnapshotSchema.safeParse(value)
-      if (row.scope === 'legacy-turn') {
-        const legacy = value as Record<string, unknown>
-        return {
-          ...row,
-          summary: null,
-          cost: null,
-          legacyTokens: typeof legacy.totalTokens === 'number' ? legacy.totalTokens : null
-        }
-      }
-      return { ...row, summary: summary.success ? summary.data : null, cost: cost.success ? cost.data.cost : null }
-    })
-  }
-}
-
 function nullableIdentity(column: AnySQLiteColumn, value: string | null): SQL {
   return value === null ? isNull(column) : eq(column, value)
 }
@@ -612,9 +536,7 @@ function listAiUsageRecords(query: AiUsageRecordListServiceQuery): AiUsageRecord
   const sortBy = query.sortBy ?? 'createdAt'
   const sortOrder = query.sortOrder ?? 'desc'
 
-  const filterConditions: SQL[] = [
-    sql`(${aiUsageRecordTable.providerId} IS NULL OR ${aiUsageRecordTable.providerId} NOT LIKE 'local-agent:%')`
-  ]
+  const filterConditions: SQL[] = []
   if (query.from !== undefined) filterConditions.push(gte(aiUsageRecordTable.createdAt, query.from))
   if (query.to !== undefined) filterConditions.push(lte(aiUsageRecordTable.createdAt, query.to))
   if (query.messageKind !== undefined && query.messageId !== undefined) {
@@ -1182,31 +1104,16 @@ function rebuildMessageUsageProjectionTx(
   ref: MessageRef
 ): { changed: boolean; target: MessageReadModelTarget } | null {
   const projection = getMessageUsageProjectionTx(db, ref)
-  if (ref.kind === 'chat') {
-    const row = db
-      .select({ stats: messageTable.stats, topicId: messageTable.topicId })
-      .from(messageTable)
-      .where(eq(messageTable.id, ref.id))
-      .get()
-    if (!row) return null
-    const nextStats = mergeMessageUsageProjection(row.stats, projection)
-    const changed = !isDeepStrictEqual(row.stats, nextStats)
-    if (changed) db.update(messageTable).set({ stats: nextStats }).where(eq(messageTable.id, ref.id)).run()
-    return { changed, target: { ...ref, containerId: row.topicId } }
-  } else {
-    const row = db
-      .select({ stats: agentSessionMessageTable.stats, sessionId: agentSessionMessageTable.sessionId })
-      .from(agentSessionMessageTable)
-      .where(eq(agentSessionMessageTable.id, ref.id))
-      .get()
-    if (!row) return null
-    const nextStats = mergeMessageUsageProjection(row.stats, projection)
-    const changed = !isDeepStrictEqual(row.stats, nextStats)
-    if (changed) {
-      db.update(agentSessionMessageTable).set({ stats: nextStats }).where(eq(agentSessionMessageTable.id, ref.id)).run()
-    }
-    return { changed, target: { ...ref, containerId: row.sessionId } }
-  }
+  const row = db
+    .select({ stats: messageTable.stats, topicId: messageTable.topicId })
+    .from(messageTable)
+    .where(eq(messageTable.id, ref.id))
+    .get()
+  if (!row) return null
+  const nextStats = mergeMessageUsageProjection(row.stats, projection)
+  const changed = !isDeepStrictEqual(row.stats, nextStats)
+  if (changed) db.update(messageTable).set({ stats: nextStats }).where(eq(messageTable.id, ref.id)).run()
+  return { changed, target: { ...ref, containerId: row.topicId } }
 }
 
 const logger = loggerService.withContext('DataApi:AiUsageRecordService')
@@ -1447,15 +1354,12 @@ function insertRowsTx(
 }
 
 function messageReadModelEffects(refs: readonly MessageReadModelTarget[]): DataApiDataChangeEffect[] {
-  const chatIds = refs.filter((ref) => ref.kind === 'chat').map((ref) => ref.id)
-  const agentIds = refs.filter((ref) => ref.kind === 'agent-session').map((ref) => ref.id)
+  const chatIds = refs.map((ref) => ref.id)
   const chatIdsByTopic = new Map<string, string[]>()
-  const agentIdsBySession = new Map<string, string[]>()
   for (const ref of refs) {
-    const idsByContainer = ref.kind === 'chat' ? chatIdsByTopic : agentIdsBySession
-    const ids = idsByContainer.get(ref.containerId) ?? []
+    const ids = chatIdsByTopic.get(ref.containerId) ?? []
     ids.push(ref.id)
-    idsByContainer.set(ref.containerId, ids)
+    chatIdsByTopic.set(ref.containerId, ids)
   }
   return [
     ...[...chatIdsByTopic].map(
@@ -1467,52 +1371,13 @@ function messageReadModelEffects(refs: readonly MessageReadModelTarget[]): DataA
           entityIds
         }) as const
     ),
-    ...(chatIds.length > 0 ? [{ endpoint: '/messages/:id', entityIds: chatIds } as const] : []),
-    ...[...agentIdsBySession].map(
-      ([sessionId, entityIds]) =>
-        ({
-          endpoint: '/agent-sessions/:sessionId/messages',
-          kind: 'projection',
-          routeParams: { sessionId },
-          entityIds
-        }) as const
-    ),
-    ...(agentIds.length > 0
-      ? [{ endpoint: '/agent-sessions/:sessionId/messages/:messageId', entityIds: agentIds } as const]
-      : [])
+    ...(chatIds.length > 0 ? [{ endpoint: '/messages/:id', entityIds: chatIds } as const] : [])
   ]
 }
 
 export class AiUsageRecordService {
-  readonly listLocalUsage = listLocalAgentUsage
   private readonly invocationsRecorded = new Emitter<void>()
   readonly onInvocationsRecorded = this.invocationsRecorded.event
-
-  associateInvocation(requestId: string, messageId: string): void {
-    try {
-      const result = application.get('DbService').withWriteTx((tx) => {
-        const row = tx.select().from(aiUsageRecordTable).where(eq(aiUsageRecordTable.requestId, requestId)).get()
-        if (!row) return
-        if (row.messageId) {
-          if (row.messageKind !== 'agent-session' || row.messageId !== messageId)
-            throw new Error('Provider invocation already belongs to another message')
-          return
-        }
-        tx.update(aiUsageRecordTable)
-          .set({ messageKind: 'agent-session', messageId })
-          .where(eq(aiUsageRecordTable.id, row.id))
-          .run()
-        return { target: rebuildMessageUsageProjectionTx(tx, { kind: 'agent-session', id: messageId })?.target }
-      })
-      if (!result) return
-      notifyDataApiDataChange([
-        ...AI_USAGE_RECORD_READ_MODEL_CHANGES,
-        ...messageReadModelEffects(result.target ? [result.target] : [])
-      ])
-    } catch (error) {
-      logger.error('associateInvocation failed', error as Error, { requestId, messageId })
-    }
-  }
 
   recordInvocation(input: RecordAiInvocationInput): void {
     this.recordInvocations([input])
@@ -1560,7 +1425,7 @@ export class AiUsageRecordService {
     return getAiUsageRecordStats(query)
   }
 
-  /** Tokens used in `range`, optionally only those attributed to one Assistant / Agent / mini app. */
+  /** Tokens used in `range`, optionally only those attributed to one Assistant / mini app. */
   totalTokens(range: { from: number; to: number }, source?: { type: AiUsageRecordSourceType; id: string }): number {
     const sourceConditions = source
       ? [eq(aiUsageRecordTable.sourceType, source.type), eq(aiUsageRecordTable.sourceId, source.id)]

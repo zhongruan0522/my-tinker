@@ -142,20 +142,6 @@ describe('computeMessageSearchMatches', () => {
     ])
   })
 
-  it('excludes nested tool text without shifting original part ids', () => {
-    const nestedToolText = {
-      type: 'text',
-      text: 'hidden apple',
-      providerMetadata: { 'claude-code': { parentToolCallId: 'parent' } }
-    } as CherryMessagePart
-    const messages = [message('a1', 'assistant')]
-    const parts = { a1: [nestedToolText, textPart('visible apple')] }
-
-    expect(computeMessageSearchMatches(messages, parts, 'apple', DEFAULT_OPTIONS)).toEqual([
-      { type: 'text', key: 'a1-part-1:0', messageId: 'a1', partId: 'a1-part-1', role: 'assistant', occurrence: 0 }
-    ])
-  })
-
   it('returns one component-level result for a multi-model group', () => {
     const messages = [
       { ...message('a1', 'assistant'), parentId: 'u1' },

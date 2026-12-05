@@ -13,9 +13,7 @@ import { and, asc, count, eq, inArray } from 'drizzle-orm'
 
 import { application } from '@application'
 import {
-  agentAvatarFileRefTable,
   assistantAvatarFileRefTable,
-  agentSessionMessageFileRefTable,
   chatMessageFileRefTable,
   jobFileRefTable,
   type MiniAppFileRefRow,
@@ -33,9 +31,7 @@ import {
 import type { DbOrTx } from '@data/db/types'
 import type { FileEntryId, FileRef, FileRefSourceType } from '@shared/data/types/file'
 import {
-  agentAvatarRef,
   assistantAvatarRef,
-  agentSessionMessageSourceType,
   chatMessageSourceType,
   FileRefSchema,
   jobSourceType,
@@ -70,7 +66,6 @@ export interface FileRefService {
 
 const SQLITE_INARRAY_CHUNK = 500
 
-type AgentSessionMessageFileRefRow = typeof agentSessionMessageFileRefTable.$inferSelect
 type ChatMessageFileRefRow = typeof chatMessageFileRefTable.$inferSelect
 type PaintingFileRefRow = typeof paintingFileRefTable.$inferSelect
 type JobFileRefRow = typeof jobFileRefTable.$inferSelect
@@ -80,10 +75,6 @@ function compareRefs(left: FileRef, right: FileRef): number {
   const createdDelta = left.createdAt - right.createdAt
   if (createdDelta !== 0) return createdDelta
   return left.id.localeCompare(right.id)
-}
-
-function agentSessionMessageRowToFileRef(row: AgentSessionMessageFileRefRow): FileRef {
-  return FileRefSchema.parse({ ...row, sourceType: agentSessionMessageSourceType })
 }
 
 function chatMessageRowToFileRef(row: ChatMessageFileRefRow): FileRef {
@@ -102,7 +93,6 @@ function paintingRowToFileRef(row: PaintingFileRefRow): FileRef {
 function singleFileRowToFileRef(
   row: ProviderLogoFileRefRow | MiniAppLogoFileRefRow | MiniAppFileRefRow,
   sourceType:
-    | typeof agentAvatarRef.sourceType
     | typeof assistantAvatarRef.sourceType
     | typeof providerLogoRef.sourceType
     | typeof miniAppLogoRef.sourceType
@@ -130,15 +120,6 @@ class FileRefServiceImpl implements FileRefService {
 
   findByEntryId(fileEntryId: FileEntryId): FileRef[] {
     const persistentRefReaders = {
-      [agentSessionMessageSourceType]: () => {
-        const rows = this.getDb()
-          .select()
-          .from(agentSessionMessageFileRefTable)
-          .where(eq(agentSessionMessageFileRefTable.fileEntryId, fileEntryId))
-          .orderBy(asc(agentSessionMessageFileRefTable.createdAt), asc(agentSessionMessageFileRefTable.id))
-          .all()
-        return rows.map(agentSessionMessageRowToFileRef)
-      },
       [chatMessageSourceType]: () => {
         const rows = this.getDb()
           .select()
@@ -156,15 +137,6 @@ class FileRefServiceImpl implements FileRefService {
           .orderBy(asc(paintingFileRefTable.createdAt), asc(paintingFileRefTable.id))
           .all()
         return rows.map(paintingRowToFileRef)
-      },
-      [agentAvatarRef.sourceType]: () => {
-        const rows = this.getDb()
-          .select()
-          .from(agentAvatarFileRefTable)
-          .where(eq(agentAvatarFileRefTable.fileEntryId, fileEntryId))
-          .orderBy(asc(agentAvatarFileRefTable.createdAt), asc(agentAvatarFileRefTable.id))
-          .all()
-        return rows.map((row) => singleFileRowToFileRef(row, agentAvatarRef.sourceType))
       },
       [assistantAvatarRef.sourceType]: () => {
         const rows = this.getDb()
@@ -229,15 +201,6 @@ class FileRefServiceImpl implements FileRefService {
 
   findBySource(source: FileRefSourceKey): FileRef[] {
     switch (source.sourceType) {
-      case agentSessionMessageSourceType: {
-        const rows = this.getDb()
-          .select()
-          .from(agentSessionMessageFileRefTable)
-          .where(eq(agentSessionMessageFileRefTable.sourceId, source.sourceId))
-          .orderBy(asc(agentSessionMessageFileRefTable.createdAt), asc(agentSessionMessageFileRefTable.id))
-          .all()
-        return rows.map(agentSessionMessageRowToFileRef)
-      }
       case chatMessageSourceType: {
         const rows = this.getDb()
           .select()
@@ -255,15 +218,6 @@ class FileRefServiceImpl implements FileRefService {
           .orderBy(asc(paintingFileRefTable.createdAt), asc(paintingFileRefTable.id))
           .all()
         return rows.map(paintingRowToFileRef)
-      }
-      case agentAvatarRef.sourceType: {
-        const rows = this.getDb()
-          .select()
-          .from(agentAvatarFileRefTable)
-          .where(eq(agentAvatarFileRefTable.sourceId, source.sourceId))
-          .orderBy(asc(agentAvatarFileRefTable.createdAt), asc(agentAvatarFileRefTable.id))
-          .all()
-        return rows.map((row) => singleFileRowToFileRef(row, agentAvatarRef.sourceType))
       }
       case assistantAvatarRef.sourceType: {
         const rows = this.getDb()
@@ -333,13 +287,6 @@ class FileRefServiceImpl implements FileRefService {
     for (let i = 0; i < ids.length; i += SQLITE_INARRAY_CHUNK) {
       const chunk = ids.slice(i, i + SQLITE_INARRAY_CHUNK)
       const persistentRefCounters = {
-        [agentSessionMessageSourceType]: () =>
-          this.getDb()
-            .select({ entryId: agentSessionMessageFileRefTable.fileEntryId, refCount: count() })
-            .from(agentSessionMessageFileRefTable)
-            .where(inArray(agentSessionMessageFileRefTable.fileEntryId, chunk))
-            .groupBy(agentSessionMessageFileRefTable.fileEntryId)
-            .all(),
         [chatMessageSourceType]: () =>
           this.getDb()
             .select({ entryId: chatMessageFileRefTable.fileEntryId, refCount: count() })
@@ -353,13 +300,6 @@ class FileRefServiceImpl implements FileRefService {
             .from(paintingFileRefTable)
             .where(inArray(paintingFileRefTable.fileEntryId, chunk))
             .groupBy(paintingFileRefTable.fileEntryId)
-            .all(),
-        [agentAvatarRef.sourceType]: () =>
-          this.getDb()
-            .select({ entryId: agentAvatarFileRefTable.fileEntryId, refCount: count() })
-            .from(agentAvatarFileRefTable)
-            .where(inArray(agentAvatarFileRefTable.fileEntryId, chunk))
-            .groupBy(agentAvatarFileRefTable.fileEntryId)
             .all(),
         [assistantAvatarRef.sourceType]: () =>
           this.getDb()

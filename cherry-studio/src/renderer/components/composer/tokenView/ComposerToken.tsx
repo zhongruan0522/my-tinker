@@ -67,7 +67,7 @@ const composerChipClassName = cn(
 const composerChipIconBoxClassName =
   'text-muted-foreground inline-flex size-[0.9em] shrink-0 translate-y-[0.1em] items-center justify-center'
 const composerChipIconClassName = 'size-full shrink-0 text-current'
-// A token may carry its own icon node (the agent file/folder mentions pass 16px glyphs), which would
+// A token may carry its own icon node (file/folder mention tokens pass 16px glyphs), which would
 // overflow the 0.9em slot; the wrapper pins the provided glyph to the slot without touching the
 // remove button's own icon, which is a sibling of this wrapper.
 const composerChipProvidedIconClassName =

@@ -16,7 +16,7 @@ export interface RunPaths {
   private: string
   profiles: string
   runState: string
-  workspace: string
+  scratch: string
 }
 
 export function getRunPaths(runDirectory: string): RunPaths {
@@ -36,12 +36,12 @@ export function getRunPaths(runDirectory: string): RunPaths {
     logs: join(root, 'logs'),
     output: join(root, 'report'),
     // Credential-bearing artifacts (backup archives, migrated profiles) must stay outside the
-    // uploaded roots (report, evidence, agent-workspace, fixtures) so archived databases that
+    // uploaded roots (report, evidence, scratch, fixtures) so archived databases that
     // carry real provider keys never reach an artifact download.
     private: join(root, 'private'),
     profiles: join(root, 'profiles'),
     runState: join(root, 'run.json'),
-    workspace: join(root, 'agent-workspace')
+    scratch: join(root, 'scratch')
   }
 }
 
@@ -57,7 +57,7 @@ export function ensureRunDirectories(paths: RunPaths): void {
     paths.output,
     paths.private,
     paths.profiles,
-    paths.workspace
+    paths.scratch
   ]) {
     mkdirSync(directory, { recursive: true })
   }

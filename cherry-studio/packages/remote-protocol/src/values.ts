@@ -8,8 +8,3 @@ export const decimal = z
   .max(40)
 export const digest = z.string().regex(/^[0-9a-f]{64}$/)
 export const timestamp = z.iso.datetime({ offset: false })
-export const pageParams = { cursor: opaqueId.optional(), limit: z.number().int().min(1).max(100).optional() }
-export const pageOf = <T extends z.ZodType>(item: T) =>
-  z.looseObject({ items: z.array(item).max(100), nextCursor: opaqueId.nullable() })
-
-export type IntegrityPrimitives = { sha256(bytes: Uint8Array): string }

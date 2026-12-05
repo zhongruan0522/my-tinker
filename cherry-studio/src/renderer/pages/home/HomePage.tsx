@@ -142,7 +142,7 @@ const HomePage: FC = () => {
         return { assistantId: explicitAssistantId, source: 'explicit' }
       }
       // A sidebar `?assistantId=` entry whose assistant has no topics yet creates for that exact
-      // assistant, not whatever was last focused (mirrors AgentPage's `preferredAgentId`).
+      // assistant, not whatever was last focused.
       if (isAvailableAssistantId(routeAssistantId)) {
         return { assistantId: routeAssistantId, source: 'route' }
       }
@@ -639,7 +639,6 @@ const HomePage: FC = () => {
         hideLeftPane: true,
         content: (
           <HistoryRecordsView
-            mode="assistant"
             open={historyRecordsActive && !isWindowFrame}
             activeRecordId={activeTopicId}
             onClose={closeHistoryRecords}

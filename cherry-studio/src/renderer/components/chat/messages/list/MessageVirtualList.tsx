@@ -117,7 +117,7 @@ export interface MessageVirtualListProps<T> {
   scrollToBottomButtonBottomOffset?: number
   /**
    * Topic id used to remember and restore this list's scroll position
-   * across remounts (topic / agent-session switches).
+   * across remounts (topic switches).
    */
   topicId?: string
 }

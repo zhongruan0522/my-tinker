@@ -457,7 +457,6 @@ vi.mock('react-i18next', () => ({
           'common.more': '更多',
           'knowledge.title': '知识库',
           'knowledge.add.title': '新建知识库',
-          'knowledge.search': '搜索知识库',
           'knowledge.empty': '暂无知识库',
           'common.no_results': '无结果',
           'knowledge.groups.add': '新建分组',
@@ -570,7 +569,7 @@ describe('BaseNavigator', () => {
       <BaseNavigator
         bases={[
           createKnowledgeBase({ id: 'base-1', name: 'Alpha', groupId: 'group-1' }),
-          createKnowledgeBase({ id: 'base-2', name: 'Beta', groupId: 'workspace' })
+          createKnowledgeBase({ id: 'base-2', name: 'Beta', groupId: 'projects' })
         ]}
         groups={[createGroup({ id: 'group-1', name: 'Research' })]}
         width={280}
@@ -588,7 +587,7 @@ describe('BaseNavigator', () => {
     )
 
     expect(screen.getByText('Research')).toBeInTheDocument()
-    expect(screen.getByText('workspace')).toBeInTheDocument()
+    expect(screen.getByText('projects')).toBeInTheDocument()
   })
 
   it('keeps the accordion when a base points at a deleted group', () => {

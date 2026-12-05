@@ -49,8 +49,8 @@ export type ResourceListGroupHeaderClickBehavior = 'toggle' | 'select-first-then
 
 /**
  * What a group header IS, which decides how it reads: an `entity` names something you can open or
- * manage (an agent, an assistant, a workdir) and looks like the content it sits above; a `bucket`
- * only gathers rows (a time range, "pinned", "no workdir") and recedes into a label. Defaults to
+ * manage (an assistant, a knowledge base) and looks like the content it sits above; a `bucket`
+ * only gathers rows (a time range, "pinned") and recedes into a label. Defaults to
  * `entity` — a header names something unless the list says otherwise. Both kinds stay on the shared
  * row rhythm; hierarchy comes from their visual voice rather than extra vertical spacing.
  */
@@ -101,7 +101,7 @@ export type ResourceListGroupReorderPayload = {
 export type ResourceListReorderPayload = ResourceListItemReorderPayload | ResourceListGroupReorderPayload
 
 export type ResourceListVariantContext = {
-  variant: 'session' | 'topic' | 'agent' | 'assistant' | 'history' | 'resource'
+  variant: 'topic' | 'assistant' | 'history' | 'resource'
 }
 
 export type ResourceListState = {

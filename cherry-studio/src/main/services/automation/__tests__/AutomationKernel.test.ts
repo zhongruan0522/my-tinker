@@ -27,21 +27,6 @@ afterEach(() => {
 })
 
 describe('persistent automation kernel', () => {
-  it('resumes guest code after a human approval wait longer than the execution budget', async () => {
-    let now = Date.now()
-    vi.spyOn(Date, 'now').mockImplementation(() => now)
-    const result = await createKernel().execute(
-      { bootstrap, code: 'await call({}); "resumed"' },
-      context(async () => {
-        now += 90_000
-        return { approvalWaitMs: 90_000, ok: true }
-      })
-    )
-    expect(result.isError).not.toBe(true)
-    expect(result.context.state).toBe('retained')
-    expect(result.text).toContain('resumed')
-  })
-
   it('discards old proxies and bindings when the API bootstrap changes without replaying actions', async () => {
     const kernel = createKernel()
     let effects = 0
@@ -59,42 +44,6 @@ describe('persistent automation kernel', () => {
     const result = await createKernel().execute({ bootstrap, code: '"x".repeat(50000)' }, context())
     expect(result.text).toContain('output was OMITTED')
     expect(result.text.length).toBeLessThan(49000)
-  })
-
-  it('reuses an app handle and preserves structured action failures without replay', async () => {
-    const kernel = createKernel()
-    let text = ''
-    const host = context(async (domain, input) => {
-      const request = input as { name: string; args: { text?: string }; target?: string }
-      if (domain !== 'computer') throw new Error('Unexpected target domain')
-      if (request.name === 'getApp') return { ok: true, value: { target: 'Calculator' } }
-      if (request.target !== 'Calculator') throw new Error('Lost app binding')
-      if (request.name === 'typeText') {
-        text += request.args.text
-        return { ok: true, value: { status: 'completed' } }
-      }
-      return { ok: false, error: { code: 'STALE_SNAPSHOT', effect: 'none', message: 'Window changed' } }
-    })
-    const bootstrap = automationBootstrap()
-    await kernel.execute({ bootstrap, code: 'var app = await computer.getApp("Calculator")' }, host)
-    const result = await kernel.execute(
-      {
-        bootstrap,
-        code: 'await app.typeText("128*37+456"); await app.pressKey("Return"); await app.typeText("duplicate")'
-      },
-      host
-    )
-    expect(result.isError).toBe(true)
-    expect(text).toBe('128*37+456')
-    const failure = await kernel.execute(
-      {
-        bootstrap,
-        code: 'var failure; try { await app.pressKey("Return") } catch (error) { failure = {code: error.code, effect: error.effect} }; failure'
-      },
-      host
-    )
-    expect(JSON.parse(failure.text)).toEqual({ code: 'STALE_SNAPSHOT', effect: 'none' })
-    expect(text).toBe('128*37+456')
   })
 
   it('keeps browser proxies bound to their acquired tab when another tab is opened or selected', async () => {

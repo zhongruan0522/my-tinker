@@ -1,4 +1,4 @@
-import { insertAgentSessionMessages, setupTestDatabase, withRoot, seedSessionRoot } from '@test-helpers/db'
+import { setupTestDatabase, withRoot } from '@test-helpers/db'
 import { MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
 import { MockMainDbServiceUtils } from '@test-mocks/main/DbService'
 import { eq } from 'drizzle-orm'
@@ -6,17 +6,10 @@ import { v4 as uuidv4 } from 'uuid'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import { agentSessionTable } from '@data/db/schemas/agentSession'
-import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { fileEntryTable } from '@data/db/schemas/file'
 import { assistantAvatarFileRefTable } from '@data/db/schemas/fileRelations'
-import {
-  agentSessionMessageFileRefTable,
-  chatMessageFileRefTable,
-  jobFileRefTable,
-  paintingFileRefTable
-} from '@data/db/schemas/fileRelations'
+import { chatMessageFileRefTable, jobFileRefTable, paintingFileRefTable } from '@data/db/schemas/fileRelations'
 import { jobTable } from '@data/db/schemas/job'
 import { messageTable } from '@data/db/schemas/message'
 import { paintingTable } from '@data/db/schemas/painting'
@@ -93,32 +86,6 @@ describe('FileRefService', () => {
     return messageId
   }
 
-  async function seedAgentSessionMessage(messageId = uuidv4()): Promise<string> {
-    const sessionId = `session-${messageId}`
-    const workspaceId = `workspace-${messageId}`
-    await dbh.db.insert(agentWorkspaceTable).values({
-      id: workspaceId,
-      name: workspaceId,
-      path: `/tmp/${workspaceId}`,
-      type: 'user',
-      orderKey: workspaceId
-    })
-    await dbh.db.insert(agentSessionTable).values({ id: sessionId, name: sessionId, workspaceId, orderKey: sessionId })
-    insertAgentSessionMessages(dbh.db, {
-      parentId: seedSessionRoot(dbh.db, sessionId),
-      id: messageId,
-      sessionId,
-      role: 'user',
-      data: { parts: [] },
-      status: 'success'
-    })
-    return messageId
-  }
-
-  async function seedAgentSessionMessageRef(fileEntryId: FileEntryId, sourceId: string): Promise<void> {
-    await dbh.db.insert(agentSessionMessageFileRefTable).values({ fileEntryId, sourceId, role: 'attachment' })
-  }
-
   async function seedPaintingRef(fileEntryId: FileEntryId, sourceId: string, role: 'output' | 'input'): Promise<void> {
     await dbh.db.insert(paintingFileRefTable).values({ fileEntryId, sourceId, role })
   }
@@ -171,25 +138,6 @@ describe('FileRefService', () => {
 
     it('findBySource returns empty array when source key has no refs', async () => {
       expect(fileRefService.findBySource({ sourceType: 'painting', sourceId: 'no-such' })).toEqual([])
-    })
-
-    it('aggregates agent-session message refs so uploaded attachments are visible', async () => {
-      const entryId = '019606a0-0000-7000-8000-00000000aa04' as FileEntryId
-      const messageId = await seedAgentSessionMessage()
-      await seedEntry(entryId)
-      await seedAgentSessionMessageRef(entryId, messageId)
-
-      expect(fileRefService.findByEntryId(entryId)).toEqual([
-        expect.objectContaining({
-          fileEntryId: entryId,
-          sourceType: 'agent_session_message',
-          sourceId: messageId,
-          role: 'attachment'
-        })
-      ])
-      expect(fileRefService.findBySource({ sourceType: 'agent_session_message', sourceId: messageId })).toEqual([
-        expect.objectContaining({ fileEntryId: entryId, sourceType: 'agent_session_message', sourceId: messageId })
-      ])
     })
 
     it('aggregates job refs (findByEntryId / findBySource) so job-held inputs are visible', async () => {

@@ -4,7 +4,7 @@ import { KNOWLEDGE_RUNTIME_ITEMS_MAX, KnowledgeItemStatusSchema } from '@shared/
 import { isHttpUrl } from '@shared/utils/url'
 
 /**
- * Wire contracts for builtin agent tools.
+ * Wire contracts for builtin tools.
  *
  * Single source of truth for input/output shapes the model sees and the
  * renderer renders. Both main (`createKbSearchToolEntry`) and renderer
@@ -501,87 +501,13 @@ export const webFetchInputSchema = z.object({
 
 export const webFetchOutputSchema = webSearchOutputSchema
 
-export type WebSearchInput = z.infer<typeof webSearchInputSchema>
 export type WebSearchOutputItem = z.infer<typeof webSearchOutputItemSchema>
 export type WebSearchOutput = z.infer<typeof webSearchOutputSchema>
-export type WebFetchInput = z.infer<typeof webFetchInputSchema>
-export type WebFetchOutput = z.infer<typeof webFetchOutputSchema>
-
-// ── to_markdown ──────────────────────────────────────────────────
-
-export const TO_MARKDOWN_TOOL_NAME = 'to_markdown'
-
-export const TO_MARKDOWN_SUPPORTED_EXTENSIONS =
-  '.doc, .docx, .docm, .ppt, .pps, .pot, .pptx, .pptm, .ppsx, .ppsm, .xls, .xlsx, .xlsm, .xlsb, .odt, .ods, .odp, .rtf, .epub, .csv, .pdf'
-
-export const toMarkdownInputSchema = z.object({
-  path: z
-    .string()
-    .trim()
-    .min(1)
-    .max(4096)
-    .describe(
-      `Required local source path. Relative paths resolve from the session workspace; absolute paths must be an attachment announced with this session or live under the agent data directory. Supported extensions: ${TO_MARKDOWN_SUPPORTED_EXTENSIONS}.`
-    )
-})
-
-export const toMarkdownOutputSchema = z.object({
-  path: z.string().describe('Absolute path to the temporary Markdown file. Read this file in slices as needed.'),
-  chars: z.number().int().nonnegative().describe('Number of characters written to the Markdown file.')
-})
-
-export const TO_MARKDOWN_DESCRIPTION =
-  'Convert a local document to Markdown in a temp file. Scanned PDFs use the default processor in Document processing settings. See path for supported formats.'
-
-export type ToMarkdownInput = z.infer<typeof toMarkdownInputSchema>
-export type ToMarkdownOutput = z.infer<typeof toMarkdownOutputSchema>
-
-// ── report_artifacts ─────────────────────────────────────────────
-
-export const REPORT_ARTIFACTS_TOOL_NAME = 'report_artifacts'
-
-export const reportArtifactsInputSchema = z.object({
-  artifacts: z
-    .array(
-      z.object({
-        path: z
-          .string()
-          .trim()
-          .min(1)
-          .describe('Absolute or relative path to a final deliverable inside the session workspace.'),
-        description: z.string().trim().min(1).optional().describe('One-line description of what this file is.')
-      })
-    )
-    .min(1)
-    .describe(
-      'The final deliverable file(s) produced for the user. List only finished outputs — never ' +
-        'intermediate, scratch, or temporary files.'
-    ),
-  summary: z.string().trim().min(1).optional().describe('One-line summary of what was produced.')
-})
-
-export const REPORT_ARTIFACTS_DESCRIPTION =
-  'Declare final deliverable files once, at the end of the task. Omit scratch files; skip if none were produced.'
-
-export type ReportArtifactsInput = z.infer<typeof reportArtifactsInputSchema>
 
 // ── generate_image ───────────────────────────────────────────────
 
 export type { GenerateImageOutput, GenerateImageOutputItem } from './generateImageTool'
 export { GENERATE_IMAGE_TOOL_NAME, generateImageOutputItemSchema, generateImageOutputSchema } from './generateImageTool'
-
-// ── agent autonomy tools (cron / notify / config) ────────────────
-// Hosted by the same in-process `cherry-tools` MCP server as the tools above. Their zod input
-// schemas live in `src/main/ai/mcp/servers/cherryAutonomyTools.ts`; only the names are shared
-// (the approval policy references them).
-
-export const CRON_TOOL_NAME = 'cron'
-export const NOTIFY_TOOL_NAME = 'notify'
-export const CONFIG_TOOL_NAME = 'config'
-/** The approval-gated sibling of `config` that changes the calling Agent's own settings. */
-export const CONFIG_UPDATE_TOOL_NAME = 'config_update'
-export const AGENT_CREATE_TOOL_NAME = 'agent_create'
-export const ASSISTANT_CREATE_TOOL_NAME = 'assistant_create'
 
 // ── read_file ────────────────────────────────────────────────────
 

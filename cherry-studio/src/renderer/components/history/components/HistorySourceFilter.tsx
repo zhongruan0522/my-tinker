@@ -10,7 +10,7 @@ interface HistorySourceFilterFieldProps {
   hasValue: boolean
   clearLabel: string
   onClear: () => void
-  /** Renders the shared assistant/agent selector, receiving the styled trigger button. */
+  /** Renders the assistant selector, receiving the styled trigger button. */
   selector: (trigger: ReactElement) => ReactNode
 }
 
@@ -52,7 +52,7 @@ const SourceFilterTrigger = ({
 SourceFilterTrigger.displayName = 'SourceFilterTrigger'
 
 /**
- * The source (assistant/agent) filter: a Select-styled trigger opening the reused resource selector,
+ * The source (assistant) filter: a Select-styled trigger opening the reused resource selector,
  * with a clear-to-all button that fades in on hover/focus (mirrors the tag selector).
  */
 export const HistorySourceFilterField = ({

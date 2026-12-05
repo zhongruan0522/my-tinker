@@ -12,34 +12,24 @@ import type { AdvertisedRemoteEndpoint } from '@shared/data/preference/preferenc
  * preference-change handler is captured so the toggle can be driven directly.
  */
 
-const {
-  mockStart,
-  mockStop,
-  mockRebind,
-  mockSetShared,
-  mockGetActiveUsageContext,
-  mockPreferenceSet,
-  mockPreferenceSetMultiple,
-  captured
-} = vi.hoisted(() => ({
-  mockStart: vi.fn(),
-  mockStop: vi.fn(),
-  mockRebind: vi.fn(),
-  mockSetShared: vi.fn(),
-  mockGetActiveUsageContext: vi.fn(),
-  mockPreferenceSet: vi.fn<(key: string, value: boolean | string) => Promise<void>>(),
-  mockPreferenceSetMultiple: vi.fn<(updates: Record<string, unknown>) => Promise<void>>(),
-  captured: {
-    gatewayService: undefined as ApiGatewayService | undefined,
-    prefHandler: undefined as ((enabled: boolean) => void) | undefined,
-    enabledPreference: false,
-    hostPreference: '127.0.0.1',
-    portPreference: 23333,
-    ipv6Addresses: [] as string[],
-    advertisedEndpoint: null as AdvertisedRemoteEndpoint | null,
-    ipv6Listening: true
-  }
-}))
+const { mockStart, mockStop, mockRebind, mockSetShared, mockPreferenceSet, mockPreferenceSetMultiple, captured } =
+  vi.hoisted(() => ({
+    mockStart: vi.fn(),
+    mockStop: vi.fn(),
+    mockRebind: vi.fn(),
+    mockSetShared: vi.fn(),
+    mockPreferenceSet: vi.fn<(key: string, value: boolean | string) => Promise<void>>(),
+    mockPreferenceSetMultiple: vi.fn<(updates: Record<string, unknown>) => Promise<void>>(),
+    captured: {
+      prefHandler: undefined as ((enabled: boolean) => void) | undefined,
+      enabledPreference: false,
+      hostPreference: '127.0.0.1',
+      portPreference: 23333,
+      ipv6Addresses: [] as string[],
+      advertisedEndpoint: null as AdvertisedRemoteEndpoint | null,
+      ipv6Listening: true
+    }
+  }))
 
 vi.mock('../server', () => ({
   ApiGateway: vi.fn(function ApiGatewayMock(endpoint: { host: string; port: number }) {
@@ -99,8 +89,6 @@ vi.mock('@application', async () => {
       setMultiple: mockPreferenceSetMultiple
     },
     CacheService: { setShared: mockSetShared },
-    ApiGatewayService: { isInternalRequest: (headers: Headers) => captured.gatewayService?.isInternalRequest(headers) },
-    AgentSessionRuntimeService: { getActiveUsageContext: mockGetActiveUsageContext },
     RemoteAccessService: {
       updateDirectEndpoint: vi.fn(),
       closeIngress: vi.fn(),
@@ -116,7 +104,6 @@ vi.mock('@application', async () => {
 })
 
 import { ApiGatewayService } from '../ApiGatewayService'
-import { authorizeApiRequest } from '../middleware/auth'
 import { ApiGateway } from '../server'
 
 let startResolvers: Array<() => void>
@@ -124,7 +111,6 @@ let rejectStart: boolean
 
 beforeEach(() => {
   BaseService.resetInstances()
-  captured.gatewayService = undefined
   captured.prefHandler = undefined
   captured.enabledPreference = false
   captured.hostPreference = '127.0.0.1'
@@ -150,11 +136,6 @@ beforeEach(() => {
   mockStop.mockReset()
   mockRebind.mockReset().mockResolvedValue(undefined)
   mockSetShared.mockClear()
-  mockGetActiveUsageContext.mockReset()
-  mockGetActiveUsageContext.mockReturnValue({
-    agentSessionId: 'session-1',
-    source: { type: 'agent', id: 'agent-1', name: 'Original Agent', icon: '🧠' }
-  })
   mockStart.mockImplementation(() =>
     rejectStart
       ? Promise.reject(new Error('port in use'))
@@ -163,84 +144,14 @@ beforeEach(() => {
   mockStop.mockResolvedValue(undefined)
 })
 
-async function startInternalGateway(service: ApiGatewayService, sessionId?: string) {
-  const pending = service.ensureInternalGateway(sessionId)
+async function startInternalGateway(service: ApiGatewayService) {
+  const pending = service.createScopedCredential(CHAT_SCOPE)
   await vi.waitFor(() => expect(startResolvers.length).toBeGreaterThan(0))
   startResolvers.at(-1)!()
   return pending
 }
 
 const CHAT_SCOPE = { paths: ['/v1/chat/completions'], model: 'openai:gpt-4o' }
-
-describe('internal request budget', () => {
-  it('allows a small request alongside a large one and queues a second large request', async () => {
-    const service = new ApiGatewayService()
-    const signal = new AbortController().signal
-    const large = new Headers({ 'content-length': String(20 * 1024 * 1024) })
-    const first = await service.acquireInternalRequestBudget(large, signal)
-    const small = await service.acquireInternalRequestBudget(new Headers({ 'content-length': '1024' }), signal)
-    small()
-
-    let admitted = false
-    const second = service.acquireInternalRequestBudget(large, signal).then((release) => {
-      admitted = true
-      return release
-    })
-    await new Promise<void>((resolve) => setImmediate(resolve))
-    expect(admitted).toBe(false)
-    first()
-    const release = await second
-    release()
-  })
-
-  it('admits the next small request when the blocking waiter is cancelled', async () => {
-    const service = new ApiGatewayService()
-    const active = new AbortController().signal
-    const waiting = new AbortController()
-    const large = new Headers({ 'content-length': String(20 * 1024 * 1024) })
-    const small = new Headers({ 'content-length': '1024' })
-    const first = await service.acquireInternalRequestBudget(large, active)
-    const cancelled = service.acquireInternalRequestBudget(large, waiting.signal)
-    let releaseNext: (() => void) | undefined
-    const next = service.acquireInternalRequestBudget(small, active).then((release) => {
-      releaseNext = release
-      return release
-    })
-
-    try {
-      await new Promise<void>((resolve) => setImmediate(resolve))
-      expect(releaseNext).toBeUndefined()
-      waiting.abort()
-      await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' })
-      await new Promise<void>((resolve) => setImmediate(resolve))
-      expect(releaseNext).toBeTypeOf('function')
-    } finally {
-      first()
-      const release = await next
-      release()
-    }
-  })
-
-  it('rejects all pending requests when the service stops', async () => {
-    const service = new ApiGatewayService()
-    await service._doInit()
-    const signal = new AbortController().signal
-    const large = new Headers({ 'content-length': String(20 * 1024 * 1024) })
-    const small = new Headers({ 'content-length': '1024' })
-    const release = await service.acquireInternalRequestBudget(large, signal)
-    const pending = Promise.allSettled([
-      service.acquireInternalRequestBudget(large, signal),
-      service.acquireInternalRequestBudget(small, signal)
-    ])
-
-    try {
-      await service._doStop()
-      expect((await pending).map(({ status }) => status)).toEqual(['rejected', 'rejected'])
-    } finally {
-      release()
-    }
-  })
-})
 
 describe('ApiGatewayService internal gateway', () => {
   it('shares bounded permission retries across consumers and returns usable credentials after recovery', async () => {
@@ -249,7 +160,7 @@ describe('ApiGatewayService internal gateway', () => {
     mockStart.mockRejectedValueOnce(original).mockRejectedValueOnce(original).mockResolvedValueOnce(undefined)
     const config = service.getCurrentConfig()
     const [internal, scoped] = await Promise.all([
-      service.ensureInternalGateway(),
+      service.createScopedCredential(CHAT_SCOPE),
       service.createScopedCredential(CHAT_SCOPE)
     ])
 
@@ -259,7 +170,6 @@ describe('ApiGatewayService internal gateway', () => {
     )
     expect(scoped.baseUrl).toBe(internal.baseUrl)
     expect(service.getInternalGatewayOrigin()).toBe(internal.baseUrl)
-    expect(service.isInternalRequest(new Headers({ 'x-api-key': internal.apiKey }))).toBe(true)
     expect(service.getCredentialScope(new Headers({ 'x-api-key': scoped.apiKey }))).toEqual(CHAT_SCOPE)
     expect(service.getCurrentConfig()).toEqual(config)
     expect(service.isActivated).toBe(false)
@@ -274,7 +184,7 @@ describe('ApiGatewayService internal gateway', () => {
     const original = Object.assign(new Error('failed'), fields)
     mockStart.mockRejectedValue(original)
 
-    await expect(service.ensureInternalGateway()).rejects.toBe(original)
+    await expect(service.createScopedCredential(CHAT_SCOPE)).rejects.toBe(original)
     expect(mockStart).toHaveBeenCalledTimes(1)
     expect(service.getInternalGatewayOrigin()).toBeUndefined()
   })
@@ -290,7 +200,7 @@ describe('ApiGatewayService internal gateway', () => {
     mockStart.mockRejectedValueOnce(original).mockRejectedValueOnce(original).mockRejectedValueOnce(original)
     const config = service.getCurrentConfig()
     const results = await Promise.allSettled([
-      service.ensureInternalGateway(),
+      service.createScopedCredential(CHAT_SCOPE),
       service.createScopedCredential(CHAT_SCOPE)
     ])
     for (const result of results) {
@@ -329,7 +239,7 @@ describe('ApiGatewayService internal gateway', () => {
   it('retries the internal listener after a failed start', async () => {
     const service = new ApiGatewayService()
     rejectStart = true
-    await expect(service.ensureInternalGateway()).rejects.toThrow('port in use')
+    await expect(service.createScopedCredential(CHAT_SCOPE)).rejects.toThrow('port in use')
 
     rejectStart = false
     await expect(startInternalGateway(service)).resolves.toMatchObject({ baseUrl: expect.any(String) })
@@ -338,160 +248,29 @@ describe('ApiGatewayService internal gateway', () => {
 
   it('recognizes internal credentials in every header dialect and never the user key', async () => {
     const service = new ApiGatewayService()
-    const internal = await startInternalGateway(service)
-    const scoped = await service.createScopedCredential(CHAT_SCOPE)
+    const scoped = await startInternalGateway(service)
 
-    expect(service.isInternalRequest(new Headers({ 'x-api-key': internal.apiKey }))).toBe(true)
+    expect(service.isInternalRequest(new Headers({ 'x-api-key': scoped.apiKey }))).toBe(true)
     expect(service.isInternalRequest(new Headers({ authorization: `Bearer ${scoped.apiKey}` }))).toBe(true)
-    expect(service.isInternalRequest(new Headers({ 'x-goog-api-key': internal.apiKey }))).toBe(true)
+    expect(service.isInternalRequest(new Headers({ 'x-goog-api-key': scoped.apiKey }))).toBe(true)
     expect(service.isInternalRequest(new Headers({ 'x-api-key': 'existing-key' }))).toBe(false)
     expect(service.isInternalRequest(new Headers())).toBe(false)
   })
 
   it('binds each scoped credential to its own scope and revokes it on dispose', async () => {
     const service = new ApiGatewayService()
-    const internal = await startInternalGateway(service)
-    const first = await service.createScopedCredential(CHAT_SCOPE)
+    const first = await startInternalGateway(service)
     const second = await service.createScopedCredential({ ...CHAT_SCOPE, model: 'cherryai-subscription:qwen3.8-flash' })
     const headers = (apiKey: string) => new Headers({ authorization: `Bearer ${apiKey}` })
 
     expect(first.apiKey).not.toBe(second.apiKey)
     expect(service.getCredentialScope(headers(first.apiKey))).toEqual(CHAT_SCOPE)
     expect(service.getCredentialScope(headers(second.apiKey))?.model).toBe('cherryai-subscription:qwen3.8-flash')
-    expect(service.getCredentialScope(headers(internal.apiKey))).toBeUndefined()
 
     first.dispose()
     expect(service.isInternalRequest(headers(first.apiKey))).toBe(false)
     expect(service.getCredentialScope(headers(first.apiKey))).toBeUndefined()
     expect(service.isInternalRequest(headers(second.apiKey))).toBe(true)
-  })
-
-  // A delayed summary request must retain its initiator when the active turn changes.
-  it('freezes auxiliary ownership and rejects released or cross-session captures', async () => {
-    const service = new ApiGatewayService()
-    const internal = await startInternalGateway(service, 'session-1')
-    const childInternal = await service.ensureInternalGateway('child-session')
-    const original = {
-      agentSessionId: 'session-1',
-      assistantMessageId: 'original-message',
-      source: { type: 'agent', id: 'agent-1', name: 'Original', icon: null }
-    }
-    mockGetActiveUsageContext.mockReturnValue(original)
-    const root = service.captureAgentSessionUsage('session-1')
-    const child = service.captureAgentSessionUsage('session-1', 'child-session')
-    mockGetActiveUsageContext.mockReturnValue({ ...original, assistantMessageId: 'next-message' })
-    const headers = (capture: typeof root, apiKey = internal.apiKey) =>
-      new Headers({ ...capture.headers, 'x-api-key': apiKey })
-    expect(service.resolveAgentSessionUsage(headers(root), 'late-response')).toEqual(original)
-    expect(service.resolveAgentSessionUsage(headers(child, childInternal.apiKey), 'child-summary')).toEqual({
-      agentSessionId: 'child-session',
-      source: original.source
-    })
-    const crossed = headers(root, childInternal.apiKey)
-    crossed.set('x-cherry-agent-session-id', 'child-session')
-    expect(service.resolveAgentSessionUsage(crossed)).toBeUndefined()
-    expect(service.resolveAgentSessionUsage(headers(root, 'existing-key'))).toBeUndefined()
-    root.release()
-    child.release()
-    expect(service.resolveAgentSessionUsage(headers(root))).toBeUndefined()
-    expect(service.resolveAgentSessionUsage(headers(child, childInternal.apiKey))).toBeUndefined()
-  })
-
-  it('freezes the native phase parent without changing billing ownership', async () => {
-    const service = new ApiGatewayService()
-    const internal = await startInternalGateway(service, 'session-1')
-    const current = { agentSessionId: 'session-1', assistantMessageId: 'answer', source: null }
-    mockGetActiveUsageContext.mockReturnValue(current)
-    const parent = {
-      sessionId: 'session-1',
-      turnId: 'turn',
-      topicId: 'agent-session:session-1',
-      traceId: '11111111111111111111111111111111',
-      rootSpanId: '2222222222222222'
-    }
-    const captured = service.captureAgentSessionUsage('session-1', undefined, parent)
-    mockGetActiveUsageContext.mockReturnValue({ ...current, assistantMessageId: 'later' })
-    const headers = new Headers({ ...captured.headers, 'x-api-key': internal.apiKey })
-    expect(service.resolveAgentSessionUsage(headers)).toEqual({ ...current, traceContext: parent })
-    expect(Object.keys(captured.headers)).not.toContain('traceparent')
-    captured.release()
-    expect(service.resolveAgentSessionUsage(headers)).toBeUndefined()
-  })
-
-  it('verifies the Agent session against the issued credential before attributing usage or accessing replay', async () => {
-    const service = new ApiGatewayService()
-    captured.gatewayService = service
-    const internal = await startInternalGateway(service, 'session-1')
-    const unrestricted = await service.ensureInternalGateway()
-    const scoped = await service.createScopedCredential(CHAT_SCOPE)
-    const sessionHeaders = service.getAgentSessionUsageHeaders('session-1')
-    const own = new Headers({ ...sessionHeaders, 'x-api-key': internal.apiKey })
-    const forged = new Headers({ ...service.getAgentSessionUsageHeaders('session-2'), 'x-api-key': internal.apiKey })
-
-    expect(authorizeApiRequest(internal.apiKey, undefined, undefined, own, 'internal')).toBeUndefined()
-    expect(service.getAgentSessionId(own)).toBe('session-1')
-    expect(authorizeApiRequest(internal.apiKey, undefined, undefined, forged, 'internal')?.status).toBe(403)
-    expect(service.getAgentSessionId(forged)).toBeUndefined()
-    expect(
-      service.getAgentSessionId(new Headers({ ...sessionHeaders, 'x-api-key': unrestricted.apiKey }))
-    ).toBeUndefined()
-    expect(service.resolveAgentSessionUsage(own, 'native-response')).toEqual({
-      agentSessionId: 'session-1',
-      source: { type: 'agent', id: 'agent-1', name: 'Original Agent', icon: '🧠' }
-    })
-    expect(mockGetActiveUsageContext).toHaveBeenCalledWith('session-1', 'native-response')
-    expect(service.getAgentSessionId(new Headers({ ...sessionHeaders, 'x-api-key': scoped.apiKey }))).toBeUndefined()
-    expect(service.getAgentSessionId(new Headers({ ...sessionHeaders, 'x-api-key': 'existing-key' }))).toBeUndefined()
-  })
-
-  it('binds scoped gateway requests to the active turn instead of an unemitted adapter response id', async () => {
-    const service = new ApiGatewayService()
-    const internal = await startInternalGateway(service, 'session-1')
-    const boundScoped = await service.createScopedCredential({ ...CHAT_SCOPE, agentSessionId: 'session-1' })
-
-    expect(
-      service.resolveAgentSessionUsage(new Headers({ 'x-api-key': boundScoped.apiKey }), 'adapter-response-id')
-    ).toEqual({
-      agentSessionId: 'session-1',
-      source: { type: 'agent', id: 'agent-1', name: 'Original Agent', icon: '🧠' }
-    })
-    expect(mockGetActiveUsageContext).toHaveBeenLastCalledWith('session-1', undefined)
-
-    const sessionHeaders = service.getAgentSessionUsageHeaders('session-1')
-    service.resolveAgentSessionUsage(
-      new Headers({ ...sessionHeaders, 'x-api-key': internal.apiKey }),
-      'native-response-id'
-    )
-    expect(mockGetActiveUsageContext).toHaveBeenLastCalledWith('session-1', 'native-response-id')
-    boundScoped.dispose()
-  })
-
-  it('isolates sessions using the same model and leaves public-key requests unassociated', async () => {
-    const service = new ApiGatewayService()
-    await startInternalGateway(service)
-    const first = await service.createScopedCredential({ ...CHAT_SCOPE, agentSessionId: 'session-1' })
-    const second = await service.createScopedCredential({ ...CHAT_SCOPE, agentSessionId: 'session-2' })
-    mockGetActiveUsageContext.mockImplementation((sessionId: string) => ({
-      agentSessionId: sessionId,
-      assistantMessageId: 'reply-for-' + sessionId,
-      source: null
-    }))
-
-    const usage = (apiKey: string) => service.resolveAgentSessionUsage(new Headers({ 'x-api-key': apiKey }))
-    expect(usage(first.apiKey)).toMatchObject({
-      agentSessionId: 'session-1',
-      assistantMessageId: 'reply-for-session-1'
-    })
-    expect(usage(second.apiKey)).toMatchObject({
-      agentSessionId: 'session-2',
-      assistantMessageId: 'reply-for-session-2'
-    })
-    expect(usage('existing-key')).toBeUndefined()
-    first.dispose()
-    expect(usage(first.apiKey)).toBeUndefined()
-    expect(usage('existing-key')).toBeUndefined()
-    expect(usage(second.apiKey)).toMatchObject({ agentSessionId: 'session-2' })
-    second.dispose()
   })
 })
 
@@ -519,8 +298,7 @@ describe('ApiGatewayService reconcile', () => {
     expect(service.isRunning()).toBe(true)
   })
 
-  // Regression for #18521: boot used to start the gateway whenever any agent existed, overriding a
-  // user who had turned it off — and nothing else may override it either.
+  // Regression for #18521: nothing may override a user who turned the gateway off.
   it('stays stopped at boot when the preference is disabled', async () => {
     const service = new ApiGatewayService()
 

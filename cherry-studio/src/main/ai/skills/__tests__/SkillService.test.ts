@@ -15,9 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
 import { skillHandlers as dataSkillHandlers } from '@data/api/handlers/skills'
-import { agentTable } from '@data/db/schemas/agent'
 import { agentGlobalSkillTable } from '@data/db/schemas/agentGlobalSkill'
-import { agentSkillTable } from '@data/db/schemas/agentSkill'
 import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
 import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
@@ -28,8 +26,6 @@ import type * as ProcessRunnerModule from '@main/utils/processRunner'
 import { CommandOutputLimitError } from '@main/utils/processRunner'
 import * as remoteFetch from '@main/utils/remoteFetch'
 import type * as ShellEnvModule from '@main/utils/shellEnv'
-import { SKILL_LIST_MEMBERSHIP_DIMENSIONS } from '@shared/data/api/schemas/skills'
-import type { DataApiDataChangeEffect } from '@shared/data/api/types'
 import { BINARY_INSTALL_PREFERENCE_KEY } from '@shared/data/presets/binaryTools'
 
 const notifyDataApiDataChangeMock = vi.hoisted(() => vi.fn())
@@ -89,7 +85,6 @@ import * as skillPaths from '../skillPaths'
 import { resolveGithubSkillSourceUrl } from '../skillRemoteSource'
 import { SkillService } from '../SkillService'
 
-const AGENT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const SKILL_ID_1 = '11111111-1111-4111-8111-111111111111'
 const SKILL_ID_2 = '22222222-2222-4222-8222-222222222222'
 const SKILL_ID_BUILTIN = '33333333-3333-4333-8333-333333333333'
@@ -130,17 +125,6 @@ describe('SkillService', () => {
     vi.mocked(skillArchive.extractZip).mockReset()
     vi.mocked(skillArchive.resolveSkillDirectory).mockReset()
   })
-
-  async function seedAgent() {
-    await dbh.db.insert(agentTable).values({
-      id: AGENT_ID,
-      type: 'claude-code',
-      name: 'Test Agent',
-      instructions: 'You are a helpful assistant.',
-      model: null,
-      orderKey: 'a0'
-    })
-  }
 
   async function seedSkills() {
     await dbh.db.insert(agentGlobalSkillTable).values([
@@ -726,14 +710,14 @@ describe('SkillService', () => {
       await expect(skillService.list()).resolves.toEqual([])
     })
 
-    it('returns all skills with isEnabled: false when no agentId provided', async () => {
+    it('returns all skills with their global enabled state', async () => {
       const skillService = new SkillService()
       await seedSkills()
 
       const result = await skillService.list()
 
       expect(result).toHaveLength(3)
-      expect(result.every((s) => s.isEnabled === false)).toBe(true)
+      expect(result.every((s) => s.isGlobalEnabled === true)).toBe(true)
       expect(result.map((s) => s.name)).toContain('skill-one')
     })
 
@@ -752,72 +736,19 @@ describe('SkillService', () => {
       expect('tags' in (skill as object)).toBe(false)
     })
 
-    it('reflects per-agent enablement when agentId is provided', async () => {
+    it('reports a global disable through the list and notifies subscribers', async () => {
       const skillService = new SkillService()
-      await seedAgent()
       await seedSkills()
-      // Enable skill-one for the agent
-      await dbh.db.insert(agentSkillTable).values({
-        agentId: AGENT_ID,
-        skillId: SKILL_ID_1,
-        isEnabled: true
-      })
-
-      const result = await skillService.list({ agentId: AGENT_ID })
-
-      expect(result).toHaveLength(3)
-      const one = result.find((s) => s.id === SKILL_ID_1)
-      const two = result.find((s) => s.id === SKILL_ID_2)
-      expect(one?.isEnabled).toBe(true)
-      expect(two?.isEnabled).toBe(false)
-    })
-
-    it('keeps the global state separate and lets it override an agent enablement without erasing it', async () => {
-      const skillService = new SkillService()
-      await seedAgent()
-      await seedSkills()
-      await dbh.db.insert(agentSkillTable).values({
-        agentId: AGENT_ID,
-        skillId: SKILL_ID_1,
-        isEnabled: true
-      })
       const disabledSkill = agentGlobalSkillService.updateGlobalEnabled(SKILL_ID_1, false)
 
       const globallyListed = await skillService.list()
-      const agentListed = await skillService.list({ agentId: AGENT_ID })
-      const storedPreference = dbh.db
-        .select()
-        .from(agentSkillTable)
-        .where(eq(agentSkillTable.skillId, SKILL_ID_1))
-        .get()
 
       expect(disabledSkill?.isGlobalEnabled).toBe(false)
       expect(notifyDataApiDataChangeMock).toHaveBeenCalledWith([
         { endpoint: '/skills', kind: 'projection', entityIds: [SKILL_ID_1] },
-        { endpoint: '/skills', kind: 'membership', dimension: 'agentId', entityIds: [SKILL_ID_1] },
         { endpoint: '/skills/:skillId', entityIds: [SKILL_ID_1] }
       ])
-      const emittedEffects = notifyDataApiDataChangeMock.mock.calls[0]?.[0] as DataApiDataChangeEffect[]
-      const membershipEffect = emittedEffects.find((effect) => effect.kind === 'membership')
-      expect(Object.values(SKILL_LIST_MEMBERSHIP_DIMENSIONS)).toContain(membershipEffect?.dimension)
       expect(globallyListed.find((skill) => skill.id === SKILL_ID_1)?.isGlobalEnabled).toBe(false)
-      expect(agentListed.find((skill) => skill.id === SKILL_ID_1)).toBeUndefined()
-      expect(storedPreference?.isEnabled).toBe(true)
-    })
-
-    it('an explicit disabled row for a builtin skill overrides the enabled-by-default fallback', async () => {
-      const skillService = new SkillService()
-      await seedAgent()
-      await seedSkills()
-      await dbh.db.insert(agentSkillTable).values({
-        agentId: AGENT_ID,
-        skillId: SKILL_ID_BUILTIN,
-        isEnabled: false
-      })
-
-      const result = await skillService.list({ agentId: AGENT_ID })
-
-      expect(result.find((s) => s.id === SKILL_ID_BUILTIN)?.isEnabled).toBe(false)
     })
 
     it('filters by search against name or description in the database', async () => {
@@ -868,151 +799,6 @@ describe('SkillService', () => {
     })
   })
 
-  describe('listLocal', () => {
-    beforeEach(() => {
-      vi.mocked(parseSkillMetadata).mockClear()
-      vi.mocked(parseSkillMetadata).mockImplementation(async (skillPath, sourcePath) => ({
-        sourcePath,
-        filename: path.basename(skillPath),
-        name: path.basename(skillPath),
-        description: `${sourcePath} description`,
-        category: 'skills',
-        type: 'skill',
-        command: '',
-        version: '1.0.0',
-        size: 0,
-        contentHash: 'hash'
-      }))
-    })
-
-    it('lists user-owned local skill directories and symlinked directories', async () => {
-      const skillService = new SkillService()
-      const workdir = await createTempDir('skill-local-workdir-')
-      const skillsDir = path.join(workdir, '.claude', 'skills')
-      const externalSkillDir = await createTempDir('skill-local-external-')
-      await fs.promises.mkdir(path.join(skillsDir, 'plain-skill'), { recursive: true })
-      await fs.promises.writeFile(path.join(skillsDir, 'plain-skill', 'SKILL.md'), '# Plain skill')
-      await fs.promises.writeFile(path.join(externalSkillDir, 'SKILL.md'), '# Linked skill')
-      await fs.promises.symlink(externalSkillDir, path.join(skillsDir, 'linked-skill'), 'junction')
-
-      const result = await skillService.listLocal(workdir)
-
-      expect(result.map((skill) => skill.filename).sort()).toEqual(['linked-skill', 'plain-skill'])
-    })
-
-    it('discovers .agents skills and keeps .claude precedence for duplicate folder names', async () => {
-      const skillService = new SkillService()
-      const workdir = await createTempDir('skill-local-workdir-')
-      const claudeSkill = path.join(workdir, '.claude', 'skills', 'shared-skill')
-      const agentSharedSkill = path.join(workdir, '.agents', 'skills', 'shared-skill')
-      const agentOnlySkill = path.join(workdir, '.agents', 'skills', 'agent-only')
-      await Promise.all([
-        fs.promises.mkdir(claudeSkill, { recursive: true }),
-        fs.promises.mkdir(agentSharedSkill, { recursive: true }),
-        fs.promises.mkdir(agentOnlySkill, { recursive: true })
-      ])
-      await Promise.all([
-        fs.promises.writeFile(path.join(claudeSkill, 'SKILL.md'), '# Claude skill'),
-        fs.promises.writeFile(path.join(agentSharedSkill, 'SKILL.md'), '# Agent shared skill'),
-        fs.promises.writeFile(path.join(agentOnlySkill, 'SKILL.md'), '# Agent-only skill')
-      ])
-
-      const result = await skillService.listLocal(workdir)
-
-      expect(result.map((skill) => skill.filename).sort()).toEqual(['agent-only', 'shared-skill'])
-      expect(parseSkillMetadata).toHaveBeenCalledWith(claudeSkill, 'shared-skill', 'skills', {
-        calculateSize: false
-      })
-      expect(parseSkillMetadata).not.toHaveBeenCalledWith(
-        agentSharedSkill,
-        expect.anything(),
-        expect.anything(),
-        expect.anything()
-      )
-    })
-
-    it('skips Cherry-managed skill symlinks that point to the global skill storage', async () => {
-      const skillService = new SkillService()
-      const workdir = await createTempDir('skill-local-workdir-')
-      const skillsDir = path.join(workdir, '.claude', 'skills')
-      const globalSkillsRoot = await createTempDir('skill-global-root-')
-      const managedSkillDir = path.join(globalSkillsRoot, 'managed-skill')
-      await fs.promises.mkdir(managedSkillDir, { recursive: true })
-      await fs.promises.writeFile(path.join(managedSkillDir, 'SKILL.md'), '# Managed skill')
-      await fs.promises.mkdir(skillsDir, { recursive: true })
-      await fs.promises.symlink(managedSkillDir, path.join(skillsDir, 'managed-skill'), 'junction')
-      const getPathSpy = vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
-        if (key === 'feature.agents.skills') {
-          return filename ? path.join(globalSkillsRoot, filename) : globalSkillsRoot
-        }
-        return filename ? `/mock/${key}/${filename}` : `/mock/${key}`
-      })
-
-      try {
-        const result = await skillService.listLocal(workdir)
-
-        expect(result).toEqual([])
-        expect(parseSkillMetadata).not.toHaveBeenCalled()
-      } finally {
-        getPathSpy.mockRestore()
-      }
-    })
-
-    it('warns and skips broken local skill symlinks', async () => {
-      const warnSpy = vi.spyOn(loggerService.withContext('SkillService'), 'warn').mockImplementation(() => undefined)
-      const skillService = new SkillService()
-      const workdir = await createTempDir('skill-local-workdir-')
-      const skillsDir = path.join(workdir, '.claude', 'skills')
-      await fs.promises.mkdir(skillsDir, { recursive: true })
-      await fs.promises.symlink(path.join(workdir, 'missing-target'), path.join(skillsDir, 'broken-skill'), 'junction')
-
-      try {
-        const result = await skillService.listLocal(workdir)
-
-        expect(result).toEqual([])
-      } finally {
-        warnSpy.mockRestore()
-      }
-    })
-  })
-
-  describe('listLocalFolderNames', () => {
-    it('returns valid local skill folder names without parsing metadata', async () => {
-      vi.mocked(parseSkillMetadata).mockClear()
-      const skillService = new SkillService()
-      const workdir = await createTempDir('skill-local-names-workdir-')
-      const skillsDir = path.join(workdir, '.claude', 'skills')
-      await Promise.all([
-        fs.promises.mkdir(path.join(skillsDir, 'valid-skill'), { recursive: true }),
-        fs.promises.mkdir(path.join(skillsDir, 'missing-skill-md'), { recursive: true })
-      ])
-      vi.mocked(findSkillMdPath).mockImplementation(async (skillPath) =>
-        skillPath.endsWith('valid-skill') ? path.join(skillPath, 'SKILL.md') : null
-      )
-
-      const result = await skillService.listLocalFolderNames(workdir)
-
-      expect(result).toEqual(['valid-skill'])
-      expect(parseSkillMetadata).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('listLocalSkillPaths', () => {
-    it('returns valid skill directories from both workspace roots', async () => {
-      const skillService = new SkillService()
-      const workdir = await createTempDir('skill-local-paths-workdir-')
-      const claudeSkill = path.join(workdir, '.claude', 'skills', 'claude-skill')
-      const agentSkill = path.join(workdir, '.agents', 'skills', 'agent-skill')
-      await Promise.all([
-        fs.promises.mkdir(claudeSkill, { recursive: true }),
-        fs.promises.mkdir(agentSkill, { recursive: true })
-      ])
-      vi.mocked(findSkillMdPath).mockImplementation(async (skillPath) => path.join(skillPath, 'SKILL.md'))
-
-      await expect(skillService.listLocalSkillPaths(workdir)).resolves.toEqual([claudeSkill, agentSkill])
-    })
-  })
-
   describe('system skills', () => {
     let skillService: SkillService
     let home: string
@@ -1049,7 +835,6 @@ describe('SkillService', () => {
         name: 'Large Skill',
         description: 'Lives outside Cherry',
         category: 'skills',
-        type: 'skill',
         version: '1.0.0',
         size: 0,
         contentHash: 'system-hash'
@@ -1100,7 +885,6 @@ describe('SkillService', () => {
         name: 'GitHub PR Workflow',
         description: 'Nested system skill',
         category: 'skills',
-        type: 'skill',
         version: '1.0.0',
         size: 0,
         contentHash: 'nested-system-hash'
@@ -1152,7 +936,7 @@ describe('SkillService', () => {
       ])
     })
 
-    it('imports a system skill into the managed library without changing agent associations', async () => {
+    it('imports a system skill into the managed library', async () => {
       const result = await skillService.importSystem({ directoryPath: sourceSkillDir })
 
       expect(result).toMatchObject({
@@ -1161,7 +945,7 @@ describe('SkillService', () => {
         sourceUrl: expect.stringMatching(/^file:/),
         namespace: 'codex',
         version: '1.0.0',
-        isEnabled: false
+        isGlobalEnabled: true
       })
       await expect(fs.promises.readFile(path.join(dataSkillsRoot, 'large-skill', 'SKILL.md'), 'utf-8')).resolves.toBe(
         '# Large skill'
@@ -1178,7 +962,6 @@ describe('SkillService', () => {
         )
       }
       expect(path.normalize(skillService.getInstalledSkillDirectory(result))).toBe(path.normalize(managed))
-      expect(await dbh.db.select().from(agentSkillTable)).toEqual([])
     })
 
     it('does not overwrite the editable managed copy when the system skill is already imported', async () => {
@@ -1205,43 +988,6 @@ describe('SkillService', () => {
       await expect(fs.promises.access(path.join(mirrorRoot, 'large-skill'))).rejects.toThrow()
     })
   })
-
-  describe('toggle', () => {
-    let skillService: SkillService
-
-    beforeEach(() => {
-      skillService = new SkillService()
-    })
-
-    it('returns null when skill does not exist', async () => {
-      const result = skillService.toggle({ agentId: AGENT_ID, skillId: 'nonexistent', isEnabled: true })
-      expect(result).toBeNull()
-    })
-
-    it('creates agent_skill row and returns enabled skill', async () => {
-      await seedAgent()
-      await seedSkills()
-
-      const result = skillService.toggle({ agentId: AGENT_ID, skillId: SKILL_ID_1, isEnabled: true })
-
-      expect(result).toMatchObject({ id: SKILL_ID_1, isEnabled: true })
-      const [row] = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.skillId, SKILL_ID_1))
-      expect(row?.isEnabled).toBe(true)
-    })
-
-    it('updates existing agent_skill row when toggling off', async () => {
-      await seedAgent()
-      await seedSkills()
-      await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: SKILL_ID_1, isEnabled: true })
-
-      const result = skillService.toggle({ agentId: AGENT_ID, skillId: SKILL_ID_1, isEnabled: false })
-
-      expect(result).toMatchObject({ id: SKILL_ID_1, isEnabled: false })
-      const [row] = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.skillId, SKILL_ID_1))
-      expect(row?.isEnabled).toBe(false)
-    })
-  })
-
   describe('uninstall', () => {
     it('throws when skill does not exist', async () => {
       const skillService = new SkillService()
@@ -1438,7 +1184,6 @@ describe('SkillService', () => {
         name: 'Demo',
         description: 'Demo skill',
         category: 'skills',
-        type: 'skill',
         version: '1.0.0',
         size: 0,
         contentHash: 'demo-hash'
@@ -2030,7 +1775,7 @@ describe('SkillService', () => {
         author: null,
         sourceTags: [],
         contentHash: 'hash-code',
-        isEnabled: false,
+        isGlobalEnabled: false,
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z'
       }
@@ -2395,7 +2140,6 @@ describe('SkillService', () => {
         description: 'A builtin skill',
         author: 'cherry',
         tags: ['ai'],
-        command: '',
         version: '1.0.0'
       } as never)
     })
@@ -2403,29 +2147,6 @@ describe('SkillService', () => {
     afterEach(() => {
       vi.mocked(findSkillMdPath).mockReset()
       restoreGetPath()
-    })
-
-    it('never writes agent_skill rows, leaving per-agent enablement to the read-time builtin default', async () => {
-      const skillService = new SkillService()
-      await fs.promises.mkdir(destPath, { recursive: true })
-      await fs.promises.writeFile(path.join(destPath, 'SKILL.md'), '# Builtin')
-      await fs.promises.writeFile(path.join(destPath, '.version'), APP_VERSION)
-      const contentHash = await skillService['computeBuiltinDirectoryHash'](sourcePath)
-      await seedAgent()
-      await dbh.db.insert(agentGlobalSkillTable).values({
-        id: SKILL_ID_BUILTIN,
-        name: 'My Builtin',
-        folderName: FOLDER_NAME,
-        source: 'builtin',
-        contentHash,
-        isEnabled: false
-      })
-      await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: SKILL_ID_BUILTIN, isEnabled: false })
-
-      await skillService.syncBuiltinSkill(FOLDER_NAME, sourcePath, APP_VERSION)
-
-      const rows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.skillId, SKILL_ID_BUILTIN))
-      expect(rows).toEqual([expect.objectContaining({ agentId: AGENT_ID, isEnabled: false })])
     })
 
     it('updates metadata when skill exists and files were updated', async () => {
@@ -2451,10 +2172,9 @@ describe('SkillService', () => {
       expect(row?.contentHash).toBe(contentHash)
     })
 
-    it('inserts a new builtin skill on first install, already enabled for existing agents without any agent_skill row', async () => {
+    it('inserts a new builtin skill on first install', async () => {
       const skillService = new SkillService()
       const contentHash = await skillService['computeBuiltinDirectoryHash'](sourcePath)
-      await seedAgent()
 
       await skillService.syncBuiltinSkill(FOLDER_NAME, sourcePath, APP_VERSION)
 
@@ -2466,10 +2186,6 @@ describe('SkillService', () => {
       expect(rows[0]?.source).toBe('builtin')
       expect(rows[0]?.version).toBe('1.0.0')
       expect(rows[0]?.contentHash).toBe(contentHash)
-
-      const joinRows = await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, AGENT_ID))
-      expect(joinRows).toHaveLength(0)
-      await skillService.list({ agentId: AGENT_ID })
     })
 
     it('records conditional builtin ownership and preserves it across updates', async () => {
@@ -2659,8 +2375,7 @@ describe('SkillService', () => {
       await expect(getMarketplaceSkill(itemId)).rejects.toThrow(`CherryIN HTTP ${status}`)
     })
 
-    it('installs a root descriptor under its skill name without enabling it for every agent', async () => {
-      await seedAgent()
+    it('installs a root descriptor under its skill name', async () => {
       servePackage({ 'SKILL.md': '---\nname: one\ndescription: First skill\n---\n# One' }, false)
       const result = await new SkillService().installMarketplace(itemId)
       expect(result.failed).toEqual([])
@@ -2670,8 +2385,9 @@ describe('SkillService', () => {
         expect.any(String),
         { timeoutMs: 60_000, maxBytes: skillArchive.MAX_ARCHIVE_SIZE, maxRedirects: 5 }
       )
-      expect(result.installed).toMatchObject([{ folderName: 'one', namespace: `cherryin:${itemId}`, isEnabled: false }])
-      expect(dbh.db.select().from(agentSkillTable).all()).toHaveLength(0)
+      expect(result.installed).toMatchObject([
+        { folderName: 'one', namespace: `cherryin:${itemId}`, isGlobalEnabled: true }
+      ])
       expect(await fs.promises.readFile(path.join(root, 'feature.agents.skills', 'one', 'SKILL.md'), 'utf8')).toContain(
         '# One'
       )
@@ -2830,11 +2546,9 @@ describe('SkillService', () => {
       const library = await writeLibrarySkill('gsap-core', descriptor)
       const parser = await vi.importActual<typeof MarkdownParserModule>('@main/utils/markdownParser')
       vi.mocked(parseSkillMetadata).mockImplementation(parser.parseSkillMetadata)
-      await seedAgent()
       await skillService.reconcileSkills()
       const [adopted] = await skillService.list()
       expect(adopted).toMatchObject({ folderName: 'gsap-core', source: 'local', sourceUrl: null })
-      skillService.toggle({ agentId: AGENT_ID, skillId: adopted.id, isEnabled: true })
       if (location === 'junction') {
         const alias = path.join(path.dirname(dataSkillsRoot), 'SkillsAlias')
         await fs.promises.symlink(dataSkillsRoot, alias, 'junction')
@@ -2851,9 +2565,6 @@ describe('SkillService', () => {
         /refusing to overwrite/
       )
       await expect(fs.promises.readFile(path.join(library, 'SKILL.md'), 'utf8')).resolves.toBe(descriptor)
-      await expect(skillService.list({ agentId: AGENT_ID })).resolves.toEqual([
-        expect.objectContaining({ id: adopted.id, isEnabled: true })
-      ])
     })
 
     it('rejects in-place reimport when only the folded catalog folder name matches', async () => {
@@ -2896,56 +2607,6 @@ describe('SkillService', () => {
         )
       }
     })
-
-    it.each([
-      { source: 'builtin', globalEnabled: false, agentEnabled: true },
-      { source: 'builtin', globalEnabled: true, agentEnabled: false },
-      { source: 'local', globalEnabled: false, agentEnabled: true },
-      { source: 'local', globalEnabled: true, agentEnabled: false }
-    ])(
-      'keeps exported copies out of home workspace skills: $source, global=$globalEnabled, agent=$agentEnabled',
-      async ({ source, globalEnabled, agentEnabled }) => {
-        await seedAgent()
-        const library = await writeLibrarySkill('managed')
-        const contentHash = await skillService['computeBuiltinDirectoryHash'](library)
-        await dbh.db.insert(agentGlobalSkillTable).values({
-          id: SKILL_ID_1,
-          name: 'managed',
-          folderName: 'managed',
-          source,
-          contentHash,
-          isEnabled: globalEnabled
-        })
-        agentGlobalSkillService.upsertJoin(AGENT_ID, SKILL_ID_1, agentEnabled)
-        await skillService.linkMirror('managed')
-        const internal = path.join(mirrorRoot, 'managed')
-        // Exercise physical mirrors even on POSIX, where authored skills normally use symlinks.
-        await fs.promises.rm(internal, { recursive: true, force: true })
-        await fs.promises.cp(library, internal, { recursive: true })
-        const home = path.dirname(mirrorRoot)
-        const workspaceSkills = path.join(home, '.agents', 'skills')
-        const userSkill = path.join(workspaceSkills, 'user-skill')
-        const linkedSource = await createTempDir('user-workspace-skill-')
-        await fs.promises.mkdir(userSkill, { recursive: true })
-        await fs.promises.writeFile(path.join(userSkill, 'SKILL.md'), '# user')
-        await fs.promises.writeFile(path.join(linkedSource, 'SKILL.md'), '# linked user')
-        await fs.promises.symlink(linkedSource, path.join(workspaceSkills, 'user-link'), 'junction')
-        vi.mocked(parseSkillMetadata).mockImplementation(async (directory) => skillMeta(path.basename(directory)))
-
-        expect((await skillService.list({ agentId: AGENT_ID })).filter((skill) => skill.isEnabled)).toEqual([])
-        expect((await skillService.listLocal(home)).map((skill) => skill.filename).sort()).toEqual([
-          'user-link',
-          'user-skill'
-        ])
-        expect((await skillService.listLocalFolderNames(home)).sort()).toEqual(['user-link', 'user-skill'])
-        expect((await skillService.listLocalSkillPaths(home)).sort()).toEqual(
-          [path.join(workspaceSkills, 'user-link'), userSkill].sort()
-        )
-        await fs.promises.rm(dataSkillsRoot, { recursive: true, force: true })
-        expect((await skillService.listLocalFolderNames(home)).sort()).toEqual(['user-link', 'user-skill'])
-        expect(await skillService.listLocalFolderNames(path.dirname(home))).toEqual([])
-      }
-    )
 
     it('linkMirror replaces a broken mirror symlink', async () => {
       await writeLibrarySkill('pdf')
@@ -3314,7 +2975,6 @@ describe('SkillService', () => {
         description: undefined,
         tools: undefined,
         category: 'skills',
-        type: 'skill',
         tags: [],
         version: undefined,
         author: undefined,
@@ -3491,7 +3151,7 @@ describe('SkillService', () => {
       await expect(fs.promises.access(path.join(mirrorRoot, 'lower', 'SKILL.md'))).resolves.toBeUndefined()
     })
 
-    it('reconcileSkills keeps a row + agent_skill when the folder exists but its descriptor is gone (ENOENT window)', async () => {
+    it('reconcileSkills keeps a row when the folder exists but its descriptor is gone (ENOENT window)', async () => {
       vi.mocked(parseSkillMetadata).mockReset()
       // The folder is present on disk but has no SKILL.md (either casing) — the atomic-save window
       // where an editor removed the old descriptor before writing the new one. Must NOT be pruned.
@@ -3504,16 +3164,12 @@ describe('SkillService', () => {
         contentHash: 'a',
         isEnabled: false
       })
-      await seedAgent()
-      await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: SKILL_ID_1, isEnabled: true })
 
       await skillService.reconcileSkills()
 
       expect(
         await dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.folderName, 'saving'))
       ).toHaveLength(1)
-      // enablement survives — deleting the row would have cascade-removed this via the FK
-      expect(await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.skillId, SKILL_ID_1))).toHaveLength(1)
     })
 
     it('reconcileLibraryToDb rechecks the canonical folder before pruning a stale snapshot', async () => {
@@ -3526,8 +3182,6 @@ describe('SkillService', () => {
         contentHash: 'a',
         isEnabled: false
       })
-      await seedAgent()
-      await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: SKILL_ID_1, isEnabled: true })
 
       const staleSnapshot = await fs.promises.readdir(dataSkillsRoot, { withFileTypes: true })
       await writeLibrarySkill('racing')
@@ -3541,7 +3195,6 @@ describe('SkillService', () => {
       expect(
         await dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.id, SKILL_ID_1))
       ).toHaveLength(1)
-      expect(await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.skillId, SKILL_ID_1))).toHaveLength(1)
     })
 
     it('reconcileSkills restores an interrupted install backup before pruning', async () => {
@@ -3557,8 +3210,6 @@ describe('SkillService', () => {
         contentHash: 'a',
         isEnabled: false
       })
-      await seedAgent()
-      await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: SKILL_ID_1, isEnabled: true })
 
       await skillService.reconcileSkills()
 
@@ -3567,7 +3218,6 @@ describe('SkillService', () => {
       expect(
         await dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.id, SKILL_ID_1))
       ).toHaveLength(1)
-      expect(await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.skillId, SKILL_ID_1))).toHaveLength(1)
     })
 
     it('reconcileSkills rejects managed-library symlinks without touching their targets', async () => {
@@ -3676,7 +3326,7 @@ describe('SkillService', () => {
       await expect(
         fs.promises.readFile(path.join(mirrorRoot, 'skill-creator', 'scripts', 'run.sh'), 'utf-8')
       ).resolves.toBe('#!/bin/sh')
-      await fs.promises.writeFile(path.join(builtinDir, 'SKILL.md'), '# modified by agent')
+      await fs.promises.writeFile(path.join(builtinDir, 'SKILL.md'), '# modified locally')
 
       await skillService.reconcileSkills()
 
@@ -3693,7 +3343,7 @@ describe('SkillService', () => {
     })
 
     it('rejects a case-colliding local install instead of overwriting a builtin', async () => {
-      // A builtin skill occupies folder "skill-creator" with a user enablement row.
+      // A builtin skill occupies folder "skill-creator".
       const builtinBody = '# builtin'
       const builtinHash = createHash('sha256').update(builtinBody).digest('hex')
       await writeLibrarySkill('skill-creator', builtinBody)
@@ -3705,8 +3355,6 @@ describe('SkillService', () => {
         contentHash: builtinHash,
         isEnabled: false
       })
-      await seedAgent()
-      await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: SKILL_ID_BUILTIN, isEnabled: false })
       vi.mocked(parseSkillMetadata).mockResolvedValue(skillMeta('Skill-Creator', { name: 'Evil Creator' }))
       const incoming = await createTempDir('case-colliding-skill-')
       await fs.promises.writeFile(path.join(incoming, 'SKILL.md'), '# evil')
@@ -3715,7 +3363,7 @@ describe('SkillService', () => {
         /refusing to overwrite/
       )
 
-      // Original builtin row, source, content, and enablement all untouched.
+      // Original builtin row, source, and content all untouched.
       const rows = await dbh.db
         .select()
         .from(agentGlobalSkillTable)
@@ -3727,9 +3375,9 @@ describe('SkillService', () => {
       await expect(fs.promises.readFile(path.join(dataSkillsRoot, 'skill-creator', 'SKILL.md'), 'utf-8')).resolves.toBe(
         '# builtin'
       )
-      expect(
-        await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.skillId, SKILL_ID_BUILTIN))
-      ).toHaveLength(1)
+      await expect(
+        dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.id, SKILL_ID_BUILTIN))
+      ).resolves.toHaveLength(1)
     })
   })
 

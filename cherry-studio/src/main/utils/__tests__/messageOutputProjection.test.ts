@@ -8,38 +8,17 @@ import type { CherryMessagePart } from '@shared/data/types/message'
 
 import {
   DEFER_TOOL_OUTPUT_BYTES,
-  projectAgentNonTextPart,
   projectMessagePartForRenderer,
   projectStreamChunkForRenderer
 } from '../messageOutputProjection'
 
-const TOPIC_ID = 'agent-session:session-1'
+const TOPIC_ID = 'topic-1'
 const MESSAGE_ID = 'message-1'
 const TOOL_CALL_ID = 'call-1'
 
 const small = { content: 'x'.repeat(16) }
 const large = { content: 'x'.repeat(DEFER_TOOL_OUTPUT_BYTES + 1) }
-it('publishes and invalidates the same archive address for an already-deferred result', () => {
-  const { patch, ref } = projectAgentNonTextPart(TOPIC_ID, {
-    type: 'part-put',
-    archiveMessageId: MESSAGE_ID,
-    partId: 'part',
-    part: {
-      type: 'dynamic-tool',
-      state: 'output-available',
-      toolName: 'read',
-      toolCallId: TOOL_CALL_ID,
-      input: {},
-      output: {
-        $deferredToolResult: { topicId: 'old-topic', toolCallId: 'old-call', messageId: MESSAGE_ID, partId: 'part' }
-      }
-    }
-  })
-  expect(ref).toEqual({ topicId: TOPIC_ID, toolCallId: TOOL_CALL_ID, messageId: MESSAGE_ID, partId: 'part' })
-  expect(patch.part).toMatchObject({ output: { $deferredToolResult: ref } })
-})
-
-const largeAgentWebSearch = {
+const largeWebSearch = {
   content: [
     {
       id: '70536f0b-1',
@@ -55,8 +34,8 @@ const largeAgentWebSearch = {
     serverId: 'cherry-tools'
   }
 }
-const manyAgentWebSearch = {
-  ...largeAgentWebSearch,
+const manyWebSearch = {
+  ...largeWebSearch,
   content: Array.from({ length: 80 }, (_, index) => ({
     id: `many-${index + 1}`,
     title: `Result ${index + 1}`,
@@ -205,8 +184,8 @@ describe('message tool-output projection', () => {
     if (!deferred) expect(projected.output).toBe(output)
   })
 
-  it('keeps a bounded citation skeleton for an oversized agent lookup', () => {
-    const projected = projectMessagePartForRenderer(partWith(largeAgentWebSearch), TOPIC_ID, MESSAGE_ID) as unknown as {
+  it('keeps a bounded citation skeleton for an oversized lookup', () => {
+    const projected = projectMessagePartForRenderer(partWith(largeWebSearch), TOPIC_ID, MESSAGE_ID) as unknown as {
       output: {
         skeleton?: {
           content: Array<{ id: string; content: string }>
@@ -216,16 +195,14 @@ describe('message tool-output projection', () => {
     }
 
     expect(projected.output.skeleton?.content[0]).toMatchObject({ id: '70536f0b-1' })
-    expect(projected.output.skeleton?.content[0].content.length).toBeLessThan(
-      largeAgentWebSearch.content[0].content.length
-    )
+    expect(projected.output.skeleton?.content[0].content.length).toBeLessThan(largeWebSearch.content[0].content.length)
     expect(projected.output.skeleton?.metadata).toMatchObject({ name: 'web_search', serverId: 'cherry-tools' })
   })
 
-  it('keeps a citation skeleton for legacy agent lookup metadata without a tool name', () => {
+  it('keeps a citation skeleton for legacy lookup metadata without a tool name', () => {
     const projected = projectMessagePartForRenderer(
       partWith({
-        content: largeAgentWebSearch.content,
+        content: largeWebSearch.content,
         metadata: {
           type: 'mcp',
           serverName: 'cherry-tools',
@@ -248,8 +225,8 @@ describe('message tool-output projection', () => {
   it('does not expose a citation skeleton for a third-party MCP lookup', () => {
     const projected = projectMessagePartForRenderer(
       partWith({
-        ...largeAgentWebSearch,
-        metadata: { ...largeAgentWebSearch.metadata, serverName: 'other-server', serverId: 'other-server' }
+        ...largeWebSearch,
+        metadata: { ...largeWebSearch.metadata, serverName: 'other-server', serverId: 'other-server' }
       }),
       TOPIC_ID,
       MESSAGE_ID
@@ -259,13 +236,13 @@ describe('message tool-output projection', () => {
   })
 
   it('trims derived citation entities from the tail to fit the transport budget', () => {
-    const projected = projectMessagePartForRenderer(partWith(manyAgentWebSearch), TOPIC_ID, MESSAGE_ID) as unknown as {
+    const projected = projectMessagePartForRenderer(partWith(manyWebSearch), TOPIC_ID, MESSAGE_ID) as unknown as {
       output: { skeleton?: { content: unknown[] } }
     }
 
     expect(isDeferredToolOutput(projected.output)).toBe(true)
     expect(projected.output.skeleton?.content.length).toBeGreaterThan(0)
-    expect(projected.output.skeleton?.content.length).toBeLessThan(manyAgentWebSearch.content.length)
+    expect(projected.output.skeleton?.content.length).toBeLessThan(manyWebSearch.content.length)
     expect(new TextEncoder().encode(JSON.stringify(projected.output)).length).toBeLessThanOrEqual(
       DEFER_TOOL_OUTPUT_BYTES
     )
@@ -275,7 +252,7 @@ describe('message tool-output projection', () => {
   it.each([
     ['small', small],
     ['large', large],
-    ['large agent lookup', largeAgentWebSearch]
+    ['large lookup', largeWebSearch]
   ])('projects a %s output identically through the stored and live paths', (_label, output) => {
     const fromPart = (
       projectMessagePartForRenderer(partWith(output), TOPIC_ID, MESSAGE_ID) as unknown as { output: unknown }
@@ -333,13 +310,6 @@ describe('message tool-output projection', () => {
     expect(projectStreamChunkForRenderer(chunk, TOPIC_ID, undefined)).toEqual(chunk)
   })
 
-  it('is not topic-specific — an ordinary chat topic defers on the same rule', () => {
-    const projected = projectMessagePartForRenderer(partWith(large), 'topic-42', MESSAGE_ID) as unknown as {
-      output: unknown
-    }
-    expect(isDeferredToolOutput(projected.output)).toBe(true)
-  })
-
   it('projects a persisted envelope to a deferred reference carrying the excerpt', () => {
     const persisted = {
       $persistedToolOutput: {
@@ -367,7 +337,7 @@ describe('message tool-output projection', () => {
   })
 
   it('normalizes a persisted citation skeleton through the same bounded projection', () => {
-    const skeleton = [largeAgentWebSearch.content[0]]
+    const skeleton = [largeWebSearch.content[0]]
     const persisted = {
       $persistedToolOutput: {
         shape: 'entities',
@@ -398,7 +368,7 @@ describe('message tool-output projection', () => {
     const persisted = {
       $persistedToolOutput: {
         shape: 'entities',
-        skeleton: manyAgentWebSearch.content,
+        skeleton: manyWebSearch.content,
         blobRefs: [blob('/0/content', 1)]
       }
     }
@@ -407,7 +377,7 @@ describe('message tool-output projection', () => {
     }
 
     expect(projected.output.skeleton?.length).toBeGreaterThan(0)
-    expect(projected.output.skeleton?.length).toBeLessThan(manyAgentWebSearch.content.length)
+    expect(projected.output.skeleton?.length).toBeLessThan(manyWebSearch.content.length)
     expect(new TextEncoder().encode(JSON.stringify(projected.output)).length).toBeLessThanOrEqual(
       DEFER_TOOL_OUTPUT_BYTES
     )

@@ -47,7 +47,6 @@ const KNOWN_NAVIGATION_ROUTES = [
   '/app/code',
   '/app/launchpad',
   '/app/api-gateway',
-  '/app/agents',
   '/settings/general',
   '/settings/provider',
   '/settings/model',
@@ -66,10 +65,8 @@ const KNOWN_NAVIGATION_ROUTES = [
   '/settings/quick-assistant',
   '/settings/selection-assistant',
   '/settings/about',
-  '/settings/channels',
   '/settings/code-execution',
   '/settings/dependencies',
-  '/settings/scheduled-tasks',
   '/settings/skills',
   '/settings/usage',
   '/settings/profile',
@@ -82,8 +79,7 @@ const KNOWN_NAVIGATION_ROUTES = [
   '/app/mini-app/$appId',
   '/app/paintings/$',
   '/settings/mcp/$',
-  '/settings/mcp/settings/$serverId',
-  '/settings/scheduled-tasks/$taskId'
+  '/settings/mcp/settings/$serverId'
 ] as const
 
 export function isKnownNavigationPath(path: string): boolean {

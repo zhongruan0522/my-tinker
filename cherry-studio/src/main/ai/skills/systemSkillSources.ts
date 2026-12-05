@@ -14,8 +14,7 @@ function resolveHomePath(home: string, configuredPath: string | undefined, fallb
 /**
  * Known system-level skill locations used by current agent CLIs.
  *
- * These are discovery roots only. Workspace/project roots are intentionally
- * absent because they are handled by SkillService.listLocal().
+ * These are discovery roots only; project-level roots are out of scope.
  */
 export function buildSystemSkillSources(home: string, env: Record<string, string>): SystemSkillSource[] {
   const configHome = resolveHomePath(home, env.XDG_CONFIG_HOME, ['.config'])

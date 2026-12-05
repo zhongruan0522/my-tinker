@@ -12,15 +12,7 @@ import type { LocalAgentConfiguration } from '@shared/ai/localAgent'
 
 const logger = loggerService.withContext('CodeBuddyWebUiActions')
 
-export function CodeBuddyWebUiActions({
-  config,
-  agentId,
-  disabled
-}: {
-  config: LocalAgentConfiguration
-  agentId?: string
-  disabled: boolean
-}) {
+export function CodeBuddyWebUiActions({ config, disabled }: { config: LocalAgentConfiguration; disabled: boolean }) {
   const { t } = useTranslation()
   const { openSmartMiniApp } = useMiniAppPopup()
   const status = useSharedCacheValue('feature.codebuddy.web_ui.status')
@@ -45,7 +37,7 @@ export function CodeBuddyWebUiActions({
     setPending(true)
     try {
       if (stop) await ipcApi.request('ai.codebuddy_web.stop')
-      else await ipcApi.request('ai.codebuddy_web.start', { ...config, ...(agentId && { agentId }) })
+      else await ipcApi.request('ai.codebuddy_web.start', config)
     } catch {
       toast.error(t(stop ? 'code.web_ui.stop_failed' : 'code.launch.error'))
     } finally {
@@ -56,7 +48,7 @@ export function CodeBuddyWebUiActions({
   const working = pending || status?.status === 'starting'
   return (
     <AgentWebUiControl
-      disabled={disabled || (!config.enabled && !running)}
+      disabled={disabled}
       running={running}
       pending={working}
       onStart={() => void run(false)}

@@ -16,7 +16,7 @@ import {
   createClaudeCodeProcessExitError,
   recordClaudeCodeProcessExit
 } from '../../../../../../main/ai/runtime/claudeCode/processExitDiagnostics'
-// Exercise the desktop serializer before rendering the Work error card.
+// Exercise the desktop serializer before rendering the error card.
 import { serializeError } from '../../../../../../main/ai/utils/serializeError'
 import { useMessageErrorActions } from '../../hooks/useMessageErrorActions'
 import type { MessageListActions, MessageListItem } from '../../types'
@@ -141,8 +141,8 @@ describe('ErrorBlock', () => {
   it.each(['[SQLITE_BUSY] database is locked', 'operation timed out'])(
     'shows the serialized local initialization cause without network guidance (%s)',
     (cause) => {
-      const failure = createLocalError(`Pi Durable initialize: native-error — ${cause}`)
-      failure.name = 'PiDurableInitializationError'
+      const failure = createLocalError(`Initialize: native-error — ${cause}`)
+      failure.name = 'InitializationError'
       const error = JSON.parse(JSON.stringify({ ...serializeError(failure), streamStage: 'response-stream' }))
       render(<ErrorBlock partId="part-1" error={error} message={{ ...message, status: 'error' }} />)
 
@@ -180,6 +180,7 @@ describe('ErrorBlock', () => {
       }
 
       await user.click(screen.getByRole('button', { name: AI_DIAGNOSIS_LABEL }))
+      await act(() => vi.dynamicImportSettled())
       expect(await screen.findByText('Provider returned an incomplete response')).toBeInTheDocument()
       expect(mocks.request).toHaveBeenCalledExactlyOnceWith(
         'ai.text.generate',
@@ -201,6 +202,7 @@ describe('ErrorBlock', () => {
 
     render(<ErrorBlock partId="part-1" error={unknownError} message={{ ...message, status: 'error' }} />)
     await userEvent.click(screen.getByRole('button', { name: AI_DIAGNOSIS_LABEL }))
+    await act(() => vi.dynamicImportSettled())
 
     expect(await screen.findByRole('status')).toHaveTextContent(AI_DIAGNOSIS_UNAVAILABLE)
     expect(mocks.request).not.toHaveBeenCalled()
@@ -407,9 +409,9 @@ required service tier.`
   const planText = '套餐「Cherry Plus」额度已耗尽或不足以完成本次请求，建议 30天8小时59分钟57秒后重试。'
   it.each([
     ['its JSON body', JSON.stringify({ message: planText, type: 'rate_limit_error', code: 'rate_limit_exceeded' })],
-    ['the agent runtime status prefix', `API Error: Request rejected (429) · ${planText}`],
+    ['a rejected-request status line', `API Error: Request rejected (429) · ${planText}`],
     ['the last attempt of a retried request', 'Failed after 3 attempts. Last error: Too Many Requests'],
-    ['the Pi agent status prefix', `429: ${JSON.stringify({ message: planText, type: 'rate_limit_error' })}`]
+    ['a numeric status prefix', `429: ${JSON.stringify({ message: planText, type: 'rate_limit_error' })}`]
   ])('shows only the Cherry AI plan wording from %s, without a settings shortcut', (_case, body) => {
     const navigateErrorTarget = vi.fn()
     mocks.actions = { navigateErrorTarget }

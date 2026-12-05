@@ -366,7 +366,7 @@ export class WebSearchService extends BaseService {
     )
   }
 
-  /** Fetch provider-normalized content without Agent-facing blacklist or compression processing. */
+  /** Fetch provider-normalized content without the site blacklist or compression processing. */
   async fetchUrlsUnprocessed(
     request: WebSearchFetchUrlsRequest,
     httpOptions?: RequestInit

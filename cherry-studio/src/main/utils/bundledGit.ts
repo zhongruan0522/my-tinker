@@ -28,7 +28,7 @@ export function getBundledGitPath(): string | null {
 /**
  * Directory holding the bundled MinGit `git.exe` (its `cmd/` dir), or null when
  * the bundle is absent. Appended to the tail of a spawned process's PATH (see
- * shellEnv) so agents and tools that shell out to a bare `git` still resolve one
+ * shellEnv) so CLIs and tools that shell out to a bare `git` still resolve one
  * when the user has no system git — kept last so system/mise/PATH git win.
  */
 export function getBundledGitDir(): string | null {

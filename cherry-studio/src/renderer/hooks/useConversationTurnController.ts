@@ -71,7 +71,7 @@ export function useConversationTurnController<TInput, TConversation>({
 
         if (ack.mode === 'blocked') {
           setPhase('ready')
-          const message = getStreamBlockedMessage(ack)
+          const message = getStreamBlockedMessage()
           if (options.throwOnError) return Promise.reject(new Error(message))
           toast.error(message)
           return false

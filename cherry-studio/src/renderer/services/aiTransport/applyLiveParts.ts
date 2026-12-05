@@ -6,13 +6,12 @@ interface AddressedPart {
   messageId: string
   value: CherryMessagePart
   awaitingText: boolean
-  turnOrigin: MessageTextChange['turnOrigin']
 }
 
 export function applyLiveParts(
   patches: readonly LivePartPatch[],
   readPart: (id: string) => AddressedPart | undefined,
-  readPlacement: (messageId: string) => { turnOrigin: MessageTextChange['turnOrigin'] } | undefined
+  isAddressed: (messageId: string) => boolean
 ) {
   const changes = new Map<string, CherryMessagePart>()
   const inserted = new Map<string, AddressedPart & { placement: PartPlacement }>()
@@ -24,13 +23,10 @@ export function applyLiveParts(
     const slot = at(partId)
     if (patch.type === 'part-open' || patch.type === 'part-add') {
       const placement = patch.type === 'part-open' ? patch : patch.placement
-      const row = readPlacement(placement.messageId)
-      const after = placement.afterPartId ? at(placement.afterPartId) : undefined
-      if (slot || !row || (placement.afterPartId && after?.messageId !== placement.messageId)) return
+      if (slot || !isAddressed(placement.messageId)) return
       const value = updatedPartValue(undefined, patch)!
       inserted.set(partId, {
         messageId: placement.messageId,
-        turnOrigin: row.turnOrigin,
         placement,
         awaitingText: patch.type === 'part-open',
         value
@@ -38,7 +34,7 @@ export function applyLiveParts(
       changes.set(partId, value)
       layout.add(partId)
       if (patch.type === 'part-open' && patch.kind === 'text')
-        text.push({ type: 'text-open', messageId: placement.messageId, partId, turnOrigin: row.turnOrigin })
+        text.push({ type: 'text-open', messageId: placement.messageId, partId })
       continue
     }
     if (!slot) return
@@ -51,8 +47,7 @@ export function applyLiveParts(
         messageId: slot.messageId,
         partId,
         offset: before.text.length,
-        text: patch.text,
-        turnOrigin: slot.turnOrigin
+        text: patch.text
       })
     if (patch.type === 'part-append' && slot.awaitingText && /\S/.test(patch.text)) layout.add(partId)
     if (patch.type === 'part-correct' && patch.part.type === 'text')
@@ -60,7 +55,6 @@ export function applyLiveParts(
         type: 'text-correct',
         messageId: slot.messageId,
         partId,
-        turnOrigin: slot.turnOrigin,
         text: patch.part.text
       })
     if (patch.type === 'part-put') {

@@ -49,7 +49,6 @@ export interface DoctorFixMeta {
 export interface DoctorSubject {
   readonly providerId?: string
   readonly modelId?: string
-  readonly agentId?: string
   readonly mcpServerIds?: readonly string[]
 }
 export type DoctorSubjectKey = keyof DoctorSubject
@@ -61,13 +60,9 @@ export type DoctorSubjectKey = keyof DoctorSubject
 export type DoctorSubjectRef =
   | { readonly kind: 'global' }
   | { readonly kind: 'chat'; readonly providerId: string; readonly modelId: string }
-  | ({ readonly kind: 'agent'; readonly agentId: string } & (
-      | { readonly providerId?: never; readonly modelId?: never }
-      | { readonly providerId: string; readonly modelId: string }
-    ))
 
 /** Identity of a run's context; suffixes the shared cache key so contexts never share state. */
-export type DoctorScopeKey = 'global' | `chat:${string}` | `agent:${string}`
+export type DoctorScopeKey = 'global' | `chat:${string}`
 
 /**
  * Where a check runs. Three distinct types, not three shapes of one array:
@@ -108,7 +103,6 @@ export const DOCTOR_CHECK_IDS = [
   'mcp-servers-connected',
   'mcp-launch-commands',
   'runtime-managed-tools',
-  'runtime-claude-login',
   'logs-recent-findings'
 ] as const
 export type DoctorCheckId = (typeof DOCTOR_CHECK_IDS)[number]
@@ -373,14 +367,6 @@ export const DOCTOR_CHECK_CATALOG = {
     details: ['failed'],
     requires: []
   },
-  'runtime-claude-login': {
-    domain: 'runtime',
-    tier: 'quick',
-    scope: 'global',
-    fixes: [],
-    details: ['not_logged_in'],
-    requires: []
-  },
   'logs-recent-findings': {
     domain: 'logs',
     tier: 'quick',
@@ -424,7 +410,6 @@ export type DoctorNavigateTarget =
   | '/settings/general'
   | '/settings/mcp'
   | '/settings/provider'
-  | '/settings/provider?id=claude-code'
 
 export type DoctorAction<Id extends DoctorCheckId = DoctorCheckId> =
   | DoctorFixAction<Id>

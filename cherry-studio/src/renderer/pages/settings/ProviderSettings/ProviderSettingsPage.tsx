@@ -38,7 +38,6 @@ function ProviderSettingsContent({ rawProviders }: ProviderSettingsContentProps)
 
   const providers = useMemo(() => (Array.isArray(rawProviders) ? rawProviders : []), [rawProviders])
   const visibleProviders = useMemo(() => providers.filter(isProviderSettingsListVisibleProvider), [providers])
-  const filterModeHint = search.filter === 'agent' ? 'agent' : undefined
 
   useEffect(() => {
     setLastSelectedProviderIdRef.current = setLastSelectedProviderId
@@ -70,10 +69,6 @@ function ProviderSettingsContent({ rawProviders }: ProviderSettingsContentProps)
   useEffect(() => {
     let shouldConsume = false
 
-    if (search.filter === 'agent') {
-      shouldConsume = true
-    }
-
     if (search.id) {
       const provider = visibleProviders.find((item) => item.id === search.id)
       if (provider) {
@@ -91,7 +86,7 @@ function ProviderSettingsContent({ rawProviders }: ProviderSettingsContentProps)
     }
 
     if (shouldConsume) {
-      const restSearch = omit(search, ['filter', 'id'])
+      const restSearch = omit(search, ['id'])
       void navigate({ to: '/settings/provider', search: restSearch, replace: true })
     }
   }, [navigate, search, setSelectedProviderId, visibleProviders])
@@ -119,7 +114,6 @@ function ProviderSettingsContent({ rawProviders }: ProviderSettingsContentProps)
     <div className="relative flex h-full min-h-0 w-full min-w-0 overflow-hidden">
       <ProviderList
         selectedProviderId={selectedProviderId}
-        filterModeHint={filterModeHint}
         onSelectProvider={setSelectedProviderId}
         onCustomProviderCreated={handleCustomProviderCreated}
       />

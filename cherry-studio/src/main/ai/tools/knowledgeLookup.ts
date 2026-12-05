@@ -2,14 +2,11 @@
  * Knowledge base search / list core — runtime-agnostic.
  *
  * Single source of truth shared by the AI-SDK builtin tools (`kb_search` /
- * `kb_list`) and the Claude Code in-process MCP bridge. `allowedIds` scopes
- * which bases are reachable: in the AI-SDK path it is the scope resolved by
- * `resolveKnowledgeBaseScope` (the assistant's own bound bases are a ceiling the
- * composer's per-turn selection may narrow but never widen; with no binding that
- * selection defines the scope alone). The Claude Code path applies the same rule
- * to Agent bindings and per-turn selection, and hides/rejects the kb_* tools when
- * the effective scope is empty.
- * At this shared core boundary, an empty array still means "no scope" (all user bases).
+ * `kb_list`). `allowedIds` scopes which bases are reachable: it is the scope
+ * resolved by `resolveKnowledgeBaseScope` (the assistant's own bound bases are a
+ * ceiling the composer's per-turn selection may narrow but never widen; with no
+ * binding that selection defines the scope alone).
+ * At this core boundary, an empty array still means "no scope" (all user bases).
  *
  * `searchKnowledge` never throws: an infrastructure failure (every targeted
  * base errored) returns `{ error }` so it is distinguishable from "ran fine,
@@ -54,7 +51,7 @@ const SAMPLE_LIMIT = 8
 const NOTE_SNIPPET_MAX_CHARS = 80
 /**
  * Max concurrent `listRootItems` reads behind one bounded kb_list page. Eight in-flight keeps the
- * agent loop responsive without overwhelming the knowledge service. (listRootItems is a pure
+ * tool loop responsive without overwhelming the knowledge service. (listRootItems is a pure
  * Drizzle/SQLite read — no vector store.)
  */
 const KB_LIST_ROOT_ITEMS_CONCURRENCY = 8
@@ -465,10 +462,10 @@ type ManageAddSource = Pick<ManageKnowledgeInput, 'type' | 'path' | 'url' | 'con
  * can act on. `allowedIds` scopes which bases are reachable (empty = all).
  *
  * `create` is deliberately NOT scoped to `allowedIds`: the scope ceiling governs which
- * *existing* bases an agent may reach, and a freshly created one is not in it. Every
+ * *existing* bases the model may reach, and a freshly created one is not in it. Every
  * create is user-approved like the other actions (kb_manage is a `required` tool), and
- * the caller decides what the new base grants — the Claude Code bridge elevates it into
- * the creating session's scope; the AI-SDK path leaves binding it to the user.
+ * the caller decides what the new base grants; binding it to the assistant is left to
+ * the user.
  *
  * The caller is responsible for gating the call behind user approval — this core
  * executes the mutation unconditionally once invoked.

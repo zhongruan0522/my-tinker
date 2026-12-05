@@ -5,32 +5,18 @@ import type { CherryMessagePart } from '@shared/data/types/message'
 import { buildToolResponseFromPart } from '../toolResponse'
 
 describe('toolResponse adapter', () => {
-  it('preserves ACP tool identity and details instead of classifying native tools as MCP', () => {
-    const input = { localAcpTool: { title: 'Edit example', kind: 'edit', locations: [{ path: '/example', line: 2 }] } }
-    const response = buildToolResponseFromPart({
-      type: 'dynamic-tool',
-      toolCallId: 'acp-edit',
-      toolName: 'ACP: Edit example',
-      state: 'input-available',
-      input
-    })
-    expect(response).toMatchObject({ tool: { name: 'ACP: Edit example', type: 'provider' }, arguments: input })
-  })
-
   it('keeps preliminary tool output visible as running until the final result arrives', () => {
     const part: CherryMessagePart = {
       type: 'dynamic-tool',
-      toolCallId: 'child-bash',
-      toolName: 'bash',
+      toolCallId: 'long-running',
+      toolName: 'mcp__shell__run',
       state: 'output-available',
       preliminary: true,
       input: { command: 'long-running-command' },
-      output: { content: [{ type: 'text', text: 'first output' }] },
-      callProviderMetadata: { cherry: { transport: 'pi-agent' } }
+      output: { content: [{ type: 'text', text: 'first output' }] }
     }
     expect(buildToolResponseFromPart(part)).toMatchObject({
       status: 'invoking',
-      tool: { type: 'provider', name: 'Bash' },
       response: [{ type: 'text', text: 'first output' }]
     })
     expect(buildToolResponseFromPart({ ...part, preliminary: false })).toMatchObject({ status: 'done' })
@@ -173,10 +159,9 @@ describe('toolResponse adapter', () => {
   })
 
   it('parses the cherry-tools wire name into server + tool (no metadata path)', () => {
-    // Real production shape (from the agent_session_message table): a dynamic-tool part whose
-    // toolName is the full `mcp__cherry-tools__web_search`, with NO output metadata. The single-
-    // underscore wire name splits cleanly on the last `__` into server `cherry-tools` / tool
-    // `web_search`.
+    // A dynamic-tool part whose toolName is the full `mcp__cherry-tools__web_search`, with NO
+    // output metadata. The single-underscore wire name splits cleanly on the last `__` into server
+    // `cherry-tools` / tool `web_search`.
     const part = {
       type: 'dynamic-tool',
       toolCallId: 'call-cherry',
@@ -245,28 +230,6 @@ describe('toolResponse adapter', () => {
     expect(response?.status).toBe('invoking')
     expect(response?.toolCallId).toBe('call-3')
     expect(response?.tool.name).toBe('read')
-  })
-
-  it('keeps real Claude Code dynamic tool calls on the provider renderer path', () => {
-    const part = {
-      type: 'dynamic-tool',
-      toolName: 'CustomTool',
-      toolCallId: 'call-4',
-      state: 'approval-requested',
-      input: { command: 'pnpm test' },
-      approval: { id: 'approval-4' },
-      callProviderMetadata: {
-        'claude-code': {
-          rawInput: { command: 'pnpm test' },
-          parentToolCallId: null
-        }
-      }
-    } as unknown as CherryMessagePart
-
-    const response = buildToolResponseFromPart(part)
-    expect(response?.status).toBe('pending')
-    expect(response?.tool.type).toBe('provider')
-    expect(response?.tool.name).toBe('CustomTool')
   })
 
   it('projects a persisted denial and its reason into cancelled tool history', () => {
@@ -342,68 +305,7 @@ describe('toolResponse adapter', () => {
     expect(response?.tool.name).toBe('webSearch')
   })
 
-  it.each([
-    ['pi-agent', 'bash', 'Bash'],
-    ['dsh-agent', 'bash', 'Bash'],
-    ['dsh-agent', 'pwsh', 'Bash'],
-    ['dsh-agent', 'read', 'Read'],
-    ['dsh-agent', 'write', 'Write'],
-    ['dsh-agent', 'edit', 'Edit'],
-    ['dsh-agent', 'skill', 'Skill'],
-    ['dsh-agent', 'todo_write', 'TodoWrite']
-  ])('maps %s builtin %s to the shared %s renderer identity', (transport, toolName, expectedName) => {
-    const part = {
-      type: 'dynamic-tool',
-      toolName,
-      toolCallId: `${transport}-${toolName}`,
-      state: 'output-available',
-      input: { command: 'ls' },
-      output: 'ok',
-      callProviderMetadata: {
-        cherry: { transport, tool: { type: 'builtin', name: toolName } }
-      }
-    } as unknown as CherryMessagePart
-
-    const response = buildToolResponseFromPart(part)
-    expect(response?.status).toBe('done')
-    expect(response?.tool.type).toBe('provider')
-    expect(response?.tool.name).toBe(expectedName)
-  })
-
-  it.each([
-    [
-      'read',
-      { path: '/workspace/input.py', offset: 3, limit: 10 },
-      { file_path: '/workspace/input.py', offset: 3, limit: 10 }
-    ],
-    [
-      'write',
-      { path: '/workspace/output.py', content: 'hello' },
-      { file_path: '/workspace/output.py', content: 'hello' }
-    ],
-    [
-      'edit',
-      { path: '/workspace/input.py', oldText: 'before', newText: 'after' },
-      { file_path: '/workspace/input.py', old_string: 'before', new_string: 'after' }
-    ]
-  ])('adapts native Pi %s arguments for file links and diff content', (toolName, input, expected) => {
-    const part: CherryMessagePart = {
-      type: 'dynamic-tool',
-      toolCallId: 'pi-file',
-      toolName,
-      state: 'output-available',
-      input,
-      output: { content: [{ type: 'text', text: 'Success' }] },
-      callProviderMetadata: { cherry: { transport: 'pi-agent' } }
-    }
-    // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-    const original = structuredClone(input)
-    expect(buildToolResponseFromPart(part)?.arguments).toMatchObject(expected)
-    expect(part.input).toEqual(original)
-    expect(buildToolResponseFromPart({ ...part, callProviderMetadata: undefined })?.arguments).toEqual(original)
-  })
-
-  it('does not reinterpret an untagged lowercase dynamic tool as an agent builtin', () => {
+  it('classifies an untagged dynamic tool as an MCP tool', () => {
     const part = {
       type: 'dynamic-tool',
       toolName: 'read',
@@ -418,67 +320,14 @@ describe('toolResponse adapter', () => {
     expect(response?.tool.name).toBe('read')
   })
 
-  it('renders every native Pi edit hunk without changing the stored arguments', () => {
-    const input = {
-      path: '/workspace/input.py',
-      edits: [
-        { oldText: 'before first', newText: 'after first' },
-        { oldText: 'before second', newText: 'after second' }
-      ]
-    }
-    const part: CherryMessagePart = {
-      type: 'dynamic-tool',
-      toolCallId: 'pi-edits',
-      toolName: 'edit',
-      state: 'output-available',
-      input,
-      output: { content: [{ type: 'text', text: 'Success' }] },
-      callProviderMetadata: { cherry: { transport: 'pi-agent' } }
-    }
-    // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
-    const original = structuredClone(input)
-    const response = buildToolResponseFromPart(part)
-    expect(response?.tool.name).toBe('MultiEdit')
-    expect(response?.arguments).toMatchObject({
-      file_path: '/workspace/input.py',
-      edits: [
-        { old_string: 'before first', new_string: 'after first' },
-        { old_string: 'before second', new_string: 'after second' }
-      ]
-    })
-    expect(input).toEqual(original)
-    expect(buildToolResponseFromPart({ ...part, callProviderMetadata: undefined })?.arguments).toEqual(original)
-  })
-
-  it('keeps migrated agent dynamic-tool calls without metadata on the provider renderer path', () => {
-    const part = {
-      type: 'dynamic-tool',
-      toolName: 'WebSearch',
-      toolCallId: 'legacy-call',
-      state: 'output-available',
-      input: { query: 'desktop clients' },
-      output: 'ok'
-    } as unknown as CherryMessagePart
-
-    const response = buildToolResponseFromPart(part)
-    expect(response?.status).toBe('done')
-    expect(response?.tool.type).toBe('provider')
-    expect(response?.tool.name).toBe('WebSearch')
-  })
-
-  it('parses Claude Code MCP tool ids as MCP tools without display metadata', () => {
+  it('parses MCP wire tool ids as MCP tools without display metadata', () => {
     const part = {
       type: 'dynamic-tool',
       toolName: 'mcp__8171b5f3-c666-4ead-b2ab-bb9ac244af57__resolve-library-id',
       toolCallId: 'mcp-call',
       state: 'approval-requested',
       input: { libraryName: 'React' },
-      approval: { id: 'approval-mcp' },
-      callProviderMetadata: {
-        'claude-code': {
-          parentToolCallId: null
-        }
-      }
+      approval: { id: 'approval-mcp' }
     } as unknown as CherryMessagePart
 
     const response = buildToolResponseFromPart(part)
@@ -490,7 +339,7 @@ describe('toolResponse adapter', () => {
     expect((response.tool as any).serverName).toBe('8171b5f3-c666-4ead-b2ab-bb9ac244af57')
   })
 
-  it('uses migrated cherry tool metadata from callProviderMetadata before name fallbacks', () => {
+  it('uses cherry tool metadata from callProviderMetadata before name fallbacks', () => {
     const part = {
       type: 'dynamic-tool',
       toolName: 'WebSearch',
@@ -519,45 +368,6 @@ describe('toolResponse adapter', () => {
     expect((response.tool as any).description).toBe('Search desktop docs')
     expect((response.tool as any).serverId).toBe('search-server')
     expect((response.tool as any).serverName).toBe('Search')
-  })
-
-  it('extracts parent tool id from Claude Code provider metadata', () => {
-    const part = {
-      type: 'dynamic-tool',
-      toolName: 'Read',
-      toolCallId: 'child-call',
-      state: 'output-available',
-      input: { file_path: '/tmp/a.ts' },
-      output: 'ok',
-      callProviderMetadata: {
-        'claude-code': {
-          parentToolCallId: 'parent-call'
-        }
-      }
-    } as unknown as CherryMessagePart
-
-    const response = buildToolResponseFromPart(part)
-    expect(response?.parentToolUseId).toBe('parent-call')
-  })
-
-  it('extracts parent tool id from the runtime-neutral cherry metadata (dsh subagents)', () => {
-    const part = {
-      type: 'dynamic-tool',
-      toolName: 'read',
-      toolCallId: 'child-call',
-      state: 'output-available',
-      input: { file_path: '/tmp/a.ts' },
-      output: 'ok',
-      callProviderMetadata: {
-        cherry: {
-          transport: 'dsh-agent',
-          parentToolCallId: 'parent-call'
-        }
-      }
-    } as unknown as CherryMessagePart
-
-    const response = buildToolResponseFromPart(part)
-    expect(response?.parentToolUseId).toBe('parent-call')
   })
 
   it('does not synthesize a tool response without an AI SDK toolCallId', () => {

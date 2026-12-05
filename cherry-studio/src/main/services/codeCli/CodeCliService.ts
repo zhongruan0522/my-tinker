@@ -9,7 +9,6 @@ import { app } from 'electron'
 import { application } from '@application'
 import { antigravityTerminalArgs } from '@cherrystudio/agent-runtime-antigravity-acp/terminal'
 import { loggerService } from '@logger'
-import { getClaudeSdkFallback } from '@main/ai/runtime/cli/installedCli'
 import { skillService } from '@main/ai/skills/SkillService'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isMac, isWin } from '@main/core/platform'
@@ -602,7 +601,6 @@ export class CodeCliService extends BaseService {
     // Reuse existing installations; missing CLIs install into the user's system environment.
     const binaryManager = application.get('BinaryManager')
     let { availability } = (await binaryManager.getToolSnapshots([executableName]))[executableName]
-    if (availability.source === 'none') availability = getClaudeSdkFallback(executableName) ?? availability
 
     if (availability.source === 'none') {
       logger.info(`${cliTool} not installed, installing globally...`)
@@ -725,7 +723,7 @@ export class CodeCliService extends BaseService {
     terminal?: string
   }): Promise<OperationResult> {
     if (input.directory && !fs.statSync(input.directory, { throwIfNoEntry: false })?.isDirectory()) {
-      return { success: false, message: t('agent.session.workspace_status.not_directory', { path: input.directory }) }
+      return { success: false, message: t('code_cli.terminal.directory_not_directory', { path: input.directory }) }
     }
     const platform = process.platform
     const needsBatchCall =

@@ -167,8 +167,8 @@ export function isLoginBasedProvider(provider: Pick<Provider, 'authMethods'>): b
 /**
  * External-CLI providers (e.g. Claude Code) reuse a CLI's own stored login and
  * hold no app-side credential, so they cannot serve a normal chat/generation
- * request: they are surfaced only to agent pickers (hidden from chat selectors,
- * rejected as a topic-naming model). Capability-derived from `authMethods`, not
+ * request: they are surfaced only to pickers that include agent-only models
+ * (hidden from chat selectors, rejected as a topic-naming model). Capability-derived from `authMethods`, not
  * keyed to a specific provider id, so a second such provider is covered for free.
  */
 export function isExternalCliProvider(provider: Pick<Provider, 'authMethods'>): boolean {
@@ -176,9 +176,9 @@ export function isExternalCliProvider(provider: Pick<Provider, 'authMethods'>): 
 }
 
 /**
- * Agent-only providers are surfaced only to Agent pickers / runtimes — never to
- * general chat selectors or the public gateway catalog. External-CLI providers have
- * no app-side credential, so their models cannot be used outside their Agent runtime.
+ * Agent-only providers are surfaced only to pickers that include agent-only models
+ * — never to general chat selectors or the public gateway catalog. External-CLI
+ * providers have no app-side credential, so their models cannot be used by in-app chat.
  */
 export function isAgentOnlyProvider(provider: Pick<Provider, 'authMethods'>): boolean {
   return isExternalCliProvider(provider)

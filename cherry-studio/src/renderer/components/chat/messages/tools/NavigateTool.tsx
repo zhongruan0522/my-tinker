@@ -11,8 +11,7 @@ interface NavigateToolInput {
 
 const ROUTE_LABELS: Record<string, { icon: string; labelKey: string }> = {
   // Top-level pages
-  '/app/chat': { icon: '💬', labelKey: 'agent.session.group.conversation' },
-  '/app/scheduled-tasks': { icon: '⏰', labelKey: 'settings.scheduledTasks.title' },
+  '/app/chat': { icon: '💬', labelKey: 'title.chat' },
   '/app/paintings': { icon: '🎨', labelKey: 'title.paintings' },
   '/app/translate': { icon: '🌐', labelKey: 'title.translate' },
   '/app/files': { icon: '📁', labelKey: 'title.files' },
@@ -22,7 +21,6 @@ const ROUTE_LABELS: Record<string, { icon: string; labelKey: string }> = {
   '/app/code': { icon: '💻', labelKey: 'title.code' },
   '/app/api-gateway': { icon: '🌐', labelKey: 'apiGateway.title' },
   '/app/launchpad': { icon: '🚀', labelKey: 'title.launchpad' },
-  '/app/agents': { icon: '🤖', labelKey: 'agent.sidebar_title' },
 
   // Settings pages
   '/settings/general': { icon: '⚙️', labelKey: 'settings.general.common.title' },
@@ -32,7 +30,7 @@ const ROUTE_LABELS: Record<string, { icon: string; labelKey: string }> = {
   '/settings/appearance': { icon: '🎨', labelKey: 'settings.appearance.title' },
   '/settings/notifications': { icon: '🔔', labelKey: 'settings.notification.title' },
   '/settings/data': { icon: '💾', labelKey: 'settings.data.title' },
-  '/settings/mcp': { icon: '🔌', labelKey: 'agent.settings.toolsMcp.mcp.tab' },
+  '/settings/mcp': { icon: '🔌', labelKey: 'settings.mcp.shortTitle' },
   '/settings/websearch': { icon: '🔍', labelKey: 'settings.tool.websearch.title' },
   '/settings/api-gateway': { icon: '🌐', labelKey: 'apiGateway.title' },
   '/settings/device-connections': { icon: '📱', labelKey: 'deviceConnections.title' },
@@ -45,7 +43,6 @@ const ROUTE_LABELS: Record<string, { icon: string; labelKey: string }> = {
   '/settings/quick-assistant': { icon: '🪟', labelKey: 'settings.quickAssistant.title' },
   '/settings/selection-assistant': { icon: '✂️', labelKey: 'selection.name' },
   '/settings/about': { icon: 'ℹ️', labelKey: 'settings.about.label' },
-  '/settings/channels': { icon: '📡', labelKey: 'settings.channels.title' },
   '/settings/code-execution': { icon: '⚙️', labelKey: 'chat.settings.code_execution.title' },
   '/settings/dependencies': { icon: '🛠️', labelKey: 'settings.dependencies.title' },
   '/settings/skills': { icon: '🧰', labelKey: 'settings.skills.title' },

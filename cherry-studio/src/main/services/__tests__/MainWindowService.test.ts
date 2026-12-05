@@ -20,9 +20,8 @@ const {
   windowManagerMock,
   loggerMock,
   previewSessionMock,
-  agentDevSessionMock,
-  agentBrowserSessionMock,
-  agentArtifactSessionMock,
+  browserSessionMock,
+  htmlFileSessionMock,
   sessionFromPartitionMock,
   defaultSessionMock
 } = vi.hoisted(() => {
@@ -75,13 +74,11 @@ const {
     warn: vi.fn()
   }
   const previewSessionMock = createSessionMock()
-  const agentDevSessionMock = createSessionMock()
-  const agentBrowserSessionMock = createSessionMock()
-  const agentArtifactSessionMock = createSessionMock()
+  const browserSessionMock = createSessionMock()
+  const htmlFileSessionMock = createSessionMock()
   const sessionFromPartitionMock = vi.fn((partition: string) => {
-    if (partition === 'persist:agent-browser') return agentBrowserSessionMock
-    if (partition === 'agent-dev-preview') return agentDevSessionMock
-    if (partition === 'agent-html-artifact') return agentArtifactSessionMock
+    if (partition === 'persist:agent-browser') return browserSessionMock
+    if (partition === 'html-file') return htmlFileSessionMock
     return previewSessionMock
   })
   const defaultSessionMock = {
@@ -123,9 +120,8 @@ const {
     windowManagerMock,
     loggerMock,
     previewSessionMock,
-    agentDevSessionMock,
-    agentBrowserSessionMock,
-    agentArtifactSessionMock,
+    browserSessionMock,
+    htmlFileSessionMock,
     sessionFromPartitionMock,
     defaultSessionMock
   }
@@ -330,14 +326,7 @@ describe('MainWindowService', () => {
     windowManagerMock.open.mockClear()
     windowManagerMock.pushInitDataToType.mockClear()
     loggerMock.error.mockReset()
-    previewSessionMock.getUserAgent.mockClear()
-    previewSessionMock.on.mockClear()
-    previewSessionMock.removeListener.mockClear()
-    previewSessionMock.setPermissionCheckHandler.mockClear()
-    previewSessionMock.setPermissionRequestHandler.mockClear()
-    previewSessionMock.setUserAgent.mockClear()
-    previewSessionMock.webRequest.onBeforeRequest.mockClear()
-    for (const restrictedSession of [agentDevSessionMock, agentArtifactSessionMock]) {
+    for (const restrictedSession of [previewSessionMock, htmlFileSessionMock]) {
       restrictedSession.getUserAgent.mockClear()
       restrictedSession.on.mockClear()
       restrictedSession.removeListener.mockClear()
@@ -647,7 +636,7 @@ describe('MainWindowService', () => {
       expect(shell.openExternal).not.toHaveBeenCalled()
     })
 
-    it('opens an encoded shared-browser route when enabled, even with Agent control off', async () => {
+    it('opens an encoded shared-browser route when enabled', async () => {
       prefValues['app.browser.open_links_in_browser'] = true
       const url = 'http://192.168.1.2:8080/page?q=a&lang=zh#part'
       await svc.openWebsite(url)
@@ -807,72 +796,41 @@ describe('MainWindowService', () => {
       expect(event.preventDefault).toHaveBeenCalledTimes(1)
     })
 
-    it.each([WebviewSecurityProfile.AgentDevPreview, WebviewSecurityProfile.AgentHtmlArtifact])(
-      'keeps the narrow annotation preload for the %s profile',
-      (securityProfile) => {
-        ;(svc as any).setupWebviewSecurityProfiles(win)
-        const listener = win.webContents.on.mock.calls.find(([event]) => event === 'will-attach-webview')?.[1]
-        if (!listener) throw new Error('will-attach-webview listener was not registered')
-        const event = { preventDefault: vi.fn() }
-        const webPreferences = {
-          allowRunningInsecureContent: true,
-          contextIsolation: false,
-          nodeIntegration: true,
-          nodeIntegrationInSubFrames: true,
-          preload: '/unsafe/preload.js',
-          safeDialogs: false,
-          sandbox: false,
-          webSecurity: false
-        }
-
-        listener(event, webPreferences, {
-          partition: getWebviewPartition(securityProfile),
-          src: ''
-        })
-
-        expect(event.preventDefault).not.toHaveBeenCalled()
-        expect(webPreferences).toEqual({
-          allowRunningInsecureContent: false,
-          contextIsolation: true,
-          nodeIntegration: false,
-          nodeIntegrationInSubFrames: false,
-          preload: '/mock/feature.webview.preload_file',
-          safeDialogs: true,
-          sandbox: true,
-          webSecurity: true
-        })
-      }
-    )
-
-    it('rejects an Agent profile whose declared entry point belongs to another profile', () => {
+    it('keeps the narrow annotation preload for the artifact profile', () => {
       ;(svc as any).setupWebviewSecurityProfiles(win)
       const listener = win.webContents.on.mock.calls.find(([event]) => event === 'will-attach-webview')?.[1]
       if (!listener) throw new Error('will-attach-webview listener was not registered')
-      const artifactEvent = { preventDefault: vi.fn() }
-      const devEvent = { preventDefault: vi.fn() }
+      const event = { preventDefault: vi.fn() }
+      const webPreferences = {
+        allowRunningInsecureContent: true,
+        contextIsolation: false,
+        nodeIntegration: true,
+        nodeIntegrationInSubFrames: true,
+        preload: '/unsafe/preload.js',
+        safeDialogs: false,
+        sandbox: false,
+        webSecurity: false
+      }
 
-      listener(
-        artifactEvent,
-        {},
-        {
-          partition: getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact),
-          src: 'https://example.com'
-        }
-      )
-      listener(
-        devEvent,
-        {},
-        {
-          partition: getWebviewPartition(WebviewSecurityProfile.AgentDevPreview),
-          src: 'file:///tmp/index.html'
-        }
-      )
+      listener(event, webPreferences, {
+        partition: getWebviewPartition(WebviewSecurityProfile.HtmlFile),
+        src: ''
+      })
 
-      expect(artifactEvent.preventDefault).toHaveBeenCalledOnce()
-      expect(devEvent.preventDefault).toHaveBeenCalledOnce()
+      expect(event.preventDefault).not.toHaveBeenCalled()
+      expect(webPreferences).toEqual({
+        allowRunningInsecureContent: false,
+        contextIsolation: true,
+        nodeIntegration: false,
+        nodeIntegrationInSubFrames: false,
+        preload: '/mock/feature.webview.preload_file',
+        safeDialogs: true,
+        sandbox: true,
+        webSecurity: true
+      })
     })
 
-    it('rejects a remote file authority for the Agent artifact profile', () => {
+    it('rejects a remote entry point for the local HTML profile', () => {
       ;(svc as any).setupWebviewSecurityProfiles(win)
       const listener = win.webContents.on.mock.calls.find(([event]) => event === 'will-attach-webview')?.[1]
       if (!listener) throw new Error('will-attach-webview listener was not registered')
@@ -882,7 +840,25 @@ describe('MainWindowService', () => {
         event,
         {},
         {
-          partition: getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact),
+          partition: getWebviewPartition(WebviewSecurityProfile.HtmlFile),
+          src: 'https://example.com'
+        }
+      )
+
+      expect(event.preventDefault).toHaveBeenCalledOnce()
+    })
+
+    it('rejects a remote file authority for the local HTML profile', () => {
+      ;(svc as any).setupWebviewSecurityProfiles(win)
+      const listener = win.webContents.on.mock.calls.find(([event]) => event === 'will-attach-webview')?.[1]
+      if (!listener) throw new Error('will-attach-webview listener was not registered')
+      const event = { preventDefault: vi.fn() }
+
+      listener(
+        event,
+        {},
+        {
+          partition: getWebviewPartition(WebviewSecurityProfile.HtmlFile),
           src: 'file://attacker/share/index.html'
         }
       )
@@ -940,27 +916,24 @@ describe('MainWindowService', () => {
       expect(fileRequestCallback).toHaveBeenCalledWith({ cancel: true })
     })
 
-    it('sets up isolated Agent sessions with denied permissions and downloads', async () => {
+    it('sets up the isolated browser and local HTML sessions with denied permissions and downloads', async () => {
       await (svc as any).onInit()
 
-      expect(session.fromPartition).toHaveBeenCalledWith(getWebviewPartition(WebviewSecurityProfile.AgentDevPreview))
-      expect(session.fromPartition).toHaveBeenCalledWith(getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact))
+      expect(session.fromPartition).toHaveBeenCalledWith(getWebviewPartition(WebviewSecurityProfile.HtmlFile))
 
-      for (const restrictedSession of [agentDevSessionMock, agentArtifactSessionMock]) {
-        expect(restrictedSession.setUserAgent).toHaveBeenCalledWith('Browser/1.0')
-        expect(restrictedSession.setPermissionCheckHandler.mock.calls[0]?.[0]()).toBe(false)
-        const permissionCallback = vi.fn()
-        restrictedSession.setPermissionRequestHandler.mock.calls[0]?.[0](null, null, permissionCallback)
-        expect(permissionCallback).toHaveBeenCalledWith(false)
-        const downloadEvent = { preventDefault: vi.fn() }
-        restrictedSession.on.mock.calls.find(([event]) => event === 'will-download')?.[1](downloadEvent)
-        expect(downloadEvent.preventDefault).toHaveBeenCalledOnce()
-      }
+      expect(htmlFileSessionMock.setUserAgent).toHaveBeenCalledWith('Browser/1.0')
+      expect(htmlFileSessionMock.setPermissionCheckHandler.mock.calls[0]?.[0]()).toBe(false)
+      const permissionCallback = vi.fn()
+      htmlFileSessionMock.setPermissionRequestHandler.mock.calls[0]?.[0](null, null, permissionCallback)
+      expect(permissionCallback).toHaveBeenCalledWith(false)
+      const downloadEvent = { preventDefault: vi.fn() }
+      htmlFileSessionMock.on.mock.calls.find(([event]) => event === 'will-download')?.[1](downloadEvent)
+      expect(downloadEvent.preventDefault).toHaveBeenCalledOnce()
     })
 
     it('allows ordinary HTTP(S) including LAN while denying privileged schemes and URL credentials', async () => {
       await (svc as any).onInit()
-      const handler = agentBrowserSessionMock.webRequest.onBeforeRequest.mock.calls[0]?.[1]
+      const handler = browserSessionMock.webRequest.onBeforeRequest.mock.calls[0]?.[1]
       const dispatch = (url: string, resourceType = 'mainFrame') =>
         new Promise((resolve) => handler({ url, resourceType, webContentsId: 42 }, resolve))
       for (const url of ['https://example.com/', 'http://localhost:9520/', 'http://192.168.1.2/', 'http://[::1]:9520/'])
@@ -973,33 +946,19 @@ describe('MainWindowService', () => {
       ])
         await expect(dispatch(url)).resolves.toEqual({ cancel: true })
       await expect(dispatch('blob:https://example.com/fixture', 'image')).resolves.toEqual({ cancel: false })
-      expect(agentBrowserSessionMock.setPermissionCheckHandler.mock.calls[0][0]()).toBe(false)
-      expect(agentBrowserSessionMock.on.mock.calls.some(([event]) => event === 'will-download')).toBe(false)
+      expect(browserSessionMock.setPermissionCheckHandler.mock.calls[0][0]()).toBe(false)
+      expect(browserSessionMock.on.mock.calls.some(([event]) => event === 'will-download')).toBe(false)
     })
 
-    it('enforces the bound dev origin for programmatic main-frame loads', async () => {
-      await (svc as any).onInit()
-      const requestHandler = agentDevSessionMock.webRequest.onBeforeRequest.mock.calls[0]?.[1]
-      if (!requestHandler) throw new Error('Agent dev request handler was not registered')
-      const dispatch = (url: string) =>
-        new Promise<{ cancel: boolean }>((resolve) => {
-          requestHandler({ resourceType: 'mainFrame', url, webContentsId: 42 }, resolve)
-        })
-
-      await expect(dispatch('http://localhost:5173/')).resolves.toEqual({ cancel: false })
-      await expect(dispatch('http://localhost:5173/dashboard')).resolves.toEqual({ cancel: false })
-      await expect(dispatch('http://localhost:4173/')).resolves.toEqual({ cancel: true })
-    })
-
-    it('cancels remote requests from a bound Agent HTML artifact', async () => {
-      const tempDirectory = await mkdtemp(path.join(tmpdir(), 'cherry-agent-artifact-session-'))
+    it('cancels remote requests from a bound local HTML preview', async () => {
+      const tempDirectory = await mkdtemp(path.join(tmpdir(), 'cherry-html-preview-session-'))
       const artifactPath = path.join(tempDirectory, 'index.html')
       await writeFile(artifactPath, '<script src="https://cdn.example.com/app.js"></script>')
 
       try {
         await (svc as any).onInit()
-        const requestHandler = agentArtifactSessionMock.webRequest.onBeforeRequest.mock.calls[0]?.[1]
-        if (!requestHandler) throw new Error('Agent artifact request handler was not registered')
+        const requestHandler = htmlFileSessionMock.webRequest.onBeforeRequest.mock.calls[0]?.[1]
+        if (!requestHandler) throw new Error('Local HTML request handler was not registered')
         const dispatch = (url: string, resourceType: string) =>
           new Promise<{ cancel: boolean }>((resolve) => {
             requestHandler({ resourceType, url, webContentsId: 42 }, resolve)
@@ -1958,23 +1917,20 @@ describe('MainWindowService', () => {
       vi.useRealTimers()
     })
 
-    it.each([WindowType.SubWindow, WindowType.SelectionAgent])(
-      'routes quotes from a %s window into its own composer',
-      (type) => {
-        const subWindow = createMockWindow()
-        windowManagerMock.getWindowIdByWebContents.mockReturnValue('sub-window-1')
-        windowManagerMock.getWindowType.mockReturnValue(type)
-        windowManagerMock.getWindow.mockReturnValue(subWindow)
+    it('routes quotes from a sub window into its own composer', () => {
+      const subWindow = createMockWindow()
+      windowManagerMock.getWindowIdByWebContents.mockReturnValue('sub-window-1')
+      windowManagerMock.getWindowType.mockReturnValue(WindowType.SubWindow)
+      windowManagerMock.getWindow.mockReturnValue(subWindow)
 
-        svc.quoteToMainWindow('Selected text', { id: 9001 } as any)
+      svc.quoteToMainWindow('Selected text', { id: 9001 } as any)
 
-        expect(subWindow.webContents.send).toHaveBeenCalledWith(IpcChannel.App_QuoteToMain, 'Selected text')
-        // Must NOT force the main window to the front when quoting from a sub window.
-        expect(win.show).not.toHaveBeenCalled()
-        expect(win.focus).not.toHaveBeenCalled()
-        expect(win.webContents.send).not.toHaveBeenCalled()
-      }
-    )
+      expect(subWindow.webContents.send).toHaveBeenCalledWith(IpcChannel.App_QuoteToMain, 'Selected text')
+      // Must NOT force the main window to the front when quoting from a sub window.
+      expect(win.show).not.toHaveBeenCalled()
+      expect(win.focus).not.toHaveBeenCalled()
+      expect(win.webContents.send).not.toHaveBeenCalled()
+    })
 
     it('routes quotes from the main window back to the main window', () => {
       windowManagerMock.getWindowIdByWebContents.mockReturnValue('main-window-1')

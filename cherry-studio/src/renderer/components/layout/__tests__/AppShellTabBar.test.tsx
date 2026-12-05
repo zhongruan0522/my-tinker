@@ -25,7 +25,7 @@ vi.mock('@renderer/ipc', () => ({
   useIpcOn: vi.fn()
 }))
 
-vi.mock('@renderer/components/AgentBrowserRuntimeHost', () => ({ AgentBrowserRuntimeHost: () => null }))
+vi.mock('@renderer/components/TopicBrowserRuntimeHost', () => ({ TopicBrowserRuntimeHost: () => null }))
 
 vi.mock('@renderer/components/GlobalSearch/GlobalSearchPopup', () => ({
   default: {
@@ -757,21 +757,18 @@ describe('AppShellTabBar', () => {
     expect(pinnedTab).toHaveClass('nodrag')
   })
 
-  it('does not request ResourceList reveal when switching chat or agent tabs', () => {
+  it('does not request ResourceList reveal when switching chat tabs', () => {
     const setActiveTab = vi.fn()
     const tabs = [
       createTab('files', { title: 'Files' }),
-      createTab('chat', { url: '/app/chat?topicId=topic-1', title: 'Chat' }),
-      createTab('agents', { url: '/app/agents?sessionId=session-1', title: 'Agent' })
+      createTab('chat', { url: '/app/chat?topicId=topic-1', title: 'Chat' })
     ]
 
     renderTabBar({ tabs, activeTabId: 'files', setActiveTab })
 
     fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Agent' }))
 
     expect(setActiveTab).toHaveBeenCalledWith('chat')
-    expect(setActiveTab).toHaveBeenCalledWith('agents')
     expect(mocks.emitResourceListReveal).not.toHaveBeenCalled()
   })
 

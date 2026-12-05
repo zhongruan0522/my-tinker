@@ -1,14 +1,5 @@
 import { FileQuestion, FileWarning, FileX2, FolderOpen, LoaderCircle } from 'lucide-react'
-import {
-  type ComponentType,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react'
+import { type ComponentType, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useTranslation } from 'react-i18next'
 
@@ -128,8 +119,6 @@ interface FilePreviewPluginRendererProps {
   filePath: AbsoluteFilePath
   metadata: FilePreviewFileMetadata
   metadataRequest?: FilePreviewMetadataRequest
-  onSelectionReference?: FilePreviewPluginProps['onSelectionReference']
-  onLineComment?: FilePreviewPluginProps['onLineComment']
   plugin: { descriptor: FilePreviewPlugin; component: ComponentType<FilePreviewPluginProps> }
   refreshKey: number
   type: FilePreviewType
@@ -152,8 +141,6 @@ function FilePreviewPluginRenderer({
   filePath,
   metadata,
   metadataRequest,
-  onSelectionReference,
-  onLineComment,
   location,
   plugin,
   refreshKey,
@@ -178,8 +165,6 @@ function FilePreviewPluginRenderer({
         fileName={fileName}
         metadata={metadata}
         metadataRequest={metadataRequest}
-        onSelectionReference={onSelectionReference}
-        onLineComment={onLineComment}
         location={location}
         refreshKey={refreshKey}
         type={type}
@@ -195,9 +180,6 @@ export interface FilePreviewProps {
   header?: ReactNode
   refreshKey?: number
   type?: FilePreviewType
-  /** See {@link FilePreviewPluginProps.onSelectionReference}; callbacks from obsolete metadata are ignored. */
-  onSelectionReference?: FilePreviewPluginProps['onSelectionReference']
-  onLineComment?: FilePreviewPluginProps['onLineComment']
 }
 
 interface NormalizedFilePreviewTarget {
@@ -224,8 +206,6 @@ export function FilePreview({
   header,
   refreshKey = 0,
   type = 'file',
-  onSelectionReference,
-  onLineComment,
   onLoadStateChange,
   location
 }: FilePreviewProps) {
@@ -287,24 +267,10 @@ export function FilePreview({
             : 'ready'
     })
   }, [file, onLoadStateChange, refreshKey, requestKey, resolution])
-  const selectionRequestRef = useRef<ReturnType<FilePreviewMetadataRequest> | null>(null)
   useLayoutEffect(() => {
-    selectionRequestRef.current = metadataRequest?.start() ?? null
-    return () => {
-      selectionRequestRef.current = null
-      metadataRequest?.stop()
-    }
+    void metadataRequest?.start()
+    return () => metadataRequest?.stop()
   }, [metadataRequest])
-  const reportSelection = useCallback<NonNullable<FilePreviewPluginProps['onSelectionReference']>>(
-    (reference) => {
-      // A retained plugin can finish an old selection while new metadata is pending.
-      // Only the resolution belonging to the current request may publish results.
-      if (resolution.status === 'ready' && selectionRequestRef.current === resolution.metadataPromise) {
-        onSelectionReference?.(reference)
-      }
-    },
-    [onSelectionReference, resolution]
-  )
 
   useEffect(() => {
     if (!file || !metadataRequest) return
@@ -394,8 +360,6 @@ export function FilePreview({
         {...resolution.file}
         metadata={resolution.metadata}
         metadataRequest={metadataRequest?.read}
-        onSelectionReference={onSelectionReference ? reportSelection : undefined}
-        onLineComment={onLineComment}
         location={location}
         plugin={resolution.plugin}
         refreshKey={pluginGeneration.current.value}

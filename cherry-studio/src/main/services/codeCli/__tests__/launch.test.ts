@@ -1,19 +1,15 @@
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { PassThrough } from 'node:stream'
 
 import { MockApplicationUtils } from '@test-mocks/main/application'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import type { StdioProcess } from '@cherrystudio/agent-runtime/stdio'
-import { bindAccount } from '@main/ai/runtime/acp/acpDriver'
 import { resolveAcpLaunch, resolveAcpModelLaunch } from '@main/ai/runtime/acp/acpLaunch'
 import { resolveClaudeLaunch } from '@main/ai/runtime/claudeCode/localClaudeLaunch'
 import { resolveCliProgram } from '@main/ai/runtime/cli/cliProgram'
 import { systemAgentEntry } from '@main/ai/runtime/cli/installedCli'
-import { spawnLocalAgentStdio } from '@main/ai/runtime/stdioProcess'
 import type * as Platform from '@main/core/platform'
 import type * as ShellEnv from '@main/utils/shellEnv'
 import { getLocalAgentProtocol, type LocalAgentConfiguration } from '@shared/ai/localAgent'
@@ -23,7 +19,7 @@ import { AbsoluteFilePathSchema } from '@shared/types/file'
 import { detectLocalAgents, openLocalAgentTerminal, resolveLocalAgentCli } from '../localAgentCli'
 
 function resolveLocalAgentLaunch(config: LocalAgentConfiguration) {
-  return getLocalAgentProtocol(config.presetId) === 'acp' ? resolveAcpLaunch(config) : resolveCliProgram(config, 'chat')
+  return getLocalAgentProtocol(config.presetId) === 'acp' ? resolveAcpLaunch(config) : resolveCliProgram(config, 'run')
 }
 
 const inventory = vi.hoisted(() => ({
@@ -73,49 +69,6 @@ function installSystemCommands(...names: string[]) {
 
 describe('local agent installation resolution', () => {
   let directory: string
-  const sdkBinary = { getInstalledExecutable: vi.fn<() => string | undefined>() }
-  it.each([
-    [{}, 'http://saved.invalid', undefined, 'saved-token'],
-    [{ ANTHROPIC_BASE_URL: 'http://custom.invalid' }, 'http://custom.invalid', undefined, undefined],
-    [{ ANTHROPIC_API_KEY: 'agent-key' }, 'http://saved.invalid', 'agent-key', undefined]
-  ] as const)(
-    'keeps scheduled Claude credentials associated with their endpoint (%j)',
-    async (env, endpoint, key, token) => {
-      inventory.getRawShellEnv.mockResolvedValue({
-        PATH: '/user/bin',
-        ANTHROPIC_API_KEY: 'stale-shell-key'
-      })
-      inventory.readConfigFiles.mockResolvedValue([
-        {
-          target: 'claude-settings',
-          content: JSON.stringify({
-            model: 'gateway-model',
-            env: {
-              ANTHROPIC_BASE_URL: 'http://saved.invalid',
-              ANTHROPIC_AUTH_TOKEN: 'saved-token',
-              ENABLE_TOOL_SEARCH: 'true'
-            }
-          })
-        }
-      ])
-      const launch = await resolveClaudeLaunch(
-        {
-          ...config,
-          presetId: 'claude',
-          executableOverride: process.execPath,
-          env
-        },
-        directory,
-        new AbortController().signal,
-        'scheduled-chat'
-      )
-      expect(launch.nativeModel).toBe('gateway-model')
-      expect(launch.env.ANTHROPIC_BASE_URL).toBe(endpoint)
-      expect(launch.env.ANTHROPIC_API_KEY).toBe(key)
-      expect(launch.env.ANTHROPIC_AUTH_TOKEN).toBe(token)
-      expect(launch.env).not.toHaveProperty('ENABLE_TOOL_SEARCH')
-    }
-  )
   beforeEach(async () => {
     directory = await mkdtemp(path.join(tmpdir(), 'local launch '))
     vi.mocked(application.getPath).mockImplementation((key, filename) =>
@@ -130,37 +83,23 @@ describe('local agent installation resolution', () => {
     inventory.openTerminal.mockResolvedValue({ success: true })
     inventory.snapshots = {}
     inventory.bundledGitDir = null
-    sdkBinary.getInstalledExecutable.mockReset()
-    MockApplicationUtils.setService('ClaudeCodeBinaryService', sdkBinary)
   })
   afterEach(async () => {
     MockApplicationUtils.resetServices()
     await rm(directory, { recursive: true, force: true })
   })
 
-  it('discovers and launches Claude from the SDK download when no CLI is installed', async () => {
+  it('resolves Claude from a managed install, the system PATH or an explicit override', async () => {
     const claude = { ...config, presetId: 'claude' }
     const signal = new AbortController().signal
-    const sdkExecutable = path.join(directory, 'Toolchain', process.platform === 'win32' ? 'claude.exe' : 'claude')
     inventory.snapshots.claude = { name: 'claude', availability: { source: 'none' } }
     await expect(resolveLocalAgentCli(claude)).rejects.toMatchObject({ code: 'LOCAL_AGENT_NOT_INSTALLED' })
 
-    sdkBinary.getInstalledExecutable.mockReturnValue(sdkExecutable)
-    expect((await detectLocalAgents()).find(({ presetId }) => presetId === 'claude')).toMatchObject({
-      source: 'bundled',
-      path: sdkExecutable,
-      terminalPath: sdkExecutable
-    })
-    await expect(resolveLocalAgentCli(claude)).resolves.toMatchObject({ executable: sdkExecutable })
-    await expect(resolveClaudeLaunch(claude, directory, signal, 'models')).resolves.toMatchObject({
-      installation: { path: sdkExecutable }
-    })
-    await expect(resolveClaudeLaunch(claude, directory, signal, 'chat')).resolves.toMatchObject({
-      installation: { path: sdkExecutable }
-    })
-
     inventory.snapshots.claude.availability = { source: 'mise', path: '/mise/shims/claude' }
     await expect(resolveLocalAgentCli(claude)).resolves.toMatchObject({ executable: '/mise/shims/claude' })
+    await expect(resolveClaudeLaunch(claude, directory, signal)).resolves.toMatchObject({
+      installation: { path: '/mise/shims/claude' }
+    })
     installSystemCommands('claude')
     await expect(resolveLocalAgentCli(claude)).resolves.toMatchObject({ executable: '/user/bin/claude' })
     await expect(resolveLocalAgentCli({ ...claude, executableOverride: process.execPath })).resolves.toMatchObject({
@@ -860,41 +799,6 @@ agent_servers:
       expect.objectContaining({ executable: '/user/bin/amp', args: ['login'] })
     )
     await expect(resolveLocalAgentLaunch(selected)).rejects.toMatchObject({ code: 'LOCAL_AGENT_NOT_INSTALLED' })
-  })
-
-  it('rejects Antigravity subscription usage without spawning the CLI', async () => {
-    installSystemCommands('agy')
-    vi.mocked(spawnLocalAgentStdio).mockClear()
-    const account = bindAccount({ ...config, presetId: 'antigravity-acp' })
-
-    await expect(account.readSubscriptionUsage?.(new AbortController().signal)).resolves.toEqual({
-      status: 'unsupported'
-    })
-    expect(spawnLocalAgentStdio).not.toHaveBeenCalled()
-  })
-
-  it('reads Amp subscription usage without requiring the chat adapter', async () => {
-    installSystemCommands('amp')
-    vi.mocked(spawnLocalAgentStdio).mockImplementationOnce(({ executable, args, env }) => {
-      const stdout = new PassThrough()
-      const ok = executable === '/user/bin/amp' && args.length === 1 && args[0] === 'usage' && env.HOME === '/user/home'
-      const closed: StdioProcess['closed'] = new Promise((resolve) => {
-        stdout.once('end', () => resolve({ kind: 'exited', code: ok ? 0 : 1, signal: null }))
-      })
-      stdout.end(ok ? 'Free tier: $3/$10 remaining\n' : '')
-      return {
-        stdin: new PassThrough(),
-        stdout,
-        stderr: new PassThrough().end(),
-        closed,
-        closeAndJoin: async () => {}
-      }
-    })
-    const account = bindAccount({ ...config, presetId: 'amp-acp' })
-    await expect(account.readSubscriptionUsage?.(new AbortController().signal)).resolves.toMatchObject({
-      status: 'available',
-      windows: [{ label: 'Free tier', usedRatio: 0.7 }]
-    })
   })
 
   it('requires amp CLI when launching amp-acp bridge without an executable override', async () => {

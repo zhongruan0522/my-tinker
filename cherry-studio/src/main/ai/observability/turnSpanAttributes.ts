@@ -36,18 +36,13 @@ export const MAX_TURN_OUTPUT_CHARS = 512 * KB
 export interface TurnInputInfo {
   modelId: ExecutionId
   topicId: string
-  /** `chat` for a plain turn, `invoke_agent` when the turn drives an agent session. */
-  operation: 'chat' | 'invoke_agent'
   messages?: UIMessage[]
-  /** Agent display name (agent sessions only) → `gen_ai.agent.name`. */
-  agentName?: string
 }
 
 export function applyTurnInputAttributes(span: Span, info: TurnInputInfo): void {
   try {
-    span.setAttribute('gen_ai.operation.name', info.operation)
+    span.setAttribute('gen_ai.operation.name', 'chat')
     span.setAttribute('gen_ai.conversation.id', info.topicId)
-    if (info.agentName) span.setAttribute('gen_ai.agent.name', info.agentName)
     const prompt = lastUserText(info.messages)
     if (prompt) span.setAttribute('inputs', truncate(prompt, MAX_TURN_INPUT_CHARS))
     // Parse model id AFTER unconditional attributes — a malformed model id

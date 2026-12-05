@@ -10,9 +10,7 @@ export interface AddNewTopicPayload {
 }
 
 /**
- * The imperative action surface both composer variants expose through their
- * provider `actionsRef`. Shared so the chat/agent variants can't drift (the
- * `addNewTopic` signature previously diverged between the two files).
+ * The imperative action surface the chat composer exposes through its provider `actionsRef`.
  */
 export type ProviderActionHandlers = ComposerSurfaceActions & {
   addNewTopic: (payload?: AddNewTopicPayload) => void

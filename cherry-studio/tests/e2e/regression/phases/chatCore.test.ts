@@ -745,13 +745,8 @@ test(...caseDefinition('MP-27'), async ({ app, mainWindow }, testInfo) => {
       await editor().fill('')
     })
 
-    await test.step('Chat keeps slash text literal; agent slash commands stay out of Chat', async () => {
-      await editor().pressSequentially('/')
-      const panel = page.getByTestId('quick-panel')
-      for (const command of ['/clear', '/compact', '/context', '/usage']) {
-        await expect(panel.getByText(command, { exact: true }), `Chat must not offer ${command}`).toHaveCount(0)
-      }
-      await editor().pressSequentially('context')
+    await test.step('Chat keeps slash text literal', async () => {
+      await editor().pressSequentially('/context')
       await expect(editor()).toContainText('/context')
       await expect(composer().locator('[data-composer-token-kind]')).toHaveCount(0)
       await attachScreenshot('MP-27 literal slash text in chat')

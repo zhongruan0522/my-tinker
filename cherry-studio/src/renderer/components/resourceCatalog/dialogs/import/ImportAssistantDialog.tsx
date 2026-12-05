@@ -97,7 +97,7 @@ export function summarizeAssistantImportOutcomes(
       kind: 'success',
       message: fileName
         ? t('library.import_dialog.success', { name: fileName })
-        : t('message.agents.imported', { count: successes })
+        : t('message.assistants.imported', { count: successes })
     }
   }
 
@@ -180,7 +180,7 @@ export function ImportAssistantDialog({ open, onOpenChange, onImported }: Props)
           ? t(IMPORT_ERROR_I18N_KEYS[error.code])
           : error instanceof Error
             ? error.message
-            : t('message.agents.import.error')
+            : t('message.assistants.import.error')
       setStatus({ kind: 'error', message })
       setLoading(false)
       return
@@ -196,7 +196,7 @@ export function ImportAssistantDialog({ open, onOpenChange, onImported }: Props)
         outcomes.push({
           kind: 'failed',
           name: draft.dto.name,
-          error: error instanceof Error ? error.message : t('message.agents.import.error')
+          error: error instanceof Error ? error.message : t('message.assistants.import.error')
         })
       }
     }
@@ -293,7 +293,7 @@ export function ImportAssistantDialog({ open, onOpenChange, onImported }: Props)
           ? t('library.import_dialog.error.timeout')
           : error instanceof Error
             ? error.message
-            : t('message.agents.import.error')
+            : t('message.assistants.import.error')
       setStatus({ kind: 'error', message })
     }
   }

@@ -1,43 +1,35 @@
 import { application } from '@application'
-import type { RuntimeAccountAccess } from '@cherrystudio/agent-runtime'
-import { claudeCommandCatalog } from '@cherrystudio/agent-runtime-claude-code/commands'
-import { withStartupSignal } from '@cherrystudio/agent-runtime/stdio'
-import type { LocalAgentConfiguration, LocalAgentRuntime } from '@shared/ai/localAgent'
+import { probeClaudeModels } from '@cherrystudio/agent-runtime-claude-code'
+import type { LocalAgentConfiguration } from '@shared/ai/localAgent'
 
-import type { LocalRuntimeConnectInput } from '../types'
-import { loadLocalClaudeRuntime } from './loaders'
-
-export const commands = () => claudeCommandCatalog
-
-export async function connect(input: LocalRuntimeConnectInput, config: LocalAgentRuntime, cwd: string) {
-  const { LocalClaudeConnection } = await loadLocalClaudeRuntime()
-  const live = new LocalClaudeConnection(input, config)
-  return withStartupSignal(
-    AbortSignal.timeout(30_000),
-    () => live.start(cwd),
-    async () => {
-      live.cancelStartup()
-      await live.close()
-    }
-  )
-}
+import { createClaudeCodeProcessDiagnostics, createSpawnClaudeCodeProcess } from './ClaudeCodeProcessManager'
+import { resolveClaudeLaunch } from './localClaudeLaunch'
 
 export async function listModels(config: LocalAgentConfiguration) {
-  const cwd = application.getPath('cherry.bin')
-  const { probeLocalClaude } = await loadLocalClaudeRuntime()
-  return probeLocalClaude(config, cwd, AbortSignal.timeout(30_000))
+  return probeLocalClaude(config, application.getPath('cherry.bin'), AbortSignal.timeout(30_000))
 }
 
 export async function check(config: LocalAgentConfiguration): Promise<void> {
   await listModels(config)
 }
 
-export function bindAccount(config: LocalAgentConfiguration): RuntimeAccountAccess {
-  return {
-    async readSubscriptionUsage(signal) {
-      if (config.sourceModelViaGateway) return { status: 'unsupported' }
-      const { probeLocalClaudeSubscription } = await loadLocalClaudeRuntime()
-      return probeLocalClaudeSubscription(config, application.getPath('cherry.bin'), signal)
-    }
+async function probeLocalClaude(config: LocalAgentConfiguration, cwd: string, signal: AbortSignal) {
+  const launch = await resolveClaudeLaunch(config, cwd, signal)
+  const diagnostics = createClaudeCodeProcessDiagnostics()
+  const abort = new AbortController()
+  const cancel = () => abort.abort(signal.reason)
+  signal.throwIfAborted()
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    const models = await probeClaudeModels(
+      launch,
+      abort,
+      createSpawnClaudeCodeProcess(diagnostics),
+      () => diagnostics.exited
+    )
+    signal.throwIfAborted()
+    return { models }
+  } finally {
+    signal.removeEventListener('abort', cancel)
   }
 }

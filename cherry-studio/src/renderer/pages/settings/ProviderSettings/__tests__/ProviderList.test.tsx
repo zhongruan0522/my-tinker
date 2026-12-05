@@ -420,36 +420,6 @@ describe('ProviderList', () => {
     })
   })
 
-  it('applies the agent filter hint without hiding gateway-routable providers', () => {
-    const onSelectProvider = vi.fn()
-    useProvidersMock.mockReturnValue({
-      providers: [
-        ...providers,
-        {
-          id: 'gemini',
-          name: 'Gemini',
-          presetProviderId: 'gemini',
-          defaultChatEndpoint: ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT,
-          authType: 'api-key',
-          isEnabled: true
-        }
-      ],
-      createProvider: vi.fn()
-    })
-    const { rerender } = render(<ProviderList selectedProviderId="openai" onSelectProvider={onSelectProvider} />)
-
-    expect(screen.getByText('OpenAI')).toBeInTheDocument()
-    expect(screen.getByText('Anthropic')).toBeInTheDocument()
-    expect(screen.getByText('Gemini')).toBeInTheDocument()
-
-    rerender(<ProviderList selectedProviderId="openai" filterModeHint="agent" onSelectProvider={onSelectProvider} />)
-
-    expect(screen.getByText('OpenAI')).toBeInTheDocument()
-    expect(screen.getByText('Anthropic')).toBeInTheDocument()
-    expect(screen.getByText('Gemini')).toBeInTheDocument()
-    expect(MockUseCacheUtils.getPersistCacheValue('settings.provider.filter_mode')).toBe('all')
-  })
-
   it('shows management actions for preset-derived and custom providers but not canonical presets', () => {
     useProvidersMock.mockReturnValue({
       providers: [

@@ -1,7 +1,7 @@
 /**
  * Schedule-control unit tests (by-id / by-name APIs + updateJobSchedule branch coverage).
  *
- * Covers the public schedule APIs that the agent.task migration depends on:
+ * Covers the public schedule APIs:
  *   - by-id and by-name pause / resume / triggerNow / unregister
  *   - updateJobSchedule re-arm branch matrix
  *   - error-code surfacing for missing / ambiguous schedules
@@ -470,13 +470,13 @@ describe('JobManager schedule control APIs', () => {
         type: DUMMY_TYPE,
         name: 'case-e',
         trigger: { kind: 'cron', expr: '0 0 1 1 *' },
-        jobInputTemplate: { prompt: 'old prompt', workspace: 'old workspace' },
+        jobInputTemplate: { source: 'old source', label: 'old label' },
         catchUpPolicy: { kind: 'skip-missed' }
       })
       const originalDisp = getScheduleDisposables().get(snap.id)
       const armSpy = vi.spyOn(jobManager as unknown as { armSchedule: (s: unknown) => void }, 'armSchedule')
 
-      const latestTemplate = { prompt: 'new prompt', workspace: 'new workspace' }
+      const latestTemplate = { source: 'new source', label: 'new label' }
       const updated = jobManager.updateJobSchedule(snap.id, { jobInputTemplate: latestTemplate })
 
       expect(updated?.jobInputTemplate).toEqual(latestTemplate)

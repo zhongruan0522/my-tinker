@@ -14,8 +14,7 @@ const logger = loggerService.withContext('useToolApproval')
 
 /**
  * Unified tool approval state. AI-SDK-v6 `ToolUIPart.state` drives every
- * field — MCP and Claude-Agent tools no longer diverge at the hook layer;
- * the bridge decides transport-specific dispatch internally.
+ * field.
  */
 export interface ToolApprovalState {
   isWaiting: boolean
@@ -44,9 +43,8 @@ const IDLE: ToolApprovalState & ToolApprovalActions = {
  * Read approval state off the active `ToolUIPart` for a given tool call
  * and expose confirm/cancel that route through the shared bridge.
  *
- * The active message-list adapter supplies the right bridge for its context:
- * persistent chat patches topic message parts, while agent sessions unblock
- * the live approval registry and refresh session parts.
+ * The active message-list adapter supplies the bridge that records the
+ * decision on the topic's message parts.
  */
 export function useToolApproval(
   target: ToolApprovalTarget,
@@ -133,7 +131,7 @@ export function useToolApproval(
     confirm: () => void respond(true),
     cancel: () => void respond(false),
     // `autoApprove` ("always allow") only persists for MCP tools (per-server
-    // `disabledAutoApproveTools`). Non-MCP (Claude-Agent) tools have no such store, so
+    // `disabledAutoApproveTools`). Tools without a server have no such store, so
     // expose the action only when there's an `mcpTool` — otherwise the card renders a
     // dead affordance that approves once and persists nothing.
     ...(mcpTool && {

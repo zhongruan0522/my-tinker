@@ -175,8 +175,8 @@ describe('TraceStorageService', () => {
   })
 
   // S12: trace JSONL holds raw prompts/API bodies (dev-gated plaintext by design) and
-  // Electron's userData can be world-readable on Linux, so artifacts must be owner-only.
-  it.skipIf(process.platform === 'win32')('writes owner-only trace artifacts (file 0600, topic dir 0700)', async () => {
+  // Electron's userData can be world-readable on Linux, so trace files must be owner-only.
+  it.skipIf(process.platform === 'win32')('writes owner-only trace files (file 0600, topic dir 0700)', async () => {
     await service._doInit()
 
     service.saveEntity(span({ id: 'secret-ish', traceId: 'trace-a', topicId: 'topic-a' }))
@@ -270,116 +270,28 @@ describe('TraceStorageService', () => {
     expect(flushed.map((s) => s.id).sort()).toEqual(['s1', 's2'])
   })
 
-  // Claude Code's OTLP log events stream in DURING a turn but the span they reference is exported on
-  // its END, so events routinely precede their span. Pre-fix they were dropped ("span not found in
-  // store") and the rich per-span detail (raw API bodies, tool I/O) was silently lost.
-  it('buffers an orphan span event and drains it once the span arrives via saveEntity', async () => {
-    await service._doInit()
-
-    // Event arrives before its span — must be buffered, not dropped.
-    service.addSpanEvent('trace', 'cc-span', timedEvent('llm_request'))
-    expect(service['store'].getSpan('cc-span')).toBeUndefined()
-
-    // The span lands via /v1/traces (saveEntity); the buffered event is attached to it.
-    service.saveEntity(span({ id: 'cc-span', traceId: 'trace', topicId: 'topic' }))
-
-    expect(service['store'].getSpan('cc-span')?.events?.map((e) => e.name)).toEqual(['llm_request'])
-    expect(service['pendingEvents'].size).toBe(0)
-  })
-
-  it('drains buffered events when the span arrives via the createSpan path', async () => {
-    await service._doInit()
-
-    service.addSpanEvent('trace-live', 'live', timedEvent('e'))
-    service.createSpan(readableSpan({ spanId: 'live', traceId: 'trace-live', ended: false }))
-
-    expect(service['store'].getSpan('live')?.events?.map((e) => e.name)).toEqual(['e'])
-    expect(service['pendingEvents'].size).toBe(0)
-  })
-
-  it('keeps attribute occupancy charged after escaped events roll out', async () => {
-    await service._doInit()
-    Object.defineProperty(service, 'store', { value: new TraceSpanStore(1000, 11 * 1024 * 1024) })
-    service.saveEntity(
-      span({
-        id: 'active',
-        traceId: 'active-trace',
-        topicId: 'topic',
-        isEnd: false,
-        attributes: { body: 'x'.repeat(800_000) },
-        events: Array.from({ length: 200 }, (_, i) => ({
-          ...timedEvent(`old-${i}`),
-          attributes: { body: '\n'.repeat(1000) }
-        }))
-      })
-    )
-    for (let i = 0; i < 200; i++) service.addSpanEvent('active-trace', 'active', timedEvent(`new-${i}`))
-    expect(service['store'].getSpan('active')?.events).toHaveLength(200)
-    service.saveEntity(
-      span({ id: 'competitor', traceId: 'other', topicId: 'topic', attributes: { body: 'x'.repeat(1_200_000) } })
-    )
-    expect(service['store'].getSpan('competitor')).toBeUndefined()
-    expect(service['store'].getSpan('active')?.attributes?.body).toHaveLength(800_000)
-  })
-
-  it('appends a span event directly when the span is already stored', async () => {
-    await service._doInit()
-    service.saveEntity(span({ id: 's', traceId: 'trace', topicId: 'topic', events: [timedEvent('first')] }))
-
-    service.addSpanEvent('trace', 's', timedEvent('second'))
-
-    expect(service['store'].getSpan('s')?.events?.map((e) => e.name)).toEqual(['first', 'second'])
-    expect(service['pendingEvents'].size).toBe(0)
-  })
-
-  // A single OTLP request can be ~10 MiB of decompressed plaintext (raw bodies, tool I/O). Buffering
-  // orphan events must be bounded by bytes, not just count, or spans that never arrive pin megabytes.
-
-  it('drops a single orphan event that exceeds the pending byte budget', async () => {
-    await service._doInit()
-    const oversized = {
-      name: 'llm_request',
-      time: [0, 0],
-      attributes: { body: 'x'.repeat(17 * 1024 * 1024) }
-    } as TimedEvent
-
-    service.addSpanEvent('trace', 'oversized', oversized)
-
-    expect(service['pendingEventBytes']).toBe(0)
-    expect(service['pendingEvents']).toEqual(new Map())
-  })
-
-  // The MAX_PENDING_* caps guard only the orphan buffer; once the span is stored, addSpanEvent
-  // appended to it without limit. Claude Code streams events for a whole turn, and a measured span
-  // reached ~1.5k events / ~20 MiB that then crossed IPC and sat in the renderer heap whole.
-
-  // ClaudeCodeTraceBridgeService delivers one OTLP batch as a separate addSpanEvent call per event,
-  // so the retained window must be measured incrementally: rescanning it on every append is
-  // quadratic in the events a span receives, and a measured span received 4,427 of them.
-
   // Raw API bodies make the count cap alone useless — a single event can carry tens of MiB. It must
   // be dropped when it exceeds the byte budget, or the supposed cap would not protect the process.
   it('drops a stored span event that alone exceeds the byte budget', async () => {
     await service._doInit()
-    service.saveEntity(
-      span({ id: 'big', traceId: 'trace', topicId: 'topic', events: [timedEvent('retained-before-oversized')] })
-    )
-
     const bigEvent = (name: string): TimedEvent => ({
       name,
       time: [0, 0],
       attributes: { body: 'x'.repeat(3 * 1024 * 1024) }
     })
-    for (const name of ['body-0', 'body-1', 'body-2']) {
-      service.addSpanEvent('trace', 'big', bigEvent(name))
-    }
+
+    service.saveEntity(
+      span({
+        id: 'big',
+        traceId: 'trace',
+        topicId: 'topic',
+        events: [timedEvent('retained-before-oversized'), bigEvent('body-0'), bigEvent('body-1')]
+      })
+    )
 
     expect(service['store'].getSpan('big')?.events?.map((event) => event.name)).toEqual(['retained-before-oversized'])
   })
 
-  // A container trace file accumulates every turn of a session, and each viewer resync parses the
-  // WHOLE file into the main heap, the IPC payload and the renderer's node map. Without retention
-  // that grows without bound, so the oldest spans must age out of the file.
   it('drops the oldest history spans once a trace file exceeds the retention budget', async () => {
     await service._doInit()
 
@@ -397,7 +309,7 @@ describe('TraceStorageService', () => {
   })
 
   // A warm-query span can be stored before the live connection registers the trace's topic; it must
-  // still become visible + flushable once setTopicId backfills the topic (REGRESSION warm-trace-orphan).
+  // still become visible + flushable once setTopicId backfills the topic (REGRESSION trace-meta-backfill).
   it('backfills topicId onto spans stored before trace metadata so they become visible and flushable', async () => {
     await service._doInit()
 
@@ -414,19 +326,19 @@ describe('TraceStorageService', () => {
     expect((await service.getSpans('topic-x', 'trace-x')).map((s) => s.id)).toEqual(['warm'])
   })
 
-  // Agent-session topicIds (`agent-session:<uuid>`) carry a colon that NTFS rejects, so an
-  // unencoded topic dir made every Windows flush fail with ENOENT and no history was ever written.
+  // A topicId that carries a colon is rejected by NTFS, so an unencoded topic dir made every
+  // Windows flush fail with ENOENT and no history was ever written.
   it('persists a colon topicId to an encoded directory and reads it back (REGRESSION windows-colon-topic)', async () => {
     await service._doInit()
-    const topicId = 'agent-session:2fcbb157-516e-4b2f-9ca1-8d0e875f30f4'
+    const topicId = 'topic:with:colon'
 
-    service.saveEntity(span({ id: 'agent-span', traceId: 'trace-agent', topicId }))
+    service.saveEntity(span({ id: 'colon-span', traceId: 'trace-1', topicId }))
     await service.saveSpans(topicId)
 
     const entries = await fs.readdir(traceDir)
-    expect(entries).toEqual(['agent-session%3A2fcbb157-516e-4b2f-9ca1-8d0e875f30f4'])
+    expect(entries).toEqual(['topic%3Awith%3Acolon'])
     // saveSpans clears memory, so this read comes from the history file via the same mapping.
-    await expect(service.getSpans(topicId, 'trace-agent')).resolves.toMatchObject([{ id: 'agent-span' }])
+    await expect(service.getSpans(topicId, 'trace-1')).resolves.toMatchObject([{ id: 'colon-span' }])
   })
 
   // Histories written before Windows-safe encoding live at the raw colon dir on POSIX. They must
@@ -436,8 +348,8 @@ describe('TraceStorageService', () => {
     'reads pre-encoding colon history and merges it forward on flush (REGRESSION colon-topic-upgrade)',
     async () => {
       await service._doInit()
-      const topicId = 'agent-session:2fcbb157-516e-4b2f-9ca1-8d0e875f30f4'
-      const traceId = 'trace-agent'
+      const topicId = 'topic:with:colon'
+      const traceId = 'trace-1'
 
       const legacyDir = path.join(traceDir, topicId)
       await fs.mkdir(legacyDir, { recursive: true })
@@ -451,23 +363,22 @@ describe('TraceStorageService', () => {
       service.saveEntity(span({ id: 'new-span', traceId, topicId }))
       await service.saveSpans(topicId)
 
-      expect(await fs.readdir(traceDir)).toEqual(['agent-session%3A2fcbb157-516e-4b2f-9ca1-8d0e875f30f4'])
+      expect(await fs.readdir(traceDir)).toEqual(['topic%3Awith%3Acolon'])
       expect((await service.getSpans(topicId, traceId)).map((s) => s.id)).toEqual(['old-span', 'new-span'])
     }
   )
 
-  // A second /v1/traces export of the same span must not drop log events already drained onto it.
-  it('preserves drained log events when a later span update arrives with empty or extra events', async () => {
+  // A later update of the same span must not drop events already stored on it.
+  it('preserves stored events when a later span update arrives with empty or extra events', async () => {
     await service._doInit()
-    service.addSpanEvent('trace', 'cc-span', timedEvent('llm_request'))
-    service.saveEntity(span({ id: 'cc-span', traceId: 'trace', topicId: 'topic' }))
+    service.saveEntity(span({ id: 'cc-span', traceId: 'trace', topicId: 'topic', events: [timedEvent('llm_request')] }))
     expect(service['store'].getSpan('cc-span')?.events?.map((e) => e.name)).toEqual(['llm_request'])
 
-    // Re-export with no events: the drained log event survives (not wiped).
+    // Re-export with no events: the stored event survives (not wiped).
     service.saveEntity(span({ id: 'cc-span', traceId: 'trace', topicId: 'topic', events: [] }))
     expect(service['store'].getSpan('cc-span')?.events?.map((e) => e.name)).toEqual(['llm_request'])
 
-    // Re-export carrying its own event: unions with the drained one (no loss, no dupes).
+    // Re-export carrying its own event: unions with the stored one (no loss, no dupes).
     service.saveEntity(span({ id: 'cc-span', traceId: 'trace', topicId: 'topic', events: [timedEvent('tool')] }))
     expect(
       service['store']

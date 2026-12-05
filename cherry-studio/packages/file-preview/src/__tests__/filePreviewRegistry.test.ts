@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canSelectPreview, resolvePreviewPlugin, supportsPreview } from '../filePreviewRegistry'
+import { resolvePreviewPlugin, supportsPreview } from '../filePreviewRegistry'
 
 describe('preview format detection', () => {
   it.each([
@@ -12,7 +12,6 @@ describe('preview format detection', () => {
   ])('opens an extensionless %s source', (mediaType, format) => {
     expect(resolvePreviewPlugin('attachment', mediaType)?.id).toBe(format)
     expect(supportsPreview('attachment', mediaType)).toBe(true)
-    expect(canSelectPreview('attachment', mediaType)).toBe(format !== 'image')
   })
 
   it('prefers a recognized media type over a misleading suffix', () => {
@@ -25,7 +24,6 @@ describe('preview format detection', () => {
       const name = mediaType ? 'attachment' : 'REPORT.RTF'
       expect(resolvePreviewPlugin(name, mediaType)?.id).toBe('rtf')
       expect(supportsPreview(name, mediaType)).toBe(true)
-      expect(canSelectPreview(name, mediaType)).toBe(false)
     }
   )
 
@@ -37,7 +35,6 @@ describe('preview format detection', () => {
     expect(resolvePreviewPlugin('presentation.pptd')?.id).toBe('pptd')
     expect(supportsPreview('PRESENTATION.PPTD')).toBe(true)
     expect(resolvePreviewPlugin('presentation.pptx')?.id).toBe('powerpoint')
-    expect(canSelectPreview('presentation.pptd')).toBe(false)
   })
 
   it('does not treat arbitrary images or legacy Office formats as supported', () => {

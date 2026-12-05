@@ -12,7 +12,7 @@ vi.unmock('@data/CacheService')
 vi.unmock('@renderer/data/CacheService')
 vi.unmock('@data/hooks/useCache')
 vi.unmock('@renderer/data/hooks/useCache')
-vi.mock('@renderer/components/AgentBrowserRuntimeHost', () => ({ AgentBrowserRuntimeHost: () => null }))
+vi.mock('@renderer/components/TopicBrowserRuntimeHost', () => ({ TopicBrowserRuntimeHost: () => null }))
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request: vi.fn() }, useIpcOn: vi.fn() }))
 vi.mock('@renderer/hooks/useWindowInitData', () => ({ useWindowInitData: () => null }))
 

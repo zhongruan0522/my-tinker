@@ -16,7 +16,7 @@ import CitationTooltip from './CitationTooltip'
 interface LinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
   node?: Element
   citationRegistry?: ReadonlyMap<number, Citation>
-  /** When set, schemeless hrefs that look like workspace files route here instead of navigating. */
+  /** When set, schemeless hrefs that look like file paths route here instead of navigating. */
   openFilePath?: (path: string, location?: FileLocation) => void | Promise<void>
 }
 

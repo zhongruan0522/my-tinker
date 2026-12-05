@@ -1,41 +1,16 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { anyFileExt } from '@renderer/utils/file'
 import { type Model, MODEL_CAPABILITY, type ModelCapability } from '@shared/data/types/model'
-import { audioExts, documentExts, imageExts, textExts, videoExts } from '@shared/utils/file'
+import { audioExts, videoExts } from '@shared/utils/file'
 
 import { useComposerFileCapabilities } from '../useComposerFileCapabilities'
 
 const model = (id: string, capabilities: ModelCapability[] = []) => ({ id, capabilities }) as unknown as Model
 const containsAll = (haystack: string[], needles: readonly string[]) => needles.every((n) => haystack.includes(n))
-const ALL_EXTS = [...imageExts, ...audioExts, ...videoExts, ...documentExts, ...textExts]
 
 describe('useComposerFileCapabilities', () => {
-  describe('agent surface (bare model)', () => {
-    it('disables attachments when no model is active', () => {
-      const { result } = renderHook(() => useComposerFileCapabilities(undefined))
-
-      expect(result.current.canAddImageFile).toBe(false)
-      expect(result.current.canAddTextFile).toBe(false)
-      expect(result.current.supportedExts).toEqual([])
-    })
-
-    it('allows every file type on any model — agent reads attachments by path, not by modality', () => {
-      // No audio/video capability, yet every type is allowed: the agent forwards file paths
-      // and reads them with its own tools, so the model's modality is irrelevant.
-      const { result } = renderHook(() => useComposerFileCapabilities(model('m1')))
-
-      expect(result.current.canAddImageFile).toBe(true)
-      expect(result.current.canAddTextFile).toBe(true)
-      expect(containsAll(result.current.supportedExts, ALL_EXTS)).toBe(true)
-      // "Every file type" is the wildcard, not the modality catalogs: a format none
-      // of them lists (`.onnx`, `.dwg`, `.h5`) must attach on the agent surface too.
-      expect(result.current.supportedExts).toContain(anyFileExt)
-    })
-  })
-
-  describe('chat surface (mentioned models + fallback)', () => {
+  describe('mentioned models + fallback', () => {
     it('allows code / script / configuration text files on any model', () => {
       const { result } = renderHook(() => useComposerFileCapabilities({ models: [], fallbackModel: model('m1') }))
 

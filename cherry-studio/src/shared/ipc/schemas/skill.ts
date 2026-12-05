@@ -3,7 +3,6 @@ import * as z from 'zod'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
 import {
   type InstalledSkill,
-  type LocalSkill,
   type SkillCatalogEntry,
   SkillRemoteUpdateCheckSchema,
   type SkillResult,
@@ -91,10 +90,6 @@ export const skillRequestSchemas = {
   'skill.list_catalog': defineRoute({
     input: z.object({ search: z.string().trim().min(1).optional() }),
     output: z.custom<SkillCatalogEntry[]>()
-  }),
-  'skill.list_local': defineRoute({
-    input: z.object({ workdir: z.string().min(1) }),
-    output: z.custom<SkillResult<LocalSkill[]>>()
   }),
   'skill.reconcile': defineRoute({
     input: z.union([

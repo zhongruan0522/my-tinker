@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { toast } from '@renderer/services/toast'
 import { COMPOSER_FILE_KIND, type FileMetadata } from '@renderer/types/file'
-import { anyFileExt } from '@renderer/utils/file'
 import { type ComposerAttachment, toComposerAttachment } from '@renderer/utils/message/composerAttachment'
 import { FILE_TYPE } from '@shared/types/file'
 
@@ -82,7 +81,7 @@ describe('pasteHandling', () => {
       expect(
         await pasteHandling.handlePaste(
           event,
-          ['*'],
+          ['.png', '.txt'],
           (updater) => {
             files = updater(files)
           },
@@ -114,7 +113,7 @@ describe('pasteHandling', () => {
 
       await pasteHandling.handlePaste(
         event,
-        ['*'],
+        ['.png', '.txt'],
         (updater) => {
           files = updater(files)
         },
@@ -144,7 +143,7 @@ describe('pasteHandling', () => {
 
       await pasteHandling.handlePaste(
         event,
-        ['*'],
+        ['.png', '.txt'],
         (updater) => {
           files = updater(files)
         },
@@ -470,82 +469,7 @@ describe('pasteHandling', () => {
     expect(files[0]).toMatchObject({ path: tempImageFile.path, ext: '.png', type: FILE_TYPE.IMAGE })
   })
 
-  it('attaches a clipboard image whose extension no catalog lists when the surface declares the wildcard', async () => {
-    // The agent surface only forwards the path, so the allowlist it hands the paste
-    // handler carries the wildcard. A clipboard image the modality catalogs miss
-    // (`.avif`, or a screenshot the OS named without a known extension) must attach
-    // instead of being refused with `file_not_supported`.
-    const tempImageFile: FileMetadata = {
-      ...selectedFile,
-      name: 'temp_file_123_image.avif',
-      origin_name: 'temp_file_123_image.avif',
-      path: '/tmp/temp_file_123_image.avif',
-      ext: '.avif',
-      type: FILE_TYPE.IMAGE
-    }
-    const clipboardImage = {
-      name: 'image.avif',
-      type: 'image/avif',
-      arrayBuffer: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]).buffer)
-    } as unknown as File
-    vi.mocked(window.api.file.createTempFile).mockResolvedValue(tempImageFile.path)
-    vi.mocked(window.api.file.get).mockResolvedValue(tempImageFile)
-
-    let files: ComposerAttachment[] = []
-    const setFiles = vi.fn((updater: (prevFiles: ComposerAttachment[]) => ComposerAttachment[]) => {
-      files = updater(files)
-    })
-    const event = {
-      preventDefault: vi.fn(),
-      clipboardData: { getData: () => '', files: [clipboardImage] }
-    } as unknown as ClipboardEvent
-
-    const handled = await pasteHandling.handlePaste(event, ['.png', anyFileExt], setFiles)
-
-    expect(handled).toBe(true)
-    expect(window.api.file.createTempFile).toHaveBeenCalledWith('image.avif')
-    expect(toast.info).not.toHaveBeenCalled()
-    expect(files).toHaveLength(1)
-    expect(files[0]).toMatchObject({ path: tempImageFile.path, ext: '.avif', type: FILE_TYPE.IMAGE })
-  })
-
-  it('prefers that wildcard-accepted clipboard image over the text flavor next to it', async () => {
-    const tempImageFile: FileMetadata = {
-      ...selectedFile,
-      name: 'temp_file_123_image.avif',
-      origin_name: 'temp_file_123_image.avif',
-      path: '/tmp/temp_file_123_image.avif',
-      ext: '.avif',
-      type: FILE_TYPE.IMAGE
-    }
-    const clipboardImage = {
-      name: 'image.avif',
-      type: 'image/avif',
-      arrayBuffer: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]).buffer)
-    } as unknown as File
-    vi.mocked(window.api.file.createTempFile).mockResolvedValue(tempImageFile.path)
-    vi.mocked(window.api.file.get).mockResolvedValue(tempImageFile)
-
-    let files: ComposerAttachment[] = []
-    const setFiles = vi.fn((updater: (prevFiles: ComposerAttachment[]) => ComposerAttachment[]) => {
-      files = updater(files)
-    })
-    const event = {
-      preventDefault: vi.fn(),
-      clipboardData: {
-        getData: (type: string) => (type === 'text' ? 'clipboard image' : ''),
-        files: [clipboardImage]
-      }
-    } as unknown as ClipboardEvent
-
-    const handled = await pasteHandling.handlePaste(event, ['.png', anyFileExt], setFiles)
-
-    expect(handled).toBe(true)
-    expect(files).toHaveLength(1)
-    expect(files[0]).toMatchObject({ path: tempImageFile.path, ext: '.avif', type: FILE_TYPE.IMAGE })
-  })
-
-  it('still refuses an unlisted clipboard image when the surface has no wildcard', async () => {
+  it('refuses a clipboard image whose extension is not supported', async () => {
     const clipboardImage = {
       name: 'image.avif',
       type: 'image/avif',
@@ -855,7 +779,7 @@ describe('pasteHandling', () => {
     expect(toast.info).not.toHaveBeenCalled()
   })
 
-  it.each(['model.onnx', 'drawing.dwg', 'photo.png', 'LICENSE'])(
+  it.each(['model.onnx', 'drawing.dwg', 'photo.png'])(
     'attaches %s even when the clipboard also carries its filename as rich text',
     async (name) => {
       const file = { ...selectedFile, name, origin_name: name, path: `/tmp/${name}` }
@@ -873,29 +797,10 @@ describe('pasteHandling', () => {
         }
       } as unknown as ClipboardEvent
 
-      expect(await pasteHandling.handlePaste(event, [anyFileExt], setFiles)).toBe(true)
+      expect(await pasteHandling.handlePaste(event, ['.onnx', '.dwg', '.png'], setFiles)).toBe(true)
       expect(files).toHaveLength(1)
       expect(files[0]).toMatchObject({ path: file.path, origin_name: name })
       expect(event.preventDefault).toHaveBeenCalled()
-    }
-  )
-
-  it.each([{ supportedExts: [anyFileExt] }, { supportedExts: ['.png', anyFileExt] }])(
-    'attaches the same files independently of explicit catalog entries: %j',
-    async ({ supportedExts }) => {
-      vi.mocked(window.api.file.getPathForFile).mockImplementation((file) => `/tmp/${file.name}`)
-      vi.mocked(window.api.file.get).mockImplementation(async (path) => ({ ...selectedFile, path }))
-      let files: ComposerAttachment[] = []
-      const event = {
-        preventDefault: vi.fn(),
-        clipboardData: { getData: () => '', files: [new File(['a'], 'photo.png'), new File(['b'], 'model.onnx')] }
-      } as unknown as ClipboardEvent
-
-      await pasteHandling.handlePaste(event, supportedExts, (updater) => {
-        files = updater(files)
-      })
-
-      expect(files.map((file) => file.path)).toEqual(['/tmp/photo.png', '/tmp/model.onnx'])
     }
   )
 
@@ -917,7 +822,7 @@ describe('pasteHandling', () => {
       clipboardData: { getData: () => '', files: [clipboardFile, new File(['local'], 'local.dwg')] }
     } as unknown as ClipboardEvent
 
-    await pasteHandling.handlePaste(event, [anyFileExt], (updater) => {
+    await pasteHandling.handlePaste(event, ['.onnx', '.dwg'], (updater) => {
       files = updater(files)
     })
 
@@ -963,7 +868,7 @@ describe('pasteHandling', () => {
       expect(
         await pasteHandling.handlePaste(
           event,
-          [anyFileExt],
+          ['.bin', '.dwg', '.onnx'],
           (updater) => {
             files = updater(files)
           },
@@ -984,13 +889,13 @@ describe('pasteHandling', () => {
     }
   )
 
-  it('leaves ordinary text to the editor on an unrestricted surface', async () => {
+  it('leaves ordinary text to the editor', async () => {
     const event = {
       preventDefault: vi.fn(),
       clipboardData: { getData: () => 'ordinary text', files: [] }
     } as unknown as ClipboardEvent
 
-    expect(await pasteHandling.handlePaste(event, [anyFileExt], vi.fn())).toBe(false)
+    expect(await pasteHandling.handlePaste(event, ['.png'], vi.fn())).toBe(false)
     expect(event.preventDefault).not.toHaveBeenCalled()
   })
 

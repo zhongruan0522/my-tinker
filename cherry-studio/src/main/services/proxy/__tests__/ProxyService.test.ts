@@ -252,8 +252,7 @@ describe('ProxyService — preference wiring', () => {
     }
     expect(sessionSetProxyMock).toHaveBeenCalledWith(expected)
     expect(webviewSetProxyMock).toHaveBeenCalledWith(expected)
-    expect(sessionFromPartitionMock).toHaveBeenCalledWith('agent-dev-preview')
-    expect(sessionFromPartitionMock).toHaveBeenCalledWith('agent-html-artifact')
+    expect(sessionFromPartitionMock).toHaveBeenCalledWith('html-file')
     expect(appSetProxyMock).toHaveBeenCalledWith(expected)
   })
 

@@ -46,13 +46,13 @@ vi.mock('@renderer/routeTree.gen', async () => {
     )
   }
   const root = createRootRoute()
-  const routes = ['/a', '/b', '/app/chat', '/app/agents', '/app/mini-app/$appId'].map((path) =>
+  const routes = ['/a', '/b', '/app/chat', '/app/notes', '/app/mini-app/$appId'].map((path) =>
     createRoute({
       getParentRoute: () => root,
       path,
       component: Page,
       validateSearch: (search) => search,
-      beforeLoad: () => (path === '/app/agents' ? knobs.pending : undefined)
+      beforeLoad: () => (path === '/app/notes' ? knobs.pending : undefined)
     })
   )
   return { routeTree: root.addChildren(routes) }
@@ -331,37 +331,6 @@ describe('TabRouter', () => {
     )
   })
 
-  it('navigates from a bound session to an external Agent entry', async () => {
-    const { rerender } = render(
-      <TabRouter
-        tab={tab('agents-tab', '/app/agents?sessionId=directory-session', {
-          title: 'Work',
-          lastAccessTime: 1,
-          isDormant: false
-        })}
-        isActive
-        onUrlChange={vi.fn()}
-      />
-    )
-    await screen.findByTestId('router-provider')
-
-    rerender(
-      <TabRouter
-        tab={tab('agents-tab', '/app/agents?agentId=agent-1', {
-          title: 'Code Reviewer',
-          lastAccessTime: 1,
-          isDormant: false
-        })}
-        isActive
-        onUrlChange={vi.fn()}
-      />
-    )
-
-    await waitFor(() =>
-      expect(screen.getByTestId('router-provider')).toHaveAttribute('data-router-url', '/app/agents?agentId=agent-1')
-    )
-  })
-
   it('quietly covers the outgoing page while an external retarget is unresolved', async () => {
     const { rerender } = render(
       <TabRouter tab={tab('route-tab', '/app/mini-app/claude')} isActive onUrlChange={() => {}} />
@@ -373,13 +342,13 @@ describe('TabRouter', () => {
       resolve = done
     })
 
-    rerender(<TabRouter tab={tab('route-tab', '/app/agents')} isActive onUrlChange={() => {}} />)
+    rerender(<TabRouter tab={tab('route-tab', '/app/notes')} isActive onUrlChange={() => {}} />)
 
     expect(screen.getByTestId('tab-route-transition-cover')).toHaveClass('bg-card')
     expect(screen.queryByText('Loading destination')).not.toBeInTheDocument()
 
     await act(async () => resolve())
     await waitFor(() => expect(screen.queryByTestId('tab-route-transition-cover')).not.toBeInTheDocument())
-    expect(screen.getByTestId('router-provider')).toHaveAttribute('data-router-url', '/app/agents')
+    expect(screen.getByTestId('router-provider')).toHaveAttribute('data-router-url', '/app/notes')
   })
 })

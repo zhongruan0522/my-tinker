@@ -16,14 +16,14 @@ export interface SidebarNavContext {
 }
 
 /**
- * Apps that hold conversations (chat→topic, agent→session) carry a
+ * The chat app holds conversations (topics) and carries a
  * `conversationRoute`: the conversation-key↔URL mapping. Which
- * conversation a bare entry lands on is resolved by the routes' own `beforeLoad`
- * interceptors, not here. Apps without it (files / notes / paintings / …) are
+ * conversation a bare entry lands on is resolved by the route's own `beforeLoad`
+ * interceptor, not here. Apps without it (files / notes / paintings / …) are
  * plain route entries.
  */
 export interface SidebarConversationRoute {
-  /** Extract the conversation key (topicId / sessionId) from an existing tab URL. */
+  /** Extract the conversation key (topicId) from an existing tab URL. */
   keyFromUrl: (url: string) => string | undefined
   /** Build the tab URL for a conversation key (keeps dispatch app-agnostic). */
   urlForKey: (key: string) => string
@@ -49,14 +49,6 @@ function getConversationSearchParamFromUrl(url: string, name: string): string | 
  */
 const SIDEBAR_APP_DEFINITIONS = [
   {
-    id: 'agents',
-    routePrefix: '/app/agents',
-    conversationRoute: {
-      keyFromUrl: (url) => getConversationSearchParamFromUrl(url, CONVERSATION_ROUTES.agent.keyParam),
-      urlForKey: (key) => conversationRouteUrl({ conversationType: 'agent', conversationId: key })
-    }
-  },
-  {
     id: 'assistants',
     // `routePrefix` must stay a string literal — the knowledge-manifest generator reads it
     // with ts-morph. `conversationRoute` below carries the same path from the shared contract.
@@ -65,10 +57,6 @@ const SIDEBAR_APP_DEFINITIONS = [
       keyFromUrl: (url) => getConversationSearchParamFromUrl(url, CONVERSATION_ROUTES.assistant.keyParam),
       urlForKey: (key) => conversationRouteUrl({ conversationType: 'assistant', conversationId: key })
     }
-  },
-  {
-    id: 'scheduled_tasks',
-    routePrefix: '/app/scheduled-tasks'
   },
   {
     id: 'paintings',
@@ -159,17 +147,21 @@ export function isSidebarAppId(value: string): value is SidebarAppId {
 export const SIDEBAR_SHORTCUT_PROVIDER_IDS = {
   APP: 'core.app',
   MINI_APP: 'core.mini-app',
-  AGENT: 'core.agent',
   ASSISTANT: 'core.assistant',
   KNOWLEDGE_BASE: 'core.knowledge-base',
   TOPIC: 'core.topic',
-  AGENT_SESSION: 'core.agent-session',
   FILE_ENTRY: 'core.file-entry',
   CODE_CLI: 'core.code-cli',
   LOCAL_AGENT: 'core.local-agent'
 } as const
 
-const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set(['core.skill', 'core.mcp-server', 'core.provider'])
+const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set([
+  'core.skill',
+  'core.mcp-server',
+  'core.provider',
+  'core.agent',
+  'core.agent-session'
+])
 
 export function createSidebarShortcutTarget(
   providerId: string,
@@ -186,7 +178,6 @@ export function createSidebarShortcutTarget(
 const LEGACY_PROVIDER_BY_TYPE = {
   app: SIDEBAR_SHORTCUT_PROVIDER_IDS.APP,
   mini_app: SIDEBAR_SHORTCUT_PROVIDER_IDS.MINI_APP,
-  agent: SIDEBAR_SHORTCUT_PROVIDER_IDS.AGENT,
   assistant: SIDEBAR_SHORTCUT_PROVIDER_IDS.ASSISTANT
 } as const
 
@@ -314,25 +305,14 @@ export function addSidebarShortcut(
   const items = normalizeSidebarShortcutItems(values)
   const id = createSidebarShortcutId(target)
   if (items.some((item) => isSidebarShortcutItem(item) && item.id === id)) return items
-  const chatIndex =
-    isBuiltInAppShortcutTarget(target) && target.locator.resourceId === 'scheduled_tasks'
-      ? items.findIndex(
-          (item) =>
-            isSidebarShortcutItem(item) &&
-            isBuiltInAppShortcutTarget(item.target) &&
-            item.target.locator.resourceId === 'assistants'
-        )
-      : -1
-  const insertIndex = chatIndex === -1 ? items.length : chatIndex + 1
   return [
-    ...items.slice(0, insertIndex),
+    ...items,
     {
       type: 'shortcut',
       id,
       target,
       ...(fallbackLabel ? { fallbackLabel } : {})
-    },
-    ...items.slice(insertIndex)
+    }
   ]
 }
 

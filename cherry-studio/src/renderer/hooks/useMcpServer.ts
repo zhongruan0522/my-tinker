@@ -49,7 +49,7 @@ export const useMcpServers = (query?: ListMcpServersQuery, options: { enabled?: 
 
 /**
  * Active MCP servers reachable from one conversation: `'all'` for auto mode, an explicit id list for
- * manual / agent bindings, `null` when MCP is off (skips the query entirely). Inactive servers are
+ * manual bindings, `null` when MCP is off (skips the query entirely). Inactive servers are
  * always dropped — a disabled server can serve neither tools nor prompts nor resources.
  *
  * Pass a memoized `boundServerIds` array; it is a dependency of the filter.

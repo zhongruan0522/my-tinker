@@ -92,7 +92,7 @@ describe('KnowledgeModelSelect', () => {
     expect(onChange).toHaveBeenCalledWith('local-embedding::qwen3-embedding-0.6b')
   })
 
-  it('combines capability and non-Agent visibility rules', () => {
+  it('combines capability and availability visibility rules', () => {
     const allowedModel = makeModel('openai::gpt-4o', 'GPT-4o')
     const rejectedModel = makeModel('openai::embedding', 'Embedding')
     const cloudModel = makeModel('cherryai-subscription::deepseek-go', 'DeepSeek Go')

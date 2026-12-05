@@ -20,7 +20,6 @@ import {
   openConversationListOptions,
   selectSidebarApp
 } from '../helpers/navigation'
-import { collectVirtualizedText, revealVirtualized } from '../helpers/virtualList'
 import { exportTopicFiles } from '../scenarios/exportTopicFiles'
 
 test(...caseDefinition('MP-05'), async ({ app, mainWindow }, testInfo) => {
@@ -99,51 +98,6 @@ test(...caseDefinition('MP-05'), async ({ app, mainWindow }, testInfo) => {
       database.close()
     }
   }
-  const checkAgentSessions = async () => {
-    const sessions = query(
-      "SELECT id, name FROM agent_session WHERE deleted_at IS NULL AND type = 'conversation' ORDER BY id"
-    ) as { id: string; name: string }[]
-    await selectSidebarApp(page, 'Work')
-    const view = page.locator('[data-ui~="agent.view"]:visible')
-    const showSidebar = view.getByRole('button', { name: 'Show Sidebar', exact: true })
-    if (await showSidebar.isVisible()) await showSidebar.click()
-    await selectConversationListOption(view, 'Group by', 'Agent')
-    const listOptions = view.getByRole('button', { name: 'List options', exact: true })
-    await listOptions.click()
-    const collapseAll = page.getByRole('menuitem', { name: 'Collapse all', exact: true })
-    if (await collapseAll.isVisible()) {
-      await collapseAll.click()
-      await listOptions.click()
-    }
-    await page.getByRole('menuitem', { name: 'Expand all', exact: true }).click()
-    const sessionScroller = view.locator('[data-virtual-scrolling]').first()
-    const showMore = view.getByRole('button', { name: 'Show more', exact: true }).first()
-    for (let step = 0; step < sessions.length; step += 1) {
-      await revealVirtualized(page, sessionScroller, showMore)
-      if (!(await showMore.isVisible())) break
-      await showMore.click()
-    }
-    // The session list renders only its visible window, so every stored session is
-    // matched against the text the list shows while it is scrolled.
-    const firstSession = page.getByTestId('agent-session-row').first()
-    if ((await firstSession.count()) > 0) {
-      const scroller = firstSession.locator('xpath=ancestor::*[@data-virtual-scrolling][1]')
-      const listed =
-        (await scroller.count()) > 0
-          ? await collectVirtualizedText(page, scroller)
-          : await page.evaluate(() => document.body.innerText)
-      const normalizedList = listed.replace(/\s+/g, ' ')
-      expect(
-        sessions.filter(({ name }) => !normalizedList.includes(name.replace(/\s+/g, ' '))).map(({ name }) => name),
-        'Every stored session must be listed'
-      ).toEqual([])
-    } else {
-      expect(sessions, 'Sessions must be listed once the store holds any').toEqual([])
-    }
-    await selectSidebarApp(page, 'Chat')
-    return sessions
-  }
-
   try {
     await page.evaluate(() =>
       window.api.preference.setMultiple({ 'topic.naming.enabled': false, 'menu.presentation_mode': 'cherry' })
@@ -216,7 +170,6 @@ test(...caseDefinition('MP-05'), async ({ app, mainWindow }, testInfo) => {
     }
     await page.reload()
     await selectSidebarApp(page, 'Chat')
-    const initialSessions = await checkAgentSessions()
     await expandAssistant()
     const turns = ['A', 'B', 'C'].map((label, index) => ({
       topic: topics[index + 1],
@@ -288,7 +241,6 @@ test(...caseDefinition('MP-05'), async ({ app, mainWindow }, testInfo) => {
     page = await app.restart()
     expect(app.record.electronPid).not.toBe(beforeRecord.electronPid)
     expect(databasePath()).toBe(beforePath)
-    expect(await checkAgentSessions()).toEqual(initialSessions)
     await expandAssistant()
     await expect(ownedRows()).toHaveCount(3)
     expect(await ownedRows().allTextContents()).toEqual(beforeOrder)
@@ -321,7 +273,7 @@ test(...caseDefinition('MP-05'), async ({ app, mainWindow }, testInfo) => {
     await expect(messages()).toHaveCount(4)
     await screenshot('MP-05 old topic continued after restart')
     await testInfo.attach('MP-05 persistence counts (mock HTTP provider)', {
-      body: JSON.stringify({ topicCount: 3, agentSessionCount: initialSessions.length, database: beforeTopics }),
+      body: JSON.stringify({ topicCount: 3, database: beforeTopics }),
       contentType: 'application/json'
     })
   } finally {

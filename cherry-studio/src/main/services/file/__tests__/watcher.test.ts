@@ -151,7 +151,7 @@ describe('createDirectoryWatcher', () => {
 
   it('discovers existing children when an external program moves a directory into the tree', async () => {
     const source = path.join(dir, 'incoming')
-    const root = path.join(dir, 'workspace')
+    const root = path.join(dir, 'root')
     await mkdir(source)
     await mkdir(root)
     await writeFile(path.join(source, 'child.txt'), 'content')
@@ -165,7 +165,7 @@ describe('createDirectoryWatcher', () => {
   })
 
   it('observes changes through directory symlinks whose targets are outside the watched tree', async () => {
-    const root = path.join(dir, 'workspace')
+    const root = path.join(dir, 'root')
     const outside = path.join(dir, 'outside')
     await mkdir(root)
     await mkdir(outside)

@@ -5,7 +5,7 @@ import type { MessageCreateParams, MessageParam } from '@anthropic-ai/sdk/resour
 const LEADING_BILLING_HEADER_PATTERN =
   /^(?:[ \t]*\r?\n)*(?:[ \t]*x-anthropic-billing-header\s*:[^\r\n]*(?:\r?\n|$))+(?:[ \t]*\r?\n)*/i
 
-type AgentInputMessage = MessageParam | { role: 'system'; content: MessageParam['content'] }
+type InputMessage = MessageParam | { role: 'system'; content: MessageParam['content'] }
 type SystemBlock = NonNullable<Exclude<MessageCreateParams['system'], string>>[number]
 type MessageContentBlock = Exclude<MessageParam['content'], string>[number]
 
@@ -68,8 +68,8 @@ export function stripAnthropicBillingHeader(params: MessageCreateParams): Messag
   const systemResult = stripFromSystem(params.system)
 
   let messagesChanged = false
-  const inputMessages: AgentInputMessage[] = params.messages
-  const nextMessages: AgentInputMessage[] = []
+  const inputMessages: InputMessage[] = params.messages
+  const nextMessages: InputMessage[] = []
   for (const msg of inputMessages) {
     if (msg.role === 'system') {
       const contentResult = stripFromInlineSystemContent(msg.content)

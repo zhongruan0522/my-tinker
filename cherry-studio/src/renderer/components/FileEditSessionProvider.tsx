@@ -45,11 +45,7 @@ export function FileEditRecovery({
             return (
               <div key={session.sessionId} role="alert" className="space-y-1">
                 <p className="break-all text-xs">{session.locator}</p>
-                <p className="text-sm">
-                  {t(
-                    session.conflict ? 'agent.preview_pane.edit.conflict.title' : 'agent.preview_pane.edit.save_failed'
-                  )}
-                </p>
+                <p className="text-sm">{t(session.conflict ? 'file_edit.conflict.title' : 'file_edit.save_failed')}</p>
                 <div className="flex gap-2">
                   {reopen && (
                     <Button size="sm" variant="outline" onClick={reopen}>
@@ -81,7 +77,7 @@ export function FileEditRecovery({
                     variant="outline"
                     disabled={session.isSaving}
                     onClick={() => setDiscardId(session.sessionId)}>
-                    {t('agent.preview_pane.edit.discard')}
+                    {t('file_edit.discard.confirm')}
                   </Button>
                 </div>
               </div>
@@ -96,7 +92,7 @@ export function FileEditRecovery({
         }}
         title={t('file_edit.discard.title')}
         description={t('file_edit.discard.description', { path: discarding?.locator ?? '' })}
-        confirmText={t('agent.preview_pane.edit.discard')}
+        confirmText={t('file_edit.discard.confirm')}
         cancelText={t('common.cancel')}
         destructive
         confirmLoading={discarding?.isSaving}

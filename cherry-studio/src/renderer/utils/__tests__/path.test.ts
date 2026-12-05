@@ -10,15 +10,15 @@ const p = (value: string) => value as AbsoluteFilePath
 
 describe('isSamePath', () => {
   it('treats a path as the same as itself', () => {
-    expect(isSamePath(p('/workspace/notes.md'), p('/workspace/notes.md'))).toBe(true)
+    expect(isSamePath(p('/data/notes.md'), p('/data/notes.md'))).toBe(true)
   })
 
   it('resolves . and .. segments before comparing', () => {
-    expect(isSamePath(p('/workspace/./docs/../notes.md'), p('/workspace/notes.md'))).toBe(true)
+    expect(isSamePath(p('/data/./docs/../notes.md'), p('/data/notes.md'))).toBe(true)
   })
 
   it('ignores a trailing separator', () => {
-    expect(isSamePath(p('/workspace/'), p('/workspace'))).toBe(true)
+    expect(isSamePath(p('/data/'), p('/data'))).toBe(true)
   })
 
   it('treats the POSIX root as the same as itself', () => {
@@ -26,15 +26,15 @@ describe('isSamePath', () => {
   })
 
   it('ignores Windows drive-letter case and separator style', () => {
-    expect(isSamePath(p('c:\\workspace\\notes.md'), p('C:/workspace/notes.md'))).toBe(true)
+    expect(isSamePath(p('c:\\data\\notes.md'), p('C:/data/notes.md'))).toBe(true)
   })
 
   it('is case-sensitive on the path body', () => {
-    expect(isSamePath(p('/Workspace/notes.md'), p('/workspace/notes.md'))).toBe(false)
+    expect(isSamePath(p('/Data/notes.md'), p('/data/notes.md'))).toBe(false)
   })
 
   it('rejects different paths', () => {
-    expect(isSamePath(p('/workspace/a.md'), p('/workspace/b.md'))).toBe(false)
+    expect(isSamePath(p('/data/a.md'), p('/data/b.md'))).toBe(false)
   })
 
   it('reports byte-identical UNC paths as not provably the same, rather than throwing', () => {
@@ -47,19 +47,19 @@ describe('isSamePath', () => {
 
 describe('isPathInside', () => {
   it('reports a descendant as inside', () => {
-    expect(isPathInside(p('/workspace/docs/notes.md'), p('/workspace'))).toBe(true)
+    expect(isPathInside(p('/data/docs/notes.md'), p('/data'))).toBe(true)
   })
 
   it('is strict: a path is not inside itself', () => {
-    expect(isPathInside(p('/workspace'), p('/workspace'))).toBe(false)
+    expect(isPathInside(p('/data'), p('/data'))).toBe(false)
   })
 
   it('rejects a sibling that only shares a name prefix', () => {
-    expect(isPathInside(p('/workspace-2/notes.md'), p('/workspace'))).toBe(false)
+    expect(isPathInside(p('/data-2/notes.md'), p('/data'))).toBe(false)
   })
 
   it('resolves .. before comparing, so a traversal escape is not inside', () => {
-    expect(isPathInside(p('/workspace/../outside/secret.txt'), p('/workspace'))).toBe(false)
+    expect(isPathInside(p('/data/../outside/secret.txt'), p('/data'))).toBe(false)
   })
 
   it('reports a path as inside the POSIX root', () => {
@@ -71,37 +71,37 @@ describe('isPathInside', () => {
   })
 
   it('matches across separator styles', () => {
-    expect(isPathInside(p('c:\\workspace\\docs\\notes.md'), p('C:/workspace'))).toBe(true)
+    expect(isPathInside(p('c:\\data\\docs\\notes.md'), p('C:/data'))).toBe(true)
   })
 
   it('reports an un-canonicalizable child as not inside, rather than throwing', () => {
-    expect(() => isPathInside(p('\\\\server\\share\\notes.md'), p('C:\\workspace'))).not.toThrow()
-    expect(isPathInside(p('\\\\server\\share\\notes.md'), p('C:\\workspace'))).toBe(false)
+    expect(() => isPathInside(p('\\\\server\\share\\notes.md'), p('C:\\data'))).not.toThrow()
+    expect(isPathInside(p('\\\\server\\share\\notes.md'), p('C:\\data'))).toBe(false)
   })
 
   it('reports nothing as inside an un-canonicalizable parent, rather than throwing', () => {
-    expect(isPathInside(p('C:\\workspace\\notes.md'), p('\\\\server\\share'))).toBe(false)
+    expect(isPathInside(p('C:\\data\\notes.md'), p('\\\\server\\share'))).toBe(false)
   })
 })
 
 describe('getRelativePath', () => {
   it('returns the remainder for a descendant', () => {
-    expect(getRelativePath(p('/workspace'), p('/workspace/docs/notes.md'))).toBe('docs/notes.md')
+    expect(getRelativePath(p('/data'), p('/data/docs/notes.md'))).toBe('docs/notes.md')
   })
 
   // `.` denotes the base; the empty string is the ABSENCE of a path (`open("")`
   // is ENOENT while `.` resolves), which is why `PosixRelativeFilePathSchema`
   // rejects it. See its "`.` is a relative path; the empty string is not".
   it('returns "." for the base itself', () => {
-    expect(getRelativePath(p('/workspace'), p('/workspace'))).toBe('.')
+    expect(getRelativePath(p('/data'), p('/data'))).toBe('.')
   })
 
   it('returns null for a path outside the base', () => {
-    expect(getRelativePath(p('/workspace'), p('/other/notes.md'))).toBe(null)
+    expect(getRelativePath(p('/data'), p('/other/notes.md'))).toBe(null)
   })
 
   it('returns null for a sibling that only shares a name prefix', () => {
-    expect(getRelativePath(p('/workspace'), p('/workspace-2/notes.md'))).toBe(null)
+    expect(getRelativePath(p('/data'), p('/data-2/notes.md'))).toBe(null)
   })
 
   it('computes against the POSIX root', () => {
@@ -113,13 +113,13 @@ describe('getRelativePath', () => {
   })
 
   it('returns a forward-slash relative path for Windows inputs', () => {
-    expect(getRelativePath(p('C:/workspace'), p('c:\\workspace\\docs\\notes.md'))).toBe('docs/notes.md')
+    expect(getRelativePath(p('C:/data'), p('c:\\data\\docs\\notes.md'))).toBe('docs/notes.md')
   })
 
   it('returns null when either side is un-canonicalizable, rather than throwing', () => {
-    expect(() => getRelativePath(p('C:\\workspace'), p('\\\\server\\share\\notes.md'))).not.toThrow()
-    expect(getRelativePath(p('C:\\workspace'), p('\\\\server\\share\\notes.md'))).toBe(null)
-    expect(getRelativePath(p('\\\\server\\share'), p('C:\\workspace\\notes.md'))).toBe(null)
+    expect(() => getRelativePath(p('C:\\data'), p('\\\\server\\share\\notes.md'))).not.toThrow()
+    expect(getRelativePath(p('C:\\data'), p('\\\\server\\share\\notes.md'))).toBe(null)
+    expect(getRelativePath(p('\\\\server\\share'), p('C:\\data\\notes.md'))).toBe(null)
   })
 })
 
@@ -136,19 +136,19 @@ describe('getRelativePath output satisfies PosixRelativeFilePathSchema', () => {
   }
 
   it('holds for a nested POSIX descendant', () => {
-    expect(parses(getRelativePath(p('/workspace'), p('/workspace/docs/notes.md')))).toBe(true)
+    expect(parses(getRelativePath(p('/data'), p('/data/docs/notes.md')))).toBe(true)
   })
 
   it('holds for the base itself', () => {
-    expect(parses(getRelativePath(p('/workspace'), p('/workspace')))).toBe(true)
+    expect(parses(getRelativePath(p('/data'), p('/data')))).toBe(true)
   })
 
   it('holds for a Windows descendant, whose separators are folded to "/"', () => {
-    expect(parses(getRelativePath(p('C:/workspace'), p('c:\\workspace\\docs\\notes.md')))).toBe(true)
+    expect(parses(getRelativePath(p('C:/data'), p('c:\\data\\docs\\notes.md')))).toBe(true)
   })
 
   it('holds for a POSIX filename containing a backslash, which stays one segment', () => {
-    const relative = getRelativePath(p('/workspace'), p('/workspace/a\\b.txt'))
+    const relative = getRelativePath(p('/data'), p('/data/a\\b.txt'))
     expect(parses(relative)).toBe(true)
     expect(PosixRelativeFilePathSchema.parse(relative)).toBe('a\\b.txt')
   })
@@ -160,16 +160,16 @@ describe('getRelativePath output satisfies PosixRelativeFilePathSchema', () => {
 })
 
 // On POSIX a backslash is an ordinary filename character, not a separator, so
-// `/workspace/a\b.txt` is ONE file named `a\b.txt` — not `b.txt` inside `a`.
+// `/data/a\b.txt` is ONE file named `a\b.txt` — not `b.txt` inside `a`.
 // `canonicalizeFilePath` already models this (its POSIX branch splits on `/`
 // only), and these primitives must not undo it.
 describe('POSIX paths containing a literal backslash', () => {
-  const backslashName = '/workspace/a\\b.txt'
+  const backslashName = '/data/a\\b.txt'
 
   it('does not treat a backslash in a filename as a separator', () => {
-    expect(isSamePath(p(backslashName), p('/workspace/a/b.txt'))).toBe(false)
-    expect(isPathInside(p(backslashName), p('/workspace/a'))).toBe(false)
-    expect(getRelativePath(p('/workspace/a'), p(backslashName))).toBe(null)
+    expect(isSamePath(p(backslashName), p('/data/a/b.txt'))).toBe(false)
+    expect(isPathInside(p(backslashName), p('/data/a'))).toBe(false)
+    expect(getRelativePath(p('/data/a'), p(backslashName))).toBe(null)
   })
 
   it('still matches such a path against itself', () => {
@@ -177,13 +177,13 @@ describe('POSIX paths containing a literal backslash', () => {
   })
 
   it('still resolves genuine containment for such a path', () => {
-    expect(isPathInside(p(backslashName), p('/workspace'))).toBe(true)
-    expect(getRelativePath(p('/workspace'), p(backslashName))).toBe('a\\b.txt')
+    expect(isPathInside(p(backslashName), p('/data'))).toBe(true)
+    expect(getRelativePath(p('/data'), p(backslashName))).toBe('a\\b.txt')
   })
 
   it('does not confuse a backslash name with a real directory of the same spelling', () => {
-    expect(isPathInside(p('/workspace/a/b.txt'), p('/workspace/a'))).toBe(true)
-    expect(isSamePath(p('/workspace/a/b.txt'), p(backslashName))).toBe(false)
+    expect(isPathInside(p('/data/a/b.txt'), p('/data/a'))).toBe(true)
+    expect(isSamePath(p('/data/a/b.txt'), p(backslashName))).toBe(false)
   })
 })
 
@@ -243,9 +243,9 @@ describe('joinPath', () => {
     expect(joinPath(`//server/share${BS}`, `${BS}dir${BS}a.txt`)).toBe(`//server/share${BS}dir${BS}a.txt`)
   })
 
-  it('joins an empty base, a relative base, and the synthetic workspace root with a slash', () => {
+  it('joins an empty base, a relative base, and a synthetic root with a slash', () => {
     expect(joinPath('', '/nested/a.txt')).toBe('nested/a.txt')
     expect(joinPath('notes', 'a.txt')).toBe('notes/a.txt')
-    expect(joinPath('__workspace_root__', 'notes/a.txt')).toBe('__workspace_root__/notes/a.txt')
+    expect(joinPath('__root__', 'notes/a.txt')).toBe('__root__/notes/a.txt')
   })
 })

@@ -90,43 +90,37 @@ describe('ConversationNotificationRuntime', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
-  it.each([
-    ['assistant', '/app/chat?topicId='],
-    ['agent', '/app/agents?sessionId=']
-  ] as const)(
-    'reads only the visible active %s conversation on entry and window return',
-    async (conversationType, prefix) => {
-      let focused = false
-      vi.spyOn(document, 'hasFocus').mockImplementation(() => focused)
-      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-      const view = (url: string) => (
-        <TabsContext value={tabsContext({ id: 'current', type: 'route', url, title: 'Current' })}>
-          <ConversationNotificationRuntime />
-        </TabsContext>
-      )
-      const rendered = render(view(`${prefix}first`))
-      expect(mockDataApiService.post).not.toHaveBeenCalled()
-      focused = true
-      await act(() => window.dispatchEvent(new Event('focus')))
-      expect(mockDataApiService.post).toHaveBeenLastCalledWith('/notifications/read-conversation', {
-        body: { conversationType, conversationId: 'first' }
-      })
-      rendered.rerender(view(`${prefix}second`))
-      expect(mockDataApiService.post).toHaveBeenLastCalledWith('/notifications/read-conversation', {
-        body: { conversationType, conversationId: 'second' }
-      })
-      vi.mocked(mockDataApiService.post).mockClear()
-      await act(() => window.dispatchEvent(new Event('focus')))
-      expect(mockDataApiService.post).toHaveBeenCalledTimes(1)
-      expect(mockDataApiService.post).toHaveBeenLastCalledWith('/notifications/read-conversation', {
-        body: { conversationType, conversationId: 'second' }
-      })
-      rendered.rerender(view('/settings/notifications'))
-      vi.mocked(mockDataApiService.post).mockClear()
-      await act(() => window.dispatchEvent(new Event('focus')))
-      expect(mockDataApiService.post).not.toHaveBeenCalled()
-    }
-  )
+  it('reads only the visible active conversation on entry and window return', async () => {
+    let focused = false
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => focused)
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const view = (url: string) => (
+      <TabsContext value={tabsContext({ id: 'current', type: 'route', url, title: 'Current' })}>
+        <ConversationNotificationRuntime />
+      </TabsContext>
+    )
+    const rendered = render(view('/app/chat?topicId=first'))
+    expect(mockDataApiService.post).not.toHaveBeenCalled()
+    focused = true
+    await act(() => window.dispatchEvent(new Event('focus')))
+    expect(mockDataApiService.post).toHaveBeenLastCalledWith('/notifications/read-conversation', {
+      body: { conversationType: 'assistant', conversationId: 'first' }
+    })
+    rendered.rerender(view('/app/chat?topicId=second'))
+    expect(mockDataApiService.post).toHaveBeenLastCalledWith('/notifications/read-conversation', {
+      body: { conversationType: 'assistant', conversationId: 'second' }
+    })
+    vi.mocked(mockDataApiService.post).mockClear()
+    await act(() => window.dispatchEvent(new Event('focus')))
+    expect(mockDataApiService.post).toHaveBeenCalledTimes(1)
+    expect(mockDataApiService.post).toHaveBeenLastCalledWith('/notifications/read-conversation', {
+      body: { conversationType: 'assistant', conversationId: 'second' }
+    })
+    rendered.rerender(view('/settings/notifications'))
+    vi.mocked(mockDataApiService.post).mockClear()
+    await act(() => window.dispatchEvent(new Event('focus')))
+    expect(mockDataApiService.post).not.toHaveBeenCalled()
+  })
 
   it.each(['failed', 'interrupted'])('shows a %s result as an error with its snapshot identity', (status) => {
     renderRuntime(tabsContext())
@@ -139,9 +133,9 @@ describe('ConversationNotificationRuntime', () => {
         message: 'Safe error',
         target: {
           kind: 'conversation',
-          conversationType: 'agent',
-          conversationId: 'session-1',
-          result: { status, source: 'agent', name: 'Saved task', actor: { name: 'Saved agent', emoji: '🤖' } }
+          conversationType: 'assistant',
+          conversationId: 'topic-1',
+          result: { status, source: 'assistant', name: 'Saved topic', actor: { name: 'Saved assistant', emoji: '🤖' } }
         }
       })
     )
@@ -152,7 +146,7 @@ describe('ConversationNotificationRuntime', () => {
         {options.description}
       </>
     )
-    expect(screen.getByText('Saved agent')).toBeInTheDocument()
+    expect(screen.getByText('Saved assistant')).toBeInTheDocument()
     expect(screen.getByText('Safe error')).toBeInTheDocument()
     expect(mocks.toastSuccess).not.toHaveBeenCalled()
   })
@@ -191,7 +185,7 @@ describe('ConversationNotificationRuntime', () => {
         kind: 'task-completion',
         title: 'Done',
         message: 'Seven tasks finished',
-        target: { kind: 'conversation', conversationType: 'agent', conversationId: 'agent-1' }
+        target: { kind: 'conversation', conversationType: 'assistant', conversationId: 'topic-1' }
       })
     )
     expect(mocks.toastSuccess).toHaveBeenCalledWith(

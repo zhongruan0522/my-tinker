@@ -235,7 +235,7 @@ export default async function conversationInteraction(context: ScenarioContext) 
     const assistant = await api<{ id: string }>('POST', '/assistants', { name: key, modelId: `${key}::${modelId}` })
     const topic = await api<{ id: string }>('POST', '/topics', { name, assistantId: assistant.id })
     const path = `/topics/${topic.id}/messages`
-    const fixture = conversationParts(server.origin, attachment, randomUUID())
+    const fixture = conversationParts(server.origin, attachment)
     const history = [...fixture.history, fixture.history[0]]
     for (let turn = 0; turn < 32; turn++) {
       const shape = history[turn % history.length]
@@ -344,7 +344,7 @@ export default async function conversationInteraction(context: ScenarioContext) 
       }
       if (turn === 16) {
         const process = sample.getByTestId('completed-process-trigger')
-        await expect(process).toContainText('9 tool calls')
+        await expect(process).toContainText('3 tool calls')
         if ((await process.getAttribute('aria-expanded')) === 'false') await process.click()
         const toolGroup = sample.getByRole('button', { name: 'Extension failed', exact: true })
         if ((await toolGroup.getAttribute('aria-expanded')) === 'false') await toolGroup.click()
@@ -354,10 +354,6 @@ export default async function conversationInteraction(context: ScenarioContext) 
         await expect(
           reasoning.getByRole('paragraph').filter({ hasText: 'Fixture reasoning precedes the reply.' })
         ).toBeVisible()
-        await expect(sample.getByText('Review index files', { exact: false }).first()).toBeVisible()
-        const shell = sample.getByRole('button', { name: /find \.\/packages -maxdepth 2 -type f/ })
-        if ((await shell.getAttribute('aria-expanded')) === 'false') await shell.click()
-        await expect(sample.getByText(/packages\/module-0\/index\.ts/).first()).toBeVisible()
       }
     }
     await returnToLatest()

@@ -30,7 +30,6 @@ export default defineConfig({
       {
         extends: true,
         plugins: mainConfig.plugins,
-        define: { __CLAUDE_CODE_BINARY_MANIFEST__: mainConfig.define.__CLAUDE_CODE_BINARY_MANIFEST__ },
         resolve: {
           alias: [...mainConfig.resolve.alias, { find: '@renderer', replacement: resolve('src/renderer') }]
         },

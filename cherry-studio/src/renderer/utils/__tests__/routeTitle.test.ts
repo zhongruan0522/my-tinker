@@ -5,10 +5,7 @@ vi.mock('@renderer/i18n/resolver', () => ({
   default: {
     t: vi.fn((key: string) => {
       const translations: Record<string, string> = {
-        'common.chat': '聊天',
-        'agent.session.group.conversation': '对话',
-        'agent.sidebar_title': '任务',
-        'title.work': '工作',
+        'title.chat': '对话',
         'title.paintings': '绘画',
         'title.translate': '翻译',
         'title.apps': '小程序',
@@ -74,10 +71,10 @@ describe('routeTitle', () => {
   describe('isTopLevelRoute', () => {
     it('returns true only for bare top-level route tabs', () => {
       expect(isTopLevelRoute('/app/chat')).toBe(true)
-      expect(isTopLevelRoute('/app/agents')).toBe(true)
+      expect(isTopLevelRoute('/app/paintings')).toBe(true)
       expect(isTopLevelRoute('/app/release-notes')).toBe(true)
       expect(isTopLevelRoute('/app/chat?topicId=123')).toBe(false)
-      expect(isTopLevelRoute('/app/agents#session')).toBe(false)
+      expect(isTopLevelRoute('/app/paintings#section')).toBe(false)
       expect(isTopLevelRoute('/app/chat/topic-123')).toBe(false)
     })
   })

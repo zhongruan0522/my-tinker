@@ -10,9 +10,6 @@ vi.mock('@cherrystudio/ai-core', async (importOriginal) => ({
   ...(await importOriginal<typeof AiCore>()),
   compactModelMessages: (...args: unknown[]) => compactModelMessages(...args)
 }))
-vi.mock('@shared/ai/agentSessionTopic', () => ({
-  isAgentSessionTopic: (id: string) => id.startsWith('agent-session:')
-}))
 vi.mock('@main/data/services/TemporaryChatService', () => ({
   temporaryChatService: { hasTopic: (id: string) => id.startsWith('temp:') }
 }))
@@ -126,12 +123,6 @@ describe('inLoopCompactionFeature', () => {
 
   it('does not apply when the conversation has no topic', () => {
     expect(inLoopCompactionFeature.applies?.(scope({ contextWindow: CONTEXT_WINDOW }))).toBe(false)
-  })
-
-  it('does not apply for agent-session topics', () => {
-    expect(
-      inLoopCompactionFeature.applies?.(scope({ chatId: 'agent-session:s1', contextWindow: CONTEXT_WINDOW }))
-    ).toBe(false)
   })
 
   it('does not apply for temporary-chat topics', () => {

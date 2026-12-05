@@ -37,10 +37,9 @@ import { toast } from '@renderer/services/toast'
 import { openExternalWebsite } from '@renderer/services/website'
 import { getAppEdition } from '@renderer/utils/appEdition'
 import { isWin } from '@renderer/utils/platform'
-import { isProtectedBuiltinAgentRole } from '@shared/ai/builtinAgent'
 import type { OnboardingProviderSetupStatus } from '@shared/data/preference/preferenceTypes'
 import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID, isManagedCherryProviderId } from '@shared/data/presets/cherryai'
-import type { Model, UniqueModelId } from '@shared/data/types/model'
+import type { Model } from '@shared/data/types/model'
 import type { CherryCloudStatus } from '@shared/ipc/schemas/cherryCloud'
 import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 import { defaultLanguage } from '@shared/utils/languages'
@@ -140,41 +139,13 @@ export default function OnboardingPage({
       : defaultLanguage
   const displayLanguageLabel = appLanguageOptions.find((option) => option.value === displayLanguage)?.label
 
-  const updateSeededAgentModels = useCallback(async (modelId: UniqueModelId) => {
-    const limit = 500
-    let page = 1
-    let total = 0
-
-    do {
-      const response = await dataApiService.get('/agents', { query: { limit, page } })
-      const officialAgents = response.items.filter(
-        (agent) =>
-          isProtectedBuiltinAgentRole(agent.configuration?.builtin_role) &&
-          (agent.model === null || agent.model === CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
-      )
-      await Promise.all(
-        officialAgents.map((agent) => dataApiService.patch(`/agents/${agent.id}`, { body: { model: modelId } }))
-      )
-      total = response.total
-      page += 1
-    } while ((page - 1) * limit < total)
+  const updateSeededResourceModels = useCallback(async (model: Model) => {
+    const { items, total } = await dataApiService.get('/assistants', { query: { limit: 2 } })
+    const assistant = total === 1 ? items[0] : undefined
+    if (assistant?.modelId === CHERRYAI_DEFAULT_UNIQUE_MODEL_ID) {
+      await dataApiService.patch(`/assistants/${assistant.id}`, { body: { modelId: model.id } })
+    }
   }, [])
-
-  const updateSeededResourceModels = useCallback(
-    async (model: Model) => {
-      const assistantUpdate = dataApiService
-        .get('/assistants', { query: { limit: 2 } })
-        .then(async ({ items, total }) => {
-          const assistant = total === 1 ? items[0] : undefined
-          if (assistant?.modelId === CHERRYAI_DEFAULT_UNIQUE_MODEL_ID) {
-            await dataApiService.patch(`/assistants/${assistant.id}`, { body: { modelId: model.id } })
-          }
-        })
-
-      await Promise.all([assistantUpdate, updateSeededAgentModels(model.id)])
-    },
-    [updateSeededAgentModels]
-  )
 
   const handleLanguageChange = (value: string) => {
     if (!isAppLanguage(value)) return
@@ -255,13 +226,11 @@ export default function OnboardingPage({
     [defaultModel, persistPrivacyChoice, t, updateOnboardingPreferences, updateSeededResourceModels]
   )
 
-  const completeWithCloudAgentModel = useCallback(
-    async (modelId: UniqueModelId, expectedStatus: CherryCloudStatus) => {
+  const completeWithCloudAccount = useCallback(
+    async (expectedStatus: CherryCloudStatus) => {
       setIsCompleting(true)
       try {
         if (!(await persistPrivacyChoice()) || expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
-        await updateSeededAgentModels(modelId)
-        if (expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
         await updateOnboardingPreferences({ providerSetupStatus: 'skipped' })
       } catch {
         if (expectedStatus.scopeId === cloudStatusRef.current?.scopeId) {
@@ -271,7 +240,7 @@ export default function OnboardingPage({
         setIsCompleting(false)
       }
     },
-    [persistPrivacyChoice, t, updateOnboardingPreferences, updateSeededAgentModels]
+    [persistPrivacyChoice, t, updateOnboardingPreferences]
   )
 
   const openProviderSetupAfterCloudModelUnavailable = () => {
@@ -295,9 +264,9 @@ export default function OnboardingPage({
         if (expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
 
         const exhaustedModelIds = new Set(quotaExhaustedModelIds)
-        const agentModelId = availableModelIds.agent.find((modelId) => !exhaustedModelIds.has(modelId))
-        if (agentModelId) {
-          void completeWithCloudAgentModel(agentModelId, expectedStatus)
+        const hasAgentModel = availableModelIds.agent.some((modelId) => !exhaustedModelIds.has(modelId))
+        if (hasAgentModel) {
+          void completeWithCloudAccount(expectedStatus)
         } else {
           setShowNoCloudModelsDialog(true)
         }
@@ -310,7 +279,7 @@ export default function OnboardingPage({
   }, [
     canContinueProviderSetup,
     cloudStatus,
-    completeWithCloudAgentModel,
+    completeWithCloudAccount,
     isProviderSetupLoading,
     shouldUseCherryAccountLogin
   ])

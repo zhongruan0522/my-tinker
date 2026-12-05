@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fileErrorCodes } from '@shared/ipc/errors/file'
-import type { AbsoluteFilePath } from '@shared/types/file'
 
 vi.mock('@application', async () => {
   const { mockApplicationFactory } = await import('@test-mocks/main/application')
@@ -15,11 +14,10 @@ const { application } = await import('@application')
 const { resolveRequestedPath, openRequestPath } = await import('../requestedPath')
 
 const HOME = '/home/alice'
-const WORKSPACE = '/home/alice/project' as AbsoluteFilePath
 
-function expectRejected(rawPath: string, reason: 'relative' | 'invalid', workspaceRoot?: AbsoluteFilePath): void {
+function expectRejected(rawPath: string, reason: 'relative' | 'invalid'): void {
   try {
-    resolveRequestedPath(rawPath, workspaceRoot)
+    resolveRequestedPath(rawPath)
     throw new Error(`expected ${JSON.stringify(rawPath)} to be rejected`)
   } catch (error) {
     expect(error).toMatchObject({
@@ -37,43 +35,30 @@ describe('resolveRequestedPath', () => {
     })
   })
 
-  it('resolves a workspace-relative path against the session workspace', () => {
-    expect(resolveRequestedPath('assets/logo.png', WORKSPACE)).toBe('/home/alice/project/assets/logo.png')
-  })
-
-  it('leaves an already-absolute path alone even when a workspace root is given', () => {
-    expect(resolveRequestedPath('/opt/output/logo.png', WORKSPACE)).toBe('/opt/output/logo.png')
+  it('leaves an already-absolute path alone', () => {
+    expect(resolveRequestedPath('/opt/output/logo.png')).toBe('/opt/output/logo.png')
   })
 
   it('expands a home-relative path', () => {
     expect(resolveRequestedPath('~/notes/draft.md')).toBe('/home/alice/notes/draft.md')
   })
 
-  it('allows an escape above the workspace root, which agents legitimately produce', () => {
-    expect(resolveRequestedPath('../shared/logo.png', WORKSPACE)).toBe('/home/alice/shared/logo.png')
-  })
-
-  it('refuses a relative path when no workspace root is available', () => {
+  it('refuses a relative path', () => {
     expectRejected('assets/logo.png', 'relative')
   })
 
-  it('refuses a relative path whose root is itself not absolute', () => {
-    expectRejected('assets/logo.png', 'relative', 'project' as AbsoluteFilePath)
-  })
-
   it.each(['', '   '])('refuses an empty path %j', (rawPath) => {
-    expectRejected(rawPath, 'invalid', WORKSPACE)
+    expectRejected(rawPath, 'invalid')
   })
 })
 
 describe('openRequestPath', () => {
-  it.each([{ channel: 'ai.agent.session.open_path' } as const, undefined])(
-    'forwards context %j unchanged after workspace resolution',
+  it.each([{ channel: 'system.shell.open_path' } as const, undefined])(
+    'forwards context %j unchanged',
     async (context) => {
       vi.mocked(safeOpen).mockClear()
-      await openRequestPath('assets/report.docx', WORKSPACE, context)
-      expect(safeOpen).toHaveBeenCalledExactlyOnceWith('/home/alice/project/assets/report.docx', context)
-      expect(vi.mocked(safeOpen).mock.calls[0][1]).toBe(context)
+      await openRequestPath('/home/alice/report.docx', context)
+      expect(safeOpen).toHaveBeenCalledExactlyOnceWith('/home/alice/report.docx', context)
     }
   )
 })

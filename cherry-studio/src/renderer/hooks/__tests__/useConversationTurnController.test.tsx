@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import i18n from '@renderer/i18n/resolver'
 import type { AiStreamOpenResponse } from '@shared/ai/transport'
 
 import { useConversationTurnController } from '../useConversationTurnController'
@@ -72,7 +73,7 @@ describe('useConversationTurnController', () => {
   it('ignores a stream-open acknowledgement from a previous scope', async () => {
     const pendingAck = createDeferred<AiStreamOpenResponse>()
     mocks.streamOpen.mockReturnValueOnce(pendingAck.promise)
-    const { result, rerender, callbacks, refreshMetadata } = renderController('agent-session:a')
+    const { result, rerender, callbacks, refreshMetadata } = renderController('topic-a')
 
     let sendFromA!: Promise<boolean>
     act(() => {
@@ -80,7 +81,7 @@ describe('useConversationTurnController', () => {
     })
     await waitFor(() => expect(mocks.streamOpen).toHaveBeenCalledOnce())
 
-    rerender({ scopeKey: 'agent-session:b' })
+    rerender({ scopeKey: 'topic-b' })
     await act(async () => {
       pendingAck.resolve({
         mode: 'started',
@@ -91,10 +92,7 @@ describe('useConversationTurnController', () => {
 
     expect(result.current.phase).toBe('draft')
     expect(callbacks.onAccepted).not.toHaveBeenCalled()
-    expect(refreshMetadata).toHaveBeenCalledWith(
-      { topicId: 'agent-session:a' },
-      expect.objectContaining({ mode: 'started' })
-    )
+    expect(refreshMetadata).toHaveBeenCalledWith({ topicId: 'topic-a' }, expect.objectContaining({ mode: 'started' }))
 
     mocks.streamOpen.mockResolvedValueOnce({ mode: 'started', reservedMessages: [] })
     let sentFromB: boolean | undefined
@@ -109,25 +107,22 @@ describe('useConversationTurnController', () => {
   it.each([false, true])(
     'returns to ready when stream open is blocked (caller owns errors: %s)',
     async (throwOnError) => {
-      mocks.streamOpen.mockResolvedValueOnce({
-        mode: 'blocked',
-        reason: 'agent-session-workspace',
-        message: 'Workspace access is required'
-      })
+      mocks.streamOpen.mockResolvedValueOnce({ mode: 'blocked', reason: 'paused' })
+      const blockedMessage = i18n.t('restore.messages_paused')
       const onError = vi.fn()
       const { result, callbacks } = renderController('topic-a', onError)
 
       let sent: boolean | undefined
       await act(async () => {
         const request = result.current.send('blocked message', { throwOnError })
-        if (throwOnError) await expect(request).rejects.toThrow('Workspace access is required')
+        if (throwOnError) await expect(request).rejects.toThrow(blockedMessage)
         else sent = await request
       })
 
       if (!throwOnError) expect(sent).toBe(false)
       expect(result.current.phase).toBe('ready')
       if (throwOnError) expect(mocks.toastError).not.toHaveBeenCalled()
-      else expect(mocks.toastError).toHaveBeenCalledWith('Workspace access is required')
+      else expect(mocks.toastError).toHaveBeenCalledWith(blockedMessage)
       expect(onError).not.toHaveBeenCalled()
       expect(callbacks.onAccepted).not.toHaveBeenCalled()
       expect(callbacks.onRollback).not.toHaveBeenCalled()
@@ -151,17 +146,17 @@ describe('useConversationTurnController', () => {
     const pendingAck = createDeferred<AiStreamOpenResponse>()
     mocks.streamOpen.mockReturnValueOnce(pendingAck.promise)
     const onError = vi.fn()
-    const { result, rerender, callbacks } = renderController('agent-session:a', onError)
+    const { result, rerender, callbacks } = renderController('topic-a', onError)
 
     let sendFromA!: Promise<boolean>
     act(() => {
       sendFromA = result.current.send('from A')
     })
     await waitFor(() => expect(mocks.streamOpen).toHaveBeenCalledOnce())
-    rerender({ scopeKey: 'agent-session:b' })
+    rerender({ scopeKey: 'topic-b' })
 
     await act(async () => {
-      pendingAck.reject(new Error('old session failed'))
+      pendingAck.reject(new Error('old topic failed'))
       expect(await sendFromA).toBe(false)
     })
 
@@ -171,11 +166,11 @@ describe('useConversationTurnController', () => {
   })
 
   it.each([false, true])('keeps the new scope intact during rollback (rollback fails: %s)', async (rollbackFails) => {
-    const failure = new Error('old session failed')
+    const failure = new Error('old topic failed')
     mocks.streamOpen.mockRejectedValueOnce(failure)
     const pendingRollback = createDeferred<void>()
     const onError = vi.fn()
-    const { result, rerender, callbacks } = renderController('agent-session:a', onError)
+    const { result, rerender, callbacks } = renderController('topic-a', onError)
     vi.mocked(callbacks.onRollback).mockImplementation(async () => {
       await pendingRollback.promise
       if (rollbackFails) throw new Error('rollback failed')
@@ -186,7 +181,7 @@ describe('useConversationTurnController', () => {
       sendFromA = result.current.send('from A')
     })
     await waitFor(() => expect(callbacks.onRollback).toHaveBeenCalledOnce())
-    rerender({ scopeKey: 'agent-session:b' })
+    rerender({ scopeKey: 'topic-b' })
 
     mocks.streamOpen.mockResolvedValueOnce({ mode: 'started', reservedMessages: [] })
     await act(async () => {

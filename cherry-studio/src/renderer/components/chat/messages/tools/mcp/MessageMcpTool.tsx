@@ -11,7 +11,8 @@ import { useCodeStyle } from '@renderer/hooks/useCodeStyle'
 import { useTimer } from '@renderer/hooks/useTimer'
 import { useToolResult } from '@renderer/hooks/useToolResult'
 import { ipcApi } from '@renderer/ipc'
-import type { McpToolResponse } from '@renderer/types/mcpTool'
+import type { McpToolResponse, NormalToolResponse } from '@renderer/types/mcpTool'
+import type { McpTool } from '@renderer/types/tool'
 import type { DeferredToolOutput, DeferredToolResultRef } from '@shared/ai/transport'
 
 import {
@@ -31,7 +32,7 @@ import { truncateOutput } from '../shared/truncateOutput'
 import { useToolOutputReference } from '../useToolResponsePreview'
 
 interface Props {
-  toolResponse: McpToolResponse
+  toolResponse: McpToolResponse | NormalToolResponse
 }
 
 const TOOL_RESPONSE_RENDER_DELAY_MS = 40
@@ -59,8 +60,9 @@ const MessageMcpTool: FC<Props> = ({ toolResponse }) => {
 
   // Use the unified approval hook
   const { id, tool, status, response, partialArguments } = toolResponse
-  const approval = useToolApproval(toolResponse, tool)
-  const autoApproved = isToolAutoApproved?.(tool) ?? false
+  const mcpTool = tool.type === 'mcp' ? (tool as McpTool) : undefined
+  const approval = useToolApproval(toolResponse, mcpTool)
+  const autoApproved = !!mcpTool && (isToolAutoApproved?.(mcpTool) ?? false)
   const isDone = status === 'done'
   const isError = status === 'error'
   const isStreaming = status === 'streaming'
@@ -126,9 +128,7 @@ const MessageMcpTool: FC<Props> = ({ toolResponse }) => {
         <MessageTitleLabel>
           <TitleContent>
             <ToolName className="min-w-0 items-center gap-1">
-              <span className="truncate">
-                {tool.serverName} : {tool.name}
-              </span>
+              <span className="truncate">{mcpTool ? `${mcpTool.serverName} : ${mcpTool.name}` : tool.name}</span>
             </ToolName>
             <TitleActions>
               {progress > 0 ? (
@@ -205,7 +205,7 @@ type ExtractedContent = {
 const extractPreviewContent = (response: unknown): ExtractedContent => {
   if (!response) return { text: '', images: [], links: [] }
 
-  // Agent results may already have been unwrapped by the message adapter.
+  // Results may already have been unwrapped by the message adapter.
   const isUnwrapped = Array.isArray(response)
   const candidate = isUnwrapped ? { content: response } : response
   const hasMcpContent =

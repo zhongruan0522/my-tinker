@@ -1,12 +1,11 @@
 /**
- * The "Claude Code" provider lets an agent run against the user's existing
+ * The "Claude Code" provider lets a CLI tool run against the user's existing
  * Claude Code CLI subscription login (Claude Pro/Max OAuth) instead of an API
- * key. It is **agent-only**: the Claude Agent SDK reuses the CLI's stored
- * credential when no `ANTHROPIC_API_KEY` is injected, so this provider carries
- * no key and must not be offered to chat/assistants. The agent-only behavior is
- * driven by the provider's `authMethods` including `'external-cli'` capability
- * (see `src/main/ai/runtime/claudeCode/settingsBuilder.ts` for env wiring); this
- * id helper is only for the bespoke UI surfaces keyed to this specific provider.
+ * key. It is **agent-only**: the CLI reuses its stored credential when no
+ * `ANTHROPIC_API_KEY` is injected, so this provider carries no key and must not
+ * be offered to chat/assistants. The agent-only behavior is driven by the
+ * provider's `authMethods` including `'external-cli'` capability; this id helper
+ * is only for the bespoke UI surfaces keyed to this specific provider.
  *
  * The provider row and its default models live in the shipped registry
  * (`packages/provider-registry/data/{providers,provider-models}.json`); the

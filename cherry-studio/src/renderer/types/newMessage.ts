@@ -202,9 +202,6 @@ export type Message = {
   // 跟踪Id
   traceId?: string
 
-  // Agent session identifier used to resume Claude Code runs
-  agentSessionId?: string
-
   // raw data
   // TODO: add this providerMetadata to MessageBlock to save raw provider data for each block
   providerMetadata?: ProviderMetadata

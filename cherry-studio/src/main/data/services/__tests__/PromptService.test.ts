@@ -2,7 +2,6 @@ import { setupTestDatabase } from '@test-helpers/db'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { agentTable } from '@data/db/schemas/agent'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { promptBindingTable, promptTable } from '@data/db/schemas/prompt'
 import { promptService } from '@data/services/PromptService'
@@ -16,7 +15,6 @@ vi.mock('@data/dataApiDataChange', () => ({ notifyDataApiDataChange: notifyDataA
 const PROMPT_ID_MISSING = '11111111-1111-4111-8111-111111111111'
 const ASSISTANT_ID = '22222222-2222-4222-8222-222222222222'
 const OTHER_ASSISTANT_ID = '33333333-3333-4333-8333-333333333333'
-const AGENT_ID = 'legacy-agent-id'
 
 async function seedPrompt(title = 'Hello', content = 'Prompt body', visibility: 'global' | 'restricted' = 'global') {
   return promptService.create({ title, content, visibility })
@@ -36,16 +34,6 @@ describe('PromptService', () => {
       emoji: '🌟',
       settings: DEFAULT_ASSISTANT_SETTINGS,
       orderKey
-    })
-  }
-
-  async function seedAgent() {
-    await dbh.db.insert(agentTable).values({
-      id: AGENT_ID,
-      type: 'claude-code',
-      name: 'Agent',
-      instructions: 'Help',
-      orderKey: 'a0'
     })
   }
 
@@ -156,22 +144,15 @@ describe('PromptService', () => {
       expect(literalMiss).toHaveLength(0)
     })
 
-    it('should filter prompts by Assistant or Agent binding at the query layer', async () => {
+    it('should filter prompts by Assistant binding at the query layer', async () => {
       await seedAssistant(ASSISTANT_ID, 'a0')
       await seedAssistant(OTHER_ASSISTANT_ID, 'a1')
-      await seedAgent()
       const globalPrompt = await seedPrompt('Global', 'available everywhere')
       const assistantPrompt = promptService.create({
         title: 'Assistant',
         content: 'assistant only',
         visibility: 'restricted',
         bindingTarget: { type: 'assistant', id: ASSISTANT_ID }
-      })
-      const agentPrompt = promptService.create({
-        title: 'Agent',
-        content: 'agent only',
-        visibility: 'restricted',
-        bindingTarget: { type: 'agent', id: AGENT_ID }
       })
 
       expect(promptService.list({ targetType: 'assistant', targetId: ASSISTANT_ID, includeGlobal: true })).toEqual([
@@ -181,15 +162,8 @@ describe('PromptService', () => {
       expect(
         promptService.list({ targetType: 'assistant', targetId: OTHER_ASSISTANT_ID, includeGlobal: true })
       ).toEqual([globalPrompt])
-      expect(promptService.list({ targetType: 'agent', targetId: AGENT_ID, includeGlobal: false })).toEqual([
-        agentPrompt
-      ])
-      expect(promptService.list({ visibility: 'restricted' })).toEqual([assistantPrompt, agentPrompt])
-      expect(promptService.list().map((prompt) => prompt.id)).toEqual([
-        globalPrompt.id,
-        assistantPrompt.id,
-        agentPrompt.id
-      ])
+      expect(promptService.list({ visibility: 'restricted' })).toEqual([assistantPrompt])
+      expect(promptService.list().map((prompt) => prompt.id)).toEqual([globalPrompt.id, assistantPrompt.id])
     })
   })
 
@@ -212,36 +186,36 @@ describe('PromptService', () => {
 
     it('should list every context sharing a prompt', async () => {
       await seedAssistant(ASSISTANT_ID, 'a0')
-      await seedAgent()
+      await seedAssistant(OTHER_ASSISTANT_ID, 'a1')
       const prompt = await seedPrompt('Shared', 'Prompt body', 'restricted')
 
       promptService.bindToTarget(prompt.id, { type: 'assistant', id: ASSISTANT_ID })
-      promptService.bindToTarget(prompt.id, { type: 'agent', id: AGENT_ID })
+      promptService.bindToTarget(prompt.id, { type: 'assistant', id: OTHER_ASSISTANT_ID })
 
       expect(promptService.listBindings(prompt.id)).toEqual(
         expect.arrayContaining([
           { type: 'assistant', id: ASSISTANT_ID },
-          { type: 'agent', id: AGENT_ID }
+          { type: 'assistant', id: OTHER_ASSISTANT_ID }
         ])
       )
     })
 
-    it('should list every Assistant and Agent binding relation', async () => {
+    it('should list every Assistant binding relation', async () => {
       await seedAssistant(ASSISTANT_ID, 'a0')
-      await seedAgent()
+      await seedAssistant(OTHER_ASSISTANT_ID, 'a1')
       const first = await seedPrompt('First', 'first', 'restricted')
       const second = await seedPrompt('Second', 'second', 'restricted')
       const assistantTarget = { type: 'assistant' as const, id: ASSISTANT_ID }
 
       promptService.bindToTarget(first.id, assistantTarget)
       promptService.bindToTarget(second.id, assistantTarget)
-      promptService.bindToTarget(first.id, { type: 'agent', id: AGENT_ID })
+      promptService.bindToTarget(first.id, { type: 'assistant', id: OTHER_ASSISTANT_ID })
 
       expect(promptService.listBindingRelations()).toEqual(
         expect.arrayContaining([
           { promptId: first.id, targetType: 'assistant', targetId: ASSISTANT_ID },
           { promptId: second.id, targetType: 'assistant', targetId: ASSISTANT_ID },
-          { promptId: first.id, targetType: 'agent', targetId: AGENT_ID }
+          { promptId: first.id, targetType: 'assistant', targetId: OTHER_ASSISTANT_ID }
         ])
       )
     })

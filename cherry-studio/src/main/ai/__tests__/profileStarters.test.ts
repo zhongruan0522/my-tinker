@@ -13,7 +13,6 @@ import { generateProfileStarters } from '../profileStarters'
 const defaultId = createUniqueModelId('starter-wire', 'test')
 const request = {
   ownerId: 'assistant-1',
-  mode: 'assistant',
   identityHash: 'first',
   system: 'Suggest questions',
   prompt: 'Private prompt'
@@ -21,7 +20,6 @@ const request = {
 
 function questions(label: string) {
   return Array.from({ length: 4 }, (_, i) => ({
-    kind: 'generic',
     title: `${label} ${i + 1}`,
     hint: '',
     prompt: `${label} ${i + 1}:`

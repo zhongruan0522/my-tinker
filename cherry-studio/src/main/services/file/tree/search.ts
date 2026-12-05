@@ -42,7 +42,7 @@ const DEFAULT_DIRECTORY_LIST_OPTIONS: ResolvedOptions = {
   includeFiles: true,
   includeDirectories: true,
   // Was `20` in the legacy FileStorage impl — that turned list-mode calls
-  // (ArtifactPane workspace tree) into silently-truncated 20-entry stubs.
+  // (a directory tree listing) into silently-truncated 20-entry stubs.
   // Truncation is a search-mode concern; callers that want a cap pass
   // `maxEntries` explicitly.
   maxEntries: Number.MAX_SAFE_INTEGER,

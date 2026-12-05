@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { useConversationCenterSurface } from '../useConversationCenterSurface'
 
 describe('useConversationCenterSurface', () => {
-  const resourceKinds = ['agent'] as const
+  const resourceKinds = ['assistant'] as const
 
   it('opens and toggles a resource center surface', () => {
     const { result } = renderHook(() =>
       useConversationCenterSurface({
-        conversationKey: 'session:one',
+        conversationKey: 'topic:one',
         resourceKinds
       })
     )
@@ -18,14 +18,14 @@ describe('useConversationCenterSurface', () => {
     expect(result.current.historyActive).toBe(false)
 
     act(() => {
-      result.current.toggleResource('agent')
+      result.current.toggleResource('assistant')
     })
 
-    expect(result.current.activeResourceKind).toBe('agent')
+    expect(result.current.activeResourceKind).toBe('assistant')
     expect(result.current.historyActive).toBe(false)
 
     act(() => {
-      result.current.toggleResource('agent')
+      result.current.toggleResource('assistant')
     })
 
     expect(result.current.activeResourceKind).toBeNull()
@@ -35,7 +35,7 @@ describe('useConversationCenterSurface', () => {
   it('keeps history and resource surfaces mutually exclusive', () => {
     const { result } = renderHook(() =>
       useConversationCenterSurface({
-        conversationKey: 'session:one',
+        conversationKey: 'topic:one',
         resourceKinds
       })
     )
@@ -48,11 +48,11 @@ describe('useConversationCenterSurface', () => {
     expect(result.current.activeResourceKind).toBeNull()
 
     act(() => {
-      result.current.toggleResource('agent')
+      result.current.toggleResource('assistant')
     })
 
     expect(result.current.historyActive).toBe(false)
-    expect(result.current.activeResourceKind).toBe('agent')
+    expect(result.current.activeResourceKind).toBe('assistant')
 
     act(() => {
       result.current.toggleHistory()
@@ -76,7 +76,7 @@ describe('useConversationCenterSurface', () => {
           conversationKey,
           resourceKinds
         }),
-      { initialProps: { conversationKey: 'session:one' } }
+      { initialProps: { conversationKey: 'topic:one' } }
     )
 
     act(() => {
@@ -84,7 +84,7 @@ describe('useConversationCenterSurface', () => {
     })
     expect(result.current.historyActive).toBe(true)
 
-    rerender({ conversationKey: 'session:two' })
+    rerender({ conversationKey: 'topic:two' })
 
     expect(result.current.historyActive).toBe(true)
     act(() => result.current.toggleHistory())
@@ -95,10 +95,10 @@ describe('useConversationCenterSurface', () => {
   it('invalidates a resource surface when the conversation changes', () => {
     const { result, rerender } = renderHook(
       ({ conversationKey }) => useConversationCenterSurface({ conversationKey, resourceKinds }),
-      { initialProps: { conversationKey: 'session:one' } }
+      { initialProps: { conversationKey: 'topic:one' } }
     )
-    act(() => result.current.toggleResource('agent'))
-    rerender({ conversationKey: 'session:two' })
+    act(() => result.current.toggleResource('assistant'))
+    rerender({ conversationKey: 'topic:two' })
     expect(result.current.activeResourceKind).toBeNull()
     expect(result.current.historyActive).toBe(false)
   })
@@ -107,7 +107,7 @@ describe('useConversationCenterSurface', () => {
     const { result, rerender } = renderHook(
       ({ disabled }) =>
         useConversationCenterSurface({
-          conversationKey: 'session:one',
+          conversationKey: 'topic:one',
           disabled,
           resourceKinds
         }),
@@ -115,9 +115,9 @@ describe('useConversationCenterSurface', () => {
     )
 
     act(() => {
-      result.current.toggleResource('agent')
+      result.current.toggleResource('assistant')
     })
-    expect(result.current.activeResourceKind).toBe('agent')
+    expect(result.current.activeResourceKind).toBe('assistant')
 
     rerender({ disabled: true })
 

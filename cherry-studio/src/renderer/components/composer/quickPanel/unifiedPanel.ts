@@ -546,7 +546,7 @@ export function createUnifiedQuickPanelOpenOptions(
       getRootPanelOptions
     }
   )
-  // Leading items (e.g. Chat's new-conversation / Agent's new-task shortcuts) go through the same
+  // Leading items (e.g. the new-conversation shortcut) go through the same
   // exclusion filter as launchers, so pinning one to the toolbar removes it here too.
   const leadingItems = options.excludedLauncherIds
     ? options.leadingItems?.filter((item) => !item.id || !options.excludedLauncherIds?.has(item.id))

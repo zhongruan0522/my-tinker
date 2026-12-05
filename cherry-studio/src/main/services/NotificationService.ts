@@ -37,7 +37,7 @@ function isConversationTarget(meta: unknown): meta is ConversationNavigationTarg
 
   const candidate = meta as Partial<ConversationNavigationTarget>
   return (
-    (candidate.conversationType === 'assistant' || candidate.conversationType === 'agent') &&
+    candidate.conversationType === 'assistant' &&
     typeof candidate.conversationId === 'string' &&
     candidate.conversationId.length > 0
   )
@@ -80,7 +80,7 @@ export class NotificationService extends BaseService {
       const preferences = application.get('PreferenceService')
       const enabled = preferences.get(`app.notification.center.${input.category}.enabled`)
       const result = input.target?.result
-      const completion = input.kind === 'task-completion' || input.kind === 'queue-completion'
+      const completion = input.kind === 'task-completion'
       const active =
         enabled &&
         (completion || !!result) &&

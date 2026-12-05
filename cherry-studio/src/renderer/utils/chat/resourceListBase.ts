@@ -114,9 +114,9 @@ export function sortByResourceGroupRank<T>(items: readonly T[], getGroupRank: Gr
 }
 
 /**
- * Shared display ordering for the topic/session rails, so the "grouped, then
- * pinned-first, then per-group order" precedence lives in one place instead of
- * being hand-rolled per surface (#16851). Precedence:
+ * Display ordering for the topic rail, so the "grouped, then pinned-first, then
+ * per-group order" precedence lives in one place instead of being hand-rolled per
+ * surface (#16851). Precedence:
  *
  * 1. `getRank` — group rank (callers fold pinned to `0` so pins float to the top).
  * 2. Pinned rows keep their incoming order — the server returns them by

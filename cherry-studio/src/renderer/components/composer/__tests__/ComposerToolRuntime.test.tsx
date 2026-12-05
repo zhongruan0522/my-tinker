@@ -28,8 +28,7 @@ vi.mock('@renderer/components/composer/tools/builtinTools', () => ({
 
 vi.mock('@renderer/components/composer/tools/types', () => ({
   TopicType: {
-    Chat: 'chat',
-    Session: 'session'
+    Chat: 'chat'
   }
 }))
 
@@ -122,11 +121,11 @@ const LauncherRegistrationProbe = ({
   const { toolsRegistry, triggers } = useComposerToolDispatch()
 
   useEffect(() => {
-    const disposeFirst = toolsRegistry.registerLaunchers('agent-skills', [
+    const disposeFirst = toolsRegistry.registerLaunchers('skills', [
       { id: 'stale-skills', kind: 'panel', label: 'Stale skills', icon: 'stale' }
     ])
-    const disposeLatest = toolsRegistry.registerLaunchers('agent-skills', [
-      { id: 'agent-skills', kind: 'panel', label: 'Skills', icon: 'skills' }
+    const disposeLatest = toolsRegistry.registerLaunchers('skills', [
+      { id: 'skills', kind: 'panel', label: 'Skills', icon: 'skills' }
     ])
     onReady({ disposeFirst, readIds: () => triggers.getLaunchers().map((launcher) => launcher.id) })
     return disposeLatest
@@ -294,11 +293,11 @@ describe('ComposerToolRuntimeHost', () => {
 
     renderRuntime([], <LauncherRegistrationProbe onReady={onReady} />)
 
-    await waitFor(() => expect(registration?.readIds()).toEqual(['agent-skills']))
+    await waitFor(() => expect(registration?.readIds()).toEqual(['skills']))
 
     act(() => registration?.disposeFirst())
 
-    expect(registration?.readIds()).toEqual(['agent-skills'])
+    expect(registration?.readIds()).toEqual(['skills'])
   })
 
   it('composes ordered footer actions for one panel and cleans up the owning registration', async () => {

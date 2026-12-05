@@ -6,8 +6,8 @@ import { AgentWebUiControl } from '@renderer/components/localAgent/AgentWebUiCon
 import { useHermesDashboardController } from '@renderer/hooks/agent/useHermesDashboardController'
 import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
 import { ipcApi } from '@renderer/ipc'
+import { codeCliForLocalAgent } from '@renderer/pages/code/utils/codeCliForLocalAgent'
 import { toast } from '@renderer/services/toast'
-import { codeCliForLocalAgent } from '@renderer/utils/agent/codeCliForLocalAgent'
 import { cliTabIcon } from '@renderer/utils/tabIcons'
 import { LOCAL_AGENT_PRESETS, type LocalAgentConfiguration } from '@shared/ai/localAgent'
 import { CodeCli } from '@shared/types/codeCli'
@@ -17,7 +17,6 @@ import { CodeBuddyWebUiActions } from './CodeBuddyWebUiActions'
 
 interface Props {
   config: LocalAgentConfiguration
-  agentId?: string
   disabled: boolean
 }
 
@@ -28,11 +27,11 @@ export function LocalAgentWebUiActions(props: Props) {
   return id ? <ManagedWebUiActions key={id} {...props} id={id} /> : null
 }
 
-function HermesWebUiActions({ config, disabled }: Props) {
+function HermesWebUiActions({ disabled }: Props) {
   const controller = useHermesDashboardController(CodeCli.HERMES)
   return (
     <AgentWebUiControl
-      disabled={disabled || (!config.enabled && !controller.running)}
+      disabled={disabled}
       running={controller.running}
       pending={controller.launching || controller.starting || controller.stopping}
       onStart={controller.onLaunch}
@@ -42,7 +41,7 @@ function HermesWebUiActions({ config, disabled }: Props) {
   )
 }
 
-function ManagedWebUiActions({ config, agentId, disabled, id }: Props & { id: LocalAgentWebUiId }) {
+function ManagedWebUiActions({ config, disabled, id }: Props & { id: LocalAgentWebUiId }) {
   const { t } = useTranslation()
   const { openSmartMiniApp } = useMiniAppPopup()
   const statuses = useSharedCacheValue('feature.local_agent.web_ui.status')
@@ -60,7 +59,7 @@ function ManagedWebUiActions({ config, agentId, disabled, id }: Props & { id: Lo
     setPending(true)
     try {
       if (stop) await ipcApi.request('ai.local_agents.web_stop', { presetId: id })
-      else await ipcApi.request('ai.local_agents.web_start', { ...config, ...(agentId && { agentId }) })
+      else await ipcApi.request('ai.local_agents.web_start', config)
     } catch {
       toast.error(t(stop ? 'code.web_ui.stop_failed' : 'code.launch.error'))
     } finally {
@@ -69,7 +68,7 @@ function ManagedWebUiActions({ config, agentId, disabled, id }: Props & { id: Lo
   }
   return (
     <AgentWebUiControl
-      disabled={disabled || (!config.enabled && status?.status !== 'running')}
+      disabled={disabled}
       running={status?.status === 'running'}
       pending={pending || status?.status === 'starting'}
       onStart={() => void run(false)}

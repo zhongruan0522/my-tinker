@@ -177,7 +177,7 @@ test(...caseDefinition('MP-82'), async ({ app, mainWindow: page }, testInfo) => 
       'Source character counting and Markdown save-as with translated-file naming are not implemented in the current UI; this case covers import, translation and the Notes export control.'
   })
   // Catches dropped documents losing structure, missing progress/counts, and unavailable or misnamed exports.
-  const root = await mkdtemp(join(app.paths.workspace, 'mp82-assets-'))
+  const root = await mkdtemp(join(app.paths.scratch, 'mp82-assets-'))
   const documents = root
   const sample = app.fixturesPath('translation-documents', 'sample-chinese.md')
   testInfo.annotations.push({ type: 'provider', description: 'Uses the translation provider configured for this run.' })
@@ -289,7 +289,7 @@ test(...caseDefinition('MP-82'), async ({ app, mainWindow: page }, testInfo) => 
 
 test(...caseDefinition('MP-83'), async ({ app, mainWindow: page }, testInfo) => {
   // Catches lost OCR text, translations unrelated to the image, and silent empty OCR results.
-  const root = await mkdtemp(join(app.paths.workspace, 'mp83-assets-'))
+  const root = await mkdtemp(join(app.paths.scratch, 'mp83-assets-'))
   const images = root
   const sample = app.fixturesPath('images', 'sample.png')
   const blank = join(images, 'no-text.png')

@@ -74,7 +74,6 @@ export function createChatStreamLifecycle(
         stream.status === 'done' &&
         completedAt !== undefined &&
         stream.isPersistentConversation &&
-        !stream.hasTaskResultOwner &&
         !stream.completionFailed
       ) {
         const responseText = [...stream.executions.values()]
@@ -90,9 +89,6 @@ export function createChatStreamLifecycle(
         onConversationCompleted({
           topicId: stream.topicId,
           turnId: stream.turnId,
-          ...(stream.completedTaskCount && stream.completedTaskCount > 1
-            ? { completedTaskCount: stream.completedTaskCount }
-            : {}),
           completedAt,
           responseText
         })

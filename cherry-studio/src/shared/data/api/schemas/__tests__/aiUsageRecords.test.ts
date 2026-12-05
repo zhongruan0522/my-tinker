@@ -33,9 +33,7 @@ describe('AI usage record query contracts', () => {
   it('requires message kind and id together', () => {
     expect(AiUsageRecordListQuerySchema.safeParse({ messageKind: 'chat' }).success).toBe(false)
     expect(AiUsageRecordListQuerySchema.safeParse({ messageId: 'message-1' }).success).toBe(false)
-    expect(
-      AiUsageRecordListQuerySchema.safeParse({ messageKind: 'agent-session', messageId: 'message-1' }).success
-    ).toBe(true)
+    expect(AiUsageRecordListQuerySchema.safeParse({ messageKind: 'chat', messageId: 'message-1' }).success).toBe(true)
   })
 
   it('rejects reversed and unbounded timeline ranges', () => {

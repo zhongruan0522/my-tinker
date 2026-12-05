@@ -187,7 +187,7 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
           ]
         },
         {
-          id: 'agent-skills',
+          id: 'skills',
           kind: 'panel',
           label: 'Skills',
           icon: 'skill',
@@ -377,7 +377,7 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
       ],
       {
         quickPanel,
-        resourceItems: [{ id: 'file:notes', label: 'notes.md', description: '/workspace/notes.md', icon: 'file' }]
+        resourceItems: [{ id: 'file:notes', label: 'notes.md', description: '/data/notes.md', icon: 'file' }]
       }
     )
 
@@ -389,7 +389,7 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
     const options = createUnifiedQuickPanelOpenOptions(
       [
         {
-          id: 'agent-skills',
+          id: 'skills',
           kind: 'panel',
           label: 'Skills',
           icon: 'skill',
@@ -397,19 +397,19 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
           sources: ['root-panel'],
           rootSearchItems: [
             {
-              id: 'skill:session-cleanup',
-              label: 'session-cleanup',
-              description: 'Clean up files and run /compact or /clear when done',
-              filterText: 'session-cleanup Clean up files and run /compact or /clear when done',
+              id: 'skill:draft-cleanup',
+              label: 'draft-cleanup',
+              description: 'Clean up drafts and run /tidy or /reset when done',
+              filterText: 'draft-cleanup Clean up drafts and run /tidy or /reset when done',
               searchAliases: ['Skills'],
               icon: 'skill',
               action: vi.fn()
             },
             {
-              id: 'skill:compact-notes',
-              label: 'compact-notes',
+              id: 'skill:tidy-notes',
+              label: 'tidy-notes',
               description: 'Summarize notes',
-              filterText: 'compact-notes Summarize notes',
+              filterText: 'tidy-notes Summarize notes',
               searchAliases: ['Skills'],
               icon: 'skill',
               action: vi.fn()
@@ -417,8 +417,8 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
             {
               id: 'mcp-skill:["srv","skill://ctx"]',
               label: 'context-helper · srv',
-              description: 'Track context usage and run /usage checks — skill://ctx',
-              filterText: 'context-helper srv srv-id Track context usage and run /usage checks skill://ctx',
+              description: 'Track context usage and run /stats checks — skill://ctx',
+              filterText: 'context-helper srv srv-id Track context usage and run /stats checks skill://ctx',
               searchAliases: ['Skills'],
               icon: 'mcp',
               action: vi.fn()
@@ -427,20 +427,20 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
           action: vi.fn()
         },
         {
-          id: 'slash-command:/goal',
+          id: 'slash-command:/focus',
           kind: 'command',
-          label: '目标模式',
-          description: '设定一个持续推进的目标',
-          searchAliases: ['斜杠命令', '/goal', 'Set a goal to work toward until it is completed'],
+          label: '专注模式',
+          description: '保持专注于当前主题',
+          searchAliases: ['斜杠命令', '/focus', 'Stay focused on the current topic'],
           sources: ['popover', 'root-panel'],
           order: 79.5,
           icon: 'target',
           action: vi.fn()
         },
         {
-          id: 'slash-command:/clear',
+          id: 'slash-command:/reset',
           kind: 'command',
-          label: '/clear',
+          label: '/reset',
           description: 'Start a new conversation with empty context',
           searchAliases: ['Slash Commands', 'Start a new conversation with empty context'],
           sources: ['root-panel'],
@@ -450,9 +450,9 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
           action: vi.fn()
         },
         {
-          id: 'slash-command:/compact',
+          id: 'slash-command:/tidy',
           kind: 'command',
-          label: '/compact',
+          label: '/tidy',
           description: 'Free up context by summarizing the conversation so far',
           searchAliases: ['Slash Commands', 'Free up context by summarizing the conversation so far'],
           sources: ['root-panel'],
@@ -462,9 +462,9 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
           action: vi.fn()
         },
         {
-          id: 'slash-command:/context',
+          id: 'slash-command:/inspect',
           kind: 'command',
-          label: '/context',
+          label: '/inspect',
           description: 'Visualize current context usage as a colored grid',
           searchAliases: ['Slash Commands', 'Visualize current context usage as a colored grid'],
           sources: ['root-panel'],
@@ -474,11 +474,11 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
           action: vi.fn()
         },
         {
-          id: 'slash-command:/usage',
+          id: 'slash-command:/stats',
           kind: 'command',
-          label: '/usage',
-          description: 'Show session cost, plan usage limits, and activity stats',
-          searchAliases: ['Slash Commands', 'Show session cost, plan usage limits, and activity stats'],
+          label: '/stats',
+          description: 'Show token cost and activity stats',
+          searchAliases: ['Slash Commands', 'Show token cost and activity stats'],
           sources: ['root-panel'],
           rootPanelPlacement: 'trailing',
           order: 20.04,
@@ -489,12 +489,12 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
       { quickPanel }
     )
 
-    expect(labels(getVisibleItems(options, 'compact'))[0]).toBe('/compact')
-    expect(labels(getVisibleItems(options, 'compact'))).toEqual(['/compact', 'compact-notes', 'session-cleanup'])
-    expect(labels(getVisibleItems(options, 'clear'))[0]).toBe('/clear')
-    expect(labels(getVisibleItems(options, 'context'))[0]).toBe('/context')
-    expect(labels(getVisibleItems(options, 'usage'))[0]).toBe('/usage')
-    expect(labels(getVisibleItems(options, 'goal'))[0]).toBe('目标模式')
+    expect(labels(getVisibleItems(options, 'tidy'))[0]).toBe('/tidy')
+    expect(labels(getVisibleItems(options, 'tidy'))).toEqual(['/tidy', 'tidy-notes', 'draft-cleanup'])
+    expect(labels(getVisibleItems(options, 'reset'))[0]).toBe('/reset')
+    expect(labels(getVisibleItems(options, 'inspect'))[0]).toBe('/inspect')
+    expect(labels(getVisibleItems(options, 'stats'))[0]).toBe('/stats')
+    expect(labels(getVisibleItems(options, 'focus'))[0]).toBe('专注模式')
   })
 
   it('lets exact or prefix name matches outrank section layer and breaks ties by section, order, and index', () => {
@@ -529,8 +529,8 @@ describe('createUnifiedQuickPanelOpenOptions', () => {
       {
         quickPanel,
         resourceItems: [
-          { id: 'file:report', label: 'report', description: '/workspace/report', icon: 'file' },
-          { id: 'file:report-draft', label: 'report-draft', description: '/workspace/report-draft', icon: 'file' }
+          { id: 'file:report', label: 'report', description: '/data/report', icon: 'file' },
+          { id: 'file:report-draft', label: 'report-draft', description: '/data/report-draft', icon: 'file' }
         ]
       }
     )

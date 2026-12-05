@@ -19,11 +19,6 @@
  * ```
  */
 import type { AssertValidSchemas } from '../types'
-import type { AgentChannelSchemas } from './agentChannels'
-import type { AgentSchemas } from './agents'
-import type { AgentSessionMessageSchemas } from './agentSessionMessages'
-import type { AgentSessionSchemas } from './agentSessions'
-import type { AgentWorkspaceSchemas } from './agentWorkspaces'
 import type { AiUsageRecordSchemas } from './aiUsageRecords'
 import type { ApiGatewayPairedDeviceSchemas } from './apiGatewayPairedDevices'
 import type { ArchiveSchemas } from './archives'
@@ -84,13 +79,8 @@ export type ApiSchemas = AssertValidSchemas<
     PromptSchemas &
     GroupSchemas &
     PinSchemas &
-    AgentSchemas &
     ArtifactSchemas &
     SkillSchemas &
-    AgentSessionMessageSchemas &
-    AgentSessionSchemas &
-    AgentWorkspaceSchemas &
-    AgentChannelSchemas &
     JobSchemas &
     SearchSchemas &
     DiagnosticReportSchemas &

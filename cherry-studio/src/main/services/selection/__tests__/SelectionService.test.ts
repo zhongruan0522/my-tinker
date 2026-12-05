@@ -184,14 +184,13 @@ describe('SelectionService.onInit — SelectionAction pool suspension', () => {
     vi.restoreAllMocks()
   })
 
-  it('suspends both selection window pools when the feature is disabled at boot', async () => {
+  it('suspends the selection action window pool when the feature is disabled at boot', async () => {
     // Without the onInit suspend, the eager warmup would pre-create a standby renderer.
     prefGet.mockReturnValue(false)
 
     await svc._doInit()
 
     expect(suspendPool).toHaveBeenCalledWith(WindowType.SelectionAction)
-    expect(suspendPool).toHaveBeenCalledWith(WindowType.SelectionAgent)
   })
 })
 
@@ -359,13 +358,10 @@ describe('SelectionService macOS toolbar', () => {
   })
 })
 
-describe('SelectionService.processAction — agent routing', () => {
-  const openAgentWindow = vi.fn()
-
+describe('SelectionService.processAction', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     BaseService.resetInstances()
-    MockApplicationUtils.setService('SelectionAgentWindowService', { open: openAgentWindow })
   })
 
   afterEach(() => {
@@ -373,17 +369,7 @@ describe('SelectionService.processAction — agent routing', () => {
     BaseService.resetInstances()
   })
 
-  it.each<SelectionAction>([
-    { id: 'ask-agent', name: 'Ask Agent', enabled: true, isBuiltIn: true },
-    { id: 'user-1', name: 'Research', enabled: true, isBuiltIn: false, runner: 'agent' }
-  ])('opens $id in the agent window instead of the action window', (action) => {
-    new SelectionService().processAction(action, true)
-
-    expect(openAgentWindow).toHaveBeenCalledWith(action, { anchor: null, isFullScreen: true })
-    expect(application.get('WindowManager').open).not.toHaveBeenCalled()
-  })
-
-  it('keeps assistant-bound custom actions in the action window', () => {
+  it('opens custom actions in the action window', () => {
     const action: SelectionAction = {
       id: 'user-2',
       name: 'Polish',
@@ -394,7 +380,6 @@ describe('SelectionService.processAction — agent routing', () => {
 
     new SelectionService().processAction(action)
 
-    expect(openAgentWindow).not.toHaveBeenCalled()
     expect(application.get('WindowManager').open).toHaveBeenCalledWith(WindowType.SelectionAction, expect.anything())
   })
 })

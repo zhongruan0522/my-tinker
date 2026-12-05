@@ -130,7 +130,7 @@ export function ChatConversationControls({
   )
   const handleAssistantEdit = useCallback(() => {
     if (!assistantId) return
-    openResourceEditDialog({ kind: 'assistant', id: assistantId })
+    openResourceEditDialog({ id: assistantId })
   }, [assistantId])
 
   const assistantAvatar = (

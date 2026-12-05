@@ -17,11 +17,11 @@ export async function signInFromPicker(): Promise<boolean> {
 }
 
 /** Signs in from a locked row, then returns its model once this picker may use it, so the click can finish. */
-export async function signInForModel(modelId: UniqueModelId, agent: boolean): Promise<Model | undefined> {
+export async function signInForModel(modelId: UniqueModelId): Promise<Model | undefined> {
   if (!(await signInFromPicker())) return undefined
   try {
     const { availableModelIds } = await ipcApi.request('cherry_cloud.models.sync')
-    if (!availableModelIds[agent ? 'agent' : 'general'].includes(modelId)) return undefined
+    if (!availableModelIds.general.includes(modelId)) return undefined
     return (await dataApiService.get(`/models/${modelId}`)) ?? undefined
   } catch (error) {
     toast.error(getCherryCloudSignInErrorMessage(error, i18n.t))

@@ -7,11 +7,7 @@ import { valid, gt } from 'semver'
 
 import { application } from '@application'
 import type { CliInstallPlan } from '@cherrystudio/agent-runtime/cli'
-import { agentProviderService } from '@data/services/AgentProviderService'
-import { agentService } from '@data/services/AgentService'
-import { agentSessionService } from '@data/services/AgentSessionService'
 import { loggerService } from '@logger'
-import { resolveLocalContext } from '@main/ai/agentSession/localContext'
 import { inspectAgentInstallation, selectAvailableInstallation } from '@main/ai/runtime/cli/installedCli'
 import { readInstalledPackageVersion, resolveInstalledExecutable } from '@main/ai/runtime/cli/installedVersion'
 import { resolveRequiredRuntime } from '@main/ai/runtime/cli/runtimeDependency'
@@ -189,26 +185,6 @@ export class LocalAgentInstallService extends BaseService {
       ? (await inspectAgentInstallation(target, snapshots)).installed
       : await selectAvailableInstallation(target, snapshots)
     return systemOnly && installed.source === 'mise' ? { source: 'none' as const } : installed
-  }
-
-  private closeIdleAgentSessions(presetIds: readonly string[]): Promise<boolean> {
-    const targets = new Set(presetIds)
-    const runtime = application.get('AgentSessionRuntimeService')
-    const sessionIds = agentService
-      .listAgents()
-      .agents.filter((agent) => agent.type === 'local')
-      .flatMap(({ id, localRuntime }) =>
-        agentSessionService.listIdsByAgent(id).filter((sessionId) => {
-          const connected = runtime.getConnectedLocalRuntime(sessionId)
-          if (connected) return targets.has(connected.presetId ?? '')
-          const context = resolveLocalContext(sessionId)
-          const presetId = context
-            ? agentProviderService.getProviderConfiguration(context.providerId)?.presetId
-            : localRuntime?.presetId
-          return targets.has(presetId ?? '')
-        })
-      )
-    return runtime.closeIdleSessions(sessionIds)
   }
 
   async getVersion(presetId: string, latest: boolean) {
@@ -448,7 +424,6 @@ export class LocalAgentInstallService extends BaseService {
           ({ executable }) => executable === agent.executable || executable === agent.terminalCli?.executable
         )
       )
-      if (!(await this.closeIdleAgentSessions(agents.map((agent) => agent.id)))) return { ok: false, reason: 'busy' }
       for (const agent of agents) {
         const webUiId = LOCAL_AGENT_WEB_UI_IDS.find((id) => id === agent.id)
         if (webUiId) await application.get('LocalAgentWebUiService').stop(webUiId)
@@ -558,8 +533,6 @@ export class LocalAgentInstallService extends BaseService {
         !(await this.canUpgradeInstallation(recipe, preset.executable, existing.path))
       )
         return { ok: false, reason: 'unsupported' }
-      if (targetVersion && preset.protocol && !(await this.closeIdleAgentSessions([preset.id])))
-        return { ok: false, reason: 'failed' }
       this.abort.signal.throwIfAborted()
       if (recipe.manager === 'binary') {
         const installedPath = await installBinaryAgent(

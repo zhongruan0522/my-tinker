@@ -3,16 +3,12 @@ import type { ReactNode } from 'react'
 import type { DeleteMessageOptions, MessageDeleteAvailability } from '@renderer/hooks/chat/ChatWriteContext'
 import type { SerializedError } from '@renderer/types/error'
 import type { FileMetadata } from '@renderer/types/file'
-import type { FileLocation } from '@renderer/types/fileLocation'
 import type { InputFilePreview } from '@renderer/types/inputFilePreview'
 import type { Citation, MessageUiState } from '@renderer/types/message'
 import type { MessageExportTarget, MessageExportView } from '@renderer/types/messageExport'
 import type { McpTool } from '@renderer/types/tool'
 import type { Topic } from '@renderer/types/topic'
 import type { MessagePartRows } from '@renderer/utils/message/messagePartRows'
-import type { AgentSessionDelivery } from '@shared/ai/agentSessionDelivery'
-import type { AutonomousTurnOrigin } from '@shared/ai/agentSessionTurnOrigin'
-import type { LocalAgentTurnUsage } from '@shared/ai/localAgentUsage'
 import type {
   ChatMessageStyle,
   MultiModelFoldDisplayMode,
@@ -20,7 +16,6 @@ import type {
   MultiModelMessageStyle,
   TranslateLangCode
 } from '@shared/data/preference/preferenceTypes'
-import type { AiUsageRecordMessageKind } from '@shared/data/types/aiUsageRecord'
 import type { FileHandle } from '@shared/data/types/file'
 import type {
   CherryMessagePart,
@@ -34,8 +29,6 @@ import type { Model, UniqueModelId } from '@shared/data/types/model'
 import type { TranslateLanguage } from '@shared/data/types/translate'
 import type { OutputFor } from '@shared/ipc/types'
 import type { FileUrlString } from '@shared/types/file'
-
-import type { ActionAvailabilityInput } from '../actions/actionTypes'
 
 export type { MessageUiState } from '@renderer/types/message'
 
@@ -208,12 +201,6 @@ export interface MessageErrorDetailInput {
   localizedErrorMessage?: string
 }
 
-export interface OpenAgentToolFlowInput {
-  toolCallId: string
-  toolName?: string
-  title?: string
-}
-
 export type MessageInputFilePreview = InputFilePreview
 
 export interface RemoveMessageErrorPartInput {
@@ -222,11 +209,8 @@ export interface RemoveMessageErrorPartInput {
 }
 
 export interface MessageListItem {
-  /** Durable owner when this row is a segment of an execution. */
+  /** Durable owner of the projected parts when the row is read through the projection layouts. */
   sourceMessageId?: string
-  isBeforeLatestRunInput?: boolean
-  isRunBoundary?: boolean
-  presentation?: 'content' | 'marker' | 'interrupted'
   showHeader?: boolean
   partIds?: readonly string[]
   id: string
@@ -234,24 +218,17 @@ export interface MessageListItem {
   assistantId?: string
   topicId: string
   parentId?: string | null
-  /** Display-only group for adjacent imported replies and process records; every original ID stays selectable. */
-  historicalProcessGroupId?: string
-  isImportedHistory?: boolean
   createdAt: string
   updatedAt?: string
   status: MessageStatus
   modelId?: string
   /** Resolved model identity (from the author snapshot or the topic fallback). */
   model?: ModelSnapshot
-  /** Producing-author snapshot (assistant|agent, model nested) frozen at creation. */
+  /** Producing-author snapshot (assistant, model nested) frozen at creation. */
   messageSnapshot?: MessageSnapshot
   siblingsGroupId?: number
   isActiveBranch?: boolean
-  localTurnUsage?: LocalAgentTurnUsage
   stats?: MessageStats
-  delivery?: AgentSessionDelivery
-  waitingForModel?: boolean
-  turnOrigin?: AutonomousTurnOrigin
   mentions?: Array<{
     id: string
     name: string
@@ -280,7 +257,6 @@ export interface AnchorMessage {
 }
 
 export interface MessageRenderConfig {
-  subagentListTitle?: string
   userName: string
   narrowMode: boolean
   messageStyle: ChatMessageStyle
@@ -290,11 +266,6 @@ export interface MessageRenderConfig {
   userMessageDefaultExpanded: boolean
   codeFancyBlock: boolean
   thoughtAutoCollapse: boolean
-  collapseCompletedToolHistory: boolean
-  /** Open tool groups and the finished process by default, so each step reads without a click. */
-  expandToolSteps: boolean
-  /** Open running (live) nested tool groups by default; Agent keeps them visible while the turn runs. */
-  expandLiveToolSteps: boolean
   keepIntermediateAssistantText: boolean
   mathEnableSingleDollar: boolean
   showMessageOutline: boolean
@@ -315,9 +286,6 @@ export const defaultMessageRenderConfig: MessageRenderConfig = {
   userMessageDefaultExpanded: false,
   codeFancyBlock: true,
   thoughtAutoCollapse: true,
-  collapseCompletedToolHistory: true,
-  expandToolSteps: false,
-  expandLiveToolSteps: false,
   keepIntermediateAssistantText: false,
   mathEnableSingleDollar: false,
   showMessageOutline: false,
@@ -342,7 +310,7 @@ export interface MessageStreamingLayers {
   liveMessageIds: readonly string[]
 }
 
-export interface MessageTailSlot {
+export interface MessageHeadSlot {
   messageId: string
   content: ReactNode
 }
@@ -356,15 +324,8 @@ export interface MessageListState {
   beforeList?: ReactNode
   /** Transient presentation inside the scroller, excluded from history actions and exports. */
   afterMessages?: ReactNode
-  /** Optional adapter-owned content rendered after one message's body. */
-  messageTail?: MessageTailSlot
   /** Optional adapter-owned content rendered above the list group that opens with this message. */
-  messageHead?: MessageTailSlot
-  /** Renders the live turn's processing status inline, replacing the default placeholder. Receives
-   *  that placeholder as a fallback, so an override (e.g. an ephemeral agent api-retry line) can take
-   *  over while active and fall back to the placeholder otherwise. Called only in the message that owns
-   *  the live turn. */
-  activeTurnStatus?: (placeholder: ReactNode) => ReactNode
+  messageHead?: MessageHeadSlot
   isInitialLoading?: boolean
   isMessagesStale?: boolean
   hasOlder?: boolean
@@ -404,11 +365,6 @@ export const DEFAULT_MESSAGE_LIST_CONFIG = {
 export interface MessageListActions {
   openMcpApp?: (messageId: string, toolCallId: string, requestId: string) => Promise<OutputFor<'mcp.app.open'>>
   addGeneratedImageToComposer?: (image: { url: string; name: string }) => void | Promise<void>
-  openForkSourceSession?: (sessionId: string) => Promise<void>
-  /** Sends again a user message (status `paused`) that the runtime withdrew before the agent received it. */
-  resendUnsentMessage?: (message: MessageListItem) => void
-  /** Moves such a withdrawn user message back into the composer. */
-  editUnsentMessage?: (message: MessageListItem) => void
   loadOlder?: () => void
   bindRuntime?: (runtime: MessageListRuntime) => void | (() => void)
   bindMessageRuntime?: (messageId: string, runtime: MessageRuntime) => void | (() => void)
@@ -427,21 +383,15 @@ export interface MessageListActions {
   exportToObsidian?: (message: MessageExportView) => void | Promise<void>
   exportToJoplin?: (message: MessageExportView) => void | Promise<void>
   exportToSiyuan?: (message: MessageExportView) => void | Promise<void>
-  openArtifactFile?: (path: string, location?: FileLocation) => void | Promise<void>
-  openDiagnosticReport?: (description?: string) => void
-  resolvePath?: (path: string) => string
   previewInputFile?: (input: MessageInputFilePreview) => void | Promise<void>
-  isDirectory?: (path: string) => Promise<boolean>
   openFile?: (target: MessageAttachmentTarget) => void | Promise<void>
   openPath?: (path: string) => void | Promise<void>
   openCitationsPanel?: (data: { citations: Citation[] }) => void
-  isAgentToolFlowActive?: (toolCallId: string) => boolean
-  openAgentToolFlow?: (input: OpenAgentToolFlowInput) => void
   openBrowserUrl?: (url: string) => void
   openExternalUrl?: (url: string) => void | Promise<void>
   navigateToRoute?: (target: { path: string; query?: Record<string, string> }) => void | Promise<void>
   openUserProfile?: () => void | Promise<void>
-  /** Opens or closes the profile of the conversation's current Assistant or Agent. */
+  /** Opens or closes the profile of the conversation's current Assistant. */
   toggleAuthorProfile?: () => void
   copyText?: (text: string, options?: { successMessage?: string; emptyMessage?: string }) => void | Promise<void>
   copyRichContent?: (
@@ -464,7 +414,6 @@ export interface MessageListActions {
   removeMessageErrorPart?: (input: RemoveMessageErrorPartInput) => void | Promise<void>
   openErrorDetail?: (input: MessageErrorDetailInput) => void | Promise<void>
   navigateErrorTarget?: (target: string) => void | Promise<void>
-  renderLocalAgentUpgrade?: () => ReactNode
   requestTranslationLanguages?: () => void
   retryTranslationLanguages?: () => void
   translateMessage?: (messageId: string, language: TranslateLanguage, sourceText: string) => void | Promise<void>
@@ -497,11 +446,6 @@ export interface MessageListActions {
   getMessageDeleteAvailability?: (messageId: string) => MessageDeleteAvailability
   deleteMessage?: (messageId: string, options?: DeleteMessageOptions) => void | Promise<void>
   startMessageBranch?: (messageId: string) => void | Promise<void>
-  forkSession?: {
-    label: string
-    availability: (message: MessageListItem) => ActionAvailabilityInput
-    run: (messageId: string) => void | Promise<void>
-  }
   copyBranchToNewTopic?: (messageId: string) => void | Promise<void>
   setActiveBranch?: (messageId: string) => void | Promise<void>
   deleteMessageGroup?: (messageIds: readonly string[]) => void | Promise<void>
@@ -515,12 +459,8 @@ export interface MessageListMeta {
   selectionLayer: boolean
   userProfile?: MessageUserProfile
   assistantProfile?: MessageUserProfile
-  /** Current avatars keyed by author id; absent authors retain their message snapshot. */
-  authorAvatars?: ReadonlyMap<string, string>
   assistantAvatarSources?: ReadonlyMap<string, string>
   imageExportFileName?: string
-  /** Usage-record partition this surface's messages belong to. Defaults to 'chat'. */
-  aiUsageMessageKind?: AiUsageRecordMessageKind
 }
 
 export interface MessageListProviderValue {

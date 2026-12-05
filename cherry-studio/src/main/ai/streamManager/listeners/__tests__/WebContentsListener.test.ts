@@ -211,14 +211,14 @@ describe('WebContentsListener coalescing', () => {
 
   it('sends an oversized tool output as a reference without mutating the persistence input', () => {
     const wc = fakeWc()
-    const l = new WebContentsListener(wc as unknown as Electron.WebContents, 'agent-session:session-1')
+    const l = new WebContentsListener(wc as unknown as Electron.WebContents, 'topic-1')
     const output = { content: 'x'.repeat(64 * 1024) }
     const toolChunk = chunk('tool-output-available', { toolCallId: 'call-1', output })
 
     l.onChunk(toolChunk, undefined, 'assistant-1')
 
     expect(wc.send).toHaveBeenCalledWith(IpcChannel.IpcApi_Event, 'ai.stream.chunk', {
-      topicId: 'agent-session:session-1',
+      topicId: 'topic-1',
       executionId: undefined,
       anchorMessageId: 'assistant-1',
       chunk: {
@@ -226,7 +226,7 @@ describe('WebContentsListener coalescing', () => {
         toolCallId: 'call-1',
         output: {
           $deferredToolResult: {
-            topicId: 'agent-session:session-1',
+            topicId: 'topic-1',
             messageId: 'assistant-1',
             toolCallId: 'call-1'
           }
@@ -248,7 +248,7 @@ describe('WebContentsListener coalescing', () => {
 
   it('sends a small tool output through untouched', () => {
     const wc = fakeWc()
-    const l = new WebContentsListener(wc as unknown as Electron.WebContents, 'agent-session:session-1')
+    const l = new WebContentsListener(wc as unknown as Electron.WebContents, 'topic-1')
     const toolChunk = chunk('tool-output-available', { toolCallId: 'call-1', output: { content: 'small' } })
 
     l.onChunk(toolChunk, undefined, 'assistant-1')

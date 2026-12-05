@@ -32,8 +32,8 @@ interface UseConversationLocateRequestOptions {
  * Leaving the active conversation invalidates the request; it does not resume on return.
  *
  * Calling contract: `requestLocate` must run in the same synchronous batch as the switch to its
- * conversation (`setActiveTopic` / `selectSession`). A request made before an awaited switch is
- * invalidated as soon as the still-current active id is observed.
+ * conversation (`setActiveTopic`). A request made before an awaited switch is invalidated as
+ * soon as the still-current active id is observed.
  */
 export function useConversationLocateRequest({
   activeConversationId,

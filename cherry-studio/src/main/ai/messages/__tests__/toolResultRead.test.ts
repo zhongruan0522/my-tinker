@@ -10,17 +10,17 @@ import {
 describe('bounded latest result presentation', () => {
   it('bounds escaped multibyte previews and retains typed navigation identities', () => {
     const result = toolResultPreview({
-      sessionId: 'session-1',
+      jobId: 'job-1',
       url: 'https://example.test/preview',
       content: '\u0000😀'.repeat(100_000)
     })
     expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThanOrEqual(TOOL_RESULT_PREVIEW_BYTES)
     expect(result.truncated).toBe(true)
-    const normal = toolResultPreview({ sessionId: 'session-1', url: 'https://example.test/preview', content: 'small' })
+    const normal = toolResultPreview({ jobId: 'job-1', url: 'https://example.test/preview', content: 'small' })
     expect(normal).toEqual({
       status: 'ready',
       purpose: 'preview',
-      output: { sessionId: 'session-1', url: 'https://example.test/preview', content: 'small' },
+      output: { jobId: 'job-1', url: 'https://example.test/preview', content: 'small' },
       truncated: false
     })
   })

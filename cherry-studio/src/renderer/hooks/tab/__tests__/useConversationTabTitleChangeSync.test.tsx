@@ -49,17 +49,6 @@ function chatTab(id: string, title: string, topicId: string): Tab {
   return { id, type: 'route', url: `/app/chat?topicId=${topicId}`, title, lastAccessTime: 0, isDormant: true }
 }
 
-function workTab(id: string, title: string, sessionId: string): Tab {
-  return {
-    id,
-    type: 'route',
-    url: `/app/agents?sessionId=${sessionId}`,
-    title,
-    lastAccessTime: 0,
-    isDormant: true
-  }
-}
-
 function TabLabels() {
   const { tabs } = useTabsContext()
   return <div data-testid="labels">{tabs.map((tab) => `${tab.id}=${tab.title}`).join(',')}</div>
@@ -232,13 +221,11 @@ describe('useConversationTabTitleChangeSync', () => {
     get.mockRestore()
   })
 
-  it.each([
-    { kind: 'Chat', endpoint: '/topics/:id', tab: chatTab('tab-a', 'Old', 'conv-a') },
-    { kind: 'Work', endpoint: '/agent-sessions/:sessionId', tab: workTab('tab-a', 'Old', 'conv-a') }
-  ])('keeps the newest name when overlapping $kind renames resolve out of order', async ({ endpoint, tab }) => {
+  it('keeps the newest name when overlapping renames resolve out of order', async () => {
+    const endpoint = '/topics/:id'
     // Rename to X, then another window commits Y: the read-back for X lands last
     // and must not restore the older name over the newer one.
-    MockUseCacheUtils.setPersistCacheValue('ui.tab.normal_tabs', [HOME_TAB, tab])
+    MockUseCacheUtils.setPersistCacheValue('ui.tab.normal_tabs', [HOME_TAB, chatTab('tab-a', 'Old', 'conv-a')])
     const resolvers: Array<(row: unknown) => void> = []
     const get = vi
       .spyOn(dataApiService, 'get')

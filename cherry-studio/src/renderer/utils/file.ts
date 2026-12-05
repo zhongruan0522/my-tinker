@@ -5,9 +5,6 @@ import { type FileMetadata } from '@renderer/types/file'
 import { AbsoluteFilePathSchema, FILE_TYPE, type FileType } from '@shared/types/file'
 import { audioExts, createFilePathHandle, documentExts, imageExts, textExts, videoExts } from '@shared/utils/file'
 
-/** Wildcard entry accepting every extension, matching the file dialog's all-files filter. */
-export const anyFileExt = '*'
-
 /**
  * 从文件路径中提取目录路径。
  * @param {string} filePath 文件路径
@@ -78,10 +75,10 @@ export function removeSpecialCharactersForFileName(str: string): string {
 export const excludeFileExt = (ext: string): string => `!${ext.toLowerCase()}`
 
 /**
- * 判断扩展名是否被允许列表接受，遵守 anyFileExt 通配符。
+ * 判断扩展名是否被允许列表接受。
  *
  * 所有对能力列表的接受判断都必须走这里：直接用 `supportExts.includes(ext)` 会悄悄
- * 恢复通配符已经解除的格式过滤（剪贴板图片粘贴就是这样被拒的）。
+ * 放行被显式排除的格式（剪贴板图片粘贴就是这样被拒的）。
  * @param {string} ext 待判断的扩展名（含点号）
  * @param {readonly string[]} supportExts 支持的文件扩展名列表
  * @returns {boolean} 被接受返回true，否则返回false
@@ -91,15 +88,14 @@ export function isSupportedExtension(ext: string, supportExts: readonly string[]
   if (normalizedExt && normalizedExt !== '.' && supportExts.includes(excludeFileExt(normalizedExt))) {
     return false
   }
-  return supportExts.includes(anyFileExt) || supportExts.includes(normalizedExt)
+  return supportExts.includes(normalizedExt)
 }
 
 /**
  * 检查文件是否为支持的类型。
  * 支持的文件类型包括:
- * 1. supportExts 含有通配符 anyFileExt（不做任何过滤）
- * 2. 文件扩展名在supportExts集合中的文件
- * 3. 文本文件
+ * 1. 文件扩展名在supportExts集合中的文件
+ * 2. 文本文件
  * @param {string} filePath 文件路径
  * @param {Set<string>} supportExts 支持的文件扩展名集合
  * @returns {Promise<boolean>} 如果文件类型受支持返回true，否则返回false
@@ -110,7 +106,7 @@ export async function isSupportedFile(filePath: string, supportExts: Set<string>
     if (ext !== '.' && supportExts.has(excludeFileExt(ext))) {
       return false
     }
-    if (supportExts.has(anyFileExt) || supportExts.has(ext)) {
+    if (supportExts.has(ext)) {
       return true
     }
 

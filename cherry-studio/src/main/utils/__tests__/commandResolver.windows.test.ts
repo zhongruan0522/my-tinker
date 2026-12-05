@@ -81,14 +81,14 @@ describe('findCommandInShellEnv on Windows', () => {
   })
 
   it('skips executables in the current directory and its descendants', () => {
-    vi.spyOn(process, 'cwd').mockReturnValue('C:\\workspace')
+    vi.spyOn(process, 'cwd').mockReturnValue('C:\\tools')
     vi.mocked(which.sync).mockReturnValue([
-      'C:\\workspace\\node.exe',
-      'C:\\workspace\\tools\\node.exe',
+      'C:\\tools\\node.exe',
+      'C:\\tools\\tools\\node.exe',
       'D:\\Node.js\\node.exe'
     ] as never)
 
-    const result = findExecutable('node', { env: { Path: 'C:\\workspace;D:\\Node.js' } })
+    const result = findExecutable('node', { env: { Path: 'C:\\tools;D:\\Node.js' } })
 
     expect(result).toBe('D:\\Node.js\\node.exe')
   })

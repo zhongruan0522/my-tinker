@@ -4,7 +4,6 @@ import { expect, it } from 'vitest'
 
 import {
   applyMessageProjectionUpdate,
-  type ChildProjectionState,
   type MessageProjectionUpdate,
   type TopicProjectionState
 } from '@shared/ai/messageProjection'
@@ -54,54 +53,6 @@ it('fences a cancelled asynchronous attach and releases delivery on window destr
     true
   )
   expect(updates).toEqual([])
-})
-
-// Parent completion must neither terminate child delivery nor mix a sibling's messages into it.
-it('keeps parent and child publishers independent over the same delivery protocol', async () => {
-  const subscriptions = new ProjectionSubscriptions()
-  const root = new MessageProjection<TopicProjectionState>({
-    kind: 'topic' as const,
-    topicId: 'root',
-    executions: [],
-    messages: []
-  })
-  const childState = {
-    kind: 'child' as const,
-    contextId: 'c',
-    sessionId: 'child',
-    active: true,
-    available: true,
-    canSubmit: true
-  }
-  const child = new MessageProjection<ChildProjectionState>({ ...childState, messages: [] })
-  const window = sender()
-  const rootUpdates: MessageProjectionUpdate[] = []
-  const childUpdates: MessageProjectionUpdate[] = []
-  await subscriptions.attach(
-    window,
-    'root',
-    () => root,
-    (update) => rootUpdates.push(update)
-  )
-  await subscriptions.attach(
-    window,
-    'child',
-    () => child,
-    (update) => childUpdates.push(update)
-  )
-  subscriptions.detach(window, 'root')
-  root.dispose()
-  child.updateAccepted(
-    {
-      ...childState,
-      messages: [{ id: 'child-message', role: 'assistant', parts: [{ type: 'text', text: 'still working' }] }]
-    },
-    true
-  )
-  expect(rootUpdates).toEqual([])
-  expect(childUpdates[0]).toMatchObject({ kind: 'child', active: true, order: ['child-message'] })
-  subscriptions.dispose()
-  expect(child.observed).toBe(false)
 })
 
 it('starts a new revision domain on reattachment without accepting retired publisher updates', async () => {

@@ -496,7 +496,7 @@ describe('ComposerToken', () => {
   })
 
   it('renders the type glyph from the app-wide file icon mapping', () => {
-    const { container } = render(<ComposerToken token={{ id: 'file:ts', kind: 'file', label: 'agents.ts' }} />)
+    const { container } = render(<ComposerToken token={{ id: 'file:ts', kind: 'file', label: 'index.ts' }} />)
 
     const iconSlot = container.querySelector('[data-file-token-icon="code"]')
     expect(iconSlot?.querySelector('[data-icon]')).toHaveAttribute('data-icon', 'material-icon-theme:typescript')
@@ -1007,7 +1007,7 @@ describe('ComposerToken', () => {
   })
 
   it('leaves the chip box to the paragraph line box so descenders are not clipped', () => {
-    const { container } = render(<ComposerToken token={{ id: 'file:1', kind: 'file', label: 'agent.ts' }} />)
+    const { container } = render(<ComposerToken token={{ id: 'file:1', kind: 'file', label: 'app.ts' }} />)
 
     const token = container.querySelector('[data-composer-token-kind="file"]')
     const label = token?.lastElementChild
@@ -1020,7 +1020,7 @@ describe('ComposerToken', () => {
   })
 
   it('pins a token-provided icon glyph to the chip icon slot', () => {
-    // Agent file and folder mentions pass their own 16px glyph, which used to overflow the 0.9em slot.
+    // File and folder mention tokens pass their own 16px glyph, which used to overflow the 0.9em slot.
     const { container } = render(
       <ComposerToken token={{ id: 'folder:1', kind: 'folder', label: 'docs', icon: <Folder size={16} /> }} />
     )

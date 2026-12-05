@@ -243,9 +243,9 @@ function readOllamaContextLength(modelInfo: Record<string, unknown> | undefined)
 
 /**
  * `/api/tags` carries no context length, so without this the model has no `contextWindow` and
- * Ollama falls back to sizing by available VRAM — 4k below 24 GiB, where an agent's tool preamble
+ * Ollama falls back to sizing by available VRAM — 4k below 24 GiB, where a tool preamble
  * alone overruns the window and Ollama truncates the conversation away (#18643). Its own guidance
- * puts agent and coding workloads at 64k+, which only the model's real window can satisfy.
+ * puts tool-calling and coding workloads at 64k+, which only the model's real window can satisfy.
  */
 async function fetchOllamaContextWindow(
   baseUrl: string,
@@ -1093,16 +1093,11 @@ const omlxFetcher: ModelFetcher = {
           // dialect. Derive the first entry from the provider's declaration so
           // discovery inherits it — including a user who changes the default.
           //
-          // The Anthropic endpoint stays declared for the Claude Agent SDK, which
-          // speaks only Messages and asks for it explicitly.
-          //
           // MarkItDown is the exception: the server special-cases that virtual
           // model only on the chat-completions route, so it must not advertise
           // Responses or Anthropic — either would send a dialect the server does
-          // not implement for it. The registry's other declared endpoints stay
-          // listed behind the default: callers that prefer one (the pi runtime
-          // asks for Anthropic when both chat dialects are present) must still
-          // find it.
+          // not implement for it. The server's other chat dialects stay listed
+          // behind the default.
           const endpointTypes: EndpointType[] =
             m.model_type === 'markitdown'
               ? [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]

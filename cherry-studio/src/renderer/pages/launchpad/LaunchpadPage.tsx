@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 import { Button, ScrollArea } from '@cherrystudio/ui'
 import { Sortable } from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
-import agentsIcon from '@renderer/assets/images/apps/launchpad-agents.svg'
 import apiGatewayIcon from '@renderer/assets/images/apps/launchpad-api-gateway.svg'
 import assistantsIcon from '@renderer/assets/images/apps/launchpad-assistants.svg'
 import codeToolsIcon from '@renderer/assets/images/apps/launchpad-code-tools.svg'
@@ -16,7 +15,6 @@ import marketplaceIcon from '@renderer/assets/images/apps/launchpad-marketplace.
 import miniAppIcon from '@renderer/assets/images/apps/launchpad-mini-app.svg'
 import notesIcon from '@renderer/assets/images/apps/launchpad-notes.svg'
 import paintingsIcon from '@renderer/assets/images/apps/launchpad-paintings.svg'
-import scheduledTasksIcon from '@renderer/assets/images/apps/launchpad-scheduled-tasks.svg'
 import translateIcon from '@renderer/assets/images/apps/launchpad-translate.svg'
 import { CommandContextMenu, type CommandContextMenuExtraItem } from '@renderer/components/command'
 import SidebarShortcutIcon from '@renderer/components/icons/SidebarShortcutIcon'
@@ -43,8 +41,6 @@ const SORTABLE_CONTENTS_STYLE = { display: 'contents' } as const
 
 const APP_ICON_SOURCES: Record<SidebarAppId, string> = {
   assistants: assistantsIcon,
-  agents: agentsIcon,
-  scheduled_tasks: scheduledTasksIcon,
   paintings: paintingsIcon,
   marketplace: marketplaceIcon,
   translate: translateIcon,
@@ -142,9 +138,8 @@ export default function LaunchpadPage() {
       return
     }
 
-    // Launchpad opens each app at its base entry (chat -> new conversation,
-    // agents -> new session). Resuming the last-used instance is the sidebar's
-    // job, not the launcher's.
+    // Launchpad opens each app at its base entry (chat -> new conversation).
+    // Resuming the last-used instance is the sidebar's job, not the launcher's.
     const path = getSidebarMenuPath(favorite, defaultPaintingProvider)
     if (!path) return
     void navigateToUrl(path)

@@ -8,8 +8,8 @@ describe('main translation key coverage', () => {
       const regex = /[ci]t(?:e)?/
       const example = "t(variable)"
       // t(dynamic)
-      t('common.channel_stopped')`
-    expect(collectMainTranslationKeys(source, 'listener.ts')).toEqual({ keys: ['common.channel_stopped'], dynamic: [] })
+      t('common.known')`
+    expect(collectMainTranslationKeys(source, 'listener.ts')).toEqual({ keys: ['common.known'], dynamic: [] })
   })
 
   it('reports dynamic calls and follows the imported translator alias', () => {

@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -42,38 +42,6 @@ afterEach(() => {
 })
 
 describe('buildPathRegistry', () => {
-  it('uses the installed native Computer Use runtime without a manual development binary', () => {
-    getAppPathMock.mockReturnValue(path.resolve(import.meta.dirname, '../../../../..'))
-    const runtime = buildPathRegistry()['feature.computer_use.runtime']
-    const executable = process.platform === 'darwin' ? path.join(runtime, 'Contents/MacOS/OpenComputerUse') : runtime
-
-    expect(statSync(executable).isFile()).toBe(true)
-    expect(() => accessSync(executable, process.platform === 'win32' ? constants.F_OK : constants.X_OK)).not.toThrow()
-    expect(shouldAutoEnsure('feature.computer_use.runtime')).toBe(false)
-  })
-
-  it('does not require optional Computer Use packages until the feature is used', () => {
-    const registry = buildPathRegistry()
-    expect(registry['app.root']).toBe('/mock/app')
-    expect(() => registry['feature.computer_use.runtime']).toThrow()
-  })
-
-  it.each([
-    ['darwin', 'Cherry Computer Use.app'],
-    ['win32', 'open-computer-use.exe'],
-    ['linux', 'open-computer-use']
-  ])('reads the packaged %s Computer Use runtime from extraResources', (platform, name) => {
-    packagedState.value = true
-    vi.stubGlobal(
-      'process',
-      Object.defineProperties(Object.create(process), {
-        platform: { value: platform },
-        resourcesPath: { value: '/mock/resources' }
-      })
-    )
-    expect(buildPathRegistry()['feature.computer_use.runtime']).toBe(path.join('/mock/resources', 'computer-use', name))
-  })
-
   it('resolves WorkBuddy storage without creating it or using CodeBuddy configuration', () => {
     const previous = process.env.WORKBUDDY_CONFIG_DIR
     const previousCodeBuddy = process.env.CODEBUDDY_CONFIG_DIR
@@ -209,16 +177,6 @@ describe('buildPathRegistry', () => {
     expect(shouldAutoEnsure('app.utility_process')).toBe(false)
   })
 
-  it('keeps pi runtime state under the Agents data directory', () => {
-    const registry = buildPathRegistry()
-    const piRoot = path.join('/mock/userData', 'Data', 'Agents', '.pi')
-
-    expect(registry['feature.agents.pi.root']).toBe(piRoot)
-    expect(registry['feature.agents.pi.sessions']).toBe(path.join(piRoot, 'sessions'))
-    expect(registry['feature.agents.outputs']).toBe(path.join('/mock/userData', 'Data', 'Agents', '.outputs'))
-    expect(shouldAutoEnsure('feature.agents.outputs')).toBe(true)
-  })
-
   it('keeps the provider registry override under userData Runtime', () => {
     const registry = buildPathRegistry()
 
@@ -309,14 +267,6 @@ describe('buildPathRegistry', () => {
     expect(registry['sys.desktop']).toBe('/mock/desktop')
   })
 
-  it('registers the Cherry Assistant product manifest inside bundled resources', () => {
-    const registry = buildPathRegistry()
-
-    expect(registry['feature.agents.assistant.manifest.file']).toBe(
-      path.join('/mock/app', 'resources', 'builtin-agents', 'cherry-assistant', 'product-manifest.json')
-    )
-  })
-
   it('keeps Dia and Comet profiles separate from Chrome without creating external directories', () => {
     const registry = buildPathRegistry()
     expect(registry['external.browser.dia']).toBe(path.join(os.homedir(), 'Library/Application Support/Dia/User Data'))
@@ -364,13 +314,6 @@ describe('buildPathRegistry', () => {
     expect(registry['external.deepseek_harness.config']).toBe(path.join(os.homedir(), '.dsh'))
   })
 
-  it('registers standalone Pi settings as external data', () => {
-    expect(buildPathRegistry()['external.pi.settings_file']).toBe(
-      path.join(os.homedir(), '.pi', 'agent', 'settings.json')
-    )
-    expect(shouldAutoEnsure('external.pi.settings_file')).toBe(false)
-  })
-
   it('registers the platform-native default Hermes home as external data', () => {
     const registry = buildPathRegistry()
     const windowsBase = process.env.LOCALAPPDATA?.trim() || path.join(os.homedir(), 'AppData', 'Local')
@@ -412,7 +355,7 @@ describe('buildPathRegistry', () => {
   it('ships builtin packages inside the bundle and never auto-creates them', () => {
     expect(buildPathRegistry()['feature.mini_app.builtin']).toBe(path.join('/mock/app/resources', 'builtin-mini-apps'))
     expect(buildPathRegistry()['feature.mini_app.logs']).toBe(path.join('/mock/logs', 'mini-apps'))
-    // Same reason `feature.agents.builtin` is in NO_ENSURE: a signed, read-only tree.
+    // Same reason `feature.code_cli.skills.builtin` is in NO_ENSURE: a signed, read-only tree.
     expect(shouldAutoEnsure('feature.mini_app.builtin')).toBe(false)
   })
 
@@ -476,10 +419,6 @@ describe('pathRegistry.shouldAutoEnsure', () => {
 
     it('returns true for feature.file_processing.temp', () => {
       expect(shouldAutoEnsure('feature.file_processing.temp')).toBe(true)
-    })
-
-    it('returns true for the Agent data root', () => {
-      expect(shouldAutoEnsure('feature.agents.data')).toBe(true)
     })
 
     it('returns true for feature.agents.skills (now that its value is fixed)', () => {
@@ -554,10 +493,6 @@ describe('pathRegistry.shouldAutoEnsure', () => {
   })
 
   describe('NO_ENSURE exact keys — read-only build artifacts', () => {
-    it('returns false for the system-workspace root so DataApi can store paths without creating directories', () => {
-      expect(shouldAutoEnsure('feature.agents.system_workspaces')).toBe(false)
-    })
-
     it('returns false for app.exe_file', () => {
       expect(shouldAutoEnsure('app.exe_file')).toBe(false)
     })
@@ -588,10 +523,6 @@ describe('pathRegistry.shouldAutoEnsure', () => {
 
     it('returns false for app.database.migrations (packaged read-only path)', () => {
       expect(shouldAutoEnsure('app.database.migrations')).toBe(false)
-    })
-
-    it('returns false for the bundled Cherry Assistant product manifest', () => {
-      expect(shouldAutoEnsure('feature.agents.assistant.manifest.file')).toBe(false)
     })
 
     it('does not auto-create the persist:webview session directory', () => {

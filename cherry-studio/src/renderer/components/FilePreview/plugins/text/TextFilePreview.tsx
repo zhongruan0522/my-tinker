@@ -82,10 +82,9 @@ interface TextPreviewContentProps {
   location?: FilePreviewPluginProps['location']
   filePath: string
   loadState: TextFileLoadState
-  onLineComment?: FilePreviewPluginProps['onLineComment']
 }
 
-function TextPreviewContent({ filePath, loadState, onLineComment, location }: TextPreviewContentProps): ReactNode {
+function TextPreviewContent({ filePath, loadState, location }: TextPreviewContentProps): ReactNode {
   if (loadState.status === 'loading') return <TextPreviewLoading />
   if (loadState.status === 'empty') return <TextPreviewEmpty />
   if (loadState.status === 'too_large') return <TextPreviewTooLarge />
@@ -101,7 +100,6 @@ function TextPreviewContent({ filePath, loadState, onLineComment, location }: Te
           readOnly
           expanded
           wrapLines
-          onLineComment={onLineComment}
           className="min-w-0 flex-1"
         />
       </Suspense>
@@ -114,7 +112,6 @@ export default function TextFilePreview({
   metadata,
   metadataRequest,
   refreshKey,
-  onLineComment,
   location
 }: FilePreviewPluginProps) {
   const [loadState, setLoadState] = useState<TextFileLoadState>({ status: 'loading' })
@@ -161,12 +158,7 @@ export default function TextFilePreview({
   return (
     <FilePreviewLayout.Frame>
       <FilePreviewLayout.Content composerInset={loadState.status !== 'ready'}>
-        <TextPreviewContent
-          location={location}
-          filePath={filePath}
-          loadState={loadState}
-          onLineComment={onLineComment}
-        />
+        <TextPreviewContent location={location} filePath={filePath} loadState={loadState} />
       </FilePreviewLayout.Content>
     </FilePreviewLayout.Frame>
   )

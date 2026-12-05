@@ -20,11 +20,10 @@
  *   we want to avoid. Pass the outer transaction to read freshly-synced bindings
  *   atomically with the rest of the write.
  *
- * IMPORTANT: `entity_tag` is polymorphic and has no FK to assistant/topic/session tables.
+ * IMPORTANT: `entity_tag` is polymorphic and has no FK to assistant/topic tables.
  * Callers deleting tagged entities must invoke `purgeForEntityTx()` as part of their delete workflow.
  * For cascading deletes where a parent owns N entities of the same type, prefer
  * `purgeForEntitiesTx` over a loop of `purgeForEntityTx`.
- * TODO(v2): Wire session cleanup through this helper once the session table is migrated into the v2 data layer.
  */
 
 import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm'

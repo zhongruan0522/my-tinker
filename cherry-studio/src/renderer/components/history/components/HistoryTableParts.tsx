@@ -450,7 +450,7 @@ interface HistoryRecordRowProps {
   rowRef?: Ref<HTMLDivElement>
 }
 
-/** One record row shared by both history modes. */
+/** One record row of the history table. */
 export const HistoryRecordRow = ({
   actions,
   avatar,

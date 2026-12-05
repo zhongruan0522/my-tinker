@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { TFunction } from 'i18next'
-import { MessageSquare, MousePointerClick } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -18,45 +18,33 @@ const EMPTY_QUERY_GROUP_LIMIT = 5
 // List endpoints page pinned-first in manual order, so recency sorting happens client-side
 // over the first page; entities beyond it are reachable by typing a name query instead.
 const REFERENCE_LIST_FETCH_LIMIT = 200
-const referenceTokenId = (entityType: 'topic' | 'session', id: string) => `reference:${entityType}:${id}`
+const referenceTokenId = (id: string) => `reference:topic:${id}`
 
-interface EntityReferenceHit {
+interface TopicReferenceHit {
   id: string
   title: string
   subtitle?: string
-  agentId: string | null
 }
 
-async function fetchReferenceHits(entityType: 'topic' | 'session', q: string): Promise<EntityReferenceHit[]> {
+async function fetchTopicReferenceHits(q: string): Promise<TopicReferenceHit[]> {
   if (!q) {
     // Empty query lists every conversation (most recently active first); /search/entities
-    // requires a non-empty q, so the plain list endpoints back the initial panel.
-    if (entityType === 'topic') {
-      const page = await dataApiService.get('/topics', { query: { limit: REFERENCE_LIST_FETCH_LIMIT } })
-      return page.items
-        .toSorted((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt))
-        .slice(0, REFERENCE_RESULT_LIMIT)
-        .map((topic) => ({ id: topic.id, title: topic.name, agentId: null }))
-    }
-    const page = await dataApiService.get('/agent-sessions', { query: { limit: REFERENCE_LIST_FETCH_LIMIT } })
+    // requires a non-empty q, so the plain list endpoint backs the initial panel.
+    const page = await dataApiService.get('/topics', { query: { limit: REFERENCE_LIST_FETCH_LIMIT } })
     return page.items
       .toSorted((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt))
       .slice(0, REFERENCE_RESULT_LIMIT)
-      .map((session) => ({ id: session.id, title: session.name, agentId: session.agentId }))
+      .map((topic) => ({ id: topic.id, title: topic.name }))
   }
 
   const response = await dataApiService.get('/search/entities', {
-    query: { q, types: [entityType], limitPerType: REFERENCE_RESULT_LIMIT }
+    query: { q, types: ['topic'], limitPerType: REFERENCE_RESULT_LIMIT }
   })
-  const hits: EntityReferenceHit[] = []
+  const hits: TopicReferenceHit[] = []
   for (const group of response.groups) {
     if (group.type === 'topic') {
       for (const hit of group.items) {
-        hits.push({ id: hit.id, title: hit.title, subtitle: hit.subtitle, agentId: null })
-      }
-    } else if (group.type === 'session') {
-      for (const hit of group.items) {
-        hits.push({ id: hit.id, title: hit.title, subtitle: hit.subtitle, agentId: hit.target.agentId })
+        hits.push({ id: hit.id, title: hit.title, subtitle: hit.subtitle })
       }
     }
   }
@@ -91,8 +79,6 @@ function settlePendingReferenceToken(editor: Editor, tokenId: string, promptText
 }
 
 export interface EntityReferenceMentionOptions {
-  /** Which conversation entity this composer references: chat → topics, agent → sessions. */
-  entityType: 'topic' | 'session'
   /** The current conversation's id, excluded from results to avoid self-reference. */
   excludeId?: string
 }
@@ -105,34 +91,31 @@ export interface EntityReferenceMentionItems {
 
 /**
  * Builds the `@`-mention items that reference past conversations: an empty query lists the
- * most recently active entities (via the list endpoints), a non-empty query searches by
+ * most recently active topics (via the list endpoint), a non-empty query searches by
  * name (via `/search/entities`). Picking an item inserts a `reference` composer token at once
- * and fills it in place with the conversation's transcript when it loads. Consumed directly as
- * a suggestion source by the chat composer (topics), and appended to the agent composer's
- * existing `@` file panel via `getAdditionalItems` (sessions).
+ * and fills it in place with the conversation's transcript when it loads.
  */
 export function useEntityReferenceMentionItems({
-  entityType,
   excludeId
 }: EntityReferenceMentionOptions): EntityReferenceMentionItems {
   const { t } = useTranslation()
-  const stateRef = useRef({ entityType, excludeId, t })
-  stateRef.current = { entityType, excludeId, t }
+  const stateRef = useRef({ excludeId, t })
+  stateRef.current = { excludeId, t }
   const [pendingCount, setPendingCount] = useState(0)
 
   const getItems = useCallback(
     async ({ query, editor }: { query: string; editor: Editor }): Promise<ComposerSuggestionItem[]> => {
-      const { entityType, excludeId, t } = stateRef.current
-      const icon = entityType === 'topic' ? <MessageSquare size={16} /> : <MousePointerClick size={16} />
-      const untitledLabel = entityType === 'topic' ? t('chat.conversation.new') : t('agent.session.new')
+      const { excludeId, t } = stateRef.current
+      const icon = <MessageSquare size={16} />
+      const untitledLabel = t('chat.conversation.new')
 
-      const hits = await fetchReferenceHits(entityType, query.trim())
+      const hits = await fetchTopicReferenceHits(query.trim())
       const insertedTokenIds = new Set(serializeComposerDocument(editor).tokens.map((token) => token.id))
 
       const items = hits
         .filter((hit) => hit.id !== excludeId)
         .map((hit): ComposerSuggestionItem => {
-          const tokenId = referenceTokenId(entityType, hit.id)
+          const tokenId = referenceTokenId(hit.id)
           const title = hit.title.trim() || untitledLabel
           return {
             id: tokenId,
@@ -157,7 +140,7 @@ export function useEntityReferenceMentionItems({
                   label: title,
                   description: hit.subtitle ? `${title} · ${hit.subtitle}` : title,
                   promptText: '',
-                  payload: { entityType, id: hit.id, name: title }
+                  payload: { entityType: 'topic', id: hit.id, name: title }
                 })
                 .insertContent(' ')
                 .run()
@@ -165,11 +148,7 @@ export function useEntityReferenceMentionItems({
 
               void (async () => {
                 try {
-                  const promptText = await fetchEntityReferencePromptText(
-                    entityType === 'topic'
-                      ? { entityType, id: hit.id, name: title }
-                      : { entityType, id: hit.id, name: title, agentId: hit.agentId }
-                  )
+                  const promptText = await fetchEntityReferencePromptText({ id: hit.id, name: title })
                   settlePendingReferenceToken(editor, tokenId, promptText)
                 } catch {
                   settlePendingReferenceToken(editor, tokenId, null)
@@ -213,30 +192,22 @@ const createGroupHeaderItem = (id: string, label: string): ComposerSuggestionIte
   command: () => undefined
 })
 
-const getEntityTitle = (entityType: 'topic' | 'session', t: TFunction) =>
-  entityType === 'topic' ? t('chat.input.reference_panel.topic.title') : t('chat.input.reference_panel.session.title')
+const getEntityTitle = (t: TFunction) => t('chat.input.reference_panel.topic.title')
 
-const getEntityNoResultsLabel = (entityType: 'topic' | 'session', t: TFunction) =>
-  entityType === 'topic'
-    ? t('chat.input.reference_panel.topic.no_results.label')
-    : t('chat.input.reference_panel.session.no_results.label')
+const getEntityNoResultsLabel = (t: TFunction) => t('chat.input.reference_panel.topic.no_results.label')
 
-const getEntityNoResultsDescription = (entityType: 'topic' | 'session', t: TFunction) =>
-  entityType === 'topic'
-    ? t('chat.input.reference_panel.topic.no_results.description')
-    : t('chat.input.reference_panel.session.no_results.description')
+const getEntityNoResultsDescription = (t: TFunction) => t('chat.input.reference_panel.topic.no_results.description')
 
 /** The chat composer's standalone `@` suggestion source for conversation and optional extra references. */
 export function useEntityReferenceMentionSource({
-  entityType,
   excludeId,
   additionalItems
 }: EntityReferenceMentionSourceOptions): EntityReferenceMentionSource {
   const { t } = useTranslation()
-  const { getItems, hasPendingReference } = useEntityReferenceMentionItems({ entityType, excludeId })
+  const { getItems, hasPendingReference } = useEntityReferenceMentionItems({ excludeId })
 
   // The standalone panel shows a disabled empty-state row; when merged into another
-  // panel (agent `@`), the raw item list stays empty so the host's empty handling wins.
+  // panel, the raw item list stays empty so the host's empty handling wins.
   const getItemsWithEmptyState = useCallback(
     async (args: { query: string; editor: Editor }): Promise<ComposerSuggestionItem[]> => {
       if (!additionalItems) {
@@ -245,9 +216,9 @@ export function useEntityReferenceMentionSource({
         return [
           {
             id: 'entity-reference:no-results',
-            label: getEntityNoResultsLabel(entityType, t),
-            description: getEntityNoResultsDescription(entityType, t),
-            icon: entityType === 'topic' ? <MessageSquare size={16} /> : <MousePointerClick size={16} />,
+            label: getEntityNoResultsLabel(t),
+            description: getEntityNoResultsDescription(t),
+            icon: <MessageSquare size={16} />,
             disabled: true,
             command: () => undefined
           }
@@ -264,7 +235,7 @@ export function useEntityReferenceMentionSource({
         return [
           createGroupHeaderItem('entity-reference:additional-header', additionalItems.title),
           ...extraItems.slice(0, EMPTY_QUERY_GROUP_LIMIT),
-          createGroupHeaderItem(`entity-reference:${entityType}-header`, getEntityTitle(entityType, t)),
+          createGroupHeaderItem('entity-reference:topic-header', getEntityTitle(t)),
           ...items.slice(0, EMPTY_QUERY_GROUP_LIMIT)
         ]
       }
@@ -275,13 +246,13 @@ export function useEntityReferenceMentionSource({
         {
           id: 'entity-reference:no-results',
           label: t('common.no_results'),
-          icon: entityType === 'topic' ? <MessageSquare size={16} /> : <MousePointerClick size={16} />,
+          icon: <MessageSquare size={16} />,
           disabled: true,
           command: () => undefined
         }
       ]
     },
-    [additionalItems, entityType, getItems, t]
+    [additionalItems, getItems, t]
   )
 
   const sources = useMemo(
@@ -289,13 +260,13 @@ export function useEntityReferenceMentionSource({
       {
         pluginKey: 'entity-reference-mention-suggestion',
         char: '@',
-        title: additionalItems ? t('chat.input.reference_panel.title') : getEntityTitle(entityType, t),
+        title: additionalItems ? t('chat.input.reference_panel.title') : getEntityTitle(t),
         allowedPrefixes: [' ', '\n'],
         onExit: additionalItems?.onExit,
         items: getItemsWithEmptyState
       }
     ],
-    [additionalItems, entityType, getItemsWithEmptyState, t]
+    [additionalItems, getItemsWithEmptyState, t]
   )
 
   return { sources, hasPendingReference }

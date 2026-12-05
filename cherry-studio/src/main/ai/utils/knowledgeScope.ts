@@ -3,7 +3,7 @@ import { loggerService } from '@logger'
 const logger = loggerService.withContext('knowledgeScope')
 
 /**
- * Resolve the effective knowledge scope used by assistant and Agent runtimes.
+ * Resolve the effective knowledge scope used by assistant requests.
  *
  * A static binding is a ceiling, never a floor: main cannot trust a renderer/IPC-supplied id list to
  * stay within the configured bases (the composer UI happens to restrict picks to that set today, but
@@ -11,7 +11,7 @@ const logger = loggerService.withContext('knowledgeScope')
  * binding — ids outside it are dropped, and the scope can never be widened into an unbound base.
  * Within the ceiling the selection wins, so the composer picker means what it shows. An empty (or
  * entirely out-of-scope) selection means "no per-turn narrowing", not "no knowledge" — it falls back
- * to the full binding rather than silently cutting the agent off from its own bases.
+ * to the full binding rather than silently cutting the model off from its bound bases.
  *
  * With no static binding the selection alone defines the scope — the actual gap this resolves:
  * composer-only, ad-hoc knowledge base use.

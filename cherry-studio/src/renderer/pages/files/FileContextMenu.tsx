@@ -108,7 +108,7 @@ function FileContextMenuContent({
       )}
       {sourcePath && (
         <ContextMenuItem onSelect={() => void copyPath(sourcePath)}>
-          <ContextMenuItemContent icon={<Copy size={12} />}>{t('agent.preview_pane.copy_path')}</ContextMenuItemContent>
+          <ContextMenuItemContent icon={<Copy size={12} />}>{t('common.copy_path')}</ContextMenuItemContent>
         </ContextMenuItem>
       )}
       {hasSidebarAction && (

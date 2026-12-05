@@ -136,7 +136,7 @@ describe('expandDirectoryOwnerToTree', () => {
   it('expands a directory owner into a tree while preserving hierarchy', async () => {
     tempRoot = createTempRoot()
     const rootDir = path.join(tempRoot, 'anna')
-    const nestedDir = path.join(rootDir, 'agents', 'skills')
+    const nestedDir = path.join(rootDir, 'team', 'skills')
     realFs.mkdirSync(nestedDir, { recursive: true })
     realFs.writeFileSync(path.join(rootDir, '.dockerignore'), 'node_modules')
     realFs.writeFileSync(path.join(nestedDir, 'skill.md'), '# skill')
@@ -149,7 +149,7 @@ describe('expandDirectoryOwnerToTree', () => {
     expect(children).toEqual([
       {
         type: 'directory',
-        data: { source: path.join(rootDir, 'agents') },
+        data: { source: path.join(rootDir, 'team') },
         children: [
           {
             type: 'directory',
@@ -159,7 +159,7 @@ describe('expandDirectoryOwnerToTree', () => {
                 type: 'file',
                 data: {
                   source: path.join(nestedDir, 'skill.md'),
-                  relativePath: 'anna/agents/skills/skill.md'
+                  relativePath: 'anna/team/skills/skill.md'
                 }
               }
             ]
@@ -171,7 +171,7 @@ describe('expandDirectoryOwnerToTree', () => {
 
   it('skips empty nested directories while preserving non-empty directory hierarchy', async () => {
     tempRoot = createTempRoot()
-    const rootDir = path.join(tempRoot, 'workspace')
+    const rootDir = path.join(tempRoot, 'docs')
     const emptyDir = path.join(rootDir, 'empty')
     const nestedDir = path.join(rootDir, 'guides', 'api')
     realFs.mkdirSync(emptyDir, { recursive: true })
@@ -194,7 +194,7 @@ describe('expandDirectoryOwnerToTree', () => {
         type: 'file',
         data: expect.objectContaining({
           source: path.join(rootDir, 'readme.md'),
-          relativePath: 'workspace/readme.md'
+          relativePath: 'docs/readme.md'
         })
       })
     )
@@ -211,7 +211,7 @@ describe('expandDirectoryOwnerToTree', () => {
                 type: 'file',
                 data: expect.objectContaining({
                   source: path.join(nestedDir, 'reference.md'),
-                  relativePath: 'workspace/guides/api/reference.md'
+                  relativePath: 'docs/guides/api/reference.md'
                 })
               })
             ]
@@ -223,7 +223,7 @@ describe('expandDirectoryOwnerToTree', () => {
 
   it('skips unsupported file extensions while expanding directory trees', async () => {
     tempRoot = createTempRoot()
-    const rootDir = path.join(tempRoot, 'workspace')
+    const rootDir = path.join(tempRoot, 'docs')
     realFs.mkdirSync(rootDir, { recursive: true })
     realFs.writeFileSync(path.join(rootDir, 'readme.md'), '# readme')
     realFs.writeFileSync(path.join(rootDir, 'app.exe'), 'binary')
@@ -244,7 +244,7 @@ describe('expandDirectoryOwnerToTree', () => {
         type: 'file',
         data: {
           source: path.join(rootDir, 'readme.md'),
-          relativePath: 'workspace/readme.md'
+          relativePath: 'docs/readme.md'
         }
       }
     ])
@@ -254,14 +254,14 @@ describe('expandDirectoryOwnerToTree', () => {
     expect(copyFileIntoKnowledgeBaseAtMock).toHaveBeenCalledWith(
       'kb-1',
       path.join(rootDir, 'readme.md'),
-      'workspace/readme.md',
+      'docs/readme.md',
       { signal: expect.any(AbortSignal), overwrite: true }
     )
   })
 
   it('reports copied files against the supported-file total', async () => {
     tempRoot = createTempRoot()
-    const rootDir = path.join(tempRoot, 'workspace')
+    const rootDir = path.join(tempRoot, 'docs')
     const nestedDir = path.join(rootDir, 'guides')
     realFs.mkdirSync(nestedDir, { recursive: true })
     realFs.writeFileSync(path.join(rootDir, 'readme.md'), '# readme')

@@ -296,7 +296,7 @@ describe('mcp_resource_read', () => {
       windowId: 'window-1',
       topicId: 'topic-1',
       model: 'provider::model',
-      roots: [{ uri: 'file:///workspace', name: 'Workspace' }]
+      roots: [{ uri: 'file:///project', name: 'Project' }]
     }
     await callExecute(
       readEntry,

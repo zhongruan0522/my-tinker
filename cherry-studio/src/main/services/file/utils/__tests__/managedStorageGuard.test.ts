@@ -63,17 +63,17 @@ describe('assertOutsideManagedStorageMutation', () => {
     )
   })
 
-  it('allows ordinary Notes, Agent workspace, and export targets', async () => {
+  it('allows ordinary Notes, scratch, and export targets', async () => {
     const notes = path.join(root, 'Notes')
-    const workspace = path.join(root, 'AgentWorkspace')
+    const scratch = path.join(root, 'Scratch')
     const exportDir = path.join(root, 'Exports')
-    await Promise.all([mkdir(notes), mkdir(workspace), mkdir(exportDir)])
+    await Promise.all([mkdir(notes), mkdir(scratch), mkdir(exportDir)])
     await writeFile(path.join(notes, 'existing.md'), 'note')
 
     await expect(
       assertOutsideManagedStorageMutation(
         path.join(notes, 'existing.md'),
-        path.join(workspace, 'future.md'),
+        path.join(scratch, 'future.md'),
         path.join(exportDir, 'result.pdf')
       )
     ).resolves.toBeUndefined()

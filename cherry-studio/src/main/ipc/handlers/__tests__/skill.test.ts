@@ -14,7 +14,6 @@ const {
   uninstallMock,
   installFromZipMock,
   installFromDirectoryMock,
-  listLocalMock,
   discoverSystemMock,
   getByIdMock,
   getInstalledSkillDirectoryMock,
@@ -30,7 +29,6 @@ const {
   uninstallMock: vi.fn(),
   installFromZipMock: vi.fn(),
   installFromDirectoryMock: vi.fn(),
-  listLocalMock: vi.fn(),
   discoverSystemMock: vi.fn(),
   getByIdMock: vi.fn(),
   getInstalledSkillDirectoryMock: vi.fn(),
@@ -57,7 +55,6 @@ vi.mock('@main/ai/skills/SkillService', () => ({
     uninstall: uninstallMock,
     installFromZip: installFromZipMock,
     installFromDirectory: installFromDirectoryMock,
-    listLocal: listLocalMock,
     discoverSystem: discoverSystemMock,
     getById: getByIdMock,
     getInstalledSkillDirectory: getInstalledSkillDirectoryMock,
@@ -227,15 +224,6 @@ describe('skillHandlers', () => {
       error: error.message
     })
     expect(logger.error).toHaveBeenLastCalledWith('Failed to install skill', error)
-  })
-
-  it('list_local forwards the workdir', async () => {
-    listLocalMock.mockResolvedValue([{ name: 'a', filename: 'a.md' }])
-    expect(await skillHandlers['skill.list_local']({ workdir: '/w' }, ctx)).toEqual({
-      success: true,
-      data: [{ name: 'a', filename: 'a.md' }]
-    })
-    expect(listLocalMock).toHaveBeenCalledWith('/w')
   })
 
   it('discover_system returns native IpcApi data without a nested SkillResult envelope', async () => {

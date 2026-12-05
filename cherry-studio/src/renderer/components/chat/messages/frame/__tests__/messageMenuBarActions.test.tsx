@@ -195,32 +195,6 @@ function createActionContext(overrides: Partial<MessageMenuBarActionContext> = {
 }
 
 describe('messageMenuBarActions', () => {
-  it('uses the injected fork label and availability without owning session policy', async () => {
-    const forkSession = vi.fn()
-    const availability = vi.fn(() => ({ visible: true, enabled: true, reason: undefined as string | undefined }))
-    const context = createActionContext({
-      actions: { forkSession: { label: 'Fork this conversation', availability, run: forkSession } },
-      isProcessing: true,
-      isLastMessage: false
-    })
-    const forkAction = () => resolveMessageMenuBarMenuActions(context).find((action) => action.id === 'fork-session')!
-    expect(forkAction().availability.enabled).toBe(true)
-    expect(forkAction().label).toBe('Fork this conversation')
-    await executeMessageMenuBarAction('fork-session', context)
-    expect(forkSession).toHaveBeenCalledWith(context.message.id)
-    forkSession.mockClear()
-    availability.mockReturnValue({ visible: true, enabled: false, reason: 'Wait for the turn to finish' })
-    expect(forkAction().availability.enabled).toBe(false)
-    expect(forkAction().availability.reason).toBe('Wait for the turn to finish')
-    await executeMessageMenuBarAction('fork-session', context)
-    expect(forkSession).not.toHaveBeenCalled()
-    availability.mockReturnValue({ visible: true, enabled: true, reason: undefined })
-    expect(forkAction().availability.enabled).toBe(true)
-    await executeMessageMenuBarAction('fork-session', context)
-    expect(forkSession).toHaveBeenCalledWith(context.message.id)
-    expect(resolveMessageMenuBarMenuActions(context).some((action) => action.id === 'new-branch')).toBe(false)
-  })
-
   it('keeps write actions hidden when capabilities are absent', () => {
     const toolbarActions = resolveMessageMenuBarToolbarActions(
       createActionContext({
@@ -890,16 +864,16 @@ describe('messageMenuBarActions', () => {
     expect(setCopied).not.toHaveBeenCalled()
   })
 
-  describe('Work mode live projection export', () => {
+  describe('live projection export', () => {
     afterEach(() => {
       vi.restoreAllMocks()
     })
 
     const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-    async function setupWorkModeProjection() {
+    async function setupLiveProjection() {
       const ipc = projectionIpc()
-      const target = { kind: 'topic', topicId: 'agent_session_session-1' } as const
+      const target = { kind: 'topic', topicId: 'topic-1' } as const
       const release = messageProjectionService.subscribe(target, () => {})
       const attachment = ipc.attachments[0]
       attachment.resolve({
@@ -917,10 +891,10 @@ describe('messageMenuBarActions', () => {
         revision: 1,
         patches: [
           { type: 'part-open', messageId: 'message-1', partId: 'reason-1', kind: 'reasoning', pos: 1 },
-          { type: 'part-append', partId: 'reason-1', text: 'Work mode thought' },
+          { type: 'part-append', partId: 'reason-1', text: 'Live thought' },
           { type: 'part-finish', partId: 'reason-1' },
           { type: 'part-open', messageId: 'message-1', partId: 'text-1', kind: 'text', pos: 2 },
-          { type: 'part-append', partId: 'text-1', text: 'Work mode answer' },
+          { type: 'part-append', partId: 'text-1', text: 'Live answer' },
           { type: 'part-finish', partId: 'text-1' }
         ]
       })
@@ -929,8 +903,8 @@ describe('messageMenuBarActions', () => {
       return { shellParts, release }
     }
 
-    it('resolves live reasoning and text parts when exporting Work mode messages to Markdown', async () => {
-      const { shellParts, release } = await setupWorkModeProjection()
+    it('resolves live reasoning and text parts when exporting a streaming message to Markdown', async () => {
+      const { shellParts, release } = await setupLiveProjection()
       try {
         expect(shellParts).toEqual([])
         const exportMessageAsMarkdown = vi.fn()
@@ -950,7 +924,7 @@ describe('messageMenuBarActions', () => {
             id: 'message-1',
             role: 'assistant',
             assistantId: 'assistant-1',
-            topicId: 'agent_session_session-1',
+            topicId: 'topic-1',
             createdAt: '2026-01-01T00:00:00.000Z',
             status: 'success',
             parts: shellParts
@@ -959,8 +933,8 @@ describe('messageMenuBarActions', () => {
         })
 
         const expectedParts = [
-          { type: 'reasoning', text: 'Work mode thought', state: 'done' },
-          { type: 'text', text: 'Work mode answer', state: 'done' }
+          { type: 'reasoning', text: 'Live thought', state: 'done' },
+          { type: 'text', text: 'Live answer', state: 'done' }
         ]
 
         await executeMessageMenuBarAction('export.markdown-reason', context)
@@ -978,7 +952,7 @@ describe('messageMenuBarActions', () => {
         expect(exportMessageAsMarkdown.mock.calls[1]?.[1]).toBeUndefined()
 
         await executeMessageMenuBarAction('save.file', context)
-        expect(saveTextFile).toHaveBeenCalledWith(expect.stringMatching(/\.md$/), 'Work mode answer')
+        expect(saveTextFile).toHaveBeenCalledWith(expect.stringMatching(/\.md$/), 'Live answer')
 
         const readAloud = resolveMessageMenuBarToolbarActions(context).find((action) => action.id === 'read-aloud')
         expect(readAloud?.availability).toEqual({ visible: true, enabled: true })
@@ -987,11 +961,11 @@ describe('messageMenuBarActions', () => {
       }
     })
 
-    it('keeps Chat mode snapshot parts intact for both Markdown export options', async () => {
+    it('keeps snapshot parts intact for both Markdown export options', async () => {
       const exportMessageAsMarkdown = vi.fn()
       const chatParts = [
-        { type: 'reasoning' as const, text: 'Chat mode thought', state: 'done' as const },
-        { type: 'text' as const, text: 'Chat mode answer', state: 'done' as const }
+        { type: 'reasoning' as const, text: 'Snapshot thought', state: 'done' as const },
+        { type: 'text' as const, text: 'Snapshot answer', state: 'done' as const }
       ]
       const context = createActionContext({
         actions: { exportMessageAsMarkdown },
@@ -1013,7 +987,7 @@ describe('messageMenuBarActions', () => {
           status: 'success',
           parts: chatParts
         },
-        mainTextContent: 'Chat mode answer'
+        mainTextContent: 'Snapshot answer'
       })
 
       await executeMessageMenuBarAction('export.markdown-reason', context)

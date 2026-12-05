@@ -11,7 +11,7 @@ export interface ArchiveItem {
   id: string
   name: string
   deletedAt: number | undefined
-  /** Owning assistant or agent, when the entry has one. */
+  /** Owning assistant, when the entry has one. */
   parentName?: string | null
   categoryLabel?: string
   icon?: ReactNode
@@ -49,8 +49,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 /**
  * Normalize a per-entity `deletedAt` value to ms epoch.
- * Topic/assistant/painting emit ISO strings, agent/agent-session emit plain
- * datetime strings, fileEntry emits ms epoch numbers.
+ * Topic/assistant/painting emit ISO strings, fileEntry emits ms epoch numbers.
  */
 export function toEpochMs(v: string | number | undefined): number | undefined {
   if (v === undefined) return undefined

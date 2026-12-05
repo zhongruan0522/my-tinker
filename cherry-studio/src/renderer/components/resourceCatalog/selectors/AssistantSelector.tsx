@@ -172,7 +172,7 @@ export function AssistantSelector(props: AssistantSelectorProps) {
   const handleEditItem = useCallback(
     (item: AssistantSelectorItem) => {
       if (!data?.items.some((candidate) => candidate.id === item.id)) return
-      setEditDialogTarget({ kind: 'assistant', id: item.id })
+      setEditDialogTarget({ id: item.id })
     },
     [data?.items]
   )
@@ -239,7 +239,6 @@ export function AssistantSelector(props: AssistantSelectorProps) {
 
   const createDialog = (
     <ResourceCreateWizard
-      kind="assistant"
       open={createDialogOpen}
       isSubmitting={isCreatingAssistant}
       onOpenChange={handleCreateDialogOpenChange}

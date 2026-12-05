@@ -34,14 +34,11 @@ const hookMocks = vi.hoisted(() => ({
   updateTopic: vi.fn(),
   openConversationTab: vi.fn(),
   restoreTopic: vi.fn(),
-  useAgents: vi.fn(),
   useTopics: vi.fn(),
   useAssistants: vi.fn(),
   useCache: vi.fn(),
   useMultiplePreferences: vi.fn(),
-  usePins: vi.fn(),
-  useSessions: vi.fn(),
-  useUpdateSession: vi.fn()
+  usePins: vi.fn()
 }))
 
 const recycleBinFeedbackMocks = vi.hoisted(() => ({
@@ -93,28 +90,10 @@ vi.mock('@renderer/components/VirtualList', () => ({
 
 vi.mock('@renderer/components/resourceCatalog/dialogs/edit', () => ({
   ResourceEditDialogHost: ({ target }: { target: { kind: string; id: string } | null }) =>
-    target ? <div data-testid="resource-edit-dialog-host" data-kind={target.kind} data-id={target.id} /> : null
+    target ? <div data-testid="resource-edit-dialog-host" data-id={target.id} /> : null
 }))
 
 vi.mock('@renderer/components/resourceCatalog/selectors', () => ({
-  AgentSelector: ({ additionalItems = [], onChange, trigger, value }: any) => {
-    const agents = hookMocks.useAgents()?.agents ?? []
-    const items = [
-      ...agents.map((agent: { id: string; name: string }) => ({ id: agent.id, name: agent.name })),
-      ...additionalItems
-    ]
-
-    return (
-      <div>
-        {trigger}
-        {items.map((item: { id: string; name: string }) => (
-          <button type="button" key={item.id} aria-pressed={item.id === value} onClick={() => onChange(item.id)}>
-            {item.name}
-          </button>
-        ))}
-      </div>
-    )
-  },
   AssistantSelector: ({ additionalItems = [], onChange, trigger, value }: any) => {
     const assistants = hookMocks.useAssistants()?.assistants ?? []
     const items = [
@@ -148,24 +127,10 @@ vi.mock('@renderer/data/hooks/usePreference', () => ({
   useMultiplePreferences: hookMocks.useMultiplePreferences
 }))
 
-vi.mock('@renderer/hooks/agent/useAgent', () => ({
-  useAgents: hookMocks.useAgents
-}))
-
-vi.mock('@renderer/hooks/agent/useAgentSessionStreamStatuses', () => ({
-  useAgentSessionStreamStatuses: vi.fn(() => new Map())
-}))
-
-vi.mock('@renderer/hooks/agent/useSession', () => ({
-  useSessions: hookMocks.useSessions,
-  useUpdateSession: hookMocks.useUpdateSession
-}))
-
 vi.mock('@renderer/hooks/resourceViewSources', async () => {
   // Resolves to the mocked useTopic module, so rendererTopics uses the same mapper as the test.
   const { mapApiTopicToRendererTopic } = await import('@renderer/hooks/useTopic')
   return {
-    useAgentSessionsSource: () => hookMocks.useSessions(),
     useAssistantTopicsSource: () => {
       const source = hookMocks.useTopics()
       return {
@@ -309,8 +274,6 @@ vi.mock('react-i18next', () => ({
         'chat.topics.export.title': 'Export',
         'chat.topics.export.word': 'Export as Word',
         'chat.topics.export.yuque': 'Export to Yuque',
-        'chat.topics.manage.delete.confirm.content': 'Delete {{count}} conversation(s)?',
-        'chat.topics.manage.delete.confirm.title': 'Delete Conversations',
         'chat.topics.pin': 'Pin Conversation',
         'chat.topics.unpin': 'Unpin Conversation',
         'common.all': 'All',
@@ -331,8 +294,6 @@ vi.mock('react-i18next', () => ({
         'common.select': 'Select',
         'common.select_all': 'Select all',
         'common.unnamed': 'Untitled',
-        'recycle_bin.move.confirm_action': 'Move to Recycle Bin',
-        'recycle_bin.move.confirm_title': 'Move to Recycle Bin?',
         'recycle_bin.already_moved': 'Already in Recycle Bin',
         'recycle_bin.delete.busy': 'Stop generation before permanently deleting this conversation.',
         'recycle_bin.delete.pinned': 'Unpin this conversation before permanently deleting it.',
@@ -340,8 +301,6 @@ vi.mock('react-i18next', () => ({
         'recycle_bin.move.blocked_generation': 'Stop generation before moving this conversation to the Recycle Bin.',
         'recycle_bin.move_failed': 'Could not move to Recycle Bin',
         'history.records.bulkArchive': 'Batch Archive',
-        'history.records.bulkDeleteTopics.description': 'Delete {{count}} selected conversation(s)?',
-        'history.records.bulkDeleteTopics.title': 'Delete selected conversations',
         'history.records.bulkMove': 'Batch Move',
         'history.records.bulkMoveTopics.confirm': 'Move',
         'history.records.bulkMoveTopics.description':
@@ -361,13 +320,11 @@ vi.mock('react-i18next', () => ({
         'history.records.searchTopic': 'Search conversations...',
         'history.records.shortTitle': 'History',
         'history.records.clearSearch': 'Clear search',
-        'history.records.filter.statusLabel': 'Status',
         'history.records.filter.unlinkedAssistant': 'Unlinked assistant',
         'history.records.table.actions': 'Actions',
         'history.records.table.conversation': 'Conversation',
         'history.records.table.emptyValue': '-',
         'history.records.table.time': 'Time',
-        'history.records.title': 'Conversation history',
         'notes.save': 'Save to notes',
         'selector.common.pinned_title': 'Pinned'
       }
@@ -458,7 +415,6 @@ function setupAssistantHistory({
   const onActiveRecordChange = vi.fn()
   const rendered = render(
     <HistoryRecordsView
-      mode="assistant"
       open
       activeRecordId={activeRecordId}
       onClose={onClose}
@@ -482,11 +438,11 @@ async function clickBulkDelete() {
 }
 let assistantHistoryLoaded = false
 
-describe('HistoryRecordsView assistant mode', () => {
+describe('HistoryRecordsView', () => {
   beforeEach(async () => {
     MockCacheUtils.resetMocks()
     hookMocks.isMac = false
-    document.body.innerHTML = '<div id="home-page"></div><div id="agent-page"></div>'
+    document.body.innerHTML = '<div id="home-page"></div>'
     MockUseDataApiUtils.resetMocks()
     hookMocks.clearTopicMessagesTrigger.mockReset().mockResolvedValue({ deletedIds: ['message-alpha'] })
     MockUseDataApiUtils.mockMutationWithTrigger(
@@ -497,7 +453,6 @@ describe('HistoryRecordsView assistant mode', () => {
     confirmActionShow.mockClear()
     permanentDeletePopupMocks.show.mockReset()
     permanentDeletePopupMocks.show.mockResolvedValue(false)
-    hookMocks.useAgents.mockReset()
     hookMocks.useTopics.mockReset()
     hookMocks.useAssistants.mockReset()
     hookMocks.openConversationTab.mockReset()
@@ -541,8 +496,6 @@ describe('HistoryRecordsView assistant mode', () => {
     hookMocks.updateTopic.mockResolvedValue(undefined)
     hookMocks.usePins.mockReset()
     hookMocks.usePins.mockReturnValue({ pinnedIds: [], togglePin: hookMocks.togglePin })
-    hookMocks.useSessions.mockReset()
-    hookMocks.useUpdateSession.mockReset()
     recycleBinFeedbackMocks.showRecycleBinBatchUndo.mockClear()
     recycleBinFeedbackMocks.showRecycleBinUndo.mockClear()
 
@@ -550,7 +503,7 @@ describe('HistoryRecordsView assistant mode', () => {
       await import('../AssistantHistoryRecords')
       hookMocks.useTopics.mockReturnValue({ topics: [], error: undefined, isLoading: false })
       hookMocks.useAssistants.mockReturnValue({ assistants: [] })
-      const { unmount } = render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} />)
+      const { unmount } = render(<HistoryRecordsView open onClose={vi.fn()} />)
 
       await screen.findByRole('region', { name: 'History' })
       unmount()
@@ -737,7 +690,7 @@ describe('HistoryRecordsView assistant mode', () => {
     })
     hookMocks.useAssistants.mockReturnValue({ assistants: [createAssistant()] })
 
-    render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
+    render(<HistoryRecordsView open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
 
     expect(screen.getByText('Loading conversations')).toBeInTheDocument()
     expect(screen.queryByText('No conversations')).not.toBeInTheDocument()
@@ -783,7 +736,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-alpha"
         onClose={onClose}
@@ -831,7 +783,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-alpha"
         onClose={vi.fn()}
@@ -869,7 +820,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-alpha"
         onClose={vi.fn()}
@@ -908,7 +858,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-alpha"
         onClose={vi.fn()}
@@ -949,7 +898,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-gamma"
         onClose={vi.fn()}
@@ -982,7 +930,7 @@ describe('HistoryRecordsView assistant mode', () => {
     const onClose = vi.fn()
     const onActiveRecordChange = vi.fn()
 
-    render(<HistoryRecordsView mode="assistant" open onClose={onClose} onActiveRecordChange={onActiveRecordChange} />)
+    render(<HistoryRecordsView open onClose={onClose} onActiveRecordChange={onActiveRecordChange} />)
 
     const alphaRow = screen.getByText('Alpha topic').closest('[role="row"]') as HTMLElement
     const betaRow = screen.getByText('Beta topic').closest('[role="row"]') as HTMLElement
@@ -1007,7 +955,7 @@ describe('HistoryRecordsView assistant mode', () => {
     hookMocks.useAssistants.mockReturnValue({ assistants: [createAssistant()] })
     hookMocks.usePins.mockReturnValue({ pinnedIds: ['topic-alpha'], togglePin: hookMocks.togglePin })
 
-    render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
+    render(<HistoryRecordsView open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
 
     const alphaRow = screen.getByText('Alpha topic').closest('[role="row"]') as HTMLElement
     fireEvent.click(within(alphaRow).getByRole('checkbox'))
@@ -1029,7 +977,7 @@ describe('HistoryRecordsView assistant mode', () => {
     hookMocks.useAssistants.mockReturnValue({ assistants: [createAssistant()] })
     hookMocks.usePins.mockReturnValue({ pinnedIds: ['topic-beta'], togglePin: hookMocks.togglePin })
 
-    render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
+    render(<HistoryRecordsView open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
 
     const alphaCheckbox = within(screen.getByText('Alpha topic').closest('[role="row"]') as HTMLElement).getByRole(
       'checkbox'
@@ -1069,7 +1017,7 @@ describe('HistoryRecordsView assistant mode', () => {
     const onClose = vi.fn()
     const onRecordSelect = vi.fn()
 
-    render(<HistoryRecordsView mode="assistant" open onClose={onClose} onRecordSelect={onRecordSelect} />)
+    render(<HistoryRecordsView open onClose={onClose} onRecordSelect={onRecordSelect} />)
 
     const alphaRow = screen.getByText('Alpha topic').closest('[role="row"]') as HTMLElement
     const betaRow = screen.getByText('Beta topic').closest('[role="row"]') as HTMLElement
@@ -1120,7 +1068,7 @@ describe('HistoryRecordsView assistant mode', () => {
       { status: 'rejected', reason: new Error('move failed') }
     ])
 
-    render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
+    render(<HistoryRecordsView open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
 
     const alphaRow = screen.getByText('Alpha topic').closest('[role="row"]') as HTMLElement
     const betaRow = screen.getByText('Beta topic').closest('[role="row"]') as HTMLElement
@@ -1162,7 +1110,7 @@ describe('HistoryRecordsView assistant mode', () => {
     const owningContainer = document.createElement('div')
     document.body.appendChild(owningContainer)
 
-    render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} onRecordSelect={vi.fn()} />, {
+    render(<HistoryRecordsView open onClose={vi.fn()} onRecordSelect={vi.fn()} />, {
       container: owningContainer
     })
 
@@ -1188,7 +1136,7 @@ describe('HistoryRecordsView assistant mode', () => {
       ]
     })
 
-    render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
+    render(<HistoryRecordsView open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
 
     const alphaSource = screen.getByRole('button', { name: /Alpha assistant/ })
     const betaSource = screen.getByRole('button', { name: /Beta assistant/ })
@@ -1227,7 +1175,7 @@ describe('HistoryRecordsView assistant mode', () => {
     })
     hookMocks.useAssistants.mockReturnValue({ assistants: [createAssistant()] })
 
-    render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
+    render(<HistoryRecordsView open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
 
     const unlinkedSource = screen.getByRole('button', { name: /Unlinked assistant/ })
 
@@ -1243,7 +1191,6 @@ describe('HistoryRecordsView assistant mode', () => {
     hookMocks.useAssistants.mockReturnValue({ assistants: [createAssistant()] })
 
     const props = {
-      mode: 'assistant' as const,
       onClose: vi.fn(),
       onRecordSelect: vi.fn()
     }
@@ -1336,7 +1283,7 @@ describe('HistoryRecordsView assistant mode', () => {
     const onClose = vi.fn()
     const onRecordSelect = vi.fn()
 
-    render(<HistoryRecordsView mode="assistant" open onClose={onClose} onRecordSelect={onRecordSelect} />)
+    render(<HistoryRecordsView open onClose={onClose} onRecordSelect={onRecordSelect} />)
 
     const alphaRow = screen.getByText('Alpha topic').closest('[role="row"]')
     expect(alphaRow).not.toBeNull()
@@ -1542,7 +1489,7 @@ describe('HistoryRecordsView assistant mode', () => {
     })
     hookMocks.useAssistants.mockReturnValue({ assistants: [createAssistant()] })
 
-    render(<HistoryRecordsView mode="assistant" open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
+    render(<HistoryRecordsView open onClose={vi.fn()} onRecordSelect={vi.fn()} />)
 
     const alphaMenu = screen.getByText('Alpha topic').closest('[data-testid="context-menu"]')
     const menuContent = alphaMenu?.querySelector('[data-testid="context-menu-content"]')
@@ -1572,7 +1519,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-alpha"
         onClose={vi.fn()}
@@ -1638,7 +1584,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-beta"
         onClose={vi.fn()}
@@ -1674,7 +1619,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-alpha"
         onClose={vi.fn()}
@@ -1712,7 +1656,6 @@ describe('HistoryRecordsView assistant mode', () => {
 
     render(
       <HistoryRecordsView
-        mode="assistant"
         open
         activeRecordId="topic-alpha"
         onClose={vi.fn()}
@@ -1798,7 +1741,6 @@ describe('HistoryRecordsView assistant mode', () => {
         await act(async () => {
           view.rerender(
             <HistoryRecordsView
-              mode="assistant"
               open
               activeRecordId="topic-c"
               onClose={view.onClose}
@@ -1912,7 +1854,6 @@ describe('HistoryRecordsView assistant mode', () => {
       await act(async () => {
         view.rerender(
           <HistoryRecordsView
-            mode="assistant"
             open
             activeRecordId="topic-alpha"
             onClose={view.onClose}
@@ -1958,7 +1899,6 @@ describe('HistoryRecordsView assistant mode', () => {
       await act(async () => {
         view.rerender(
           <HistoryRecordsView
-            mode="assistant"
             open
             activeRecordId="topic-beta"
             onClose={view.onClose}
@@ -2065,7 +2005,6 @@ describe('HistoryRecordsView assistant mode', () => {
     hookMocks.usePins.mockReturnValue({ pinnedIds: ['topic-alpha'], togglePin: hookMocks.togglePin })
     view.rerender(
       <HistoryRecordsView
-        mode="assistant"
         open
         onClose={view.onClose}
         onRecordSelect={view.onRecordSelect}

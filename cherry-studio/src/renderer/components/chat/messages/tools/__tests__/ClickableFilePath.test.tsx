@@ -30,7 +30,6 @@ vi.mock('@renderer/utils/platform', () => ({
   }
 }))
 
-const mockOpenArtifactFile = vi.fn().mockResolvedValue(undefined)
 const mockOpenPath = vi.fn().mockResolvedValue(undefined)
 const mockNotifyError = vi.fn()
 const mockNotifySuccess = vi.fn()
@@ -63,6 +62,11 @@ const { externalOpenTargets, mockOpenTarget, mockUseExternalOpenTargets } = vi.h
   }
 })
 
+const mockOpenFilePreviewTab = vi.fn().mockReturnValue('preview-tab')
+vi.mock('@renderer/components/FilePreview', () => ({
+  useOptionalOpenFilePreviewTab: () => mockOpenFilePreviewTab
+}))
+
 vi.mock('@renderer/hooks/useExternalOpenTargets', () => ({
   useExternalOpenTargets: mockUseExternalOpenTargets
 }))
@@ -77,17 +81,14 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) => {
       const map: Record<string, string> = {
-        'chat.input.tools.open_file': 'Open File',
         'chat.input.tools.reveal_in_finder': 'Reveal in Finder',
-        'chat.input.tools.file_not_found': `File not found: ${vars?.path ?? ''}`,
         'chat.input.tools.open_file_error': `Failed to open file: ${vars?.path ?? ''}`,
-        'agent.session.file_manager.finder': 'Finder',
         'common.more': 'More',
         'common.open': 'Open',
         'chat.input.tools.open_with': 'Open With',
         'chat.input.tools.reveal_in_file_explorer': 'Show in File Explorer',
         'chat.input.tools.reveal_in_file_manager': 'Show in File Manager',
-        'agent.preview_pane.copy_path': 'Copy Path',
+        'common.copy_path': 'Copy Path',
         'chat.input.tools.copy_file_content': 'Copy File Contents',
         'preview.save_as': 'Save As'
       }
@@ -140,14 +141,13 @@ describe('ClickableFilePath', () => {
   })
 
   it.each([
-    ['src/report.ts', '/workspace/src/report.ts'],
+    ['src/report.ts', 'src/report.ts'],
     ['~/Desktop/report.ts', '/Users/foo/Desktop/report.ts']
   ])('shows the full target path in the tooltip for %s', async (path, expectedPath) => {
     const user = userEvent.setup()
     setInlineFilePathHomePath('/Users/foo')
     renderWithProvider(<ClickableFilePath path={path} displayName="report.ts" />, {
-      openArtifactFile: mockOpenArtifactFile,
-      resolvePath: (value) => (value.startsWith('/') ? value : `/workspace/${value}`)
+      openPath: mockOpenPath
     })
 
     await user.hover(screen.getByRole('link', { name: 'report.ts' }))
@@ -157,44 +157,45 @@ describe('ClickableFilePath', () => {
 
   it('opens a structured source location without putting the line number into the file path', async () => {
     renderWithProvider(<ClickableFilePath path="/tmp/中文 项目/report.ts" line={42} />, {
-      openArtifactFile: mockOpenArtifactFile
+      openPath: mockOpenPath
     })
     const link = screen.getByRole('link', { name: /report\.ts\s*:42/ })
     await userEvent.click(link)
-    expect(mockOpenArtifactFile).toHaveBeenLastCalledWith('/tmp/中文 项目/report.ts', { line: 42 })
+    expect(mockOpenFilePreviewTab).toHaveBeenLastCalledWith('/tmp/中文 项目/report.ts', undefined, { line: 42 })
     await userEvent.keyboard('{Enter}')
-    expect(mockOpenArtifactFile).toHaveBeenCalledTimes(2)
+    expect(mockOpenFilePreviewTab).toHaveBeenCalledTimes(2)
+    expect(mockOpenPath).not.toHaveBeenCalled()
   })
 
   it('should open relative paths directly', async () => {
     renderWithProvider(<ClickableFilePath path="src/renderer/index.tsx" />, {
-      openArtifactFile: mockOpenArtifactFile
+      openPath: mockOpenPath
     })
     const link = screen.getByRole('link', { name: 'src/renderer/index.tsx' })
     expect(link).toHaveAttribute('tabindex', '0')
     fireEvent.click(link)
     await waitFor(() => {
-      expect(mockOpenArtifactFile).toHaveBeenCalledWith('src/renderer/index.tsx')
+      expect(mockOpenPath).toHaveBeenCalledWith('src/renderer/index.tsx')
     })
   })
 
   it('should keep home-relative paths readable and open the resolved file path', async () => {
     setInlineFilePathHomePath('/Users/foo')
     renderWithProvider(<ClickableFilePath path="~/Desktop/report.html" />, {
-      openArtifactFile: mockOpenArtifactFile
+      openPath: mockOpenPath
     })
 
     fireEvent.click(screen.getByRole('link', { name: '~/Desktop/report.html' }))
 
     await waitFor(() => {
-      expect(mockOpenArtifactFile).toHaveBeenCalledWith('/Users/foo/Desktop/report.html')
+      expect(mockOpenPath).toHaveBeenCalledWith('/Users/foo/Desktop/report.html')
     })
   })
 
   it('should notify when opening the file fails', async () => {
-    mockOpenArtifactFile.mockRejectedValueOnce(new Error('boom'))
+    mockOpenPath.mockRejectedValueOnce(new Error('boom'))
     renderWithProvider(<ClickableFilePath path="/Users/foo/bar.tsx" />, {
-      openArtifactFile: mockOpenArtifactFile,
+      openPath: mockOpenPath,
       notifyError: mockNotifyError
     })
     fireEvent.click(screen.getByRole('link', { name: '/Users/foo/bar.tsx' }))
@@ -203,25 +204,7 @@ describe('ClickableFilePath', () => {
     })
   })
 
-  it('opens directories in the system file manager', async () => {
-    const isDirectory = vi.fn().mockResolvedValue(true)
-    renderWithProvider(<ClickableFilePath path="/Users/foo/essays/" />, {
-      openArtifactFile: mockOpenArtifactFile,
-      openPath: mockOpenPath,
-      isDirectory
-    })
-    fireEvent.click(screen.getByRole('link', { name: '/Users/foo/essays/' }))
-    await waitFor(() => {
-      expect(mockOpenPath).toHaveBeenCalledWith('/Users/foo/essays/')
-    })
-    expect(isDirectory).toHaveBeenCalledWith('/Users/foo/essays/')
-    expect(mockOpenArtifactFile).not.toHaveBeenCalled()
-  })
-
-  it('should open via openPath when only openPath is available (no preview pane)', async () => {
-    // Home-chat surfaces wire openPath but neither openArtifactFile nor
-    // isDirectory; a non-directory path must still open via the file manager
-    // rather than silently dead-ending on the missing preview pane.
+  it('opens through openPath when the surface provides no file preview', async () => {
     renderWithProvider(<ClickableFilePath path="/Users/foo/bar.tsx" />, {
       openPath: mockOpenPath
     })
@@ -234,24 +217,25 @@ describe('ClickableFilePath', () => {
   })
 
   it('should normalize paths wrapped in backticks before opening', async () => {
-    renderWithProvider(<ClickableFilePath path="`/Users/foo/bar.tsx`" />, { openArtifactFile: mockOpenArtifactFile })
+    renderWithProvider(<ClickableFilePath path="`/Users/foo/bar.tsx`" />, { openPath: mockOpenPath })
 
     fireEvent.click(screen.getByRole('link', { name: '/Users/foo/bar.tsx' }))
 
     await waitFor(() => {
-      expect(mockOpenArtifactFile).toHaveBeenCalledWith('/Users/foo/bar.tsx')
+      expect(mockOpenPath).toHaveBeenCalledWith('/Users/foo/bar.tsx')
     })
   })
 
   it('separates line and column from the filesystem path', async () => {
-    renderWithProvider(<ClickableFilePath path="src/renderer/src/index.tsx:42:5" />, {
-      openArtifactFile: mockOpenArtifactFile
-    })
+    renderWithProvider(<ClickableFilePath path="/tmp/src/index.tsx:42:5" />, { openPath: mockOpenPath })
 
-    fireEvent.click(screen.getByRole('link', { name: 'src/renderer/src/index.tsx' }))
+    fireEvent.click(screen.getByRole('link', { name: '/tmp/src/index.tsx' }))
 
     await waitFor(() => {
-      expect(mockOpenArtifactFile).toHaveBeenCalledWith('src/renderer/src/index.tsx', { line: 42, column: 5 })
+      expect(mockOpenFilePreviewTab).toHaveBeenCalledWith('/tmp/src/index.tsx', undefined, {
+        line: 42,
+        column: 5
+      })
     })
   })
 
@@ -259,19 +243,22 @@ describe('ClickableFilePath', () => {
     const [match] = findBareFilePathMatches('Created /tmp/report(final)[v2].ts:42:5', 'posix')
     const path = match.path
     renderWithProvider(<ClickableFilePath path={path} preserveWrappingPunctuation />, {
-      openArtifactFile: mockOpenArtifactFile
+      openPath: mockOpenPath
     })
 
     fireEvent.click(screen.getByRole('link', { name: path }))
 
     await waitFor(() => {
-      expect(mockOpenArtifactFile).toHaveBeenCalledWith('/tmp/report(final)[v2].ts', { line: 42, column: 5 })
+      expect(mockOpenFilePreviewTab).toHaveBeenCalledWith('/tmp/report(final)[v2].ts', undefined, {
+        line: 42,
+        column: 5
+      })
     })
   })
 
   it('opens the available targets on right-click without an ellipsis button or opening the file', async () => {
     const user = userEvent.setup()
-    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openArtifactFile: mockOpenArtifactFile })
+    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openPath: mockOpenPath })
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
 
@@ -282,12 +269,12 @@ describe('ClickableFilePath', () => {
     for (const target of externalOpenTargets.filter((target) => target.kind !== 'file_manager')) {
       expect(await screen.findByRole('menuitem', { name: target.name })).toBeInTheDocument()
     }
-    expect(mockOpenArtifactFile).not.toHaveBeenCalled()
+    expect(mockOpenPath).not.toHaveBeenCalled()
   })
 
   it('opens the selected target and dismisses the context menu', async () => {
     const user = userEvent.setup()
-    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openArtifactFile: mockOpenArtifactFile })
+    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openPath: mockOpenPath })
 
     await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('link', { name: '/tmp/test.ts' }) })
     await user.hover(screen.getByRole('menuitem', { name: 'Open With' }))
@@ -296,15 +283,15 @@ describe('ClickableFilePath', () => {
 
     await waitFor(() => expect(mockOpenTarget).toHaveBeenCalledWith('/tmp/test.ts', externalOpenTargets[3]))
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    expect(mockOpenArtifactFile).not.toHaveBeenCalled()
+    expect(mockOpenPath).not.toHaveBeenCalled()
   })
 
   it('opens a file from the primary menu action', async () => {
     const user = userEvent.setup()
-    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openArtifactFile: mockOpenArtifactFile })
+    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openPath: mockOpenPath })
     await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('link') })
     await user.click(screen.getByRole('menuitem', { name: 'Open' }))
-    expect(mockOpenArtifactFile).toHaveBeenCalledWith('/tmp/test.ts')
+    expect(mockOpenPath).toHaveBeenCalledWith('/tmp/test.ts')
   })
 
   it.each([
@@ -314,27 +301,24 @@ describe('ClickableFilePath', () => {
   ])('labels and invokes file reveal for %s', async (platform, path, label) => {
     mockPlatform.value = platform
     const user = userEvent.setup()
-    renderWithProvider(<ClickableFilePath path={path} />, { openArtifactFile: mockOpenArtifactFile })
+    renderWithProvider(<ClickableFilePath path={path} />, { openPath: mockOpenPath })
     await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('link') })
     await user.click(screen.getByRole('menuitem', { name: label }))
     expect(window.api.ipcApi.request).toHaveBeenCalledWith('file.show_in_folder', { kind: 'path', path })
-    expect(mockOpenArtifactFile).not.toHaveBeenCalled()
+    expect(mockOpenPath).not.toHaveBeenCalled()
   })
 
-  it('copies the resolved absolute path', async () => {
+  it('copies the file path', async () => {
     const user = userEvent.setup()
-    renderWithProvider(<ClickableFilePath path="src/test.ts" />, {
-      openArtifactFile: mockOpenArtifactFile,
-      resolvePath: (path) => '/workspace/' + path
-    })
+    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openPath: mockOpenPath })
     await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('link') })
     await user.click(screen.getByRole('menuitem', { name: 'Copy Path' }))
-    expect(await navigator.clipboard.readText()).toBe('/workspace/src/test.ts')
+    expect(await navigator.clipboard.readText()).toBe('/tmp/test.ts')
   })
 
   it('copies original text including indentation and trailing newline', async () => {
     const user = userEvent.setup()
-    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openArtifactFile: mockOpenArtifactFile })
+    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openPath: mockOpenPath })
     await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('link') })
     await user.click(await screen.findByRole('menuitem', { name: 'Copy File Contents' }))
     expect(await navigator.clipboard.readText()).toBe('  original text\n')
@@ -345,7 +329,7 @@ describe('ClickableFilePath', () => {
     metadata = { kind: 'file', type: 'other', mime: 'application/octet-stream', size: 4, createdAt: 0, modifiedAt: 0 }
     mockSave.mockResolvedValueOnce(null)
     renderWithProvider(<ClickableFilePath path="/tmp/data.bin" />, {
-      openArtifactFile: mockOpenArtifactFile,
+      openPath: mockOpenPath,
       notifySuccess: mockNotifySuccess
     })
     await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('link') })
@@ -374,7 +358,7 @@ describe('ClickableFilePath', () => {
     await navigator.clipboard.writeText('keep this')
     mockReadText.mockRejectedValueOnce(new Error('Permission denied'))
     renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, {
-      openArtifactFile: mockOpenArtifactFile,
+      openPath: mockOpenPath,
       notifyError: mockNotifyError
     })
     await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('link') })
@@ -385,7 +369,7 @@ describe('ClickableFilePath', () => {
 
   it('dismisses the context menu with Escape without opening a target', async () => {
     const user = userEvent.setup()
-    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openArtifactFile: mockOpenArtifactFile })
+    renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />, { openPath: mockOpenPath })
     await user.pointer({ keys: '[MouseRight]', target: screen.getByRole('link', { name: '/tmp/test.ts' }) })
     expect(await screen.findByRole('menu')).toBeInTheDocument()
 
@@ -396,28 +380,28 @@ describe('ClickableFilePath', () => {
   })
 
   it('does not offer external targets for an unresolved relative path', () => {
-    renderWithProvider(<ClickableFilePath path="src/main.ts" />, { openArtifactFile: mockOpenArtifactFile })
+    renderWithProvider(<ClickableFilePath path="src/main.ts" />, { openPath: mockOpenPath })
     fireEvent.contextMenu(screen.getByRole('link', { name: 'src/main.ts' }))
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('should call openArtifactFile on Enter key', async () => {
-    renderWithProvider(<ClickableFilePath path="/Users/foo/bar.tsx" />, { openArtifactFile: mockOpenArtifactFile })
+  it('should call openPath on Enter key', async () => {
+    renderWithProvider(<ClickableFilePath path="/Users/foo/bar.tsx" />, { openPath: mockOpenPath })
     fireEvent.keyDown(screen.getByRole('link', { name: '/Users/foo/bar.tsx' }), { key: 'Enter' })
     await waitFor(() => {
-      expect(mockOpenArtifactFile).toHaveBeenCalledWith('/Users/foo/bar.tsx')
+      expect(mockOpenPath).toHaveBeenCalledWith('/Users/foo/bar.tsx')
     })
   })
 
-  it('should call openArtifactFile on Space key', async () => {
-    renderWithProvider(<ClickableFilePath path="/Users/foo/bar.tsx" />, { openArtifactFile: mockOpenArtifactFile })
+  it('should call openPath on Space key', async () => {
+    renderWithProvider(<ClickableFilePath path="/Users/foo/bar.tsx" />, { openPath: mockOpenPath })
     fireEvent.keyDown(screen.getByRole('link', { name: '/Users/foo/bar.tsx' }), { key: ' ' })
     await waitFor(() => {
-      expect(mockOpenArtifactFile).toHaveBeenCalledWith('/Users/foo/bar.tsx')
+      expect(mockOpenPath).toHaveBeenCalledWith('/Users/foo/bar.tsx')
     })
   })
 
-  it('should render plain text when openArtifactFile capability is unavailable', () => {
+  it('should render plain text when no file opener is available', () => {
     renderWithProvider(<ClickableFilePath path="/tmp/test.ts" />)
     expect(screen.queryByRole('link', { name: '/tmp/test.ts' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
@@ -427,7 +411,7 @@ describe('ClickableFilePath', () => {
 
   it('should disable all file actions when interactive is false', () => {
     renderWithProvider(<ClickableFilePath path="/tmp/test.ts" interactive={false} />, {
-      openArtifactFile: mockOpenArtifactFile
+      openPath: mockOpenPath
     })
 
     expect(screen.queryByRole('link', { name: '/tmp/test.ts' })).not.toBeInTheDocument()

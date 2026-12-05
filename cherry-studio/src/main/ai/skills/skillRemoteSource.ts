@@ -28,7 +28,7 @@ import { createTempDir, safeRemoveDirectory, sanitizeFolderName } from './skillP
 /**
  * Acquisition of a marketplace skill into a caller-owned temp directory. Nothing here touches the
  * catalog or the library mutation lock: the caller commits the fetched directory and disposes of the
- * temp workspace.
+ * temp directory.
  */
 
 const logger = loggerService.withContext('SkillRemoteSource')
@@ -90,7 +90,7 @@ function resolveGithubRef(refs: readonly GithubRef[], refAndPath: readonly strin
 }
 
 export interface FetchedSkill {
-  /** Temp workspace holding the checkout; the caller removes it once the install has committed. */
+  /** Temp directory holding the checkout; the caller removes it once the install has committed. */
   tempDir: string
   skillDir: string
   sourceUrl: string

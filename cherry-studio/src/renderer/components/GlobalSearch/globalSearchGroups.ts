@@ -3,12 +3,10 @@ import dayjs from 'dayjs'
 import { cacheService } from '@data/CacheService'
 import type { Topic } from '@renderer/types/topic'
 import { parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
-import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type {
   EntitySearchItem,
   EntitySearchResponse,
   EntitySearchType,
-  SessionMessageContentSearchItem,
   TopicMessageContentSearchItem
 } from '@shared/data/api/schemas/search'
 import type { GlobalSearchRecentEntry, Tab } from '@shared/data/cache/cacheValueTypes'
@@ -19,14 +17,10 @@ export const GLOBAL_MESSAGE_SEARCH_GROUP_COLLAPSED_LIMIT = 3
 export const GLOBAL_SEARCH_ENTITY_GROUP_COLLAPSED_LIMIT = 5
 export const GLOBAL_SEARCH_MESSAGE_PREVIEW_LIMIT = 5
 
-export type GlobalSearchFilter = 'all' | 'topic' | 'session' | 'assistant' | 'agent' | 'knowledge'
-export type GlobalMessageSearchSourceFilter = 'all' | 'topic' | 'session'
-type GlobalTopicMessageSearchResult = TopicMessageContentSearchItem & { sourceType: 'topic' }
-type GlobalSessionMessageSearchResult = SessionMessageContentSearchItem & { sourceType: 'session' }
-export type GlobalMessageSearchResult = GlobalTopicMessageSearchResult | GlobalSessionMessageSearchResult
-type GlobalMessageSearchSource = GlobalMessageSearchResult['sourceType']
+export type GlobalSearchFilter = 'all' | 'topic' | 'assistant' | 'knowledge'
+export type GlobalMessageSearchResult = TopicMessageContentSearchItem
 
-export type GlobalSearchGroupId = 'recent' | 'topic' | 'session' | 'message' | 'assistant' | 'agent' | 'knowledge-base'
+export type GlobalSearchGroupId = 'recent' | 'topic' | 'message' | 'assistant' | 'knowledge-base'
 
 export type GlobalMessageSearchPanelItem =
   | {
@@ -44,7 +38,6 @@ export type GlobalMessageSearchPanelItem =
 
 export type GlobalMessageSearchPanelGroup = {
   id: string
-  sourceType: GlobalMessageSearchSource
   title: string
   total: number
   items: GlobalMessageSearchPanelItem[]
@@ -91,31 +84,18 @@ export type GlobalSearchPanelGroup = {
 }
 
 const FILTER_TYPES: Record<GlobalSearchFilter, EntitySearchType[]> = {
-  all: ['topic', 'session', 'assistant', 'agent', 'knowledge-base'],
+  all: ['topic', 'assistant', 'knowledge-base'],
   topic: ['topic'],
-  session: ['session'],
   assistant: ['assistant'],
-  agent: ['agent'],
   knowledge: ['knowledge-base']
 }
 
 const INTERNAL_ROUTE_PREFIXES = ['/app/', '/settings']
-const COARSE_ENTITY_ROUTE_PATHS = new Set(['/app/chat', '/app/agents'])
+const COARSE_ENTITY_ROUTE_PATHS = new Set(['/app/chat'])
 const LEGACY_ROUTE_PATHS = new Set(['/app/library'])
 
 export function getGlobalSearchTypes(filter: GlobalSearchFilter): EntitySearchType[] {
   return FILTER_TYPES[filter]
-}
-
-export function getMessageSearchSources(filter: GlobalMessageSearchSourceFilter): GlobalMessageSearchSource[] {
-  switch (filter) {
-    case 'topic':
-      return ['topic']
-    case 'session':
-      return ['session']
-    case 'all':
-      return ['topic', 'session']
-  }
 }
 
 export function getGlobalSearchRecentEntryId(entry: GlobalSearchRecentEntry): string {
@@ -124,8 +104,6 @@ export function getGlobalSearchRecentEntryId(entry: GlobalSearchRecentEntry): st
       return `route:${entry.url}`
     case 'topic':
       return `topic:${entry.topicId}`
-    case 'session':
-      return `session:${entry.sessionId}`
   }
 }
 
@@ -137,8 +115,6 @@ export function areGlobalSearchRecentEntriesEqual(a: GlobalSearchRecentEntry, b:
       return b.kind === 'route' && a.url === b.url && a.icon === b.icon
     case 'topic':
       return b.kind === 'topic' && a.topicId === b.topicId
-    case 'session':
-      return b.kind === 'session' && a.sessionId === b.sessionId
   }
 }
 
@@ -186,8 +162,8 @@ export function upsertGlobalSearchRecentEntry(
 /**
  * Records a visit into the persisted recent list.
  *
- * Imperative on purpose: the three call sites (app shell route visit, chat topic
- * activation, agent session activation) only ever WRITE this key — taking
+ * Imperative on purpose: the two call sites (app shell route visit, chat topic
+ * activation) only ever WRITE this key — taking
  * `usePersistCache` just for its setter would subscribe them to every recent-list
  * change and rerender them for a value they never read. The functional updater
  * resolves against the latest persisted value, and `upsertGlobalSearchRecentEntry`
@@ -243,20 +219,8 @@ export function createRecentTopicEntryFromTopic(
   }
 }
 
-export function createRecentSessionEntryFromSession(
-  session: Pick<AgentSessionEntity, 'id' | 'name'>,
-  lastAccessTime = Date.now()
-): GlobalSearchRecentEntry {
-  return {
-    kind: 'session',
-    sessionId: session.id,
-    title: session.name,
-    lastAccessTime
-  }
-}
-
 function getMessageResultParentId(result: GlobalMessageSearchResult) {
-  return result.sourceType === 'topic' ? `topic:${result.topicId}` : `session:${result.sessionId}`
+  return `topic:${result.topicId}`
 }
 
 function buildGlobalMessagePreviewItems(items: readonly GlobalMessageSearchResult[]): GlobalSearchPanelItem[] {
@@ -330,12 +294,10 @@ export function buildGlobalSearchGroups({
 
   const groups: GlobalSearchPanelGroup[] = []
   const includeTopic = filter === 'all' || filter === 'topic'
-  const includeSession = filter === 'all' || filter === 'session'
   const includeAssistant = filter === 'all' || filter === 'assistant'
-  const includeAgent = filter === 'all' || filter === 'agent'
   const includeKnowledge = filter === 'all' || filter === 'knowledge'
   const shouldCollapseEntityGroup = (groupId: GlobalSearchGroupId) =>
-    filter === 'all' && (groupId === 'topic' || groupId === 'session') && !expandedGroupIds.has(groupId)
+    filter === 'all' && groupId === 'topic' && !expandedGroupIds.has(groupId)
   const toPanelGroup = (groupId: GlobalSearchGroupId, items: GlobalSearchPanelItem[]): GlobalSearchPanelGroup => {
     if (!shouldCollapseEntityGroup(groupId) || items.length <= GLOBAL_SEARCH_ENTITY_GROUP_COLLAPSED_LIMIT) {
       return { id: groupId, items, total: items.length }
@@ -362,15 +324,6 @@ export function buildGlobalSearchGroups({
     if (topicItems.length > 0) groups.push(toPanelGroup('topic', topicItems))
   }
 
-  if (includeSession) {
-    const sessionItems = (itemsByType.get('session') ?? []).map((result) => ({
-      kind: 'result' as const,
-      id: `${result.type}:${result.id}`,
-      result
-    }))
-    if (sessionItems.length > 0) groups.push(toPanelGroup('session', sessionItems))
-  }
-
   if (filter === 'all' && messageItems.length > 0) {
     groups.push({
       id: 'message',
@@ -389,15 +342,6 @@ export function buildGlobalSearchGroups({
       result
     }))
     if (items.length > 0) groups.push({ id: 'assistant', items })
-  }
-
-  if (includeAgent) {
-    const items = (itemsByType.get('agent') ?? []).map((result) => ({
-      kind: 'result' as const,
-      id: `${result.type}:${result.id}`,
-      result
-    }))
-    if (items.length > 0) groups.push({ id: 'agent', items })
   }
 
   if (includeKnowledge) {
@@ -419,14 +363,10 @@ export function buildGlobalMessageSearchGroups({
   expandedParentIds: ReadonlySet<string>
   items: readonly GlobalMessageSearchResult[]
 }): GlobalMessageSearchPanelGroup[] {
-  const groupsByParent = new Map<
-    string,
-    { sourceType: GlobalMessageSearchSource; title: string; results: GlobalMessageSearchResult[] }
-  >()
+  const groupsByParent = new Map<string, { title: string; results: GlobalMessageSearchResult[] }>()
 
   for (const result of items) {
-    const parentId = result.sourceType === 'topic' ? `topic:${result.topicId}` : `session:${result.sessionId}`
-    const title = result.sourceType === 'topic' ? result.topicName : result.sessionName
+    const parentId = `topic:${result.topicId}`
     const group = groupsByParent.get(parentId)
 
     if (group) {
@@ -435,8 +375,7 @@ export function buildGlobalMessageSearchGroups({
     }
 
     groupsByParent.set(parentId, {
-      sourceType: result.sourceType,
-      title,
+      title: result.topicName,
       results: [result]
     })
   }
@@ -471,7 +410,6 @@ export function buildGlobalMessageSearchGroups({
 
     return {
       id: parentId,
-      sourceType: group.sourceType,
       title: group.title,
       total: group.results.length,
       items

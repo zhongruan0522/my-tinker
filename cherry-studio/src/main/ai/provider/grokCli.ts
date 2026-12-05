@@ -13,8 +13,7 @@ import { loggerService } from '@logger'
  * xAI's proxy speaks the OpenAI Responses surface but with stricter edges than
  * the generic adapter emits: it wants `system`/`developer` turns hoisted into
  * top-level `instructions`, requires encrypted reasoning on replay, and does not
- * implement a few OpenAI-only knobs. The pi-xai-oauth extension solves the same
- * path the same way.
+ * implement a few OpenAI-only knobs.
  */
 
 const logger = loggerService.withContext('GrokCli')

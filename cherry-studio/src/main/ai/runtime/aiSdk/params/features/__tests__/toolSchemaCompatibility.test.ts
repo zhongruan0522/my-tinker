@@ -1517,14 +1517,14 @@ describe('toolSchemaCompatibilityFeature', () => {
       tools: [
         {
           type: 'function',
-          name: 'cron',
+          name: 'backup',
           inputSchema: {
             type: 'object',
             properties: {
               timeout_minutes: {
                 type: ['number', 'null'],
                 minimum: 1,
-                description: 'Timeout in minutes before the task is aborted.'
+                description: 'Timeout in minutes before the job is aborted.'
               },
               mode: { type: ['string', 'number'] },
               single: { type: ['string'] }
@@ -1545,9 +1545,9 @@ describe('toolSchemaCompatibilityFeature', () => {
     expect(transformed.inputSchema.properties).toEqual({
       timeout_minutes: {
         minimum: 1,
-        description: 'Timeout in minutes before the task is aborted.',
+        description: 'Timeout in minutes before the job is aborted.',
         anyOf: [
-          { minimum: 1, description: 'Timeout in minutes before the task is aborted.', type: 'number' },
+          { minimum: 1, description: 'Timeout in minutes before the job is aborted.', type: 'number' },
           { type: 'null' }
         ]
       },
@@ -1591,8 +1591,8 @@ describe('toolSchemaCompatibilityFeature', () => {
         prompt: 'hello',
         tools: {
           // MCP-style raw JSON schema (bypasses zod conversion, like live MCP tools).
-          cron: {
-            description: 'cron',
+          backup: {
+            description: 'backup',
             inputSchema: jsonSchema({
               type: 'object',
               properties: {
@@ -1611,7 +1611,7 @@ describe('toolSchemaCompatibilityFeature', () => {
         }>
       }
     ).tools[0].functionDeclarations[0]
-    expect(declaration.name).toBe('cron')
+    expect(declaration.name).toBe('backup')
     expect(declaration.parameters.properties.timeout_minutes).toMatchObject({ type: 'number', nullable: true })
   })
 

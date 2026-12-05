@@ -164,7 +164,7 @@ it('preserves foreign tabs and records bounded cleanup identities without privat
 })
 
 it('preserves a recorded terminal window that gained an unrelated tab and retries only after ownership returns', () => {
-  const id = registerExternalResource(paths, 'macos', { kind: 'terminal', directory: paths.workspace })
+  const id = registerExternalResource(paths, 'macos', { kind: 'terminal', directory: paths.scratch })
   opened()
   observeExternalResource(paths, id)
   desktop.windows[0].matches = false

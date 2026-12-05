@@ -14,7 +14,7 @@ describe('toMessageListItem', () => {
       metadata: { status: 'paused' }
     }
 
-    expect(toMessageListItem(message, { topicId: 'session' }).status).toBe('paused')
+    expect(toMessageListItem(message, { topicId: 'topic-1' }).status).toBe('paused')
   })
 
   it('projects the top-level totalTokens mirror into message stats', () => {

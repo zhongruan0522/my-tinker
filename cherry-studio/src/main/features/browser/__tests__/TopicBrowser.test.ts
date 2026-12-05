@@ -34,7 +34,6 @@ describe('topic browser ownership and cancellation', () => {
       .insert(topicTable)
       .values([topicId, secondTopic].map((id, i) => ({ id, assistantId, orderKey: `a${i}` })))
       .run()
-    await application.get('PreferenceService').set('app.browser.agent_control.enabled', true)
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     BaseService.resetInstances()
     service = new BrowserSessionService()
@@ -47,7 +46,7 @@ describe('topic browser ownership and cancellation', () => {
   })
 
   function attachTopicGuest(
-    profile: WebviewSecurityProfile = WebviewSecurityProfile.AgentBrowser,
+    profile: WebviewSecurityProfile = WebviewSecurityProfile.Browser,
     guestId = 71,
     pageId = topicId
   ) {
@@ -72,8 +71,8 @@ describe('topic browser ownership and cancellation', () => {
     return { fixture, tabId }
   }
 
-  function topicControl(ownerId = assistantId, sessionId = topicId) {
-    return service.createControl({ kind: 'topic', sessionId, ownerId })
+  function topicControl(ownerId = assistantId, topic = topicId) {
+    return service.createControl({ topicId: topic, ownerId })
   }
 
   function listTabs(control: ReturnType<typeof topicControl>, signal = new AbortController().signal) {
@@ -85,14 +84,14 @@ describe('topic browser ownership and cancellation', () => {
     async (status) => {
       vi.useRealTimers()
       const { fixture, tabId } = attachTopicGuest()
-      const oldControl = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+      const oldControl = service.createControl({ topicId: topicId, ownerId: assistantId })
       const newOwner = '44444444-4444-4444-8444-444444444444'
       dbh.db
         .insert(assistantTable)
         .values({ id: newOwner, name: 'New owner', emoji: '', orderKey: 'a1', settings: DEFAULT_ASSISTANT_SETTINGS })
         .run()
       dbh.db.update(topicTable).set({ assistantId: newOwner }).where(eq(topicTable.id, topicId)).run()
-      const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: newOwner })
+      const control = service.createControl({ topicId: topicId, ownerId: newOwner })
       let input = ''
       const send = fixture.mock.debugger.sendCommand.getMockImplementation()!
       fixture.mock.debugger.sendCommand.mockImplementation(async (method, params) => {
@@ -103,7 +102,7 @@ describe('topic browser ownership and cancellation', () => {
       vi.mocked(application.get('IpcApiService').send).mockImplementation((eventWindow, event, payload) => {
         if (event !== 'browser.input.focus_requested') return
         const request = payload as EventPayload<'browser.input.focus_requested'>
-        service.topicBrowser.inputFocused(request.sessionId, request.tabId, request.requestId, status, eventWindow)
+        service.topicBrowser.inputFocused(request.topicId, request.tabId, request.requestId, status, eventWindow)
       })
       try {
         await expect(
@@ -112,7 +111,7 @@ describe('topic browser ownership and cancellation', () => {
         expect(input).toBe('')
         await control.execute('pressKey', { key: 'x' }, tabId, new AbortController().signal)
         expect(input).toBe('x')
-        expect(service.topicBrowser.get({ sessionId: topicId, ownerId: newOwner })?.tabId).toBe(tabId)
+        expect(service.topicBrowser.get({ topicId: topicId, ownerId: newOwner })?.tabId).toBe(tabId)
       } finally {
         await oldControl.close()
         await control.close()
@@ -125,7 +124,7 @@ describe('topic browser ownership and cancellation', () => {
     async (failure) => {
       vi.useRealTimers()
       const { fixture, tabId } = attachTopicGuest()
-      const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+      const control = service.createControl({ topicId: topicId, ownerId: assistantId })
       const abort = new AbortController()
       let inputs = 0
       const send = fixture.mock.debugger.sendCommand.getMockImplementation()!
@@ -147,7 +146,7 @@ describe('topic browser ownership and cancellation', () => {
           dbh.db.update(topicTable).set({ assistantId: next }).where(eq(topicTable.id, topicId)).run()
         }
         service.topicBrowser.inputFocused(
-          request.sessionId,
+          request.topicId,
           request.tabId,
           request.requestId,
           failure === 'unavailable' ? 'unavailable' : 'background',
@@ -166,7 +165,7 @@ describe('topic browser ownership and cancellation', () => {
   it('returns a usable tab handle when the first observation opens a dialog', async () => {
     vi.useRealTimers()
     const { fixture, tabId } = attachTopicGuest()
-    const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+    const control = service.createControl({ topicId: topicId, ownerId: assistantId })
     let opened = false
     let accepted: boolean | undefined
     fixture.mock.debugger.sendCommand.mockImplementation(async (method, params) => {
@@ -214,13 +213,13 @@ describe('topic browser ownership and cancellation', () => {
   })
 
   it('completes artifact-to-web navigation while invalidating the old handle', async () => {
-    const old = attachTopicGuest(WebviewSecurityProfile.AgentHtmlArtifact)
-    const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+    const old = attachTopicGuest(WebviewSecurityProfile.HtmlFile)
+    const control = service.createControl({ topicId: topicId, ownerId: assistantId })
     let replacement: ReturnType<typeof attachTopicGuest> | undefined
     let navigatedUrl = 'about:blank'
     vi.mocked(application.get('IpcApiService').broadcast).mockImplementation((event) => {
       if (event !== 'browser.guest.ensure_requested') return
-      replacement = attachTopicGuest(WebviewSecurityProfile.AgentBrowser, 72)
+      replacement = attachTopicGuest(WebviewSecurityProfile.Browser, 72)
       const next = replacement.fixture.mock
       next.getURL.mockImplementation(() => navigatedUrl)
       next.debugger.sendCommand.mockImplementation(async (method, params) => {
@@ -256,7 +255,7 @@ describe('topic browser ownership and cancellation', () => {
     vi.mocked(application.get('IpcApiService').broadcast).mockImplementation((event, payload) => {
       if (event !== 'browser.guest.ensure_requested') return
       const request = payload as EventPayload<'browser.guest.ensure_requested'>
-      created = attachTopicGuest(WebviewSecurityProfile.AgentBrowser, 73, request.pageId)
+      created = attachTopicGuest(WebviewSecurityProfile.Browser, 73, request.pageId)
       created.fixture.mock.getURL.mockImplementation(() => currentUrl)
       const page = created.fixture.mock
       const send = page.debugger.sendCommand.getMockImplementation()!
@@ -286,7 +285,7 @@ describe('topic browser ownership and cancellation', () => {
           expect.objectContaining({ tabId: created?.tabId })
         ])
       )
-      expect(service.topicBrowser.list({ sessionId: topicId, ownerId: assistantId })).toHaveLength(2)
+      expect(service.topicBrowser.list({ topicId: topicId, ownerId: assistantId })).toHaveLength(2)
       await expect(
         control.run((controller) => controller.getSession(false, first.tabId), new AbortController().signal)
       ).resolves.toMatchObject({ tabId: first.tabId })
@@ -296,8 +295,8 @@ describe('topic browser ownership and cancellation', () => {
   })
 
   it('preserves caller cancellation while waiting for a replacement guest', async () => {
-    const old = attachTopicGuest(WebviewSecurityProfile.AgentHtmlArtifact)
-    const control = service.createControl({ kind: 'topic', sessionId: topicId, ownerId: assistantId })
+    const old = attachTopicGuest(WebviewSecurityProfile.HtmlFile)
+    const control = service.createControl({ topicId: topicId, ownerId: assistantId })
     const abort = new AbortController()
     const cancelled = new Error('cancelled by user')
     vi.mocked(application.get('IpcApiService').broadcast).mockImplementation((event) => {
@@ -307,7 +306,7 @@ describe('topic browser ownership and cancellation', () => {
       await expect(control.execute('goto', { url: 'https://example.com' }, old.tabId, abort.signal)).rejects.toBe(
         cancelled
       )
-      expect(service.topicBrowser.get({ sessionId: topicId, ownerId: assistantId })?.tabId).toBe(old.tabId)
+      expect(service.topicBrowser.get({ topicId: topicId, ownerId: assistantId })?.tabId).toBe(old.tabId)
     } finally {
       await control.close()
     }
@@ -315,7 +314,7 @@ describe('topic browser ownership and cancellation', () => {
 
   it('confines targets to their topic and window while allowing the topic to move between assistants', async () => {
     const { fixture, tabId } = attachTopicGuest()
-    expect(service.topicBrowser.get({ sessionId: secondTopic, ownerId: assistantId })).toBeUndefined()
+    expect(service.topicBrowser.get({ topicId: secondTopic, ownerId: assistantId })).toBeUndefined()
     expect(() => service.topicBrowser.attach(secondTopic, 71, windowId)).toThrow()
     expect(() => service.topicBrowser.getCursor(topicId, tabId, 'other')).toThrow()
     const control = topicControl()
@@ -337,7 +336,7 @@ describe('topic browser ownership and cancellation', () => {
       [expect.objectContaining({ tabId })],
       [expect.objectContaining({ tabId })]
     ])
-    expect(() => service.topicBrowser.get({ sessionId: topicId, ownerId: assistantId })).toThrow()
+    expect(() => service.topicBrowser.get({ topicId: topicId, ownerId: assistantId })).toThrow()
     expect(fixture.guest.isDestroyed()).toBe(false)
   })
 
@@ -352,7 +351,7 @@ describe('topic browser ownership and cancellation', () => {
   it('rejects deleted topic bindings without requesting a replacement guest', async () => {
     attachTopicGuest()
     dbh.db.delete(topicTable).where(eq(topicTable.id, topicId)).run()
-    const context = { sessionId: topicId, ownerId: assistantId }
+    const context = { topicId: topicId, ownerId: assistantId }
     const denied = new BrowserSessionError('not_allowed')
     const broadcast = vi.mocked(application.get('IpcApiService').broadcast)
     broadcast.mockClear()
@@ -391,9 +390,9 @@ describe('topic browser ownership and cancellation', () => {
 
     await expect(listTabs(topicControl())).rejects.toBe(failure)
     if (entity === 'topic') {
-      expect(() => service.topicBrowser.get({ sessionId: topicId, ownerId: assistantId })).toThrow(failure)
+      expect(() => service.topicBrowser.get({ topicId: topicId, ownerId: assistantId })).toThrow(failure)
       await expect(
-        service.topicBrowser.ensureGuest({ sessionId: topicId, ownerId: assistantId }, new AbortController().signal)
+        service.topicBrowser.ensureGuest({ topicId: topicId, ownerId: assistantId }, new AbortController().signal)
       ).rejects.toBe(failure)
     }
   })
@@ -406,7 +405,7 @@ describe('topic browser ownership and cancellation', () => {
     await vi.waitFor(() =>
       expect(application.get('IpcApiService').broadcast).toHaveBeenCalledWith(
         'browser.guest.ensure_requested',
-        expect.objectContaining({ scope: 'topic', sessionId: topicId })
+        expect.objectContaining({ topicId: topicId })
       )
     )
     abort.abort(cancelled)

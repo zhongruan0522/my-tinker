@@ -2,15 +2,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { McpServer } from '@modelcontextprotocol/server'
-import { connectMcpTestClient } from '@test-helpers/mcp/client'
 import { MockApplicationUtils } from '@test-mocks/main/application'
 import { MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
-import { CLI_INSTALL_TOOL_NAME, registerCliTools } from '@main/ai/mcp/servers/cherryCliTools'
 import { BaseService } from '@main/core/lifecycle'
 import type * as ShellEnvModule from '@main/utils/shellEnv'
 import { LOCAL_CLI_AGENT_PRESETS } from '@shared/ai/localAgent'
@@ -155,7 +152,7 @@ if (command === 'use') {
     for (const name of commands) expect(removed[name].availability).toEqual({ source: 'none' })
   })
 
-  it('returns a real MCP tool error for an unmet bundled target and recovers on a name-only request', async () => {
+  it('records a failed operation for an unmet bundled target and recovers on a name-only request', async () => {
     const bundledDir = path.join(tempDir, 'bundled')
     fs.mkdirSync(bundledDir)
     fs.writeFileSync(path.join(bundledDir, 'uv'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
@@ -164,22 +161,10 @@ if (command === 'use') {
     MockApplicationUtils.setService('BinaryManager', service)
     const preferenceSet = vi.mocked(application.get('PreferenceService').set)
     preferenceSet.mockClear()
-    const client = await connectMcpTestClient(() => {
-      const server = new McpServer({ name: 'bundled-version-test', version: '1.0.0' })
-      registerCliTools(server)
-      return server
-    })
     try {
-      const result = await client.callTool({
-        name: CLI_INSTALL_TOOL_NAME,
-        arguments: { name: 'uv', tool: 'uv', requestedVersion: '0.13.4' }
-      })
       const error =
-        'Cannot satisfy uv@0.13.4: source=bundled; bundled version=0.11.16. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall Cherry Studio; bundled tools cannot be updated independently.'
-      expect(result.isError).toBe(true)
-      expect(result.content).toContainEqual(
-        expect.objectContaining({ type: 'text', text: expect.stringContaining(error) })
-      )
+        'Cannot satisfy uv@0.13.4: source=bundled; bundled version=0.11.16. The requested version could not be verified as an exact semantic-version match. Omit the version target to use the bundled copy, or update/reinstall Cherry Studio; bundled tools cannot be updated independently.'
+      await expect(service.installByName({ name: 'uv', targetVersion: '0.13.4' })).rejects.toThrow(error)
       expect((await service.getToolSnapshots(['uv'])).uv.operation).toEqual({
         status: 'failed',
         action: 'install',
@@ -193,20 +178,13 @@ if (command === 'use') {
         version: '0.11.16'
       })
 
-      const recovered = await client.callTool({ name: CLI_INSTALL_TOOL_NAME, arguments: { name: 'uv', tool: 'uv' } })
-      expect(recovered.isError).toBeFalsy()
-      expect(recovered.content).toContainEqual(
-        expect.objectContaining({
-          type: 'text',
-          text: expect.stringContaining('"ready"')
-        })
-      )
+      await service.installByName({ name: 'uv' })
       expect((await service.getToolSnapshots(['uv'])).uv.operation).toBeUndefined()
       expect(fs.existsSync(path.join(tempDir, 'fake-installed-tools.json'))).toBe(false)
       expect(fs.existsSync(path.join(tempDir, 'shims', 'uv'))).toBe(false)
       expect(preferenceSet).not.toHaveBeenCalled()
     } finally {
-      await client.close()
+      await service._doDestroy()
     }
   })
 

@@ -1,12 +1,12 @@
 import { WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
 export function getGuestAuthorizationKey(securityProfile: WebviewSecurityProfile, initialUrl: string): string {
-  if (securityProfile === WebviewSecurityProfile.AgentBrowser) return securityProfile
+  if (securityProfile === WebviewSecurityProfile.Browser) return securityProfile
   if (initialUrl === 'about:blank') return `${securityProfile}:${initialUrl}`
 
   try {
     const url = new URL(initialUrl)
-    if (securityProfile === WebviewSecurityProfile.AgentHtmlArtifact) {
+    if (securityProfile === WebviewSecurityProfile.HtmlFile) {
       url.hash = ''
       return `${securityProfile}:${url.href}`
     }

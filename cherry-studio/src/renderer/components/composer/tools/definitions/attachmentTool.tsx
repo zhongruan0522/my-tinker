@@ -30,7 +30,7 @@ const attachmentTool = defineTool({
       )
     },
     // Editor→state: keep only files still present as a file token, deduping by token id in one
-    // pass (folds the variants' separate prune + dedup effect into the file-owning tool).
+    // pass (folds the separate prune + dedup effect into the file-owning tool).
     tokens: {
       reconcile: (draftTokens, { actions }) => {
         const fileTokenIds = getComposerTokenIds(draftTokens, 'file')

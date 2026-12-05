@@ -4,6 +4,5 @@ export const powerPointFilePreviewPlugin = {
   id: 'powerpoint',
   extensions: ['pptx'],
   mediaTypes: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
-  load: () => import('./PowerPointFilePreview'),
-  supportsSelectionReference: true
+  load: () => import('./PowerPointFilePreview')
 } satisfies FilePreviewPlugin

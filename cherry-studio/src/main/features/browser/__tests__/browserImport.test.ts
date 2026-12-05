@@ -77,7 +77,7 @@ describe('Foreign browser SQLite import', () => {
     vi.spyOn(application, 'getPath').mockImplementation((key, filename) =>
       path.join(root, key.startsWith('external.browser.') ? key.split('.').at(-1)! : 'temp', filename ?? '')
     )
-    const target = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+    const target = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
     Object.assign(target, {
       cookies: { set: vi.fn(async () => undefined), flushStore: vi.fn(async () => undefined) },
       flushStorageData: vi.fn()
@@ -355,7 +355,7 @@ describe('Foreign browser SQLite import', () => {
       unsupported: true,
       reasons: { decryption_failed: 1, expired: 1, partitioned: 1 }
     })
-    const target = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+    const target = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
     expect(vi.mocked(target.cookies.set).mock.calls.map(([cookie]) => cookie)).toEqual([
       {
         url: 'https://example.com/',
@@ -458,7 +458,7 @@ describe('Foreign browser SQLite import', () => {
       new AbortController().signal
     )
     expect(result.cookies).toEqual({ imported: 1, skipped: 0, failed: 0, unsupported: false })
-    const target = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+    const target = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.Browser))
     expect(vi.mocked(target.cookies.set).mock.calls[0][0]).toMatchObject({
       value: 'fixture',
       expirationDate: 2000000000

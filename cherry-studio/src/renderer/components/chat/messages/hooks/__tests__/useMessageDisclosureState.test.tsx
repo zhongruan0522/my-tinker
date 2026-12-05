@@ -42,21 +42,21 @@ describe('useMessageDisclosureState', () => {
   })
 
   it('restores a disclosure state after its streamed subtree remounts', () => {
-    const first = renderHook(() => useMessageDisclosureState('agent-tool:call-1'))
+    const first = renderHook(() => useMessageDisclosureState('tool:call-1'))
     expect(first.result.current[0]).toBe(false)
 
     act(() => first.result.current[1](true))
     expect(first.result.current[0]).toBe(true)
-    expect(mocks.states.get('message-1')).toEqual({ 'agent-tool:call-1': true })
+    expect(mocks.states.get('message-1')).toEqual({ 'tool:call-1': true })
 
     first.unmount()
-    const second = renderHook(() => useMessageDisclosureState('agent-tool:call-1'))
+    const second = renderHook(() => useMessageDisclosureState('tool:call-1'))
     expect(second.result.current[0]).toBe(true)
 
     act(() => second.result.current[1](false))
     second.unmount()
 
-    const third = renderHook(() => useMessageDisclosureState('agent-tool:call-1'))
+    const third = renderHook(() => useMessageDisclosureState('tool:call-1'))
     expect(third.result.current[0]).toBe(false)
   })
 

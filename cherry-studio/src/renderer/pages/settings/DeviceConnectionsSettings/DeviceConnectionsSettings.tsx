@@ -51,8 +51,7 @@ import { RemoteEndpointSettings } from './RemoteEndpointSettings'
 const ENDPOINT_PREFERENCE_OPTIONS = { optimistic: false }
 const LAN_HOST = '0.0.0.0'
 const CAPABILITY_LABEL = {
-  configuration: 'deviceConnections.capabilities.configuration',
-  agent: 'deviceConnections.capabilities.agent'
+  configuration: 'deviceConnections.capabilities.configuration'
 } as const
 
 type Invitation = OutputFor<'api_gateway.remote.create_invitation'>

@@ -76,8 +76,8 @@ describe('Polish renderer catalog', () => {
 
     expect(i18n.t('settings.data.trash.retention.days', { count: 1 })).toBe('1 dzień')
     expect(i18n.t('settings.data.trash.retention.days', { count: 30 })).toBe('30 dni')
-    expect(i18n.t('message.tools.units.file', { count: 3 })).toBe('3 pliki')
-    expect(i18n.t('message.tools.units.file', { count: 12 })).toBe('12 plików')
+    expect(i18n.t('message.tools.units.item', { count: 3 })).toBe('3 elementy')
+    expect(i18n.t('message.tools.units.item', { count: 12 })).toBe('12 elementów')
   })
 })
 
@@ -96,7 +96,7 @@ describe('Russian renderer catalog', () => {
     expect(i18n.t('settings.data.trash.retention.days', { count: 1 })).toBe('1 день')
     expect(i18n.t('settings.data.trash.retention.days', { count: 3 })).toBe('3 дня')
     expect(i18n.t('settings.data.trash.retention.days', { count: 30 })).toBe('30 дней')
-    expect(i18n.t('message.tools.units.file', { count: 21 })).toBe('21 файл')
-    expect(i18n.t('message.tools.units.file', { count: 12 })).toBe('12 файлов')
+    expect(i18n.t('message.tools.units.item', { count: 21 })).toBe('21 элемент')
+    expect(i18n.t('message.tools.units.item', { count: 12 })).toBe('12 элементов')
   })
 })

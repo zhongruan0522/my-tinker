@@ -4,7 +4,7 @@ export const route = '/settings/browser'
 
 export const entries: SettingsSearchEntry[] = [
   {
-    anchorId: 'agent-control',
+    anchorId: 'control',
     titleKey: 'settings.browser.control',
     descriptionKey: 'settings.browser.controlHelp'
   },

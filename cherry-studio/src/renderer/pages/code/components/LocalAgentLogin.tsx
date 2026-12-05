@@ -36,16 +36,14 @@ import {
   Tooltip
 } from '@cherrystudio/ui'
 import { ipcApi, useIpcOn } from '@renderer/ipc'
+import { classifyLocalAgentError } from '@renderer/pages/code/utils/localAgentError'
 import { toast } from '@renderer/services/toast'
-import { classifyLocalAgentError } from '@renderer/utils/agent/localAgentError'
 import {
   getLocalAgentPreset,
-  type LocalAgentAccount,
   type LocalAgentAuthMethod,
   type LocalAgentConfiguration,
   type LocalAgentModelCatalog
 } from '@shared/ai/localAgent'
-import type { AgentEntity } from '@shared/data/api/schemas/agents'
 import type { OutputFor } from '@shared/ipc/types'
 
 const loginIcons = { browser: CircleUserRound, enterprise: Building2, 'api-key': KeyRound, cloud: Cloud }
@@ -57,23 +55,18 @@ export function clearLocalAgentAuthStatusCache(): void {
   cachedAccounts.clear()
 }
 
-function accountSignature(config: LocalAgentConfiguration, agent?: Pick<AgentEntity, 'id' | 'localRuntime'>) {
-  return JSON.stringify([
-    agent?.localRuntime?.providerId,
-    {
-      agentId: agent?.id,
-      presetId: config.presetId,
-      executableOverride: config.executableOverride,
-      args: config.args,
-      env: config.env,
-      enabled: true
-    }
-  ])
+function accountSignature(config: LocalAgentConfiguration) {
+  return JSON.stringify({
+    presetId: config.presetId,
+    executableOverride: config.executableOverride,
+    args: config.args,
+    env: config.env,
+    enabled: true
+  })
 }
 
 export function LocalAgentLogin({
   config,
-  agent,
   authMethods,
   modelsLoading,
   freshCatalog,
@@ -83,11 +76,9 @@ export function LocalAgentLogin({
   disabled,
   helpUrl,
   onTerminalLogin,
-  onConfigureCredentials,
   onAuthenticated
 }: {
   config: LocalAgentConfiguration
-  agent?: Pick<AgentEntity, 'id' | 'localRuntime'>
   authMethods?: LocalAgentAuthMethod[]
   modelsLoading: boolean
   freshCatalog?: LocalAgentModelCatalog
@@ -97,14 +88,13 @@ export function LocalAgentLogin({
   disabled: boolean
   helpUrl?: string
   onTerminalLogin?: (provider?: string) => Promise<void>
-  onConfigureCredentials?: () => void
-  onAuthenticated: (config: LocalAgentConfiguration, account?: LocalAgentAccount) => Promise<void>
+  onAuthenticated: () => Promise<void>
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [discovered, setDiscovered] = useState<{ signature: string; methods: LocalAgentAuthMethod[] }>()
-  const signature = accountSignature(config, agent)
+  const signature = accountSignature(config)
   const preset = getLocalAgentPreset(config.presetId)
   const account = preset?.account
   const methods: readonly LocalAgentAuthMethod[] | undefined =
@@ -113,7 +103,6 @@ export function LocalAgentLogin({
     'codebuddy-code': {
       iOA: 'iOA',
       external: 'Google / GitHub',
-      internal: t('agent.channels.wechat.title'),
       selfhosted: t('local_agents.auth_enterprise_domain')
     },
     opencode: { 'opencode-login': `OpenCode · ${t('local_agents.sign_in')}` },
@@ -181,7 +170,7 @@ export function LocalAgentLogin({
       }
       pending = true
       const result = await ipcApi
-        .request('ai.local_agents.read_account', JSON.parse(signature)[1])
+        .request('ai.local_agents.read_account', JSON.parse(signature))
         .catch(() => ({ status: 'unknown' as const }))
       pending = false
       if (!active) return
@@ -209,7 +198,7 @@ export function LocalAgentLogin({
     if (!available || modelsLoading || authMethods !== undefined) return
     let active = true
     void ipcApi
-      .request('ai.local_agents.check', JSON.parse(signature)[1])
+      .request('ai.local_agents.check', JSON.parse(signature))
       .then((result) => {
         if (active && result.protocolInfo) setDiscovered({ signature, methods: result.protocolInfo.authMethods ?? [] })
       })
@@ -371,25 +360,23 @@ export function LocalAgentLogin({
     setBusy(true)
     setError(undefined)
     try {
-      const account = await ipcApi.request('ai.local_agents.authenticate', {
+      await ipcApi.request('ai.local_agents.authenticate', {
         requestId,
         config: nextConfig,
         methodId,
-        ...(agent && { agentId: agent.id }),
         ...(secret ? { secret } : {}),
         ...(cliProvider ? { provider: cliProvider } : {})
       })
       if (generation.current !== current) return
       request.current = undefined
-      await onAuthenticated(nextConfig, account)
+      await onAuthenticated()
       if (generation.current !== current) return
       cachedAccounts.delete(signature)
       if (canReadAccount) setAccountRead(undefined)
       else {
-        const verifiedSignature = accountSignature(nextConfig, agent)
         const result = { status: 'signed-in' } as const
-        cachedAccounts.set(verifiedSignature, result)
-        setAccountRead({ signature: verifiedSignature, result })
+        cachedAccounts.set(signature, result)
+        setAccountRead({ signature, result })
       }
       setApiKey('')
       setMethod(undefined)
@@ -464,7 +451,7 @@ export function LocalAgentLogin({
       </Badge>
     )
   }
-  if (!canAuthenticate && !onTerminalLogin && !onConfigureCredentials) {
+  if (!canAuthenticate && !onTerminalLogin) {
     return signedIn ? (
       <Badge variant="outline" role="status" className="h-8 gap-1.5 rounded-lg border-border-subtle px-2.5 text-xs">
         <CheckCircle2 className="size-3.5 text-muted-foreground" />
@@ -473,15 +460,8 @@ export function LocalAgentLogin({
     ) : null
   }
   const triggerLogin = () => {
-    if (!canAuthenticate && onTerminalLogin && !onConfigureCredentials) void terminalLogin()
-    else if (!canAuthenticate && !onTerminalLogin && onConfigureCredentials) onConfigureCredentials()
-    else if (
-      needsLogin &&
-      usableMethods?.length === 1 &&
-      !cliOptions?.length &&
-      !onTerminalLogin &&
-      !onConfigureCredentials
-    )
+    if (!canAuthenticate && onTerminalLogin) void terminalLogin()
+    else if (needsLogin && usableMethods?.length === 1 && !cliOptions?.length && !onTerminalLogin)
       chooseMethod(usableMethods[0].id)
     else {
       setError(undefined)
@@ -764,17 +744,6 @@ export function LocalAgentLogin({
               {!canAuthenticate && onTerminalLogin && (
                 <Button variant="outline" onClick={() => void terminalLogin()}>
                   {t('local_agents.auth_terminal_fallback')}
-                </Button>
-              )}
-              {onConfigureCredentials && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setOpen(false)
-                    onConfigureCredentials()
-                  }}>
-                  <KeyRound className="size-4" />
-                  {t('settings.models.api_key')}
                 </Button>
               )}
             </div>

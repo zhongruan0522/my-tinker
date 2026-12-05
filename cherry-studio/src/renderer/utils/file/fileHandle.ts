@@ -10,7 +10,7 @@ import { createFileEntryHandle, createFilePathHandle, tryFileUrlToPath } from '@
  * The send path records a `fileEntryId` for every attachment it copies into
  * managed storage, so that entry handle is preferred: open, preview, and
  * metadata then all route through FileManager. Parts addressed by path instead
- * (agent workspace references) fall back to the stored `file://` URL.
+ * fall back to the stored `file://` URL.
  *
  * This is the only place a message part's URL is turned back into a path.
  * Every consumer downstream takes the handle and lets Main resolve it — a

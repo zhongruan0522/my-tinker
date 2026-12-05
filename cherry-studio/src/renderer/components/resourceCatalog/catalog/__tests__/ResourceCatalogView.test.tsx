@@ -56,10 +56,10 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => ({
 vi.mock('@renderer/components/resourceCatalog/dialogs/create', () => {
   dialogImplementationsLoadedMock('create')
   return {
-    ResourceCreateWizard: (props: { kind: string; open: boolean; onStartConversation: (id: string) => void }) => {
+    ResourceCreateWizard: (props: { open: boolean; onStartConversation: (id: string) => void }) => {
       resourceCreateWizardMock(props)
       return props.open ? (
-        <div data-kind={props.kind} data-testid="resource-create-wizard">
+        <div data-testid="resource-create-wizard">
           <button type="button" onClick={() => props.onStartConversation('created-id')}>
             start conversation
           </button>
@@ -90,16 +90,12 @@ vi.mock('@renderer/components/resourceCatalog/dialogs/skill', () => {
   return {
     ImportSkillDialog: () => null,
     SkillMarketplaceDialog: () => null,
-    SystemSkillDialog: (props: { mode: 'manage' | 'agent-create' }) => {
+    SystemSkillDialog: (props: { open: boolean }) => {
       systemSkillDialogMock(props)
       return null
     }
   }
 })
-
-vi.mock('@renderer/hooks/agent/useAgentModelFilter', () => ({
-  useAgentModelFilter: () => () => true
-}))
 
 vi.mock('@renderer/hooks/resourceCatalog/useResourceCatalogController', () => ({
   useResourceCatalogController: resourceCatalogControllerMock
@@ -209,7 +205,7 @@ describe('ResourceCatalogView', () => {
     })
     rerender(<ResourceCatalogView resourceType="assistant" />)
 
-    expect(await screen.findByTestId('resource-create-wizard')).toHaveAttribute('data-kind', 'assistant')
+    expect(await screen.findByTestId('resource-create-wizard')).toBeInTheDocument()
 
     resourceCatalogControllerMock.mockReturnValue(inactiveController)
     rerender(<ResourceCatalogView resourceType="assistant" />)
@@ -217,30 +213,19 @@ describe('ResourceCatalogView', () => {
     expect(screen.queryByTestId('resource-create-wizard')).not.toBeInTheDocument()
   })
 
-  it.each(['assistant', 'agent'] as const)(
-    'opens a conversation with the new %s through the matching chat callback',
-    async (kind) => {
-      const controller = createController()
-      resourceCatalogControllerMock.mockReturnValue({
-        ...controller,
-        dialogs: { ...controller.dialogs, createDialogKind: kind, createDialogOpen: true }
-      })
-      const onOpenAssistantChat = vi.fn()
-      const onOpenAgentChat = vi.fn()
-      render(
-        <ResourceCatalogView
-          resourceType={kind}
-          onOpenAssistantChat={onOpenAssistantChat}
-          onOpenAgentChat={onOpenAgentChat}
-        />
-      )
+  it('opens a conversation with the new assistant through the chat callback', async () => {
+    const controller = createController()
+    resourceCatalogControllerMock.mockReturnValue({
+      ...controller,
+      dialogs: { ...controller.dialogs, createDialogKind: 'assistant', createDialogOpen: true }
+    })
+    const onOpenAssistantChat = vi.fn()
+    render(<ResourceCatalogView resourceType="assistant" onOpenAssistantChat={onOpenAssistantChat} />)
 
-      fireEvent.click(await screen.findByRole('button', { name: 'start conversation' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'start conversation' }))
 
-      expect(kind === 'agent' ? onOpenAgentChat : onOpenAssistantChat).toHaveBeenCalledExactlyOnceWith('created-id')
-      expect(kind === 'agent' ? onOpenAssistantChat : onOpenAgentChat).not.toHaveBeenCalled()
-    }
-  )
+    expect(onOpenAssistantChat).toHaveBeenCalledExactlyOnceWith('created-id')
+  })
 
   it('filters controller resources before rendering the grid', () => {
     const enabledSkill = { id: 'enabled', type: 'skill', raw: { isGlobalEnabled: true } } as ResourceItem

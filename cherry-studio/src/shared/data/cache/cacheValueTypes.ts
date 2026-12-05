@@ -2,18 +2,10 @@ import type { UpdateInfo } from 'builder-util-runtime'
 
 import type { LocalAgentModelCatalog } from '@shared/ai/localAgent'
 import type { DoctorState } from '@shared/types/doctor'
-import type { DoctorAgentState } from '@shared/types/doctorAgent'
 import type { AbsoluteFilePath, FileType } from '@shared/types/file'
 import type { McpTool } from '@shared/types/mcp'
 import type { MarketplaceSkill } from '@shared/types/skillMarketplace'
 
-import type { AgentSessionApiRetryState } from '../../ai/agentSessionApiRetry'
-import type { AgentSessionBackgroundTasks, AgentSessionTaskEvents } from '../../ai/agentSessionBackgroundTasks'
-import type { AgentSessionCompactionState } from '../../ai/agentSessionCompaction'
-import type { AgentSessionContextUsage } from '../../ai/agentSessionContextUsage'
-import type { AgentSessionCostSnapshot } from '../../ai/agentSessionCost'
-import type { AgentCommandIntent, AgentSessionSlashCommand } from '../../ai/agentSessionSlashCommands'
-import type { AutonomousTurnOrigin } from '../../ai/agentSessionTurnOrigin'
 import type { McpServer } from '../types/mcpServer'
 import type { UniqueModelId } from '../types/model'
 import type { ComposerMessageTokenKind } from '../types/uiParts'
@@ -106,12 +98,6 @@ export type GlobalSearchRecentEntry =
       title: string
       lastAccessTime: number
     }
-  | {
-      kind: 'session'
-      sessionId: string
-      title: string
-      lastAccessTime: number
-    }
 
 export type TranslatingState =
   | {
@@ -126,9 +112,9 @@ export type TranslatingState =
 export type OpenClawGatewayStatus = 'stopped' | 'starting' | 'running' | 'error'
 
 /**
- * Saved scroll position for a chat topic / agent-session message list.
+ * Saved scroll position for a chat topic message list.
  *
- * Stored per topic id in the Memory cache so switching topics or sessions
+ * Stored per topic id in the Memory cache so switching topics
  * restores the previous reading position instead of jumping to the first
  * message. A `null` cache value (the schema default) means "follow the
  * latest message" — the user was at the bottom or never scrolled, so the
@@ -181,34 +167,16 @@ export interface CacheChatComposerDraft extends CacheComposerDraftBase {
   modelMultiSelectMode: boolean
 }
 
-export interface CacheAgentComposerDraft extends CacheComposerDraftBase {
-  commandIntent?: AgentCommandIntent
-  workspaceKey: string
-  agentId: string
-  shouldValidateSkills?: boolean
-}
+/** Icon and "not done yet" rule of a profile starter. */
 
-/** Unsubmitted AskUserQuestion answers, keyed per question index. Survives composer remounts. */
-export interface CacheAskUserQuestionDraft {
-  selectedAnswers: Record<number, string[]>
-  customAnswers: Record<number, string>
-  currentIndex: number
-}
-
-export type ExternalOpenTargetPreferences = Record<string, string>
-
-/** Icon and "not done yet" rule of a profile starter; Assistant questions are always `generic`. */
-export type ProfileStarterKind = 'schedule' | 'github' | 'skills' | 'memory' | 'knowledge' | 'generic'
-
-/** A generated Agent suggestion or Assistant opening question; `prompt` goes into the composer. */
+/** A generated Assistant suggestion or opening question; `prompt` goes into the composer. */
 export interface ProfileStarter {
-  kind: ProfileStarterKind
   title: string
   hint: string
   prompt: string
 }
 
-/** Generated starters per Assistant / Agent ID; `hash` identifies compatible generations. */
+/** Generated starters per Assistant ID; `hash` identifies compatible generations. */
 export type ProfileStartersCache = Record<string, { hash: string; items: ProfileStarter[] }>
 
 export type CachePaintingGenerationState = {
@@ -217,15 +185,6 @@ export type CachePaintingGenerationState = {
   error: string | null
   progress: number | null
 }
-
-export type CacheAgentSessionCost = AgentSessionCostSnapshot | null
-export type CacheAgentSessionContextUsage = AgentSessionContextUsage | null
-export type CacheAgentSessionCompactionState = AgentSessionCompactionState | null
-export type CacheAgentSessionApiRetryState = AgentSessionApiRetryState | null
-export type CacheAgentSessionSlashCommands = AgentSessionSlashCommand[] | null
-export type CacheAgentSessionBackgroundTasks = AgentSessionBackgroundTasks
-export type CacheAgentSessionTaskEvents = AgentSessionTaskEvents
-export type CacheAgentSessionTurnOrigin = AutonomousTurnOrigin | null
 
 /**
  * Persisted window geometry for the WindowManager "remember bounds" capability.
@@ -270,5 +229,3 @@ export interface LocalAgentModelCacheEntry {
   catalog: LocalAgentModelCatalog
   updatedAt: number
 }
-/** Doctor Agent analysis state; see `@shared/types/doctorAgent`. */
-export type CacheDoctorAgentState = DoctorAgentState

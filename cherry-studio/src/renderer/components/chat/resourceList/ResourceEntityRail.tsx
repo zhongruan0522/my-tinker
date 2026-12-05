@@ -42,8 +42,8 @@ export type ResourceEntityRailItem = {
   trailingAction?: ReactNode
 }
 
-// Pinned entities float into a "已固定" section at the top; the rest sit under the "助手" / "智能体"
-// section below. We use SECTION headers (not group headers) so the labels stay flush-left while the
+// Pinned entities float into a "已固定" section at the top; the rest sit under the "助手" section
+// below. We use SECTION headers (not group headers) so the labels stay flush-left while the
 // entity rows keep their avatar and read as indented beneath — matching the modern layout's left list.
 // Each section also gets its own (header-less) group id so drag-reorder never crosses the boundary.
 const ENTITY_RAIL_PINNED_SECTION_ID = 'resource-entity-rail:section:pinned'
@@ -94,11 +94,11 @@ export type ResourceEntityRailProps<T extends ResourceEntityRailItem, TActionCon
   addIcon?: ReactNode
   addLabel: string
   ariaLabel: string
-  /** Header for the non-pinned group ("助手" for assistants, "智能体" for agents). */
+  /** Header for the non-pinned group ("助手" for assistants). */
   defaultGroupLabel?: string
   /**
    * Group the non-pinned entities by `groupId` into collapsible sections (the pinned section stays
-   * on top). Off → the flat "助手"/"智能体" section.
+   * on top). Off → the flat "助手" section.
    */
   groupByGroup?: boolean
   collapsedState?: readonly string[]
@@ -126,7 +126,6 @@ export type ResourceEntityRailProps<T extends ResourceEntityRailItem, TActionCon
   /** Hides the row selection while a conversation-level center surface owns the content pane. */
   selectionSuppressed?: boolean
   status?: ResourceListStatus
-  variant: 'agent' | 'assistant'
   items: readonly T[]
 }
 
@@ -161,7 +160,6 @@ export function ResourceEntityRail<T extends ResourceEntityRailItem, TActionCont
   selectedId,
   selectionSuppressed = false,
   status = 'idle',
-  variant,
   items
 }: ResourceEntityRailProps<T, TActionContext>) {
   const { t } = useTranslation()
@@ -276,18 +274,18 @@ export function ResourceEntityRail<T extends ResourceEntityRailItem, TActionCont
     () =>
       emptyFallback ?? (
         <div className="text-muted-foreground mx-auto flex h-full w-full max-w-sm items-center justify-center px-5 py-10 text-center text-xs break-words">
-          {t(variant === 'agent' ? 'selector.agent.empty_text' : 'selector.assistant.empty_text')}
+          {t('selector.assistant.empty_text')}
         </div>
       ),
-    [emptyFallback, t, variant]
+    [emptyFallback, t]
   )
   const providerItems = useMemo(
     () => (groupByGroup ? sortEntityRailItemsForGroupGrouping(items) : items),
     [groupByGroup, items]
   )
-  // Collapsible sections matching the modern layout's left assistant/agent layout (minus the nested
-  // topics/sessions): pinned entities float into "已固定" at the top, the rest sit under the
-  // "助手" / "智能体" section below. Section headers stay flush-left; the entity rows keep their
+  // Collapsible sections matching the modern layout's left assistant layout (minus the nested
+  // topics): pinned entities float into "已固定" at the top, the rest sit under the
+  // "助手" section below. Section headers stay flush-left; the entity rows keep their
   // avatar and read as indented beneath. The single-section case (nothing pinned) renders the flat
   // list with no header, exactly like the modern layout.
   const sectionBy = useMemo<(item: T) => ResourceListSection>(
@@ -340,14 +338,14 @@ export function ResourceEntityRail<T extends ResourceEntityRailItem, TActionCont
       getEntityRailCanonicalGroupId(payload.overGroupId) !== null,
     [groupReorderEnabled]
   )
-  // Alias the compound provider to a local before rendering — same pattern as TopicResourceList/SessionResourceList.
+  // Alias the compound provider to a local before rendering — same pattern as TopicResourceList.
   // Written inline as `<ResourceList.Provider>` it gets auto-rewritten to `<ResourceList>` by the
   // React-19 "drop Context .Provider" lint fixer (ResourceList.Provider only looks like a Context).
   const Provider = ResourceList.Provider
 
   return (
     <Provider
-      variant={variant}
+      variant="assistant"
       items={providerItems}
       selectedId={effectiveSelectedId}
       onSelectItem={handleSelectItemById}
@@ -377,7 +375,7 @@ export function ResourceEntityRail<T extends ResourceEntityRailItem, TActionCont
       <ResourceList.Frame
         active={active}
         className="h-full min-h-0"
-        data-testid={`${variant}-entity-rail`}
+        data-testid="assistant-entity-rail"
         presentation="left-panel">
         {permanentDelete ? (
           <ResourceList.PermanentDelete

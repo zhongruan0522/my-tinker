@@ -7,7 +7,6 @@
  * - SSE formatters: Format events for Server-Sent Events
  */
 
-import type { SharedV3ProviderMetadata } from '@ai-sdk/provider'
 import type { ProviderOptions } from '@ai-sdk/provider-utils'
 import type { ProviderMetadata, ToolSet, UIMessageChunk } from 'ai'
 
@@ -15,8 +14,6 @@ import type { CallOverrides } from '@main/ai/types'
 import type { CherryUIMessage } from '@shared/data/types/message'
 import type { EndpointType, Model } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
-
-import type { ClaudeCodeReplayBlock } from '../claudeCodeReplay'
 
 /**
  * Token usage carried on `message-metadata` UIMessageChunks emitted by main's
@@ -130,7 +127,6 @@ export interface StreamAdapterOptions {
   toClientToolName?: (toolName: string) => string
   /** Restore a client tool call's name and optional namespace (OpenAI Responses MCP namespace tools). */
   resolveClientToolCall?: (toolName: string) => { name: string; namespace?: string }
-  captureReplay?: (blocks: readonly ClaudeCodeReplayBlock[]) => void
 }
 
 /**
@@ -214,7 +210,6 @@ export interface ContentBlockState {
   toolInput?: string
   // For thinking blocks — captured from reasoning chunk providerMetadata
   signature?: string
-  providerMetadata?: SharedV3ProviderMetadata
 }
 
 /**

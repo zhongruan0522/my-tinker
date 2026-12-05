@@ -54,7 +54,7 @@ describe('usePaintingGenerationGuard', () => {
   })
 
   it('is keyless-permissive: passes an enabled provider with no API key', async () => {
-    // No API-key pre-check (consistent with chat/agent) — a provider that needs
+    // No API-key pre-check (consistent with chat) — a provider that needs
     // a key fails at request time, not here.
     vi.mocked(usePaintingProviderRuntime).mockReturnValue({
       provider: {

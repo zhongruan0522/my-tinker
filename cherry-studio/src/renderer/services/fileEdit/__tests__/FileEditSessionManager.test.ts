@@ -95,7 +95,7 @@ describe('file editing lifetime', () => {
   })
 
   it('releases observation after a detached save fails while keeping the draft recoverable', async () => {
-    const lease = await manager.acquire('artifact', handle)
+    const lease = await manager.acquire('editor', handle)
     const observation = mockFileObservationService.get(handle)
     failWrite = true
     lease.acceptEdit('retained draft')
@@ -113,16 +113,16 @@ describe('file editing lifetime', () => {
   })
 
   it('keeps different owners editable and reports a conflict without losing either draft', async () => {
-    const [first, second] = await Promise.all([manager.acquire('notes', handle), manager.acquire('artifact', handle)])
+    const [first, second] = await Promise.all([manager.acquire('notes', handle), manager.acquire('editor', handle)])
     expect(first.writable).toBe(true)
     expect(second.writable).toBe(true)
     first.acceptEdit('notes edit')
-    second.acceptEdit('artifact edit')
+    second.acceptEdit('editor edit')
     expect(first.getSnapshot().draft).toBe('notes edit')
-    expect(second.getSnapshot().draft).toBe('artifact edit')
+    expect(second.getSnapshot().draft).toBe('editor edit')
     await first.flush()
     await expect(second.flush()).rejects.toThrow('external changes')
-    expect(second.getSnapshot()).toMatchObject({ draft: 'artifact edit', conflict: true, isDirty: true })
+    expect(second.getSnapshot()).toMatchObject({ draft: 'editor edit', conflict: true, isDirty: true })
     expect(new TextDecoder().decode(disk.data)).toBe('notes edit')
   })
 
@@ -155,7 +155,7 @@ describe('file editing lifetime', () => {
   })
 
   it('holds edits until an explicit flush while autosave is off, and saves pending edits when it turns back on', async () => {
-    const lease = await manager.acquire('artifact', handle)
+    const lease = await manager.acquire('editor', handle)
     lease.setAutoSave(false)
     lease.acceptEdit('b')
     await vi.advanceTimersByTimeAsync(5_000)
@@ -200,7 +200,7 @@ describe('file editing lifetime', () => {
   })
 
   it('pauses a pending autosave on conflict without manufacturing a save failure', async () => {
-    const lease = await manager.acquire('artifact', handle)
+    const lease = await manager.acquire('editor', handle)
     lease.acceptEdit('local draft')
     disk = snapshot('external edit')
     await lease.invalidate()
@@ -272,7 +272,7 @@ describe('file editing lifetime', () => {
   it.each(['write failure', 'lost reply'] as const)(
     'pauses a newer autosave timer after an in-flight %s',
     async (failure) => {
-      const lease = await manager.acquire('artifact', handle)
+      const lease = await manager.acquire('editor', handle)
       const started = Promise.withResolvers<void>()
       const finish = Promise.withResolvers<void>()
       const original = vi.mocked(ipcApi.request).getMockImplementation()!
@@ -358,7 +358,7 @@ describe('file editing lifetime', () => {
     vi.mocked(ipcApi.request).mockImplementationOnce(async () => {
       throw new Error('missing after move')
     })
-    const waiting = manager.acquire('artifact', handle)
+    const waiting = manager.acquire('editor', handle)
     await prepared.finish()
     expect(lease.getSnapshot()).toMatchObject({ sealed: false, readError: expect.any(Error) })
     expect(lease.acceptEdit('wrong target')).toBe(false)
@@ -510,7 +510,7 @@ vi.mock('@renderer/services/fileObservation', async () => {
 
 it('observes clean and dirty editing instances independently while the directory tree is absent', async () => {
   const clean = await manager.acquire('notes', handle)
-  const dirty = await manager.acquire('agent', handle)
+  const dirty = await manager.acquire('editor', handle)
   dirty.setAutoSave(false)
   dirty.acceptEdit('local draft')
   disk = snapshot('external')

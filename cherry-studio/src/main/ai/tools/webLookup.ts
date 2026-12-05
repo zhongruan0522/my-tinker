@@ -1,10 +1,9 @@
 /**
- * Web search / fetch core — runtime-agnostic.
+ * Web search / fetch core.
  *
  * Single source of truth for "look something up on the web" shared by the
- * AI-SDK builtin tools (`web_search` / `web_fetch`) and the Claude Code
- * in-process MCP bridge. Both runtimes are thin formatters over these
- * functions; the provider is resolved inside `WebSearchService` from the
+ * AI-SDK builtin tools (`web_search` / `web_fetch`), which are thin formatters
+ * over these functions; the provider is resolved inside `WebSearchService` from the
  * user's configured default for each capability.
  *
  * Never throws on lookup failure: a failed lookup returns a structured error

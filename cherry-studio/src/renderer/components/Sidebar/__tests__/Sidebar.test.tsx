@@ -559,7 +559,7 @@ describe('Sidebar resize handle', () => {
   it('suppresses only the dragged sidebar entry immediate post-drag click', () => {
     vi.useFakeTimers()
     const onChatOpen = vi.fn()
-    const onAgentOpen = vi.fn()
+    const onKnowledgeOpen = vi.fn()
     const sortableEntries: ResolvedSidebarEntry[] = [
       {
         key: 'app:chat',
@@ -569,11 +569,11 @@ describe('Sidebar resize handle', () => {
         onOpen: onChatOpen
       },
       {
-        key: 'app:agent',
-        label: 'Agent',
+        key: 'app:knowledge',
+        label: 'Knowledge',
         renderIcon: () => null,
         isActive: false,
-        onOpen: onAgentOpen
+        onOpen: onKnowledgeOpen
       }
     ]
 
@@ -592,15 +592,15 @@ describe('Sidebar resize handle', () => {
     sortableCall.onDragEnd()
 
     fireEvent.click(screen.getByRole('button', { name: 'Chat' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Agent' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
 
     expect(onChatOpen).not.toHaveBeenCalled()
-    expect(onAgentOpen).toHaveBeenCalledTimes(1)
+    expect(onKnowledgeOpen).toHaveBeenCalledTimes(1)
   })
 
   it('suppresses only the dragged sidebar entry middle-click after sorting settles', () => {
     const onChatOpenNewTab = vi.fn()
-    const onAgentOpenNewTab = vi.fn()
+    const onKnowledgeOpenNewTab = vi.fn()
     const sortableEntries: ResolvedSidebarEntry[] = [
       {
         key: 'app:chat',
@@ -611,12 +611,12 @@ describe('Sidebar resize handle', () => {
         onOpenNewTab: onChatOpenNewTab
       },
       {
-        key: 'app:agent',
-        label: 'Agent',
+        key: 'app:knowledge',
+        label: 'Knowledge',
         renderIcon: () => null,
         isActive: false,
         onOpen: vi.fn(),
-        onOpenNewTab: onAgentOpenNewTab
+        onOpenNewTab: onKnowledgeOpenNewTab
       }
     ]
 
@@ -635,16 +635,16 @@ describe('Sidebar resize handle', () => {
     sortableCall.onDragEnd()
 
     const chatButton = screen.getByRole('button', { name: 'Chat' })
-    const agentButton = screen.getByRole('button', { name: 'Agent' })
+    const knowledgeButton = screen.getByRole('button', { name: 'Knowledge' })
 
     const mouseDown = new MouseEvent('mousedown', { button: 1, bubbles: true, cancelable: true })
     fireEvent(chatButton, mouseDown)
     fireEvent(chatButton, new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }))
-    fireEvent(agentButton, new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }))
+    fireEvent(knowledgeButton, new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }))
 
     expect(mouseDown.defaultPrevented).toBe(true)
     expect(onChatOpenNewTab).not.toHaveBeenCalled()
-    expect(onAgentOpenNewTab).toHaveBeenCalledTimes(1)
+    expect(onKnowledgeOpenNewTab).toHaveBeenCalledTimes(1)
   })
 
   it('triggers onOpenNewTab on middle-click (auxclick with button 1) in icon layout', () => {

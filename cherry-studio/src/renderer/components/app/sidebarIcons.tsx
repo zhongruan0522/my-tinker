@@ -1,7 +1,5 @@
 import type { LucideProps } from 'lucide-react'
 import {
-  BotMessageSquare,
-  Clock,
   Code,
   Database,
   FileSearch,
@@ -12,7 +10,6 @@ import {
   LayoutGrid,
   MessageSquare,
   MessagesSquare,
-  MousePointerClick,
   NotepadText,
   Package,
   Palette,
@@ -35,8 +32,6 @@ const CodeMateIcon: SidebarIconComponent = (props) => <Code {...props} viewBox="
  */
 export const SIDEBAR_ICON_COMPONENTS = {
   assistants: MessageSquare,
-  agents: MousePointerClick,
-  scheduled_tasks: Clock,
   paintings: Palette,
   marketplace: Store,
   translate: Languages,
@@ -53,7 +48,6 @@ export const SIDEBAR_ICON_COMPONENTS = {
 const RESOURCE_ICON_COMPONENTS = {
   knowledgeBase: Database,
   topic: MessagesSquare,
-  agentSession: BotMessageSquare,
   fileEntry: FileText,
   miniApp: Package
 }
@@ -77,8 +71,6 @@ const FILLED_PATHS: Partial<Record<SidebarGlyph, string>> = {
     'M21 5a9 3 0 1 1-18 0 9 3 0 1 1 18 0Z M3 8c4 2.4 14 2.4 18 0v4c0 4-18 4-18 0Z M3 15c4 2.4 14 2.4 18 0v4c0 4-18 4-18 0Z',
   topic:
     'M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z M16 9h4a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-3h2a4 4 0 0 0 4-4Z',
-  agentSession:
-    'M8 1h5v5h5a2 2 0 0 1 2 2v3h2v2h-2v3a2 2 0 0 1-2 2H8l-4 4v-9H2v-2h2V8a2 2 0 0 1 2-2h5V3H8Z M8 10v4h2v-4Z M14 10v4h2v-4Z',
   fileEntry:
     'M6 2h7v5a2 2 0 0 0 2 2h5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M15 2l5 5h-5Z M8 8v2h3V8Z M8 12v2h8v-2Z M8 16v2h8v-2Z',
   miniApp:
@@ -93,18 +85,6 @@ export function SidebarIcon({
   const Outline = NAVIGATION_ICON_COMPONENTS[icon]
   if (!active) return <Outline {...props} />
   if (icon === 'marketplace') return <Outline {...props} fill="currentColor" stroke="var(--sidebar)" />
-  if (icon === 'scheduled_tasks') {
-    return (
-      <Icon
-        {...props}
-        fill="currentColor"
-        iconNode={[
-          ['circle', { cx: '12', cy: '12', r: '10', key: 'clock' }],
-          ['path', { d: 'M12 6v6l4 2', fill: 'none', stroke: 'var(--background)', key: 'hands' }]
-        ]}
-      />
-    )
-  }
   const filledPath = FILLED_PATHS[icon]
   if (filledPath) {
     return (

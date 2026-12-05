@@ -28,36 +28,36 @@ describe('searchHandlers', () => {
 
   describe('/search/entities', () => {
     it('parses query defaults and delegates to EntitySearchService', async () => {
-      const response = { query: 'agent', groups: [] }
+      const response = { query: 'report', groups: [] }
       entitySearchMock.mockResolvedValueOnce(response)
 
       const result = await searchHandlers['/search/entities'].GET({
         query: {
-          q: '  agent  '
+          q: '  report  '
         }
       })
 
       expect(entitySearchMock).toHaveBeenCalledWith({
-        q: 'agent'
+        q: 'report'
       })
       expect(result).toBe(response)
     })
 
     it('forwards type, time, and explicit limit filters', async () => {
-      entitySearchMock.mockResolvedValueOnce({ query: 'agent', groups: [] })
+      entitySearchMock.mockResolvedValueOnce({ query: 'report', groups: [] })
 
       await searchHandlers['/search/entities'].GET({
         query: {
-          q: 'agent',
-          types: ['agent', 'session'],
+          q: 'report',
+          types: ['assistant', 'topic'],
           updatedAtFrom: '2026-05-01T00:00:00.000Z',
           limitPerType: ENTITY_SEARCH_MAX_LIMIT_PER_TYPE
         }
       } as never)
 
       expect(entitySearchMock).toHaveBeenCalledWith({
-        q: 'agent',
-        types: ['agent', 'session'],
+        q: 'report',
+        types: ['assistant', 'topic'],
         updatedAtFrom: '2026-05-01T00:00:00.000Z',
         limitPerType: ENTITY_SEARCH_MAX_LIMIT_PER_TYPE
       })
@@ -67,7 +67,7 @@ describe('searchHandlers', () => {
       await expect(
         searchHandlers['/search/entities'].GET({
           query: {
-            q: 'agent',
+            q: 'report',
             includeMessages: true
           }
         } as never)
@@ -153,7 +153,7 @@ describe('searchHandlers', () => {
         searchHandlers['/search/contents'].GET({
           query: {
             q: 'needle',
-            filters: { 'topic-message': { sessionId: 'session-1' } }
+            filters: { 'topic-message': { unknown: 'field' } }
           }
         } as never)
       ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })

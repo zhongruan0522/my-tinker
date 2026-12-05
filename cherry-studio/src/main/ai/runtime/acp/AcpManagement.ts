@@ -1,19 +1,22 @@
 import type { RuntimeLoginHost } from '@cherrystudio/agent-runtime'
 import {
   acpAuthMethods,
-  advertisesAcpSubscriptionUsage,
   connectAcpManagementStdio,
   type AcpAccountReader,
   type AcpManagementAgent,
-  type AcpSubscriptionUsageReader
+  type AcpInitializeResponse
 } from '@cherrystudio/agent-runtime-acp/v1'
-import { localCliPresetById, type LocalAgentConfiguration, type LocalAgentModelCatalog } from '@shared/ai/localAgent'
+import {
+  localCliPresetById,
+  type LocalAgentConfiguration,
+  type LocalAgentModelCatalog,
+  type LocalAgentProtocolInfo
+} from '@shared/ai/localAgent'
 
 import { acpError } from './acpError'
 import { acpModelSelection, resolveAcpLaunch, resolveAcpModelLaunch } from './acpLaunch'
 import { acpPreset } from './acpPresets'
 import { AcpProcess } from './AcpProcess'
-import { acpProtocolInfo } from './acpSessionInfo'
 
 export class AcpManagement {
   private readonly process = new AcpProcess()
@@ -48,20 +51,9 @@ export class AcpManagement {
       return {
         models,
         activeModel: activeModel ?? (implicit ? { id: implicit } : undefined),
-        authMethods: acpAuthMethods(agent.response),
-        ...(preset?.subscriptionUsage !== 'unsupported' &&
-          advertisesAcpSubscriptionUsage(agent.response) && { subscriptionUsage: true })
+        authMethods: acpAuthMethods(agent.response)
       }
     })
-  }
-
-  readSubscriptionUsage(cwd: string, reader: AcpSubscriptionUsageReader) {
-    return this.run(
-      cwd,
-      (config, signal) => resolveAcpLaunch(config, signal, 'account'),
-      (agent, launch) =>
-        agent.readSubscriptionUsage(reader, { env: launch.env, model: this.config.nativeModel ?? launch.nativeModel })
-    )
   }
 
   readAccount(cwd: string, read: AcpAccountReader, args?: readonly string[]) {
@@ -115,5 +107,21 @@ export async function authenticateLocalAcp(
   } finally {
     signal.removeEventListener('abort', cancel)
     await management.close()
+  }
+}
+
+function acpProtocolInfo(response: AcpInitializeResponse): LocalAgentProtocolInfo {
+  return {
+    protocolVersion: response.protocolVersion,
+    agent: response.agentInfo
+      ? {
+          name: response.agentInfo.name,
+          version: response.agentInfo.version,
+          ...(response.agentInfo.title ? { title: response.agentInfo.title } : {})
+        }
+      : undefined,
+    capabilities: response.agentCapabilities ?? {},
+    authMethods: acpAuthMethods(response),
+    verified: ['handshake']
   }
 }

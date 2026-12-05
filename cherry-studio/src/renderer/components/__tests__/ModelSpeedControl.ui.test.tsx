@@ -209,7 +209,7 @@ describe('ModelSpeedControl UI', () => {
   it("displays a stored Default at the model's declared default without changing its submitted value", () => {
     render(<ControlledSpeedControl model={codexModel} initialEffort="default" />)
 
-    expect(screen.getByRole('slider', { name: 'agent.speed.effort' })).toHaveAttribute(
+    expect(screen.getByRole('slider', { name: 'responseSettings.effort' })).toHaveAttribute(
       'aria-valuetext',
       'assistants.settings.reasoning_effort.default'
     )
@@ -252,19 +252,19 @@ describe('ModelSpeedControl UI', () => {
     const user = userEvent.setup()
     render(<ControlledSpeedControl model={codexModel} initialEffort="default" />)
 
-    expect(screen.getByRole('button', { name: 'agent.speed.title' })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: 'responseSettings.title' })).toHaveTextContent(
       'assistants.settings.reasoning_effort.default'
     )
     await user.click(screen.getByTestId('select-slider-max'))
 
-    expect(screen.getByRole('button', { name: 'agent.speed.title' })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: 'responseSettings.title' })).toHaveTextContent(
       'assistants.settings.reasoning_effort.max'
     )
     expect(screen.getByTestId('reasoning-slider')).toHaveAttribute('data-value', '5')
 
     await user.click(screen.getByRole('button', { name: 'assistants.settings.reasoning_effort.default' }))
 
-    expect(screen.getByRole('button', { name: 'agent.speed.title' })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: 'responseSettings.title' })).toHaveTextContent(
       'assistants.settings.reasoning_effort.default'
     )
     expect(screen.getByTestId('reasoning-slider')).toHaveAttribute('data-value', '5')
@@ -281,7 +281,7 @@ describe('ModelSpeedControl UI', () => {
       </div>
     )
 
-    const slider = screen.getByRole('slider', { name: 'agent.speed.effort' })
+    const slider = screen.getByRole('slider', { name: 'responseSettings.effort' })
     const firstWheel = createEvent.wheel(slider, { deltaY: -15, cancelable: true })
     fireEvent(slider, firstWheel)
     expect(firstWheel.defaultPrevented).toBe(true)
@@ -305,7 +305,7 @@ describe('ModelSpeedControl UI', () => {
   it('treats line and page wheel events as one effort step each', () => {
     render(<ControlledSpeedControl model={codexModel} initialEffort="high" />)
 
-    const slider = screen.getByRole('slider', { name: 'agent.speed.effort' })
+    const slider = screen.getByRole('slider', { name: 'responseSettings.effort' })
     fireEvent.wheel(slider, { deltaMode: WheelEvent.DOM_DELTA_LINE, deltaY: -1 })
     expect(slider).toHaveAttribute('data-value', '4')
 
@@ -316,11 +316,11 @@ describe('ModelSpeedControl UI', () => {
   it('resets an incomplete wheel step when the wheel target ref is rebound', () => {
     const { rerender } = render(<ControlledSpeedControl model={codexModel} initialEffort="high" />)
 
-    let slider = screen.getByRole('slider', { name: 'agent.speed.effort' })
+    let slider = screen.getByRole('slider', { name: 'responseSettings.effort' })
     fireEvent.wheel(slider, { deltaY: -20 })
 
     rerender(<ControlledSpeedControl model={codexModel} initialEffort="high" />)
-    slider = screen.getByRole('slider', { name: 'agent.speed.effort' })
+    slider = screen.getByRole('slider', { name: 'responseSettings.effort' })
     fireEvent.wheel(slider, { deltaY: -20 })
     expect(slider).toHaveAttribute('data-value', '3')
 
@@ -331,20 +331,20 @@ describe('ModelSpeedControl UI', () => {
   it('toggles Fast only for a capable provider-model pair', () => {
     const { rerender } = render(<ControlledSpeedControl model={codexModel} initialEffort="max" />)
 
-    const fastButton = screen.getByRole('button', { name: 'agent.speed.fast' })
+    const fastButton = screen.getByRole('button', { name: 'responseSettings.fast' })
     expect(fastButton).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(fastButton)
     expect(fastButton).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'agent.speed.title' })).toHaveTextContent('agent.speed.fast')
+    expect(screen.getByRole('button', { name: 'responseSettings.title' })).toHaveTextContent('responseSettings.fast')
 
     rerender(<ControlledSpeedControl model={{ ...codexModel, supportsFastMode: false }} initialEffort="max" />)
-    expect(screen.queryByRole('button', { name: 'agent.speed.fast' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'responseSettings.fast' })).not.toBeInTheDocument()
   })
 
   it('hides Fast when the caller has nowhere to persist it', () => {
     render(<ModelSpeedControl model={codexModel} reasoningEffort="max" onReasoningEffortChange={vi.fn()} />)
 
-    expect(screen.queryByRole('button', { name: 'agent.speed.fast' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'responseSettings.fast' })).not.toBeInTheDocument()
     expect(screen.getByTestId('reasoning-slider')).toBeInTheDocument()
   })
 })
@@ -369,8 +369,11 @@ describe('ModelSpeedControl summary verbosity', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: 'agent.speed.summary.concise' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'agent.speed.summary.detailed' }))
+    expect(screen.getByRole('button', { name: 'responseSettings.thinking_summary.concise' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'responseSettings.thinking_summary.detailed' }))
     expect(onReasoningSummaryChange).toHaveBeenCalledWith('detailed')
   })
 
@@ -394,10 +397,10 @@ describe('ModelSpeedControl service tiers', () => {
   it('renders the four Groq tiers as an accessible vertical radio group and persists a selection', async () => {
     render(<ControlledServiceTier model={groqModel} initialTier="auto" />)
 
-    const group = screen.getByRole('radiogroup', { name: 'agent.speed.service_tier.label' })
+    const group = screen.getByRole('radiogroup', { name: 'responseSettings.service_tier.label' })
     expect(group).toHaveAttribute('data-value', 'auto')
 
-    await userEvent.click(screen.getByRole('radio', { name: 'agent.speed.service_tier.fast' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'responseSettings.service_tier.fast' }))
     expect(group).toHaveAttribute('data-value', 'fast')
   })
 
@@ -412,15 +415,15 @@ describe('ModelSpeedControl service tiers', () => {
     render(<ControlledServiceTier model={openRouterModel} initialTier="auto" />)
 
     // The saved choice stays selected (and unwritten) even though it cannot be used here.
-    expect(screen.getByRole('radiogroup', { name: 'agent.speed.service_tier.label' })).toHaveAttribute(
+    expect(screen.getByRole('radiogroup', { name: 'responseSettings.service_tier.label' })).toHaveAttribute(
       'data-value',
       'auto'
     )
-    const savedRadio = screen.getByRole('radio', { name: 'agent.speed.service_tier.auto' })
+    const savedRadio = screen.getByRole('radio', { name: 'responseSettings.service_tier.auto' })
     expect(savedRadio).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByText('agent.speed.service_tier.unsupported')).toBeInTheDocument()
+    expect(screen.getByText('responseSettings.service_tier.unsupported')).toBeInTheDocument()
     // The three declared tiers plus the disabled saved tier render; nothing else.
-    expect(screen.getByRole('radio', { name: 'agent.speed.service_tier.flex' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'responseSettings.service_tier.flex' })).toBeInTheDocument()
     expect(screen.getAllByRole('radio')).toHaveLength(4)
   })
 
@@ -432,8 +435,8 @@ describe('ModelSpeedControl service tiers', () => {
     }
     render(<ControlledServiceTier model={openRouterModel} initialTier="auto" />)
 
-    expect(screen.getByRole('button', { name: 'agent.speed.title' })).toHaveTextContent(
-      'agent.speed.service_tier.auto → agent.speed.service_tier.standard'
+    expect(screen.getByRole('button', { name: 'responseSettings.title' })).toHaveTextContent(
+      'responseSettings.service_tier.auto → responseSettings.service_tier.standard'
     )
   })
 
@@ -445,12 +448,12 @@ describe('ModelSpeedControl service tiers', () => {
     }
     render(<ControlledServiceTier model={openRouterModel} initialTier="auto" />)
 
-    await userEvent.click(screen.getByRole('radio', { name: 'agent.speed.service_tier.fast' }))
-    expect(screen.getByRole('radiogroup', { name: 'agent.speed.service_tier.label' })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('radio', { name: 'responseSettings.service_tier.fast' }))
+    expect(screen.getByRole('radiogroup', { name: 'responseSettings.service_tier.label' })).toHaveAttribute(
       'data-value',
       'fast'
     )
-    expect(screen.queryByText('agent.speed.service_tier.unsupported')).not.toBeInTheDocument()
+    expect(screen.queryByText('responseSettings.service_tier.unsupported')).not.toBeInTheDocument()
   })
 
   it('keeps Standard as the default for a model that declares no tiers', () => {
@@ -471,15 +474,15 @@ describe('ModelSpeedControl service tiers', () => {
     }
     render(<ControlledServiceTier model={wiredModel} initialTier="standard" />)
 
-    expect(screen.queryByText('agent.speed.service_tier.provider_value')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'agent.speed.service_tier.details' }))
-    expect(screen.getAllByText('agent.speed.service_tier.provider_value')).toHaveLength(2)
+    expect(screen.queryByText('responseSettings.service_tier.provider_value')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'responseSettings.service_tier.details' }))
+    expect(screen.getAllByText('responseSettings.service_tier.provider_value')).toHaveLength(2)
     // Primary labels stay the shared tier names.
-    expect(screen.getByRole('radio', { name: 'agent.speed.service_tier.fast' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'responseSettings.service_tier.fast' })).toBeInTheDocument()
   })
 
   it('omits the Details toggle when the endpoint carries no provider terms', () => {
     render(<ControlledServiceTier model={groqModel} initialTier="standard" />)
-    expect(screen.queryByRole('button', { name: 'agent.speed.service_tier.details' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'responseSettings.service_tier.details' })).not.toBeInTheDocument()
   })
 })

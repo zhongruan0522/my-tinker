@@ -16,7 +16,7 @@ vi.mock('../filePreviewRegistry', async () => {
   const { FilePreviewLayout } = await import('../FilePreviewLayout')
   const { PreviewError } = await import('../source')
   const { usePreviewHost } = await import('../previewContext')
-  function TestPlugin({ sourceId, document, onSelection }: FilePreviewPluginProps) {
+  function TestPlugin({ sourceId, document }: FilePreviewPluginProps) {
     const { failDocument } = usePreviewHost()
     const { t } = useTranslation()
     const [page, setPage] = useState(1)
@@ -31,21 +31,8 @@ vi.mock('../filePreviewRegistry', async () => {
         <button type="button" onClick={() => setPage(page + 1)}>
           Page {page}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            void document.readRange(0, 1).then(
-              () =>
-                onSelection?.({
-                  sourceId,
-                  revision: document.revision,
-                  anchor: { format: 'pdf', page: 1 },
-                  excerpt: 'Selected page'
-                }),
-              failDocument
-            )
-          }}>
-          Pick page
+        <button type="button" onClick={() => void document.readRange(0, 1).then(undefined, failDocument)}>
+          Read page
         </button>
       </FilePreviewLayout.Frame>
     )
@@ -70,6 +57,11 @@ function document(): PreviewDocument {
 
 function source(id: string, open: PreviewSource['open']): PreviewSource {
   return { id, name: 'test.pdf', open }
+}
+
+/** A read by the current document fails, which the plugin reports through the host's failure channel. */
+const readRangeRejection = async () => {
+  throw new Error('Document read failed')
 }
 
 describe('preview root', () => {
@@ -143,21 +135,20 @@ describe('preview sessions', () => {
         rejectRead = reject
       })
       const first = { ...document(), readRange: () => pendingRead }
-      const second = { ...document(), revision: 'v2' }
+      const second = { ...document(), revision: 'v2', readRange: readRangeRejection }
       let finishOpen!: (value: PreviewDocument) => void
       const pendingOpen = new Promise<PreviewDocument>((resolve) => {
         finishOpen = resolve
       })
       const input = source('reconnect', vi.fn().mockResolvedValueOnce(first).mockReturnValueOnce(pendingOpen))
-      const onSelection = vi.fn()
       const onError = vi.fn()
       const content = (mode: 'visible' | 'hidden') => (
         <Activity mode={mode}>
-          <Preview source={input} onSelection={onSelection} onError={onError} />
+          <Preview source={input} onError={onError} />
         </Activity>
       )
       const view = render(content('visible'))
-      await user.click(await screen.findByRole('button', { name: 'Pick page' }))
+      await user.click(await screen.findByRole('button', { name: 'Read page' }))
       view.rerender(content('hidden'))
       expect(first.close).toHaveBeenCalledTimes(1)
       view.rerender(content('visible'))
@@ -166,16 +157,14 @@ describe('preview sessions', () => {
         else rejectRead(new Error('Closed document'))
         await pendingRead.catch(() => {})
       })
-      expect(onSelection).not.toHaveBeenCalled()
       expect(onError).not.toHaveBeenCalled()
       await act(async () => {
         finishOpen(second)
         await pendingOpen
       })
       await screen.findByText('v2')
-      await user.click(screen.getByRole('button', { name: 'Pick page' }))
-      expect(onSelection).toHaveBeenCalledTimes(1)
-      expect(second.close).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('button', { name: 'Read page' }))
+      expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'load_error' }))
     }
   )
 
@@ -193,17 +182,16 @@ describe('preview sessions', () => {
       rejectRead = reject
     })
     const first = { ...document(), readRange: () => read }
-    const second = { ...document(), revision: 'v2' }
+    const second = { ...document(), revision: 'v2', readRange: readRangeRejection }
     let finishOpen!: (value: PreviewDocument) => void
     const open = new Promise<PreviewDocument>((resolve) => {
       finishOpen = resolve
     })
-    const input = source('selection', vi.fn().mockResolvedValueOnce(first).mockReturnValueOnce(open))
-    const onSelection = vi.fn()
+    const input = source('obsolete-read', vi.fn().mockResolvedValueOnce(first).mockReturnValueOnce(open))
     const onError = vi.fn()
-    const view = render(<Preview source={input} onSelection={onSelection} onError={onError} />)
-    await user.click(await screen.findByRole('button', { name: 'Pick page' }))
-    view.rerender(<Preview source={input} refreshKey={1} onSelection={onSelection} onError={onError} />)
+    const view = render(<Preview source={input} onError={onError} />)
+    await user.click(await screen.findByRole('button', { name: 'Read page' }))
+    view.rerender(<Preview source={input} refreshKey={1} onError={onError} />)
     if (phase === 'ready') {
       await act(async () => {
         finishOpen(second)
@@ -216,7 +204,6 @@ describe('preview sessions', () => {
       else rejectRead(new Error('Old document closed'))
       await read.catch(() => {})
     })
-    expect(onSelection).not.toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()
     expect(second.close).not.toHaveBeenCalled()
     if (phase === 'pending') {
@@ -226,13 +213,8 @@ describe('preview sessions', () => {
       })
       await screen.findByText('v2')
     }
-    await user.click(screen.getByRole('button', { name: 'Pick page' }))
-    expect(onSelection).toHaveBeenCalledExactlyOnceWith({
-      sourceId: 'selection',
-      revision: 'v2',
-      anchor: { format: 'pdf', page: 1 },
-      excerpt: 'Selected page'
-    })
+    await user.click(screen.getByRole('button', { name: 'Read page' }))
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'load_error' }))
   })
 
   it('keeps the page through Activity reconnection while opening a fresh document', async () => {

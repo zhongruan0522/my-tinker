@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { ArrowUpRight, MousePointerClick, Sparkle, Target, Terminal } from 'lucide-react'
+import { Sparkle, Terminal } from 'lucide-react'
 import type { FC, ReactNode } from 'react'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -16,8 +16,7 @@ import {
   useMessageListActions,
   useMessageListMeta,
   useMessageListSelection,
-  useMessageRenderConfig,
-  useOptionalMessageListActions
+  useMessageRenderConfig
 } from '../MessageListProvider'
 import { defaultMessageRenderConfig, type MessageListItem } from '../types'
 import { getMessageListItemModel } from '../utils/messageListItem'
@@ -33,62 +32,6 @@ interface Props {
   actionsSlot?: ReactNode
   contentSlot?: ReactNode
   footerSlot?: ReactNode
-}
-
-const GoalRoundBadge: FC<{ round: number }> = ({ round }) => {
-  const { t } = useTranslation()
-  const label = t('agent.session_turn_origin.goal_round', { round })
-  return (
-    <Tooltip content={label}>
-      <span className="text-foreground-tertiary flex h-5 max-w-[min(18rem,45vw)] min-w-0 items-center gap-1 text-xs">
-        <Target aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="min-w-0 truncate">{label}</span>
-      </span>
-    </Tooltip>
-  )
-}
-
-export const AgentSessionDeliveryBadge: FC<{
-  delivery: NonNullable<MessageListItem['delivery']>
-}> = ({ delivery }) => {
-  const { t } = useTranslation()
-  const actions = useOptionalMessageListActions()
-  const senderSessionLabel = delivery.senderSnapshot?.sessionName.trim() || delivery.sender.sessionId
-  const senderAgentLabel = delivery.senderSnapshot?.agentName.trim() || delivery.sender.agentId
-  const senderLabel = t('agent.session_delivery.from', {
-    agent: senderAgentLabel,
-    session: senderSessionLabel
-  })
-  const content = (
-    <>
-      <MousePointerClick aria-hidden="true" className="size-3.5 shrink-0" />
-      <span className="min-w-0 truncate">{senderLabel}</span>
-      {actions?.navigateToRoute ? <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" /> : null}
-    </>
-  )
-
-  const openSenderSession = () => {
-    if (!actions?.navigateToRoute) return
-    void actions.navigateToRoute({ path: '/app/agents', query: { sessionId: delivery.sender.sessionId } })
-  }
-
-  return (
-    <Tooltip content={senderLabel}>
-      {actions?.navigateToRoute ? (
-        <button
-          type="button"
-          aria-label={senderLabel}
-          className="text-foreground-tertiary hover:text-link focus-visible:text-link flex h-5 max-w-[min(18rem,45vw)] cursor-pointer items-center gap-1 text-xs hover:underline focus-visible:underline focus-visible:outline-none"
-          onClick={openSenderSession}>
-          {content}
-        </button>
-      ) : (
-        <span className="text-foreground-tertiary flex h-5 max-w-[min(18rem,45vw)] items-center gap-1 text-xs">
-          {content}
-        </span>
-      )}
-    </Tooltip>
-  )
 }
 
 const MessageHeader: FC<Props> = memo(
@@ -124,7 +67,7 @@ const MessageHeader: FC<Props> = memo(
     const displayModelName = displayModel?.name || displayModel?.id
     const ModelIcon = useIcon(useMemo(() => getModelLogoRef(displayModel), [displayModel]))
 
-    // Names remain historical; adapters may supply current avatars for authors that still exist.
+    // A reply keeps the name and avatar it was generated with.
     const authorSnapshot = message.messageSnapshot
     const authorName = authorSnapshot ? authorSnapshot.name : assistantProfile?.name
     const authorIcon =
@@ -132,9 +75,7 @@ const MessageHeader: FC<Props> = memo(
     const snapshotAvatarSrc = authorSnapshot?.avatarFileId
       ? meta.assistantAvatarSources?.get(authorSnapshot.avatarFileId)
       : undefined
-    const avatarSource = authorSnapshot
-      ? (meta.authorAvatars?.get(authorSnapshot.id) ?? snapshotAvatarSrc ?? authorSnapshot.emoji)
-      : assistantProfile?.avatar
+    const avatarSource = authorSnapshot ? (snapshotAvatarSrc ?? authorSnapshot.emoji) : assistantProfile?.avatar
     const [failedAvatarKey, setFailedAvatarKey] = useState<string>()
     const avatarKey = `${message.id}:${avatarSource}`
     const authorAvatar = failedAvatarKey === avatarKey ? authorSnapshot?.emoji : avatarSource
@@ -148,7 +89,6 @@ const MessageHeader: FC<Props> = memo(
     }, [authorName, displayModel, message.role, t, userName])
 
     const isAssistantMessage = message.role === 'assistant'
-    const delivery = message.delivery
     const hiddenContentHoverClass = isAssistantMessage
       ? 'group-hover/header:opacity-100'
       : 'group-hover/message:opacity-100'
@@ -222,10 +162,6 @@ const MessageHeader: FC<Props> = memo(
                 }}>
                 {username}
               </span>
-              {!isAssistantMessage && delivery && <AgentSessionDeliveryBadge delivery={delivery} />}
-              {isAssistantMessage && message.turnOrigin?.kind === 'goal-round' && (
-                <GoalRoundBadge round={message.turnOrigin.round} />
-              )}
               {isAssistantMessage && showModelIdentity && displayModelName && (
                 <span className="text-foreground-tertiary flex min-w-0 shrink items-center gap-1 text-xs leading-5">
                   <span aria-hidden="true" className="shrink-0">

@@ -304,9 +304,8 @@ describe('AppearanceSettings selectors', () => {
     expect(themeMocks.setTheme).toHaveBeenCalledWith(ThemeMode.dark)
   })
 
-  it('routes each list position row to its own module preference', async () => {
+  it('saves the chat list position in the topic tab position preference', async () => {
     MockUsePreferenceUtils.setPreferenceValue('topic.tab.position', 'left')
-    MockUsePreferenceUtils.setPreferenceValue('agent.session.position', 'left')
 
     render(<AppearanceSettings />)
 
@@ -315,14 +314,6 @@ describe('AppearanceSettings selectors', () => {
 
     await waitFor(() => {
       expect(MockUsePreferenceUtils.getPreferenceValue('topic.tab.position')).toBe('right')
-    })
-    expect(MockUsePreferenceUtils.getPreferenceValue('agent.session.position')).toBe('left')
-
-    const workGroup = screen.getByRole('radiogroup', { name: 'settings.display.list_position.work' })
-    fireEvent.click(within(workGroup).getByRole('radio', { name: 'settings.topic.position.right' }))
-
-    await waitFor(() => {
-      expect(MockUsePreferenceUtils.getPreferenceValue('agent.session.position')).toBe('right')
     })
   })
 

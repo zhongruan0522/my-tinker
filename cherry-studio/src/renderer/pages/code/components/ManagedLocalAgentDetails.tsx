@@ -18,9 +18,9 @@ export function ManagedLocalAgentDetails({
     <LocalAgentDetails
       {...props}
       modelList={modelList}
-      renderActions={(config, disabled) => (
+      renderActions={(disabled) => (
         <AgentWebUiControl
-          disabled={disabled || (!webUi.running && (!config.enabled || !webUi.canLaunch))}
+          disabled={disabled || (!webUi.running && !webUi.canLaunch)}
           running={webUi.running}
           pending={webUi.pending}
           onStart={webUi.onLaunch}

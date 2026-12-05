@@ -1,10 +1,6 @@
 import { application } from '@application'
 import { resolveCliProgram } from '@main/ai/runtime/cli/cliProgram'
-import {
-  getClaudeSdkFallback,
-  inspectAgentInstallation,
-  selectAvailableInstallation
-} from '@main/ai/runtime/cli/installedCli'
+import { inspectAgentInstallation, selectAvailableInstallation } from '@main/ai/runtime/cli/installedCli'
 import { readInstalledPackageVersion } from '@main/ai/runtime/cli/installedVersion'
 import { mergeEnvironment } from '@main/utils/env'
 import {
@@ -29,8 +25,7 @@ export async function detectLocalAgents(): Promise<LocalAgentDetection[]> {
   const unresolved = (command: string) => !snapshots[command] || snapshots[command].application?.status === 'unknown'
   return Promise.all(
     LOCAL_CLI_AGENT_PRESETS.map(async (preset) => {
-      const { available: detected, installed } = await inspectAgentInstallation(preset, snapshots)
-      const available = detected.source === 'none' ? (getClaudeSdkFallback(preset.executable) ?? detected) : detected
+      const { available, installed } = await inspectAgentInstallation(preset, snapshots)
       const terminal =
         preset.terminalCli && (available.source === 'none' || available.componentId !== preset.terminalCli.executable)
           ? await selectAvailableInstallation(preset.terminalCli, snapshots)
@@ -62,15 +57,13 @@ export async function detectLocalAgents(): Promise<LocalAgentDetection[]> {
   )
 }
 
-export async function resolveLocalAgentCli(config: LocalAgentConfiguration, signal?: AbortSignal, bindModel = false) {
+export async function resolveLocalAgentCli(config: LocalAgentConfiguration, signal?: AbortSignal) {
   const policy =
     getLocalAgentProtocol(config.presetId) === 'acp'
       ? (await import('../../ai/runtime/acp/acpPresets')).acpPreset(config.presetId)
       : undefined
-  const { executable, source, env, modelBinding } = await resolveCliProgram(config, 'cli', signal, policy, {
-    bindModel
-  })
-  return { executable, source, env, ...(modelBinding && { modelBinding }) }
+  const { executable, source, env } = await resolveCliProgram(config, 'cli', signal, policy)
+  return { executable, source, env }
 }
 
 export async function openLocalAgentTerminal(config: InputFor<'ai.local_agents.open_terminal'>) {
@@ -85,29 +78,19 @@ export async function openLocalAgentTerminal(config: InputFor<'ai.local_agents.o
   } else if (config.login && preset.providerLogin) {
     throw new Error('Pi login requires a provider')
   }
-  const launch = await resolveLocalAgentCli(config, undefined, !config.login)
-  const binding = launch.modelBinding
-  const envKeys = new Set(['PATH', ...Object.keys(mergeEnvironment(preset.env, config.env, binding?.env))])
+  const launch = await resolveLocalAgentCli(config)
+  const envKeys = new Set(['PATH', ...Object.keys(mergeEnvironment(preset.env, config.env))])
   const env = Object.fromEntries(
     Object.entries(launch.env).filter(
       ([key]) => envKeys.has(key) || key.toUpperCase() === 'PATH' || key.startsWith('MISE_')
     )
   )
-  try {
-    const result = await application.get('CodeCliService').openTerminal({
-      executable: launch.executable,
-      args: [...(binding?.args ?? []), ...args],
-      env,
-      usesCherryExecutionEnv: launch.source !== 'system',
-      directory: config.directory,
-      terminal: config.terminal
-    })
-    // Cherry cannot see the terminal exit, so its binding lives until Cherry stops.
-    if (binding && result.success) application.get('LocalAgentOverlayService').retainUntilStop(binding)
-    else await binding?.dispose()
-    return result
-  } catch (error) {
-    await binding?.dispose()
-    throw error
-  }
+  return application.get('CodeCliService').openTerminal({
+    executable: launch.executable,
+    args,
+    env,
+    usesCherryExecutionEnv: launch.source !== 'system',
+    directory: config.directory,
+    terminal: config.terminal
+  })
 }

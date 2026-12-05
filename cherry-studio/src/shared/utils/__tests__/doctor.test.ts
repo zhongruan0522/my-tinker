@@ -174,17 +174,12 @@ describe('doctorScopeKey', () => {
   it('derives one key per subject and a fixed key for the global doctor', () => {
     expect(doctorScopeKey({ kind: 'global' })).toBe('global')
     expect(doctorScopeKey({ kind: 'chat', providerId: 'openai', modelId: 'gpt-4o' })).toBe('chat:openai/gpt-4o')
-    expect(doctorScopeKey({ kind: 'agent', agentId: 'a1' })).toBe('agent:a1')
-    expect(doctorScopeKey({ kind: 'agent', agentId: 'a1', providerId: 'deepseek', modelId: 'deepseek-v4-flash' })).toBe(
-      'agent:a1:deepseek/deepseek-v4-flash'
-    )
   })
 
   it('encodes every scope as one legal collision-safe cache-template segment', () => {
     const keys = [
       doctorStateCacheKey('global'),
       doctorStateCacheKey('chat:openai/gpt-4o'),
-      doctorStateCacheKey('agent:a1:deepseek/deepseek-v4-flash'),
       doctorStateCacheKey('chat:openai:gpt-4o')
     ]
     expect(new Set(keys).size).toBe(keys.length)

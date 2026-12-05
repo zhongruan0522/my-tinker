@@ -477,25 +477,6 @@ export const chatMessageRefFields = {
 
 export const chatMessageFileRefSchema = createRefSchema(chatMessageRefFields)
 
-// ─── agent_session_message variant ───
-//
-// Agent uploads are internal FileEntries referenced from an agent-session user
-// message's FileUIParts. The ref keeps those bytes alive for exactly as long as
-// the message; runtime delivery (managed path, native image, etc.) is a projection.
-
-export const agentSessionMessageSourceType = 'agent_session_message' as const
-
-export const agentSessionMessageRoles = ['attachment', 'author_avatar'] as const
-export const agentSessionMessageRoleSchema = z.enum(agentSessionMessageRoles)
-
-export const agentSessionMessageRefFields = {
-  sourceType: z.literal(agentSessionMessageSourceType),
-  sourceId: z.lazy(() => MessageIdSchema),
-  role: agentSessionMessageRoleSchema
-}
-
-export const agentSessionMessageFileRefSchema = createRefSchema(agentSessionMessageRefFields)
-
 // ─── painting variant ───
 //
 // Links a FileEntry to a `painting` row in the v2 paintings subsystem. The
@@ -616,7 +597,6 @@ function defineSingleFileRef<const T extends string>(sourceType: T) {
   return { sourceType, refFields, schema: z.object({ ...refCommonFields, ...refFields }) } as const
 }
 
-export const agentAvatarRef = defineSingleFileRef('agent_avatar')
 export const assistantAvatarRef = defineSingleFileRef('assistant_avatar')
 export const providerLogoRef = defineSingleFileRef('provider_logo')
 export const miniAppLogoRef = defineSingleFileRef('mini_app_logo')
@@ -662,11 +642,9 @@ export function tagStoredFileRef(id: string): string {
  */
 export const allSourceTypes = [
   chatMessageSourceType,
-  agentSessionMessageSourceType,
   paintingSourceType,
   jobSourceType,
   translateHistorySourceType,
-  agentAvatarRef.sourceType,
   assistantAvatarRef.sourceType,
   providerLogoRef.sourceType,
   miniAppLogoRef.sourceType,
@@ -692,11 +670,9 @@ export const FileRefSourceTypeSchema = z.enum(allSourceTypes)
  */
 export const FileRefSchema = z.discriminatedUnion('sourceType', [
   chatMessageFileRefSchema,
-  agentSessionMessageFileRefSchema,
   paintingFileRefSchema,
   jobFileRefSchema,
   translateHistoryFileRefSchema,
-  agentAvatarRef.schema,
   assistantAvatarRef.schema,
   providerLogoRef.schema,
   miniAppLogoRef.schema,

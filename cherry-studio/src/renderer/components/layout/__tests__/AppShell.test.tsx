@@ -184,11 +184,11 @@ describe('AppShell', () => {
     mocks.tabs = [
       ...mocks.tabs,
       {
-        id: 'agents',
+        id: 'topic',
         isDormant: false,
-        title: 'Agents',
+        title: 'Chat',
         type: 'route',
-        url: '/app/agents'
+        url: '/app/chat?topicId=topic-1'
       },
       {
         id: 'files',
@@ -211,7 +211,7 @@ describe('AppShell', () => {
 
     // Switching between two compact tabs must not re-issue the IPC pair.
     mocks.ipcRequest.mockClear()
-    mocks.activeTabId = 'agents'
+    mocks.activeTabId = 'topic'
     rerender(<AppShell />)
     expect(mocks.ipcRequest).not.toHaveBeenCalledWith('window.main.set_minimum_size', expect.anything())
 
@@ -394,7 +394,7 @@ describe('AppShell', () => {
     mocks.tabs = [
       ...mocks.tabs,
       { id: 'tab2', isDormant: false, title: 'Tab 2', type: 'route', url: '/app/files' },
-      { id: 'tab3', isDormant: false, title: 'Tab 3', type: 'route', url: '/app/agents' }
+      { id: 'tab3', isDormant: false, title: 'Tab 3', type: 'route', url: '/app/notes' }
     ]
 
     // home -> next -> tab2

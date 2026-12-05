@@ -7,7 +7,7 @@ import { RightPaneTabs, fitPaneTabs } from '../RightPaneTabs'
 
 vi.unmock('@cherrystudio/ui')
 
-const tabs = ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'].map((name) => ({ key: name, title: name, path: `/ws/${name}` }))
+const tabs = ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'].map((name) => ({ key: name, title: name, path: `/data/${name}` }))
 const keys = (list: { key: string }[]) => list.map((tab) => tab.key)
 
 describe('fitPaneTabs', () => {

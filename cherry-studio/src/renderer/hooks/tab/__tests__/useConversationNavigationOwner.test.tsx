@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { cacheService } from '@data/CacheService'
 import { useConversationLocateRequest } from '@renderer/hooks/useConversationLocateRequest'
-import { takeAgentDraftHandoffs } from '@renderer/services/agentDraftHandoff'
 import type { Tab } from '@shared/data/cache/cacheValueTypes'
 
 import { useConversationNavigationOwner } from '../useConversationNavigationOwner'
@@ -21,7 +20,7 @@ vi.mock('@renderer/ipc', () => ({
   useIpcOn: (event: string, handler: (payload: any) => void) => mocks.handlers.set(event, handler)
 }))
 
-const target = { conversationType: 'agent' as const, conversationId: 'session-1' }
+const target = { conversationType: 'assistant' as const, conversationId: 'topic-1' }
 
 function emit(event: string, payload: unknown): void {
   const handler = mocks.handlers.get(event)
@@ -35,33 +34,28 @@ describe('useConversationNavigationOwner', () => {
     vi.clearAllMocks()
   })
 
-  it('focuses a validated task tab and drops its ownership when the tab closes', () => {
+  it('focuses a conversation tab and drops its ownership when the tab closes', () => {
     const owner = {
-      activeTabId: 'task-tab',
-      tabs: [{ id: 'task-tab', type: 'route', url: '/app/scheduled-tasks?taskId=task', title: 'Task' }] as Tab[],
+      activeTabId: 'topic-tab',
+      tabs: [{ id: 'topic-tab', type: 'route', url: '/app/chat?topicId=topic-1', title: 'Topic' }] as Tab[],
       openTab: vi.fn(),
       setActiveTab: vi.fn()
     }
-    cacheService.setCasual('scheduled-task.conversation.task-tab', { taskId: 'task', sessionId: 'session-1' })
     const view = renderHook(({ value }) => useConversationNavigationOwner(value), { initialProps: { value: owner } })
-    emit('navigation.conversation_focus_or_open_requested', { requestId: 'task-focus', target, title: 'Task' })
-    expect(owner.setActiveTab).toHaveBeenCalledWith('task-tab')
+    emit('navigation.conversation_focus_or_open_requested', { requestId: 'topic-focus', target, title: 'Topic' })
+    expect(owner.setActiveTab).toHaveBeenCalledWith('topic-tab')
     expect(owner.openTab).not.toHaveBeenCalled()
     view.rerender({ value: { ...owner, tabs: [] } })
-    expect(cacheService.getCasual('scheduled-task.conversation.task-tab')).toBeUndefined()
-    emit('navigation.conversation_ownership_requested', { requestId: 'closed-task', target })
+    emit('navigation.conversation_ownership_requested', { requestId: 'closed-topic', target })
     expect(mocks.request).toHaveBeenCalledWith('navigation.report_conversation_ownership', {
-      requestId: 'closed-task',
+      requestId: 'closed-topic',
       ownsTarget: false
     })
   })
 
-  it.each([
-    ['assistant', '/app/chat?topicId=session-1'],
-    ['agent', '/app/agents?sessionId=session-1']
-  ] as const)('distinguishes the active %s task from an open background tab', (conversationType, url) => {
+  it('distinguishes the active conversation from an open background tab', () => {
     const owner = {
-      tabs: [{ id: 'task', type: 'route' as const, url, title: 'Task' }],
+      tabs: [{ id: 'topic', type: 'route' as const, url: '/app/chat?topicId=topic-1', title: 'Topic' }],
       activeTabId: 'settings',
       openTab: vi.fn(),
       setActiveTab: vi.fn()
@@ -69,17 +63,13 @@ describe('useConversationNavigationOwner', () => {
     const rendered = renderHook(({ value }) => useConversationNavigationOwner(value), {
       initialProps: { value: owner }
     })
-    const request = {
-      requestId: 'active-check',
-      target: { conversationType, conversationId: 'session-1' },
-      activeOnly: true
-    }
+    const request = { requestId: 'active-check', target, activeOnly: true }
     emit('navigation.conversation_ownership_requested', request)
     expect(mocks.request).toHaveBeenLastCalledWith('navigation.report_conversation_ownership', {
       requestId: 'active-check',
       ownsTarget: false
     })
-    rendered.rerender({ value: { ...owner, activeTabId: 'task' } })
+    rendered.rerender({ value: { ...owner, activeTabId: 'topic' } })
     emit('navigation.conversation_ownership_requested', request)
     expect(mocks.request).toHaveBeenLastCalledWith('navigation.report_conversation_ownership', {
       requestId: 'active-check',
@@ -95,17 +85,17 @@ describe('useConversationNavigationOwner', () => {
     emit('navigation.conversation_focus_or_open_requested', {
       requestId: 'locate',
       target,
-      title: 'Task',
+      title: 'Topic',
       messageId: 'older-message'
     })
     rendered.rerender({
-      tabs: [{ id: 'new-tab', type: 'route', url: '/app/agents?sessionId=session-1', title: 'Task' }]
+      tabs: [{ id: 'new-tab', type: 'route', url: '/app/chat?topicId=topic-1', title: 'Topic' }]
     })
     const locating = renderHook(() =>
       useConversationLocateRequest({
         navigationTabId: 'new-tab',
-        activeConversationId: 'session-1',
-        visibleConversationId: 'session-1'
+        activeConversationId: 'topic-1',
+        visibleConversationId: 'topic-1'
       })
     )
     await waitFor(() => expect(locating.result.current.locateMessageId).toBe('older-message'))
@@ -113,7 +103,7 @@ describe('useConversationNavigationOwner', () => {
     emit('navigation.conversation_focus_or_open_requested', {
       requestId: 'latest',
       target,
-      title: 'Task',
+      title: 'Topic',
       messageId: null
     })
     rendered.rerender({ tabs: [] })
@@ -136,9 +126,9 @@ describe('useConversationNavigationOwner', () => {
       ...owner,
       tabs: [
         {
-          id: 'agent-tab',
+          id: 'topic-tab',
           type: 'route' as const,
-          url: '/app/agents?sessionId=session-1',
+          url: '/app/chat?topicId=topic-1',
           title: 'Refactor project'
         }
       ]
@@ -158,9 +148,9 @@ describe('useConversationNavigationOwner', () => {
       activeTabId: '',
       tabs: [
         {
-          id: 'agent-tab',
+          id: 'topic-tab',
           type: 'route' as const,
-          url: '/app/agents?sessionId=session-1',
+          url: '/app/chat?topicId=topic-1',
           title: 'Refactor project'
         }
       ],
@@ -176,23 +166,12 @@ describe('useConversationNavigationOwner', () => {
       target,
       title: 'Refactor project'
     })
-    expect(owner.setActiveTab).toHaveBeenCalledWith('agent-tab')
+    expect(owner.setActiveTab).toHaveBeenCalledWith('topic-tab')
     expect(owner.openTab).not.toHaveBeenCalled()
     expect(mocks.request).toHaveBeenCalledWith('navigation.report_conversation_ownership', {
       requestId: 'request-1',
       ownsTarget: true
     })
-  })
-
-  it("hands a carried draft to the agent session's composer", () => {
-    const draft = { text: 'And the tests?', tokens: [], files: [], knowledgeBaseIds: [] }
-    renderHook(() =>
-      useConversationNavigationOwner({ activeTabId: '', tabs: [], openTab: vi.fn(), setActiveTab: vi.fn() })
-    )
-
-    emit('navigation.conversation_focus_or_open_requested', { requestId: 'request-1', target, title: 'Fix', draft })
-
-    expect(takeAgentDraftHandoffs('session-1')).toEqual([draft])
   })
 
   it('confirms a missing target only after the new tab is committed', async () => {
@@ -211,7 +190,7 @@ describe('useConversationNavigationOwner', () => {
       target,
       title: 'Refactor project'
     })
-    expect(owner.openTab).toHaveBeenCalledWith('/app/agents?sessionId=session-1', {
+    expect(owner.openTab).toHaveBeenCalledWith('/app/chat?topicId=topic-1', {
       forceNew: true,
       title: 'Refactor project'
     })
@@ -225,9 +204,9 @@ describe('useConversationNavigationOwner', () => {
         ...owner,
         tabs: [
           {
-            id: 'new-agent-tab',
+            id: 'new-topic-tab',
             type: 'route',
-            url: '/app/agents?sessionId=session-1',
+            url: '/app/chat?topicId=topic-1',
             title: 'Refactor project'
           }
         ]
@@ -271,9 +250,9 @@ describe('useConversationNavigationOwner', () => {
         ...owner,
         tabs: [
           {
-            id: 'new-agent-tab',
+            id: 'new-topic-tab',
             type: 'route',
-            url: '/app/agents?sessionId=session-1',
+            url: '/app/chat?topicId=topic-1',
             title: 'Refactor project'
           }
         ]

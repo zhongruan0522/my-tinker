@@ -1,6 +1,5 @@
 import type { ComponentType } from 'react'
 
-import type { PreviewSelection } from './selection'
 import type { PreviewDocument, PreviewErrorCode } from './source'
 
 export interface PreviewDiagnostic {
@@ -49,7 +48,6 @@ export interface FilePreviewPluginProps {
   fileName: string
   mediaType?: string
   document: PreviewDocument
-  onSelection?: (selection: PreviewSelection | null) => void
 }
 
 export interface FilePreviewPlugin {
@@ -57,5 +55,4 @@ export interface FilePreviewPlugin {
   extensions: readonly string[]
   mediaTypes: readonly string[]
   load: () => Promise<{ default: ComponentType<FilePreviewPluginProps> }>
-  supportsSelectionReference?: boolean
 }

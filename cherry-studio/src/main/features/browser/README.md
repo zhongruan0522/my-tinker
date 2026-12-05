@@ -65,25 +65,19 @@ The MCP adapter and input tools live in `mcp/` and `actions/`. The builtin facto
 drives pane controllers through `createControl()`. The factory has no direct feature import.
 See [Browser MCP server](./mcp/README.md) for tools, outputs and ownership limits.
 
-`AgentBrowserRegistry` binds verified renderer guests to their actual Agent Sessions. Pane MCP
-controllers borrow those guests and share actions with the standalone controller. Browser settings
-controls Agent access; bindings and manual browsing survive control-off. The Agent built-in tool catalog
-exposes a browser group opt-out. Old browser MCP bindings are excluded from the Agent server set;
-The persistent Browser control switch grants all known browser tools without per-action approval.
-Agent control and opening website links in the built-in browser default to enabled; saved choices
-remain unchanged. Configure both in Settings → Browser.
-Runtime gates and queued dispatch recheck the switch, so turning it off revokes Agent access. Ordinary pages use
-`persist:agent-browser` and permit public/LAN/loopback HTTP(S); preview/artifact profiles stay separate.
+`BrowserGuestRegistry` binds verified renderer guests to their conversation. Pane
+controllers borrow those guests and share actions with the standalone controller. Ordinary pages use
+`persist:agent-browser` and permit public/LAN/loopback HTTP(S); the local HTML file profile stays separate.
 The session service owns ordinary guests' popup handlers across all host windows. HTTP(S) popup
-links create a page in the bound guest’s conversation or open a standalone browser tab. Background-tab requests preserve the current conversation page selection. Agent attachment and
-control revocation do not replace this handler; shutdown removes the routing along with history tracking.
+links create a page in the bound guest’s conversation or open a standalone browser tab. Background-tab requests preserve the current conversation page selection.
+Shutdown removes the routing along with history tracking.
 History is SQLite-backed through `BrowserHistoryService`. The session service tracks ordinary webview
-lifetimes independently of Agent bindings; history entries reopen in browser tabs sharing the same partition. Import readers live in `import/` and
+lifetimes; history entries reopen in browser tabs sharing the same partition. Import readers live in `import/` and
 run as tracked, cancellable operations of this lifecycle service. Cookie decryption uses per-import
 keys from macOS Keychain, Windows current-user DPAPI or Linux Secret Service/KWallet. Helpers are
 bounded, cancelled and awaited; keys are not persisted. Windows app-bound cookies and partitioned
 cookies remain unsupported, with per-reason counts.
-`list_web_tools` / `call_web_tool` use native CDP WebMCP in managed and Agent-bound guests.
+`list_web_tools` / `call_web_tool` use native CDP WebMCP in managed and conversation-bound guests.
 `GuestSession` owns the memory-only `WebMcpTools` registry; document changes invalidate tool IDs.
 Invocation results and metadata are untrusted, input schemas use the MCP SDK validator, and
 cancellation/cleanup are bounded. Main-document imperative tools are supported; declarative forms
@@ -112,13 +106,13 @@ Firefox `favicons.sqlite` imports populate the same cache for up to 256 recent h
 History rendering reads local data URLs, never a third-party favicon service. Clearing history
 also clears these cached images; uncached or failed images fall back to the globe icon.
 
-Explicit `file://` HTML entries, including address-bar and Agent opens, use the isolated
-`agent-html-artifact` profile. They can execute page scripts and load relative resources
+Explicit `file://` HTML entries, including address-bar opens, use the isolated
+`html-file` profile. They can execute page scripts and load relative resources
 within the opened file's directory. Opening a different file establishes a fresh guest
 and directory authorization. Ordinary HTTP(S) guests cannot navigate into local files;
-the artifact policy also rejects directory escapes and symlink escapes.
+the file policy also rejects directory escapes and symlink escapes.
 
-Agent pointer actions publish a host-rendered cursor through the binding-owned `BrowserCursor`.
+Pointer actions publish a host-rendered cursor through the binding-owned `BrowserCursor`.
 Only a presented, focused host waits for arrival, bounded by 250 ms and the action deadline.
 Owner/tab/document/sequence checks reject unrelated acknowledgements; cancellation, navigation and
 binding disposal invalidate pending input. Actions re-resolve their element after the visual wait,
@@ -130,7 +124,7 @@ scoot along their travel axis; long moves follow a cubic Bezier curve with dista
 Position convergence acknowledges arrival independently of decorative settling. A delayed, bounded
 thinking sway ends with a spring fade, then the loop stops. Reduced motion skips movement and sway;
 blur, inactive presentation, navigation and unmount cancel animation immediately. Explicit visibility tools remain deferred under [#20335](https://github.com/CherryHQ/cherry-studio/issues/20335).
-Agent guests are owned by a stable renderer runtime outside page Activity boundaries. Pane visibility
+Conversation guests are owned by a stable renderer runtime outside page Activity boundaries. Pane visibility
 only supplies an anchor; it does not attach or detach control. Guest creation and pane presentation
 use separate IPC events. Per-tool execution leases temporarily disable background throttling and
 restore its previous value after the last execution. Webview screenshots retain a native frame
@@ -144,6 +138,6 @@ ownership changes reject the input before CDP keyboard dispatch.
 
 Conversation panes retain multiple independent pages. The renderer runtime owns their ordered collection,
 selection and guests; main verifies each stable `pageId` and issues a fresh binding `tabId` on attachment.
-Switching pages changes only presentation anchors. Agent handles retain their exact target independently
+Switching pages changes only presentation anchors. Acquired handles retain their exact target independently
 of user selection, and closing a page revokes only that binding. Page collection restoration after restart
 is not provided. See the [session-browser Spec](../../../../.agents/notes/proposed/feature/2026-11-14-session-browser-tabs.md).

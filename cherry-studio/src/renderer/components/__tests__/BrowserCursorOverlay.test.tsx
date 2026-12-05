@@ -11,8 +11,8 @@ import { BrowserCursorOverlay } from '../BrowserCursorOverlay'
 
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request: vi.fn().mockResolvedValue(undefined) }, useIpcOn: vi.fn() }))
 
-describe('Agent cursor presentation', () => {
-  const identity = { sessionId: 'session', tabId: 'tab' }
+describe('Browser cursor presentation', () => {
+  const identity = { topicId: 'topic', tabId: 'tab' }
   let guest: WebviewTag
   const emit = (state: BrowserCursorState) =>
     act(() => {

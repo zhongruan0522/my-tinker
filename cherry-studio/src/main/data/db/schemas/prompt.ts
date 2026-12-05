@@ -33,10 +33,10 @@ export const promptTable = sqliteTable(
 )
 
 /**
- * Prompt binding table - associates restricted prompts with an Assistant or Agent.
+ * Prompt binding table - associates restricted prompts with an Assistant.
  *
  * The polymorphic target has no FK. Target-owning services must call
- * `PromptService.purgeForTargetTx()` when deleting an Assistant or Agent.
+ * `PromptService.purgeForTargetTx()` when deleting an Assistant.
  */
 export const promptBindingTable = sqliteTable(
   'prompt_binding',

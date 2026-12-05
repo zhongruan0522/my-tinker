@@ -1,11 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type ComponentProps, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ScrollArea } from '@cherrystudio/ui'
 
-import { LocalAgentModelSelector } from '../../LocalAgentModelSelector'
 import { LocalAgentModelList } from '../LocalAgentModelList'
 
 vi.unmock('@cherrystudio/ui')
@@ -207,139 +206,5 @@ describe('local agent model search', () => {
     fireEvent.keyDown(search, { key: 'Escape' })
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(onSelect).not.toHaveBeenCalled()
-  })
-
-  it('can select a provider model by keyboard when official subscription models are read-only', async () => {
-    const user = userEvent.setup()
-    const onSelect = vi.fn(async () => true)
-    render(
-      <LocalAgentModelSelector
-        trigger={<button type="button">Models</button>}
-        models={[
-          { id: 'gateway', name: 'Gateway model', source: 'gateway', group: 'Provider A' },
-          { id: 'native', name: 'Native model', source: 'native' }
-        ]}
-        value="native"
-        sourceRestrictions={{ native: 'Default switching unavailable' }}
-        loaded
-        onLoad={async () => {}}
-        onSelect={onSelect}
-      />
-    )
-    await user.click(screen.getByRole('button', { name: 'Models' }))
-    const native = screen.getByRole('option', { name: 'Native model', selected: true })
-    expect(native).toHaveAttribute('aria-disabled', 'true')
-    expect(native).toHaveAccessibleDescription('Default switching unavailable')
-    expect(screen.getByRole('option', { name: 'Gateway model' })).toBeVisible()
-    await user.click(native)
-    expect(onSelect).not.toHaveBeenCalled()
-    await user.keyboard('{ArrowDown}{Enter}')
-    expect(onSelect).toHaveBeenCalledWith('gateway')
-  })
-
-  it('keeps the active gateway option available to the search field during keyboard navigation', async () => {
-    const user = userEvent.setup()
-    const onSelect = vi.fn(async () => true)
-    render(
-      <LocalAgentModelSelector
-        trigger={<button type="button">Models</button>}
-        models={Array.from({ length: 100 }, (_, index) => ({
-          id: `model-${index}`,
-          name: `Gateway model ${index}`,
-          group: 'Gateway provider',
-          source: 'gateway'
-        }))}
-        value="model-70"
-        loaded
-        onLoad={async () => {}}
-        onSelect={onSelect}
-      />
-    )
-    await user.click(screen.getByRole('button', { name: 'Models' }))
-    const search = screen.getByRole('textbox')
-    const selected = screen.getByRole('option', { name: 'Gateway model 70', selected: true })
-    expect(search).toHaveAttribute('aria-activedescendant', selected.id)
-    expect(screen.queryByRole('option', { name: 'Gateway model 99' })).not.toBeInTheDocument()
-
-    await user.keyboard('{PageDown}')
-    const next = screen.getByRole('option', { name: 'Gateway model 82' })
-    expect(search).toHaveAttribute('aria-activedescendant', next.id)
-    await user.keyboard('{Enter}')
-    expect(onSelect).toHaveBeenCalledWith('model-82')
-  })
-
-  it('searches official and provider groups together and selects the visible model with the keyboard', async () => {
-    const user = userEvent.setup()
-    const onSelect = vi.fn(async () => true)
-    render(
-      <LocalAgentModelSelector
-        trigger={<button type="button">Models</button>}
-        models={[
-          { id: 'native', name: 'Beta Native', source: 'native' },
-          { id: 'alpha', name: 'Alpha', source: 'gateway', group: 'Provider A' },
-          { id: 'beta', name: 'Beta', source: 'gateway', group: 'Provider B' }
-        ]}
-        value="alpha"
-        loaded
-        onLoad={async () => {}}
-        onSelect={onSelect}
-      />
-    )
-    await user.click(screen.getByRole('button', { name: 'Models' }))
-    const search = screen.getByRole('textbox')
-    expect(search).toHaveFocus()
-    await user.type(search, 'Beta')
-    expect(screen.getByRole('option', { name: 'Beta Native' })).toBeVisible()
-    expect(screen.getByRole('option', { name: 'Beta' })).toBeVisible()
-    await user.clear(search)
-    await user.type(search, 'Provider B')
-    expect(screen.getByRole('option', { name: 'Beta' })).toBeVisible()
-    expect(screen.queryByRole('option', { name: 'Alpha' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'Beta Native' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '清除' }))
-    expect(search).toHaveFocus()
-    expect(screen.getByRole('option', { name: 'Alpha', selected: true })).toBeVisible()
-    await user.keyboard('{ArrowDown}{Enter}')
-    expect(onSelect).toHaveBeenCalledWith('beta')
-    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
-  })
-
-  it('filters official and provider models by the same capability', async () => {
-    const user = userEvent.setup()
-    render(
-      <LocalAgentModelSelector
-        trigger={<button type="button">Models</button>}
-        models={[
-          { id: 'native', name: 'Native model', source: 'native', tags: ['image-recognition'] },
-          {
-            id: 'gw-reasoning',
-            name: 'DeepSeek R1',
-            source: 'gateway',
-            group: 'CherryIN',
-            tags: ['reasoning', 'function-call']
-          },
-          {
-            id: 'gw-vision',
-            name: 'Kimi VL',
-            source: 'gateway',
-            group: 'CherryAI',
-            tags: ['image-recognition', 'free']
-          }
-        ]}
-        value="gw-reasoning"
-        loaded
-        onLoad={async () => {}}
-        onSelect={async () => true}
-      />
-    )
-    await user.click(screen.getByRole('button', { name: 'Models' }))
-    const filterBar = screen.getByTestId('model-selector-filter-tags')
-    await user.click(within(filterBar).getByText('视觉'))
-    expect(screen.getByRole('option', { name: 'Native model' })).toBeVisible()
-    expect(screen.getByRole('option', { name: 'Kimi VL' })).toBeVisible()
-    expect(screen.queryByRole('option', { name: 'DeepSeek R1' })).not.toBeInTheDocument()
-    await user.click(within(filterBar).getByText('视觉'))
-    expect(screen.getByRole('option', { name: 'DeepSeek R1' })).toBeVisible()
-    expect(screen.getByRole('option', { name: 'Kimi VL' })).toBeVisible()
   })
 })

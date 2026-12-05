@@ -31,18 +31,18 @@ type ListToolsOptions = {
 @DependsOn(['McpRuntimeService'])
 export class McpCatalogService extends BaseService {
   private prewarmCancelled = false
-  /** Single-flights `warmToolsCache` refreshes per serverId so concurrent sessions warming
+  /** Single-flights `warmToolsCache` refreshes per serverId so concurrent callers warming
    *  the same server at once don't each open a connection to it. */
   private readonly warmRefreshInFlight = new Map<string, Promise<void>>()
   private readonly projectionRevisions = new Map<string, number>()
 
   /**
    * Fires when a server's `mcp.tools.<serverId>` shared-cache **content** actually changes
-   * (see `writeToolsCache`). This is the push-invalidation channel that keeps per-session
-   * tool snapshots consistent with the cache: the Claude Agent SDK snapshots each MCP bridge
-   * server's tools once per session and never re-reads on its own, so the bridge
+   * (see `writeToolsCache`). This is the push-invalidation channel that keeps snapshot
+   * consumers consistent with the cache: an MCP client snapshots each MCP bridge server's
+   * tools once per session and never re-reads on its own, so the bridge
    * (`createMcpBridgeServer`) subscribes here and relays every cache change as an MCP
-   * `tools/list_changed` notification, prompting the SDK to re-list against the fresh cache.
+   * `tools/list_changed` notification, prompting the client to re-list against the fresh cache.
    *
    * The runtime event carries the SDK's refreshed catalog; this event only announces
    * changes to the application projection, so consumers must not trigger another refresh.
@@ -97,8 +97,7 @@ export class McpCatalogService extends BaseService {
    * Backoff state is maintained here too, so clearing or replacing the shared cache cannot
    * leave a stale retry backoff marker behind. Change detection compares effective content
    * (`undefined` reads as `[]`, so first-write of an empty list is not a "change"): consumers
-   * debounce on it because a spurious fire makes the SDK re-list and active sessions rebuild
-   * their host-side tool metadata and policy snapshot. Stringify order-sensitivity is fine —
+   * debounce on it because a spurious fire makes clients re-list. Stringify order-sensitivity is fine —
    * lists are rebuilt from the same upstream source, so key/element order is stable across refreshes.
    */
   private writeToolsCache(serverId: string, tools: McpTool[], failureBackoffMs = 0): void {
@@ -188,12 +187,12 @@ export class McpCatalogService extends BaseService {
   /**
    * Read a server's tools from the shared `mcp.tools.<serverId>` cache. This is a
    * **cache-only** facade: it never connects to the upstream MCP server, so a dead or
-   * slow server can't block the agent/chat startup hot path that lists tools (issue
+   * slow server can't block the chat startup hot path that lists tools (issue
    * #16242). Connecting + listing is owned by `refreshTools` and the background warmers
    * (`prewarmActiveServerTools`, the `onToolListChanged` refresh, the renderer's
    * on-demand `refreshTools`). Cold cache → `[]` plus a non-blocking refresh kick; when
    * that refresh lands, `writeToolsCache` fires `onToolsCacheUpdated`, so snapshot
-   * consumers (the SDK bridge) re-read within the same session instead of waiting for
+   * consumers (the MCP bridge) re-read within the same session instead of waiting for
    * the next one.
    */
   public listTools(serverId: string, options: ListToolsOptions = {}): McpTool[] {
@@ -201,7 +200,7 @@ export class McpCatalogService extends BaseService {
     // `undefined` = never warmed (distinct from a warmed-but-empty/dead server that holds `[]`).
     // Kick a one-shot, non-blocking refresh so the next read is populated; dead servers keep
     // their `[]` and are not re-probed here. Routed through the single-flighted warm so a kick
-    // racing an in-flight session warm doesn't open a second connection to the same server.
+    // racing an in-flight warm doesn't open a second connection to the same server.
     if (cached === undefined) void this.warmToolsCache(serverId)
     const audience = options.audience
     const tools = audience ? (cached ?? []).filter((tool) => isMcpToolVisibleTo(tool, audience)) : (cached ?? [])

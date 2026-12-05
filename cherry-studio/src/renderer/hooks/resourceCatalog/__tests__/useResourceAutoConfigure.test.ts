@@ -8,16 +8,6 @@ const fetchGenerate = vi.hoisted(() => vi.fn<(input: { content: string; utilityT
 const installPreset = vi.hoisted(() => vi.fn())
 
 vi.mock('@renderer/utils/aiGeneration', () => ({ fetchGenerate }))
-vi.mock('@renderer/hooks/useSkills', () => ({
-  useInstalledSkills: () => ({
-    loading: false,
-    skills: [
-      { id: 'skill-review', name: 'Review', source: 'marketplace', isGlobalEnabled: true },
-      { id: 'skill-builtin', name: 'Builtin', source: 'builtin', isGlobalEnabled: true },
-      { id: 'skill-off', name: 'Off', source: 'marketplace', isGlobalEnabled: false }
-    ]
-  })
-}))
 vi.mock('@renderer/hooks/useKnowledgeBase', () => ({
   useKnowledgeBases: () => ({ isLoading: false, bases: [{ id: 'kb-docs', name: 'Docs' }] })
 }))
@@ -46,20 +36,18 @@ describe('useResourceAutoConfigure', () => {
     MockUseDataApiUtils.mockMutationWithTrigger('POST', '/mcp-servers/install-preset', installPreset)
   })
 
-  it('never links builtin or disabled skills, or inactive or browser MCP servers', async () => {
+  it('never links inactive or browser MCP servers', async () => {
     fetchGenerate.mockResolvedValue(
       JSON.stringify({
         name: 'Reviewer',
         prompt: 'You review.',
-        skillIds: ['skill-review', 'skill-builtin', 'skill-off'],
         mcpServerIds: ['mcp-github', 'mcp-inactive', 'mcp-browser'],
         knowledgeBaseIds: ['kb-docs']
       })
     )
-    const { result } = renderHook(() => useResourceAutoConfigure('agent'))
+    const { result } = renderHook(() => useResourceAutoConfigure())
 
     const draft = await result.current.generate({
-      agentType: 'claude-code',
       purpose: 'Review PRs',
       name: '',
       signal: new AbortController().signal
@@ -67,13 +55,12 @@ describe('useResourceAutoConfigure', () => {
 
     expect(result.current.ready).toBe(true)
     expect(draft).toMatchObject({
-      skillIds: ['skill-review'],
       mcpServerIds: ['mcp-github'],
       knowledgeBaseIds: ['kb-docs']
     })
     expect(fetchGenerate.mock.calls[0][0].utilityTask).toBe(true)
     const offered = fetchGenerate.mock.calls[0][0].content
-    for (const hidden of ['skill-builtin', 'skill-off', 'mcp-inactive', 'mcp-browser']) {
+    for (const hidden of ['mcp-inactive', 'mcp-browser']) {
       expect(offered).not.toContain(hidden)
     }
   })
@@ -86,10 +73,9 @@ describe('useResourceAutoConfigure', () => {
         mcpServerIds: ['preset:@cherry/fetch', 'preset:@cherry/brave-search', 'preset:@cherry/sequentialthinking']
       })
     )
-    const { result } = renderHook(() => useResourceAutoConfigure('assistant'))
+    const { result } = renderHook(() => useResourceAutoConfigure())
 
     const draft = await result.current.generate({
-      agentType: 'claude-code',
       purpose: 'Research the web',
       name: '',
       signal: new AbortController().signal
@@ -105,7 +91,7 @@ describe('useResourceAutoConfigure', () => {
 
   it('installs picked featured servers once, active, and swaps in their new IDs', async () => {
     installPreset.mockResolvedValue({ id: 'mcp-fetch-new', name: '@cherry/fetch' })
-    const { result } = renderHook(() => useResourceAutoConfigure('agent'))
+    const { result } = renderHook(() => useResourceAutoConfigure())
 
     const ids = await result.current.installFeaturedMcpServers(['mcp-github', 'preset:@cherry/fetch'])
 
@@ -115,7 +101,7 @@ describe('useResourceAutoConfigure', () => {
 
   it('fails when a featured server cannot be installed', async () => {
     installPreset.mockRejectedValue(new Error('npm offline'))
-    const { result } = renderHook(() => useResourceAutoConfigure('agent'))
+    const { result } = renderHook(() => useResourceAutoConfigure())
 
     await expect(result.current.installFeaturedMcpServers(['preset:@cherry/fetch'])).rejects.toThrow('npm offline')
   })

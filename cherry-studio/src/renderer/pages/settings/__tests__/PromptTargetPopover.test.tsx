@@ -23,12 +23,12 @@ const assistant: PromptTargetOption = {
   group: 'Assistants',
   target: { type: 'assistant', id: assistantId }
 }
-const agentId = '33333333-3333-4333-8333-333333333333'
-const agent: PromptTargetOption = {
-  value: `agent:${agentId}`,
-  label: 'Agent B',
-  group: 'Agents',
-  target: { type: 'agent', id: agentId }
+const otherAssistantId = '33333333-3333-4333-8333-333333333333'
+const otherAssistant: PromptTargetOption = {
+  value: `assistant:${otherAssistantId}`,
+  label: 'Assistant B',
+  group: 'Assistants',
+  target: { type: 'assistant', id: otherAssistantId }
 }
 const binding: PromptBindingRelation = {
   promptId: prompt.id,
@@ -58,7 +58,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { count?: number; title?: string }) => {
       if (key === 'settings.prompts.binding.manageTargets') return `Manage ${options?.title}`
-      if (key === 'settings.prompts.binding.searchTargets') return 'Search assistants or agents'
+      if (key === 'settings.prompts.binding.searchTargets') return 'Search assistants'
       if (key === 'settings.prompts.binding.noTargets') return 'No targets'
       if (key === 'settings.prompts.binding.unassigned') return 'Not assigned'
       if (key === 'common.no_results') return 'No results'
@@ -91,12 +91,12 @@ const renderPopover = (bindings: PromptBindingRelation[]) =>
       isLoadingTargets={false}
       onRetry={vi.fn()}
       prompt={prompt}
-      targets={[assistant, agent]}
+      targets={[assistant, otherAssistant]}
     />
   )
 
 describe('PromptTargetPopover', () => {
-  it('groups targets and filters their names', async () => {
+  it('filters target names', async () => {
     const user = userEvent.setup()
     renderPopover([])
 
@@ -108,16 +108,15 @@ describe('PromptTargetPopover', () => {
       within(screen.getByRole('group', { name: 'Assistants' })).getByRole('option', { name: 'Assistant A' })
     ).toBeInTheDocument()
     expect(
-      within(screen.getByRole('group', { name: 'Agents' })).getByRole('option', { name: 'Agent B' })
+      within(screen.getByRole('group', { name: 'Assistants' })).getByRole('option', { name: 'Assistant B' })
     ).toBeInTheDocument()
-    fireEvent.change(screen.getByPlaceholderText('Search assistants or agents'), {
-      target: { value: 'Agent B' }
+    fireEvent.change(screen.getByPlaceholderText('Search assistants'), {
+      target: { value: 'Assistant B' }
     })
 
     await waitFor(() => {
-      expect(screen.queryByRole('group', { name: 'Assistants' })).not.toBeInTheDocument()
-      expect(screen.getByRole('group', { name: 'Agents' })).toBeInTheDocument()
-      expect(screen.getByRole('option', { name: 'Agent B' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: 'Assistant A' })).not.toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'Assistant B' })).toBeInTheDocument()
     })
   })
 

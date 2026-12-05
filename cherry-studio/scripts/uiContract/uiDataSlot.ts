@@ -70,7 +70,7 @@ function getElementRef(element: ReactElement): RefTarget {
  * render, and a state-setter ref in that chain (e.g. Radix PopperAnchor's)
  * then pulses null/node; during interrupted mounts the pulses can land in
  * separate commits and self-sustain until "Maximum update depth exceeded"
- * (reproduced via the agent composer toolbar tooltips). Delegating to another
+ * (reproduced via the composer toolbar tooltips). Delegating to another
  * Slot would rebuild the leaf's composed ref each render, so this wrapper
  * merges slot props itself and hands the leaf ONE pinned ref identity that
  * reads the latest targets at attach time.

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef } from 'react'
 
 import { useOptionalRightPanelActions, useOptionalRightPanelState } from '../Shell'
 
-/** Right-pane id of the Assistant / Agent profile, shared by both conversation pages. */
+/** Right-pane id of the Assistant profile. */
 export const PROFILE_PANE_ID = 'profile'
 
 export interface ProfilePaneToggle {

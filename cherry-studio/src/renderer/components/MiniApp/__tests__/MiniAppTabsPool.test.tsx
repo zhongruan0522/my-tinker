@@ -28,7 +28,6 @@ vi.mock('@renderer/ipc', () => ({
     ipc.events.set(name, fn)
   }
 }))
-vi.mock('@renderer/components/AgentBrowserRuntimeHost', () => ({ AgentBrowserRuntimeHost: () => null }))
 vi.mock('@renderer/hooks/command', () => ({ useCommandContextKey: () => {} }))
 vi.mock('@renderer/pages/miniApps/components/MinimalToolbar', () => ({
   default: ({

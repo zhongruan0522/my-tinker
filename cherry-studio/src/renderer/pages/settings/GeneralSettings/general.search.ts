@@ -14,6 +14,13 @@ export const entries: SettingsSearchEntry[] = [
     aliases: ['language', '语言']
   },
   {
+    anchorId: 'reply-language',
+    titleKey: 'settings.reply_language.label',
+    groupKey: 'common.language',
+    descriptionKey: 'settings.reply_language.description',
+    aliases: ['language', 'reply language']
+  },
+  {
     anchorId: 'launch-onboot',
     titleKey: 'settings.launch.onboot',
     groupKey: 'settings.general.sections.startup',
@@ -57,13 +64,6 @@ export const entries: SettingsSearchEntry[] = [
     aliases: ['gpu']
   },
   {
-    anchorId: 'commit-attribution',
-    titleKey: 'settings.general.commit_attribution.title',
-    groupKey: 'settings.general.sections.agent',
-    descriptionKey: 'settings.general.commit_attribution.description',
-    aliases: ['attribution', 'Co-Authored-By', 'Claude Code', '署名', '共同作者']
-  },
-  {
     anchorId: 'enable-developer-mode',
     titleKey: 'settings.developer.enable_developer_mode',
     groupKey: 'settings.general.sections.developer'
@@ -78,13 +78,6 @@ export const entries: SettingsSearchEntry[] = [
     anchorId: 'context-enabled',
     titleKey: 'settings.models.context_management.enabled',
     groupKey: 'settings.models.context_management.title'
-  },
-  {
-    anchorId: 'agent-language',
-    titleKey: 'settings.agent.language.label',
-    groupKey: 'settings.general.sections.agent',
-    descriptionKey: 'settings.agent.language.description',
-    aliases: ['language', 'agent language', 'reply language']
   },
   {
     anchorId: 'retry-enabled',

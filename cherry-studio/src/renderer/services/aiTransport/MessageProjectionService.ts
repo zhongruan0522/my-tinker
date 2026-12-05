@@ -25,7 +25,6 @@ const EMPTY: ProjectionSnapshot = Object.freeze({ view: null })
 interface LiveRow {
   id: string
   at: number
-  turnOrigin: MessageTextChange['turnOrigin']
   addressed: boolean
   layout?: ProjectionRowLayout
 }
@@ -54,9 +53,7 @@ interface Entry {
 }
 
 function key(target: ProjectionTarget): string {
-  return target.kind === 'topic'
-    ? JSON.stringify(['topic', target.topicId])
-    : JSON.stringify(['child', target.sessionId, target.toolCallId])
+  return JSON.stringify(['topic', target.topicId])
 }
 
 /** One subscription per window and view, shared by cards, panels and message lists. */
@@ -206,16 +203,12 @@ export class MessageProjectionService {
         return (
           slot && {
             messageId: slot.row.id,
-            turnOrigin: slot.row.turnOrigin,
             value: slot.value,
             awaitingText: slot.awaitingText
           }
         )
       },
-      (id) => {
-        const row = entry.rows.get(id)
-        return row?.addressed ? { turnOrigin: row.turnOrigin } : undefined
-      }
+      (id) => entry.rows.get(id)?.addressed === true
     )
     if (!edits) return false
     entry.revision = revision
@@ -273,7 +266,6 @@ export class MessageProjectionService {
         const row: LiveRow = {
           id: item.id,
           at,
-          turnOrigin: item.metadata?.turnOrigin,
           addressed: (item.partIds?.length ?? 0) === item.parts.length
         }
         entry.rows.set(item.id, row)
@@ -319,45 +311,20 @@ export class MessageProjectionService {
           if (value !== entry.parts.get(id)?.value) for (const listener of entry.subscriptions.get(id) ?? []) listener()
       }
     }
-    let detailOwner: { topicId: string; sessionId?: string; release: () => void } | undefined
-    const bindDetailOwner = (view: MessageProjectionView | null) => {
-      const topicId =
-        target.kind === 'topic'
-          ? target.topicId
-          : view?.kind === 'child'
-            ? `agent-session:${view.sessionId}`
-            : undefined
-      if (detailOwner?.topicId === topicId) return
-      detailOwner?.release()
-      detailOwner = topicId
-        ? {
-            topicId,
-            sessionId: topicId.startsWith('agent-session:') ? topicId.slice('agent-session:'.length) : undefined,
-            release: toolResultService.retainTopic(topicId)
-          }
-        : undefined
-    }
-    bindDetailOwner(null)
-    const stopDataChanges = dataApiService.onDataChanged(
-      ['/agent-sessions/:sessionId/messages', '/topics/:topicId/messages'],
-      (effects) => {
-        const owner = detailOwner
-        if (!owner) return
-        const endpoint = owner.sessionId ? '/agent-sessions/:sessionId/messages' : '/topics/:topicId/messages'
-        const ids = new Set<string>()
-        for (const effect of effects) {
-          if (effect.endpoint !== endpoint) continue
-          const scopedId = owner.sessionId ? effect.routeParams?.sessionId : effect.routeParams?.topicId
-          if (scopedId !== undefined && scopedId !== (owner.sessionId ?? owner.topicId)) continue
-          if (effect.kind !== 'projection' || !effect.entityIds) {
-            toolResultService.invalidateTopic(owner.topicId)
-            return
-          }
-          for (const id of effect.entityIds) ids.add(id)
+    const topicId = target.topicId
+    const releaseToolResults = toolResultService.retainTopic(topicId)
+    const stopDataChanges = dataApiService.onDataChanged('/topics/:topicId/messages', (effects) => {
+      const ids = new Set<string>()
+      for (const effect of effects) {
+        if (effect.routeParams?.topicId !== undefined && effect.routeParams?.topicId !== topicId) continue
+        if (effect.kind !== 'projection' || !effect.entityIds) {
+          toolResultService.invalidateTopic(topicId)
+          return
         }
-        for (const id of ids) toolResultService.invalidateMessage(owner.topicId, id)
+        for (const id of effect.entityIds) ids.add(id)
       }
-    )
+      for (const id of ids) toolResultService.invalidateMessage(topicId, id)
+    })
     let subscriptionId = ''
     let disposed = false
     let loading = false
@@ -406,7 +373,6 @@ export class MessageProjectionService {
       }
       entry.revision = next.revision
       const notifyParts = current?.messages !== next.messages ? indexParts(next) : undefined
-      bindDetailOwner(next)
       for (const patch of update.patches) if (patch.type === 'tool-result') toolResultService.invalidate(patch.ref)
       this.notify(entry, { view: next })
       notifyParts?.()
@@ -415,7 +381,7 @@ export class MessageProjectionService {
     const attach = async () => {
       if (disposed || loading) return
       detach(subscriptionId)
-      if (detailOwner) toolResultService.invalidateTopic(detailOwner.topicId)
+      toolResultService.invalidateTopic(topicId)
       const generation = crypto.randomUUID()
       subscriptionId = generation
       pending = []
@@ -425,11 +391,9 @@ export class MessageProjectionService {
         const view = await ipcApi.request('ai.projection.attach', { target, subscriptionId: generation })
         if (disposed || subscriptionId !== generation) return
         loading = false
-        if (view && view.kind !== target.kind) throw new Error('Projection owner mismatch')
         entry.revision = view?.revision ?? 0
         const notifyParts = indexParts(view)
-        bindDetailOwner(view)
-        if (detailOwner) toolResultService.invalidateTopic(detailOwner.topicId)
+        toolResultService.invalidateTopic(topicId)
         this.notify(entry, { view })
         notifyParts()
         if (overflow) {
@@ -463,8 +427,7 @@ export class MessageProjectionService {
       detach(subscriptionId)
       pending = []
       stopDataChanges()
-      detailOwner?.release()
-      detailOwner = undefined
+      releaseToolResults()
     }
     void attach()
   }

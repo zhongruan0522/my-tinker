@@ -93,7 +93,10 @@ function createController(state: DoctorState) {
   } satisfies DoctorController
 }
 
-function renderPanel(state: DoctorState, subject: DoctorSubjectRef = { kind: 'agent', agentId: 'no-model' }) {
+function renderPanel(
+  state: DoctorState,
+  subject: DoctorSubjectRef = { kind: 'chat', providerId: 'deepseek', modelId: 'deepseek-v4-flash' }
+) {
   const controller = createController(state)
   render(<ErrorDiagnosisPanel doctorController={controller} subject={subject} />)
   return controller
@@ -223,29 +226,6 @@ describe('ErrorDiagnosisPanel contextual diagnosis', () => {
       { kind: 'navigate', target: '/settings/provider' },
       'completed-contextual'
     )
-  })
-
-  it('marks connectivity steps as skipped while an Agent without a model runs only applicable checks', async () => {
-    const user = userEvent.setup()
-    renderPanel({
-      status: 'running',
-      runId: 'run-no-model',
-      tier: 'live',
-      selectedCheckIds: ['network-online'],
-      startedAt: '2026-09-17T00:00:00.000Z',
-      activeCheckIds: ['network-online'],
-      results: []
-    })
-
-    const panel = screen.getByRole('region', { name: 'Diagnosing' })
-    expect(within(panel).getAllByText('Skipped')).toHaveLength(3)
-    expect(within(panel).queryByText('Pending')).not.toBeInTheDocument()
-
-    const endpoint = within(panel).getByRole('button', { name: /Selected model endpoint/ })
-    await user.click(endpoint)
-    expect(
-      within(endpoint.closest('[data-slot="accordion-item"]') as HTMLElement).getAllByText('Skipped')
-    ).toHaveLength(2)
   })
 
   it.each([

@@ -1,6 +1,6 @@
 # Message Components Design Rules
 
-This directory contains the shared message display component family for Home, Agents, History, Quick Assistant, and other chat-like surfaces.
+This directory contains the shared message display component family for Home, History, Quick Assistant, and other chat-like surfaces.
 
 The goal is one reusable message UI implementation with page-specific data and capabilities injected through adapters and providers.
 
@@ -25,9 +25,8 @@ This directory must not own page shell concerns:
 - right panes
 - settings panels
 - Home topic tabs
-- Agent session sidebars
 
-Page-only UI should stay in the page directory. If a component is only a Home or Agent adapter, keep it in `adapters/` or move it back to the page side.
+Page-only UI should stay in the page directory. If a component is only a Home adapter, keep it in `adapters/` or move it back to the page side.
 
 ## Directory Layout
 
@@ -44,7 +43,7 @@ Page-only UI should stay in the page directory. If a component is only a Home or
 
 `MessageContentProvider` owns the internal parts context. Pages and adapters should pass
 `state.partsByMessageId` into the message-list provider value; they should not wrap `PartsProvider` manually.
-Read one row with `messagePartsAt(rows, messageId)`. Home and Agent supply sparse live replies over the history index. Use `messagePartEntries(rows)` for operations that need the whole conversation. An addressed live row with zero parts clears the displayed body until history takes ownership.
+Read one row with `messagePartsAt(rows, messageId)`. Home supplies sparse live replies over the history index. Use `messagePartEntries(rows)` for operations that need the whole conversation. An addressed live row with zero parts clears the displayed body until history takes ownership.
 
 Directory names stay lowercase. React component files stay PascalCase.
 
@@ -66,14 +65,8 @@ type MessageListProviderValue = {
 - `actions`: executable capabilities, such as loading older messages, selecting an active branch, deleting a message group, or regenerating a message.
 - `meta`: environment and non-command display metadata, such as assistant profile or export filename.
 
-Agent display segments carry a canonical source identity separately from their row IDs. Each visible
-content segment renders the Run header. The final content segment owns its actions and statistics.
-The adapter indicates whether a segment precedes its Run's latest placed input. The shared renderer
-uses that fact and the group's own part states to select its disclosure while the Run continues.
-Timeline markers bypass the assistant frame and are not selectable messages. Toggling the identity
-slot keeps the body node and its focused or expanded tool descendants mounted.
 
-Shared UI components should treat missing actions as unavailable capabilities. Do not add `isAgent`, `isHome`, `mode`, or other page-mode booleans to shared components.
+Shared UI components should treat missing actions as unavailable capabilities. Do not add `isHome`, `mode`, or other page-mode booleans to shared components.
 
 ## Adapter Rules
 
@@ -82,18 +75,15 @@ Adapters are the boundary between page/business data and this component family.
 Adapters may:
 
 - call page or data hooks
-- map topic/session/agent/message data into `MessageListProviderValue`
+- map topic/message data into `MessageListProviderValue`
 - register page-specific actions
-- provide display metadata such as agent avatar/name
+- provide display metadata such as the assistant avatar/name
 
 Adapters must not:
 
 - render a second list implementation
 - duplicate message block or tool rendering
 - store business data as a second source of truth
-- make Agent session messages call Home topic write APIs
-
-Home and Agents may have separate adapters, but both must render the same `MessageList`.
 
 ## Action Rules
 
@@ -110,11 +100,10 @@ Avoid separate booleans that mirror action availability.
 
 ## Variant Rules
 
-Differences between Home and Agents should be expressed through provider values, actions, metadata, and explicit adapter composition.
+Differences between surfaces should be expressed through provider values, actions, metadata, and explicit adapter composition.
 
 Do not add page-mode props such as:
 
-- `isAgent`
 - `isHome`
 - `mode`
 - `showPrompt`
@@ -134,8 +123,7 @@ The message UI may own transient UI state:
 Business data stays outside:
 
 - topics
-- sessions
-- agents
+- assistants
 - persisted messages
 - tool executions
 - artifacts
@@ -149,7 +137,6 @@ The virtual list must not become a second source of truth for messages.
 - Use `MessageParts` for parts-based message data.
 - Use `MessageMenuBar`, not `MessageMenubar`.
 - Use `Message*` for shared message components.
-- Use `Agent*` only for agent-specific tool renderers or adapter code.
 - Do not use `Chat*` for message-list internals unless the component is outside this shared message family.
 
 ## Import Rules
@@ -157,7 +144,6 @@ The virtual list must not become a second source of truth for messages.
 Shared message components should not import from page-private paths such as:
 
 - `@renderer/pages/home/...`
-- `@renderer/pages/agents/...`
 
 If a shared component needs UI from a page-private module, extract a smaller shared primitive or inject the capability through an adapter.
 

@@ -181,19 +181,12 @@ export const REGRESSION_CASES = [
     id: 'A-02',
     capabilities: ['desktopAutomation'],
     phase: 'integrations',
-    title: 'Import a Skill from a folder and verify it works',
+    title: 'Import a Skill from a folder and pick it in the chat composer',
     tasks: ['mcp-skills', 'skill-import']
   },
   {
     id: 'MP-139',
     title: 'Tool settings (web search, file processing)',
-    tasks: ['mcp-skills'],
-    phase: 'integrations',
-    capabilities: []
-  },
-  {
-    id: 'MP-138',
-    title: 'Trigger skills in chat',
     tasks: ['mcp-skills'],
     phase: 'integrations',
     capabilities: []
@@ -217,97 +210,6 @@ export const REGRESSION_CASES = [
     title: 'Prompt templates and enhancement',
     tasks: ['paintings'],
     phase: 'images',
-    capabilities: []
-  },
-  {
-    id: 'A-01',
-    capabilities: ['desktopAutomation'],
-    phase: 'agentRuntimes',
-    title: 'Complete a basic file task with the default Agent',
-    tasks: ['agents', 'agent-basic-task']
-  },
-  {
-    id: 'A-03',
-    capabilities: ['desktopAutomation'],
-    phase: 'agentRuntimes',
-    title: 'Claude Agent Runtime',
-    tasks: ['agents', 'claude-agent-runtime']
-  },
-  {
-    id: 'A-04',
-    capabilities: ['desktopAutomation'],
-    phase: 'agentRuntimes',
-    title: 'Pi Runtime',
-    tasks: ['agents', 'pi-runtime']
-  },
-  {
-    id: 'MP-144',
-    title: 'Send messages to a running Agent (steer, queue)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-19',
-    title: 'Agent side preview (files, pasted text, generated files)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-51',
-    title: 'Confirm each permission request (allow, deny)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-153',
-    title: 'Global install requires tool approval (deny, allow)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-52',
-    title: 'Sync Agent file edits with the side preview',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-53',
-    title: 'Rename, switch, and delete workspaces',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: []
-  },
-  {
-    id: 'MP-54',
-    title: 'Search, pin, and group Agent sessions',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: []
-  },
-  {
-    id: 'MP-55',
-    title: 'Side status panel (tasks, tools, context)',
-    tasks: ['agents'],
-    phase: 'agentRuntimes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-152',
-    title: 'Agent step panel ends a turn without a stale running task',
-    tasks: ['agents', 'agent-basic-task'],
-    phase: 'agentRuntimes',
-    capabilities: []
-  },
-  {
-    id: 'MP-58',
-    title: 'Scheduled tasks (create, run now, pause, history)',
-    tasks: ['scheduled-tasks'],
-    phase: 'agentRuntimes',
     capabilities: []
   },
   {
@@ -589,13 +491,6 @@ export const REGRESSION_CASES = [
     tasks: ['settings'],
     phase: 'settings',
     capabilities: ['lanInterface']
-  },
-  {
-    id: 'MP-151',
-    title: 'Channels: Feishu bot and group mentions-only toggle',
-    tasks: ['settings'],
-    phase: 'settings',
-    capabilities: []
   },
   {
     id: 'MP-114',

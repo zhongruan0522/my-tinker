@@ -13,7 +13,7 @@ const variants = [
   {
     label: 'request-materialized automation_repl',
     name: repl.name,
-    tool: repl.buildTool!({ browserEnabled: true, computerUseEnabled: false, mcpToolIds: new Set() })
+    tool: repl.buildTool!({ browserEnabled: true, mcpToolIds: new Set() })
   }
 ]
 

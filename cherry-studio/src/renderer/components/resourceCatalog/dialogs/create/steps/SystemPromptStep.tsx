@@ -14,20 +14,17 @@ import { PromptPolishActions } from '@renderer/components/resourceCatalog/dialog
 import { useModelById } from '@renderer/hooks/useModel'
 import { usePromptProcessor } from '@renderer/hooks/usePromptProcessor'
 import { RESOURCE_PROMPT_POLISH_SYSTEM_PROMPT } from '@renderer/utils/resourceCatalog'
-import { AGENT_PROMPT } from '@shared/ai/prompts'
+import { ASSISTANT_PROMPT } from '@shared/ai/prompts'
 
 import type { ResourceCreateWizardFormValues } from '../types'
 
 type SystemPromptStepProps = {
   form: UseFormReturn<ResourceCreateWizardFormValues>
   portalContainer: HTMLElement | null
-  /** Fill the step's height; off when other fields follow the editor. */
-  fill?: boolean
-  placeholder?: string
 }
 
-/** The System Prompt editor: the Assistant's step 2, and the top of the advanced step for Agents not on Pi Durable. */
-export function SystemPromptStep({ form, portalContainer, fill = true, placeholder }: SystemPromptStepProps) {
+/** The System Prompt editor: the Assistant's step 2. */
+export function SystemPromptStep({ form, portalContainer }: SystemPromptStepProps) {
   const { t } = useTranslation()
   const [resetPreviewKey, setResetPreviewKey] = useState(0)
   const [polishing, setPolishing] = useState(false)
@@ -42,13 +39,13 @@ export function SystemPromptStep({ form, portalContainer, fill = true, placehold
       control={form.control}
       name="prompt"
       render={({ field }) => (
-        <FormItem className={fill ? 'flex h-full min-h-0 flex-col' : undefined}>
+        <FormItem className="flex h-full min-h-0 flex-col">
           <PromptEditorField
             actions={
               <PromptPolishActions
                 value={field.value}
                 fallbackSource={name}
-                emptyValueSystemPrompt={AGENT_PROMPT}
+                emptyValueSystemPrompt={ASSISTANT_PROMPT}
                 existingValueSystemPrompt={RESOURCE_PROMPT_POLISH_SYSTEM_PROMPT}
                 onChange={(value) => {
                   field.onChange(value)
@@ -69,11 +66,11 @@ export function SystemPromptStep({ form, portalContainer, fill = true, placehold
             onChange={field.onChange}
             previewValue={processedPrompt || prompt}
             resetPreviewKey={resetPreviewKey}
-            placeholder={placeholder ?? t('library.config.prompt.placeholder')}
+            placeholder={t('library.config.prompt.placeholder')}
             minHeight={EDIT_DIALOG_PROMPT_MIN_HEIGHT}
             maxHeight={EDIT_DIALOG_PROMPT_MAX_HEIGHT}
             autoFocus
-            fill={fill}
+            fill
             disabled={polishing}
           />
         </FormItem>

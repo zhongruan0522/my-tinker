@@ -1,10 +1,8 @@
 import { and, eq, inArray } from 'drizzle-orm'
 
-import { agentTable } from '@data/db/schemas/agent'
 import { assistantTable } from '@data/db/schemas/assistant'
-import { agentMcpServerTable, assistantMcpServerTable } from '@data/db/schemas/assistantRelations'
+import { assistantMcpServerTable } from '@data/db/schemas/assistantRelations'
 import { mcpServerTable } from '@data/db/schemas/mcpServer'
-import { BROWSER_TOOL_GROUP } from '@shared/ai/browserTools'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import type { DbType, ISeeder } from '../../types'
@@ -47,22 +45,7 @@ export class BrowserCapabilityUpgradeSeeder implements ISeeder {
           .where(eq(assistantTable.id, assistant.id))
           .run()
       }
-      const agentLinks = tx
-        .select()
-        .from(agentMcpServerTable)
-        .where(inArray(agentMcpServerTable.mcpServerId, ids))
-        .all()
-      for (const link of agentLinks) {
-        if (!restricted.has(link.mcpServerId)) continue
-        const agent = tx.select().from(agentTable).where(eq(agentTable.id, link.agentId)).get()
-        if (!agent || agent.disabledTools.includes(BROWSER_TOOL_GROUP)) continue
-        tx.update(agentTable)
-          .set({ disabledTools: [...agent.disabledTools, BROWSER_TOOL_GROUP] })
-          .where(eq(agentTable.id, agent.id))
-          .run()
-      }
       tx.delete(assistantMcpServerTable).where(inArray(assistantMcpServerTable.mcpServerId, ids)).run()
-      tx.delete(agentMcpServerTable).where(inArray(agentMcpServerTable.mcpServerId, ids)).run()
       tx.update(mcpServerTable).set({ isActive: false }).where(inArray(mcpServerTable.id, ids)).run()
     })
   }

@@ -37,8 +37,6 @@ export interface PersistenceListenerOptions {
   /** Multi-model: one listener per execution, filter by modelId. Undefined = single-model "any". */
   modelId?: ExecutionId
   backend: PersistenceBackend
-  /** The content owner may normalize grouped sources before their checkpoint is saved. */
-  prepareMessage?: (message: CherryUIMessage, status: 'success' | 'paused' | 'error') => CherryUIMessage | undefined
   /**
    * Called when persistence fails after a terminal event. The DB row is already driven to
    * `error`; this lets the caller surface that error while the manager suppresses the original
@@ -55,7 +53,7 @@ export class PersistenceListener implements StreamListener {
     this.id = `persistence:${opts.backend.kind}:${opts.topicId}:${opts.modelId ?? 'default'}`
   }
 
-  /** Backend strategy tag (e.g. "sqlite", "temp", "agents-db"). */
+  /** Backend strategy tag (e.g. "sqlite", "temp"). */
   get backendKind(): string {
     return this.opts.backend.kind
   }
@@ -115,10 +113,10 @@ export class PersistenceListener implements StreamListener {
     }
 
     const finalMessageForPersistence = finalMessage
-      ? (this.opts.prepareMessage?.(finalMessage, status) ?? {
+      ? {
           ...finalMessage,
           parts: finalizeInterruptedParts(dropEmptyContentParts(stripTransientStatusParts(finalMessage.parts)), status)
-        })
+        }
       : finalMessage
     result.finalMessage = finalMessageForPersistence
     const runtimeStats: MessageRuntimeStatsInput | undefined = runtimeTiming ? { runtimeTiming } : undefined

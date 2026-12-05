@@ -32,23 +32,23 @@ const SLIDER_EFFORT_ORDER: readonly ThinkingOption[] = [
 ]
 
 const SUMMARY_LABEL_KEYS: Record<ReasoningSummary, string> = {
-  auto: 'agent.speed.summary.auto',
-  concise: 'agent.speed.summary.concise',
-  detailed: 'agent.speed.summary.detailed'
+  auto: 'responseSettings.thinking_summary.auto',
+  concise: 'responseSettings.thinking_summary.concise',
+  detailed: 'responseSettings.thinking_summary.detailed'
 }
 
 const SERVICE_TIER_LABEL_KEYS: Record<ServiceTierSelection, string> = {
-  standard: 'agent.speed.service_tier.standard',
-  auto: 'agent.speed.service_tier.auto',
-  fast: 'agent.speed.service_tier.fast',
-  flex: 'agent.speed.service_tier.flex'
+  standard: 'responseSettings.service_tier.standard',
+  auto: 'responseSettings.service_tier.auto',
+  fast: 'responseSettings.service_tier.fast',
+  flex: 'responseSettings.service_tier.flex'
 }
 
 const SERVICE_TIER_DESCRIPTION_KEYS: Record<ServiceTierSelection, string> = {
-  standard: 'agent.speed.service_tier.standard.description',
-  auto: 'agent.speed.service_tier.auto.description',
-  fast: 'agent.speed.service_tier.fast.description',
-  flex: 'agent.speed.service_tier.flex.description'
+  standard: 'responseSettings.service_tier.standard.description',
+  auto: 'responseSettings.service_tier.auto.description',
+  fast: 'responseSettings.service_tier.fast.description',
+  flex: 'responseSettings.service_tier.flex.description'
 }
 
 // Canonical tier order, used only to slot a stored-but-unsupported tier among the declared options.
@@ -322,8 +322,8 @@ function ReasoningEffortSection({
       {supportsReasoning && showEffortSlider ? (
         <div className="mt-2.5">
           <div className="flex items-center justify-between font-medium text-[11px] leading-none" aria-hidden="true">
-            <span className="text-muted-foreground">{t('agent.speed.faster')}</span>
-            <span className="text-primary">{t('agent.speed.smarter')}</span>
+            <span className="text-muted-foreground">{t('responseSettings.faster')}</span>
+            <span className="text-primary">{t('responseSettings.smarter')}</span>
           </div>
           <WheelStepControl
             disabled={disabled}
@@ -458,14 +458,14 @@ export function ModelSpeedControl({
   const isPeakEffort = effectiveReasoningEffort !== 'default' && currentIndex === sliderEfforts.length - 1
   const displayedEffort = showEffortSlider ? effectiveReasoningEffort : selectedOption
   const effortLabel = displayedEffort ? reasoningEffortLabel(displayedEffort, t) : ''
-  const effortControlLabel = t('agent.speed.effort')
-  const serviceTierControlLabel = t('agent.speed.service_tier.label')
+  const effortControlLabel = t('responseSettings.effort')
+  const serviceTierControlLabel = t('responseSettings.service_tier.label')
   const effectiveServiceTier = resolveSupportedServiceTier(model, serviceTier)
   const serviceTierDiffers = storedServiceTier !== effectiveServiceTier
   const serviceTierLabel = serviceTierDiffers
     ? `${t(SERVICE_TIER_LABEL_KEYS[storedServiceTier])} → ${t(SERVICE_TIER_LABEL_KEYS[effectiveServiceTier])}`
     : t(SERVICE_TIER_LABEL_KEYS[effectiveServiceTier])
-  const triggerLabel = fastMode ? t('agent.speed.fast') : t('agent.speed.label')
+  const triggerLabel = fastMode ? t('responseSettings.fast') : t('responseSettings.speed')
   const handleSliderValueChange = (index: number) => {
     const effort = sliderEfforts[index]
     if (effort) {
@@ -482,10 +482,10 @@ export function ModelSpeedControl({
           variant="ghost"
           size="sm"
           className="h-7 gap-1 rounded-md px-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:text-foreground dark:text-foreground dark:hover:text-foreground dark:focus-visible:text-foreground"
-          aria-label={t('agent.speed.title')}>
+          aria-label={t('responseSettings.title')}>
           <Gauge size={14} className="shrink-0" />
           <span>{supportsReasoning ? effortLabel : supportsServiceTier ? serviceTierLabel : triggerLabel}</span>
-          {supportsReasoning && fastMode && supportsFast ? <span>· {t('agent.speed.fast')}</span> : null}
+          {supportsReasoning && fastMode && supportsFast ? <span>· {t('responseSettings.fast')}</span> : null}
           <ChevronDown size={13} className="shrink-0 text-muted-foreground dark:text-current" />
         </Button>
       </PopoverTrigger>
@@ -500,7 +500,7 @@ export function ModelSpeedControl({
             showEffortSlider={showEffortSlider}
             effortControlLabel={effortControlLabel}
             effortLabel={effortLabel}
-            headerFallbackLabel={t('agent.speed.label')}
+            headerFallbackLabel={t('responseSettings.speed')}
             defaultAction={
               effectiveReasoningEffort !== 'default'
                 ? { label: reasoningEffortLabel('default', t), onClick: () => onReasoningEffortChange('default') }
@@ -518,7 +518,7 @@ export function ModelSpeedControl({
                   variant="ghost"
                   size="icon-sm"
                   className={cn('rounded-full', fastMode && 'text-primary hover:text-primary')}
-                  aria-label={t('agent.speed.fast')}
+                  aria-label={t('responseSettings.fast')}
                   aria-pressed={fastMode}
                   onClick={() => onFastModeChange?.(!fastMode)}>
                   <Zap size={14} fill={fastMode ? 'currentColor' : 'none'} />
@@ -538,11 +538,11 @@ export function ModelSpeedControl({
         {summaryOptions.length > 0 ? (
           <div className="mt-3 border-frame-border border-t pt-3">
             <span className="mb-2 block font-medium text-[11px] text-muted-foreground leading-none">
-              {t('agent.speed.summary.label')}
+              {t('responseSettings.thinking_summary.label')}
             </span>
             <div
               role="group"
-              aria-label={t('agent.speed.summary.label')}
+              aria-label={t('responseSettings.thinking_summary.label')}
               className="grid grid-cols-3 gap-1 rounded-lg bg-muted/70 p-1">
               {summaryOptions.map((summary) => (
                 <Button
@@ -579,7 +579,7 @@ export function ModelSpeedControl({
                   aria-expanded={showServiceTierDetails}
                   className="h-5 px-1 text-[11px] text-muted-foreground hover:text-foreground"
                   onClick={() => setShowServiceTierDetails((shown) => !shown)}>
-                  {t('agent.speed.service_tier.details')}
+                  {t('responseSettings.service_tier.details')}
                 </Button>
               ) : null}
             </div>
@@ -608,14 +608,14 @@ export function ModelSpeedControl({
                       <span className="text-muted-foreground">{t(SERVICE_TIER_DESCRIPTION_KEYS[tier])}</span>
                       {isUnsupportedStoredTier ? (
                         <span className="text-muted-foreground">
-                          {t('agent.speed.service_tier.unsupported', {
+                          {t('responseSettings.service_tier.unsupported', {
                             effective: t(SERVICE_TIER_LABEL_KEYS[effectiveServiceTier])
                           })}
                         </span>
                       ) : null}
                       {showServiceTierDetails && serviceTierValues?.[tier] ? (
                         <span className="text-muted-foreground">
-                          {t('agent.speed.service_tier.provider_value', { value: serviceTierValues[tier] })}
+                          {t('responseSettings.service_tier.provider_value', { value: serviceTierValues[tier] })}
                         </span>
                       ) : null}
                     </span>
@@ -651,7 +651,7 @@ export function ReasoningEffortControl({
     sliderOptions.filter((option) => option.normalizedTier !== 'none' && option.normalizedTier !== 'auto').length > 1
   const currentOption = orderedOptions.find((option) => option.value === currentValue)
   const effortLabel = currentOption?.label ?? currentValue
-  const effortControlLabel = t('agent.speed.effort')
+  const effortControlLabel = t('responseSettings.effort')
   const selectedIndex =
     currentOption?.normalizedTier === 'default'
       ? -1
@@ -681,7 +681,7 @@ export function ReasoningEffortControl({
           variant="ghost"
           size="sm"
           className="h-7 gap-1 rounded-md px-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:text-foreground dark:text-foreground dark:hover:text-foreground dark:focus-visible:text-foreground"
-          aria-label={t('agent.speed.title')}>
+          aria-label={t('responseSettings.title')}>
           <Gauge size={14} className="shrink-0" />
           <span>{effortLabel}</span>
           <ChevronDown size={13} className="shrink-0 text-muted-foreground dark:text-current" />

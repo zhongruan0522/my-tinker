@@ -66,7 +66,7 @@ beforeAll(() => {
 })
 
 const FETCH = '@cherry/fetch'
-const ENABLE_ALL = 'library.config.agent.section.tools.skills_enable_all'
+const ENABLE_ALL = 'library.config.tools.skills_enable_all'
 
 function Harness() {
   const [selectedIds, setSelectedIds] = useState<string[]>([])

@@ -7,8 +7,7 @@
  *   - pass `baseId` → outline that one base's folder/document structure, surfacing each readable
  *     document's `conceptId` for `kb_read`.
  *
- * Both modes live in the shared `knowledgeLookup` core so the Claude Code MCP bridge runs identical
- * logic; this file is just the AI-SDK `tool()` wrapper.
+ * Both modes live in the shared `knowledgeLookup` core; this file is just the AI-SDK `tool()` wrapper.
  *
  * Scope: when the effective scope (the assistant's static binding narrowed by the composer's per-turn
  * selection, or that selection alone when there is no binding — see `resolveKnowledgeBaseScope`) is

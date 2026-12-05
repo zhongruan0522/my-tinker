@@ -33,13 +33,13 @@ describe('WebviewHost', () => {
     const onNavigate = vi.fn()
     const view = render(
       <WebviewHost
-        id="agent-browser:session-a"
+        id="topic-browser:topic-a"
         src="http://localhost:5173/"
-        partition="agent-dev-preview"
+        partition="browser"
         reloadKey={0}
         allowPopups
         openLinksExternal={false}
-        elementAttributes={{ 'data-owner': 'agent-pane' }}
+        elementAttributes={{ 'data-owner': 'browser-pane' }}
         onWebviewChange={onWebviewChange}
         onDidNavigate={onNavigate}
       />
@@ -51,9 +51,9 @@ describe('WebviewHost', () => {
       reload
     })
 
-    expect(webview).toHaveAttribute('partition', 'agent-dev-preview')
+    expect(webview).toHaveAttribute('partition', 'browser')
     expect(webview).toHaveAttribute('allowpopups', 'true')
-    expect(webview).toHaveAttribute('data-owner', 'agent-pane')
+    expect(webview).toHaveAttribute('data-owner', 'browser-pane')
     expect(webview).toHaveAttribute('src', 'http://localhost:5173/')
     expect(onWebviewChange).toHaveBeenCalledWith(webview)
 
@@ -78,9 +78,9 @@ describe('WebviewHost', () => {
 
     view.rerender(
       <WebviewHost
-        id="agent-browser:session-a"
+        id="topic-browser:topic-a"
         src="http://localhost:5173/"
-        partition="agent-dev-preview"
+        partition="browser"
         reloadKey={1}
         onWebviewChange={onWebviewChange}
       />
@@ -92,16 +92,14 @@ describe('WebviewHost', () => {
   })
 
   it('replaces the guest when its security profile changes', () => {
-    const view = render(<WebviewHost id="changing-profile" src="about:blank" partition="agent-dev-preview" />)
+    const view = render(<WebviewHost id="changing-profile" src="about:blank" partition="browser" />)
     const firstGuest = view.container.querySelector('webview')
 
-    view.rerender(
-      <WebviewHost id="changing-profile" src="file:///workspace/index.html" partition="agent-html-artifact" />
-    )
+    view.rerender(<WebviewHost id="changing-profile" src="file:///data/index.html" partition="html-file" />)
 
     const secondGuest = view.container.querySelector('webview')
     expect(secondGuest).not.toBe(firstGuest)
-    expect(secondGuest).toHaveAttribute('partition', 'agent-html-artifact')
+    expect(secondGuest).toHaveAttribute('partition', 'html-file')
   })
   it('updates preferences without replaying readiness or duplicating navigation callbacks', () => {
     const loaded = vi.fn()
@@ -139,7 +137,7 @@ describe('WebviewHost', () => {
       focused = value
     }
     const view = render(
-      <WebviewHost id="focus-owner" src="about:blank" partition="agent-dev-preview" onFocusChange={onFocusChange} />
+      <WebviewHost id="focus-owner" src="about:blank" partition="browser" onFocusChange={onFocusChange} />
     )
     const first = view.container.querySelector('webview')!
     act(() => {
@@ -148,7 +146,7 @@ describe('WebviewHost', () => {
     expect(focused).toBe(true)
 
     view.rerender(
-      <WebviewHost id="focus-owner" src="about:blank" partition="agent-html-artifact" onFocusChange={onFocusChange} />
+      <WebviewHost id="focus-owner" src="about:blank" partition="html-file" onFocusChange={onFocusChange} />
     )
     expect(focused).toBe(false)
     const second = view.container.querySelector('webview')!

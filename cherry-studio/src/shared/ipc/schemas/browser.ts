@@ -13,8 +13,7 @@ export const browserRequestSchemas = {
   }),
   'browser.pane.attach': defineRoute({
     input: z.strictObject({
-      sessionId: z.uuid(),
-      scope: z.enum(['agent', 'topic']).optional(),
+      topicId: z.uuid(),
       pageId: z.uuid(),
       webviewId: z.number().int().positive()
     }),
@@ -22,8 +21,7 @@ export const browserRequestSchemas = {
   }),
   'browser.cursor.present': defineRoute({
     input: z.strictObject({
-      sessionId: z.uuid(),
-      scope: z.enum(['agent', 'topic']).optional(),
+      topicId: z.uuid(),
       tabId: z.uuid(),
       presented: z.boolean()
     }),
@@ -31,8 +29,7 @@ export const browserRequestSchemas = {
   }),
   'browser.cursor.arrive': defineRoute({
     input: z.strictObject({
-      sessionId: z.uuid(),
-      scope: z.enum(['agent', 'topic']).optional(),
+      topicId: z.uuid(),
       tabId: z.uuid(),
       documentId: z.string().min(1),
       sequence: z.number().int().positive()
@@ -40,13 +37,12 @@ export const browserRequestSchemas = {
     output: z.void()
   }),
   'browser.pane.detach': defineRoute({
-    input: z.strictObject({ sessionId: z.uuid(), scope: z.enum(['agent', 'topic']).optional(), tabId: z.uuid() }),
+    input: z.strictObject({ topicId: z.uuid(), tabId: z.uuid() }),
     output: z.void()
   }),
   'browser.input.focused': defineRoute({
     input: z.strictObject({
-      sessionId: z.uuid(),
-      scope: z.enum(['agent', 'topic']).optional(),
+      topicId: z.uuid(),
       tabId: z.uuid(),
       requestId: z.uuid(),
       status: z.enum(['focused', 'background', 'unavailable'])
@@ -57,25 +53,23 @@ export const browserRequestSchemas = {
 
 export type BrowserEventSchemas = {
   'browser.input.focus_requested': {
-    sessionId: string
-    scope: 'agent' | 'topic'
+    topicId: string
     tabId: string
     requestId: string
     expiresAt: number
   }
   'browser.cursor.state': BrowserCursorState
   'browser.guest.ensure_requested': {
-    sessionId: string
-    scope?: 'agent' | 'topic'
+    topicId: string
+    scope?: 'topic'
     url?: string
     pageId: string
     action: 'create' | 'navigate'
     activate: boolean
   }
-  'browser.pane.open_requested': { sessionId: string; scope?: 'agent' | 'topic'; url?: string; pageId?: string }
+  'browser.pane.open_requested': { topicId: string; url?: string; pageId?: string }
   'browser.page.execution': {
-    sessionId: string
-    scope: 'agent' | 'topic'
+    topicId: string
     pageId: string
     tabId: string
     executing: boolean

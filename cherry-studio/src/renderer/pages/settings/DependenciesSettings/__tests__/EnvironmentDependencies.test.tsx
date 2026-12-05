@@ -519,10 +519,10 @@ describe('EnvironmentDependencies', () => {
     setSnapshots({
       claude: miseSnapshot('claude', 'claude'),
       pi: miseSnapshot('pi', 'npm:@earendil-works/pi-coding-agent'),
-      'some-agent': miseSnapshot('some-agent', 'npm:some-agent')
+      'some-tool': miseSnapshot('some-tool', 'npm:some-tool')
     })
     render(<EnvironmentDependencies />)
-    expect(await screen.findByText('some-agent')).toBeInTheDocument()
+    expect(await screen.findByText('some-tool')).toBeInTheDocument()
     expect(screen.queryByText('claude')).not.toBeInTheDocument()
     expect(screen.queryByText('pi')).not.toBeInTheDocument()
   })

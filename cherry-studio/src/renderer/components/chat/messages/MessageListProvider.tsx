@@ -8,12 +8,9 @@ import {
   EMPTY_CITATION_PARTS_REGISTRY,
   getPriorCitationParts
 } from '@renderer/utils/message/citations'
-import type { MessagePartRows } from '@renderer/utils/message/messagePartRows'
-import type { ProjectionTarget } from '@shared/ai/messageProjection'
 import type { CherryMessagePart } from '@shared/data/types/message'
 
 import { PartsProvider } from './blocks/MessagePartsContext'
-import { SubagentStatusProvider } from './blocks/SubagentStatusContext'
 import {
   defaultMessageRenderConfig,
   type MessageListActions,
@@ -56,8 +53,6 @@ type MessageListDataValue = Pick<
   | 'beforeList'
   | 'afterMessages'
   | 'messageHead'
-  | 'messageTail'
-  | 'activeTurnStatus'
   | 'isInitialLoading'
   | 'isMessagesStale'
   | 'hasOlder'
@@ -121,19 +116,8 @@ function useCitationPartsRegistry(state: MessageListState, messageIds: readonly 
   }, [messageIds, partsSource])
 }
 
-export const MessageListProvider = ({
-  value,
-  taskRows,
-  taskTarget,
-  children
-}: {
-  value: MessageListProviderValue
-  taskRows?: MessagePartRows
-  taskTarget?: ProjectionTarget
-  children: ReactNode
-}) => {
+export const MessageListProvider = ({ value, children }: { value: MessageListProviderValue; children: ReactNode }) => {
   const { state, actions, meta } = value
-  const defaultTarget = useMemo(() => ({ kind: 'topic' as const, topicId: state.topic.id }), [state.topic.id])
   const messageIds = useStableStringArray(useMemo(() => state.messages.map((message) => message.id), [state.messages]))
   const citationRegistry = useCitationPartsRegistry(state, messageIds)
 
@@ -143,8 +127,6 @@ export const MessageListProvider = ({
       beforeList: state.beforeList,
       afterMessages: state.afterMessages,
       messageHead: state.messageHead,
-      messageTail: state.messageTail,
-      activeTurnStatus: state.activeTurnStatus,
       isInitialLoading: state.isInitialLoading,
       isMessagesStale: state.isMessagesStale,
       hasOlder: state.hasOlder,
@@ -161,8 +143,6 @@ export const MessageListProvider = ({
       state.beforeList,
       state.afterMessages,
       state.messageHead,
-      state.messageTail,
-      state.activeTurnStatus,
       state.isInitialLoading,
       state.isMessagesStale,
       state.hasOlder,
@@ -215,32 +195,27 @@ export const MessageListProvider = ({
   return (
     <MessageListDataContext value={data}>
       <MessageListMessagesContext value={state.messages}>
-        <SubagentStatusProvider
-          messageIds={messageIds}
-          rows={taskRows ?? state.partsByMessageId}
-          target={taskTarget ?? defaultTarget}>
-          <PartsProvider value={state.partsByMessageId}>
-            <MessageListCitationRegistryContext value={citationRegistry}>
-              <MessageListActionsContext value={actions}>
-                <MessageListMetaContext value={meta}>
-                  <MessageListRenderConfigContext value={state.renderConfig}>
-                    <MessageListSelectionContext value={state.selection}>
-                      <MessageListUiStaticContext value={uiStatic}>
-                        <MessageListUiSelectorsContext value={uiSelectors}>
-                          <MessageListActivityContext value={activity}>
-                            <MessageListEditingContext value={state.editingMessageId ?? null}>
-                              {children}
-                            </MessageListEditingContext>
-                          </MessageListActivityContext>
-                        </MessageListUiSelectorsContext>
-                      </MessageListUiStaticContext>
-                    </MessageListSelectionContext>
-                  </MessageListRenderConfigContext>
-                </MessageListMetaContext>
-              </MessageListActionsContext>
-            </MessageListCitationRegistryContext>
-          </PartsProvider>
-        </SubagentStatusProvider>
+        <PartsProvider value={state.partsByMessageId}>
+          <MessageListCitationRegistryContext value={citationRegistry}>
+            <MessageListActionsContext value={actions}>
+              <MessageListMetaContext value={meta}>
+                <MessageListRenderConfigContext value={state.renderConfig}>
+                  <MessageListSelectionContext value={state.selection}>
+                    <MessageListUiStaticContext value={uiStatic}>
+                      <MessageListUiSelectorsContext value={uiSelectors}>
+                        <MessageListActivityContext value={activity}>
+                          <MessageListEditingContext value={state.editingMessageId ?? null}>
+                            {children}
+                          </MessageListEditingContext>
+                        </MessageListActivityContext>
+                      </MessageListUiSelectorsContext>
+                    </MessageListUiStaticContext>
+                  </MessageListSelectionContext>
+                </MessageListRenderConfigContext>
+              </MessageListMetaContext>
+            </MessageListActionsContext>
+          </MessageListCitationRegistryContext>
+        </PartsProvider>
       </MessageListMessagesContext>
     </MessageListDataContext>
   )
@@ -349,15 +324,6 @@ export const useMessageListData = (): MessageListDataLegacyValue => {
 
 export const useMessageListMessages = (): MessageListItem[] => {
   return useRequiredContext(MessageListMessagesContext, 'useMessageListMessages')
-}
-
-/**
- * Optional renderer for the active turn's processing status (e.g. agent api-retry). Reads the Data
- * context narrowly, so it only re-renders when list metadata changes — not on every stream chunk.
- * Returns null when unset (regular chat) or when used outside a provider.
- */
-export const useMessageListActiveTurnStatus = (): ((placeholder: ReactNode) => ReactNode) | null => {
-  return use(MessageListDataContext)?.activeTurnStatus ?? null
 }
 
 export const useMessageListActions = (): MessageListActions => {

@@ -53,19 +53,19 @@ describe('fetchResolvedProviderModels', () => {
     listModelsMock.mockResolvedValueOnce({
       models: [
         {
-          id: 'new-api::agent/deepseek-v3.2',
+          id: 'new-api::coder/deepseek-v3.2',
           providerId: 'new-api',
-          apiModelId: 'agent/deepseek-v3.2',
-          name: 'agent/deepseek-v3.2',
+          apiModelId: 'coder/deepseek-v3.2',
+          name: 'coder/deepseek-v3.2',
           endpointTypes: [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]
         }
       ]
     })
     dataApiGetMock.mockResolvedValueOnce([
       {
-        id: 'new-api::agent/deepseek-v3.2',
+        id: 'new-api::coder/deepseek-v3.2',
         providerId: 'new-api',
-        apiModelId: 'agent/deepseek-v3.2',
+        apiModelId: 'coder/deepseek-v3.2',
         name: 'DeepSeek V3.2',
         endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]
       }
