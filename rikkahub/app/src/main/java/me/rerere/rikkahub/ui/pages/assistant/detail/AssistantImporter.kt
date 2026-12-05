@@ -31,12 +31,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.ui.UIMessage
+import me.rerere.rikkahub.data.export.SillyTavernWorldInfo
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -48,20 +51,20 @@ import org.koin.compose.koinInject
 @Composable
 fun AssistantImporter(
     modifier: Modifier = Modifier,
-    onUpdate: (Assistant) -> Unit,
+    onImport: (Assistant, List<Lorebook>) -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier,
     ) {
-        SillyTavernImporter(onImport = onUpdate)
+        SillyTavernImporter(onImport = onImport)
     }
 }
 
 @Composable
 private fun SillyTavernImporter(
-    onImport: (Assistant) -> Unit
+    onImport: (Assistant, List<Lorebook>) -> Unit
 ) {
     val context = LocalContext.current
     val filesManager: FilesManager = koinInject()
@@ -150,14 +153,13 @@ private fun SillyTavernImporter(
 
 private interface TavernCardParser {
     val specName: String
-    fun parse(context: Context, json: JsonObject, background: String?): Assistant
+    fun parse(context: Context, data: JsonObject, background: String?): Assistant
 }
 
 private class CharaCardV2Parser : TavernCardParser {
     override val specName: String = "chara_card_v2"
 
-    override fun parse(context: Context, json: JsonObject, background: String?): Assistant {
-        val data = json["data"]?.jsonObject ?: error(context.getString(R.string.assistant_importer_missing_data_field))
+    override fun parse(context: Context, data: JsonObject, background: String?): Assistant {
         val name = data["name"]?.jsonPrimitiveOrNull?.contentOrNull
             ?: error(context.getString(R.string.assistant_importer_missing_name_field))
         val firstMessage = data["first_mes"]?.jsonPrimitiveOrNull?.contentOrNull
@@ -195,8 +197,7 @@ private class CharaCardV2Parser : TavernCardParser {
 private class CharaCardV3Parser : TavernCardParser {
     override val specName: String = "chara_card_v3"
 
-    override fun parse(context: Context, json: JsonObject, background: String?): Assistant {
-        val data = json["data"]?.jsonObject ?: error(context.getString(R.string.assistant_importer_missing_data_field))
+    override fun parse(context: Context, data: JsonObject, background: String?): Assistant {
         val name = data["name"]?.jsonPrimitiveOrNull?.contentOrNull ?: error(context.getString(R.string.assistant_importer_missing_name_field))
         val description = data["description"]?.jsonPrimitiveOrNull?.contentOrNull
         val firstMessage = data["first_mes"]?.jsonPrimitiveOrNull?.contentOrNull
@@ -239,11 +240,17 @@ private fun parseAssistantFromJson(
     context: Context,
     json: JsonObject,
     background: String?,
-): Assistant {
+): Pair<Assistant, List<Lorebook>> {
     val spec = json["spec"]?.jsonPrimitive?.contentOrNull
         ?: error(context.getString(R.string.assistant_importer_missing_spec_field))
     val parser = TAVERN_PARSERS[spec] ?: error(context.getString(R.string.assistant_importer_unsupported_spec, spec))
-    return parser.parse(context = context, json = json, background = background)
+    val data = json["data"]?.jsonObject ?: error(context.getString(R.string.assistant_importer_missing_data_field))
+    val assistant = parser.parse(context = context, data = data, background = background)
+    // 没有条目的内嵌世界书不建，免得多出一本空的世界书
+    val lorebook = data["character_book"]?.takeUnless { it is JsonNull }
+        ?.let { SillyTavernWorldInfo.decodeCharacterBook(it, assistant.name) }
+        ?.takeIf { it.entries.isNotEmpty() }
+    return assistant.copy(lorebookIds = setOfNotNull(lorebook?.id)) to listOfNotNull(lorebook)
 }
 
 // endregion
@@ -251,7 +258,7 @@ private fun parseAssistantFromJson(
 private suspend fun importAssistantFromUri(
     context: Context,
     uri: Uri,
-    onImport: (Assistant) -> Unit,
+    onImport: (Assistant, List<Lorebook>) -> Unit,
     toaster: ToasterState,
     filesManager: FilesManager,
 ) {
@@ -279,8 +286,8 @@ private suspend fun importAssistantFromUri(
             }
         }
         val json = Json.parseToJsonElement(jsonString).jsonObject
-        val assistant = parseAssistantFromJson(context = context, json = json, background = backgroundStr)
-        onImport(assistant)
+        val (assistant, lorebooks) = parseAssistantFromJson(context = context, json = json, background = backgroundStr)
+        onImport(assistant, lorebooks)
     } catch (exception: Exception) {
         exception.printStackTrace()
         toaster.show(

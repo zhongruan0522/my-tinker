@@ -13,6 +13,7 @@ import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Avatar
+import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.memoryId
 import me.rerere.rikkahub.service.ChatService
@@ -33,9 +34,12 @@ class AssistantVM(
         }
     }
 
-    fun addAssistant(assistant: Assistant) {
+    // 导入的角色卡可以附带世界书，世界书是全局的，和助手一起保存
+    fun addAssistant(assistant: Assistant, lorebooks: List<Lorebook> = emptyList()) {
         viewModelScope.launch {
-            settingsStore.update { it.copy(assistants = it.assistants.plus(assistant)) }
+            settingsStore.update {
+                it.copy(assistants = it.assistants.plus(assistant), lorebooks = it.lorebooks.plus(lorebooks))
+            }
         }
     }
 

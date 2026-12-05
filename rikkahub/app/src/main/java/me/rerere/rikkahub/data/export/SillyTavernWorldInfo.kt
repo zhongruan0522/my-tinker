@@ -53,6 +53,32 @@ internal object SillyTavernWorldInfo {
         return Lorebook(name = name, entries = lorebookEntries)
     }
 
+    /**
+     * 角色卡内嵌的世界书（data.character_book）。条目字段的取值方式沿用酒馆的 convertCharacterBook：
+     * 酒馆写入的扩展字段优先，没有时取角色卡规范里的字段。
+     */
+    fun decodeCharacterBook(characterBook: JsonElement, characterName: String): Lorebook {
+        val book = json.decodeFromJsonElement<CharacterBook>(
+            characterBook as? JsonObject
+                ?: throw UnsupportedWorldInfoException("Character book must be a JSON object")
+        )
+        // 条目没有 id 时按它在数组里的位置编号，id 重复时保留靠后的条目
+        val entries = buildMap {
+            book.entries.forEachIndexed { index, entry ->
+                val uid = entry.id ?: index
+                put(uid, entry.toWorldInfoEntry(uid, index))
+            }
+        }
+        return Lorebook(
+            name = book.name.ifEmpty { "$characterName's Lorebook" },
+            description = book.description,
+            // 和世界书文件一样按酒馆里的显示顺序排列
+            entries = entries.entries
+                .sortedWith(compareBy({ it.value.displayIndex }, { it.key }))
+                .map { (uid, entry) -> entry.toLorebookEntry(uid) }
+        )
+    }
+
     fun encode(lorebook: Lorebook): String {
         val entries = JsonObject(buildMap {
             lorebook.entries.forEachIndexed { index, entry ->
@@ -112,6 +138,115 @@ private data class SillyTavernEntry(
     val triggers: List<String> = emptyList(),
     val characterFilter: WorldInfoCharacterFilter = WorldInfoCharacterFilter(),
     val displayIndex: Int? = null,
+)
+
+/** 角色卡 data.character_book 的样子 */
+@Serializable
+private data class CharacterBook(
+    val name: String = "",
+    val description: String = "",
+    val entries: List<CharacterBookEntry> = emptyList(),
+)
+
+/** 角色卡规范里的条目字段 */
+@Serializable
+private data class CharacterBookEntry(
+    val keys: List<String> = emptyList(),
+    val secondary_keys: List<String> = emptyList(),
+    val comment: String? = null,
+    val content: String = "",
+    val constant: Boolean? = null,
+    val selective: Boolean? = null,
+    val insertion_order: Int? = null,
+    // 角色卡规范里的取值是 "before_char" / "after_char"
+    val position: JsonElement? = null,
+    val enabled: Boolean? = null,
+    val id: Int? = null,
+    val extensions: CharacterBookExtensions = CharacterBookExtensions(),
+)
+
+/** 酒馆写进角色卡条目的扩展字段 */
+@Serializable
+private data class CharacterBookExtensions(
+    val position: Int? = null,
+    val exclude_recursion: Boolean? = null,
+    val prevent_recursion: Boolean? = null,
+    val delay_until_recursion: JsonElement? = null,
+    val display_index: Int? = null,
+    val probability: Double? = null,
+    val useProbability: Boolean? = null,
+    val depth: Int? = null,
+    val selectiveLogic: Int? = null,
+    val outlet_name: String? = null,
+    val group: String? = null,
+    val group_override: Boolean? = null,
+    val group_weight: Int? = null,
+    val scan_depth: Int? = null,
+    val case_sensitive: Boolean? = null,
+    val match_whole_words: Boolean? = null,
+    val use_group_scoring: Boolean? = null,
+    val automation_id: String? = null,
+    val role: Int? = null,
+    val vectorized: Boolean? = null,
+    val sticky: Int? = null,
+    val cooldown: Int? = null,
+    val delay: Int? = null,
+    val match_persona_description: Boolean? = null,
+    val match_character_description: Boolean? = null,
+    val match_character_personality: Boolean? = null,
+    val match_character_depth_prompt: Boolean? = null,
+    val match_scenario: Boolean? = null,
+    val match_creator_notes: Boolean? = null,
+    val triggers: List<String>? = null,
+    val ignore_budget: Boolean? = null,
+)
+
+private val beforeChar = JsonPrimitive("before_char")
+
+private fun CharacterBookEntry.toWorldInfoEntry(uid: Int, index: Int) = SillyTavernEntry(
+    uid = uid,
+    key = keys,
+    keysecondary = secondary_keys,
+    comment = comment.orEmpty(),
+    content = content,
+    constant = constant ?: false,
+    selective = selective ?: false,
+    order = insertion_order ?: 100,
+    position = extensions.position
+        ?: if (position == beforeChar) WorldInfoPosition.BEFORE_CHAR else WorldInfoPosition.AFTER_CHAR,
+    excludeRecursion = extensions.exclude_recursion ?: false,
+    preventRecursion = extensions.prevent_recursion ?: false,
+    delayUntilRecursion = extensions.delay_until_recursion,
+    // 酒馆把没有写 enabled 的条目当作停用
+    disable = enabled?.not() ?: true,
+    addMemo = !comment.isNullOrEmpty(),
+    displayIndex = extensions.display_index ?: index,
+    probability = extensions.probability ?: 100.0,
+    useProbability = extensions.useProbability ?: true,
+    depth = extensions.depth ?: DEFAULT_WORLD_INFO_DEPTH,
+    selectiveLogic = extensions.selectiveLogic ?: WorldInfoLogic.AND_ANY,
+    outletName = extensions.outlet_name.orEmpty(),
+    group = extensions.group.orEmpty(),
+    groupOverride = extensions.group_override ?: false,
+    groupWeight = extensions.group_weight ?: 100,
+    scanDepth = extensions.scan_depth,
+    caseSensitive = extensions.case_sensitive,
+    matchWholeWords = extensions.match_whole_words,
+    useGroupScoring = extensions.use_group_scoring,
+    automationId = extensions.automation_id.orEmpty(),
+    role = extensions.role ?: 0,
+    vectorized = extensions.vectorized ?: false,
+    sticky = extensions.sticky,
+    cooldown = extensions.cooldown,
+    delay = extensions.delay,
+    matchPersonaDescription = extensions.match_persona_description ?: false,
+    matchCharacterDescription = extensions.match_character_description ?: false,
+    matchCharacterPersonality = extensions.match_character_personality ?: false,
+    matchCharacterDepthPrompt = extensions.match_character_depth_prompt ?: false,
+    matchScenario = extensions.match_scenario ?: false,
+    matchCreatorNotes = extensions.match_creator_notes ?: false,
+    triggers = extensions.triggers.orEmpty(),
+    ignoreBudget = extensions.ignore_budget ?: false,
 )
 
 private fun SillyTavernEntry.toLorebookEntry(uid: Int) = LorebookEntry(

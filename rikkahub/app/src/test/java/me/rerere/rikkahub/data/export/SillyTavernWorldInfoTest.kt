@@ -52,6 +52,26 @@ class SillyTavernWorldInfoTest {
         position = WorldInfoPosition.BEFORE_CHAR, preventRecursion = true, probability = 50, depth = 4, addMemo = true,
     )
 
+    // 同一份世界书被酒馆写进角色卡 data.character_book 时的样子
+    private val characterBook = Json.parseToJsonElement(
+        """
+        {
+          "name": "Bestiary", "description": "Creatures of the realm", "entries": [
+            {"id": 1, "keys": ["dragon", "wyrm"], "secondary_keys": ["gold"], "comment": "Dragons", "content": "Dragons hoard gold.",
+             "constant": false, "selective": true, "insertion_order": 100, "enabled": true, "position": "before_char",
+             "extensions": {"position": 0, "exclude_recursion": false, "display_index": 1, "probability": 50, "useProbability": true, "depth": 4,
+               "selectiveLogic": 3, "group": "", "group_override": false, "group_weight": 100, "prevent_recursion": true,
+               "delay_until_recursion": false, "role": 0, "ignore_budget": false}},
+            {"id": 0, "keys": [], "secondary_keys": [], "comment": "", "content": "{{char}}: *waves*",
+             "constant": true, "selective": true, "insertion_order": 10, "enabled": true, "position": "after_char",
+             "extensions": {"position": 5, "display_index": 0, "probability": 100, "useProbability": true, "depth": 0, "selectiveLogic": 0,
+               "group": "greetings, moods", "group_override": true, "group_weight": 60, "delay_until_recursion": true, "scan_depth": 7,
+               "match_whole_words": false, "use_group_scoring": true, "case_sensitive": true, "role": 2, "sticky": 3, "cooldown": 2, "delay": 4}}
+          ]
+        }
+        """
+    )
+
     private fun withoutIds(lorebook: Lorebook) = lorebook.entries.map {
         it.copy(
             id = Uuid.parse("00000000-0000-0000-0000-000000000000")
@@ -127,5 +147,74 @@ class SillyTavernWorldInfoTest {
     fun `the export file name follows the lorebook name`() {
         assertEquals("Bestiary.json", LorebookSerializer.getExportFileName(Lorebook(name = "Bestiary")))
         assertEquals("lorebook.json", LorebookSerializer.getExportFileName(Lorebook()))
+    }
+
+    @Test
+    fun `a character book decodes like the world info SillyTavern exports from it`() {
+        val lorebook = SillyTavernWorldInfo.decodeCharacterBook(characterBook, "Dragon")
+
+        assertEquals("Bestiary", lorebook.name)
+        assertEquals("Creatures of the realm", lorebook.description)
+        assertEquals(withoutIds(SillyTavernWorldInfo.decode(export, "Bestiary")), withoutIds(lorebook))
+    }
+
+    @Test
+    fun `entries following the character card spec are read`() {
+        // 酒馆把没有写 enabled 的条目当作停用
+        val lorebook = SillyTavernWorldInfo.decodeCharacterBook(
+            Json.parseToJsonElement(
+                """
+                {"entries": [
+                  {"keys": ["sword"], "content": "A blade.", "position": "after_char"},
+                  {"id": 7, "keys": ["king"], "content": "The ruler.", "position": "before_char", "comment": "King", "enabled": false}
+                ]}
+                """
+            ),
+            "Roland",
+        )
+
+        assertEquals("Roland's Lorebook", lorebook.name)
+        assertEquals(
+            withoutIds(
+                Lorebook(
+                    entries = listOf(
+                        LorebookEntry(
+                            key = listOf("sword"),
+                            content = "A blade.",
+                            selective = false,
+                            position = WorldInfoPosition.AFTER_CHAR,
+                            disable = true,
+                        ),
+                        LorebookEntry(
+                            uid = 7,
+                            key = listOf("king"),
+                            content = "The ruler.",
+                            selective = false,
+                            comment = "King",
+                            addMemo = true,
+                            disable = true,
+                        ),
+                    )
+                )
+            ),
+            withoutIds(lorebook)
+        )
+    }
+
+    @Test
+    fun `entries without an id are numbered by position and a repeated id keeps the last entry`() {
+        val lorebook = SillyTavernWorldInfo.decodeCharacterBook(
+            Json.parseToJsonElement("""{"entries":[{"content":"a"},{"id":0,"content":"b"}]}"""),
+            "Roland",
+        )
+
+        assertEquals(listOf("b"), lorebook.entries.map { it.content })
+    }
+
+    @Test
+    fun `a character book must be a JSON object`() {
+        assertThrows(UnsupportedWorldInfoException::class.java) {
+            SillyTavernWorldInfo.decodeCharacterBook(Json.parseToJsonElement("[]"), "Roland")
+        }
     }
 }

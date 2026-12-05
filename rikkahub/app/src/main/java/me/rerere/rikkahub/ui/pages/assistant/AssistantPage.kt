@@ -64,6 +64,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.ItemAction
@@ -242,7 +243,13 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
         }
     }
 
-    AssistantCreationSheet(createState)
+    AssistantCreationSheet(
+        state = createState,
+        onImport = { assistant, lorebooks ->
+            vm.addAssistant(assistant, lorebooks)
+            createState.dismiss()
+        },
+    )
 
     RikkaConfirmDialog(
         show = deleteTarget != null,
@@ -351,6 +358,7 @@ private fun AssistantTagsFilterRow(
 @Composable
 private fun AssistantCreationSheet(
     state: EditState<Assistant>,
+    onImport: (Assistant, List<Lorebook>) -> Unit,
 ) {
     state.EditStateContent { assistant, update ->
         ModalBottomSheet(
@@ -382,10 +390,7 @@ private fun AssistantCreationSheet(
                 )
 
                 AssistantImporter(
-                    onUpdate = {
-                        update(it)
-                        state.confirm()
-                    },
+                    onImport = onImport,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
