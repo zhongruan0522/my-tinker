@@ -18,6 +18,12 @@ val gitHash = providers.environmentVariable("GIT_HASH")
     .map { it.trim().take(7) }
     .get()
 
+// CI 的预发行版只提供 arm64：通过 APK_ABI 环境变量指定唯一打包的 ABI，此时不打 universal APK
+val supportedAbis = listOf("arm64-v8a", "x86_64")
+val apkAbi = providers.environmentVariable("APK_ABI").orNull
+    ?.also { require(it in supportedAbis) { "APK_ABI 只能取 $supportedAbis 之一，当前为 \"$it\"" } }
+val apkAbis = if (apkAbi == null) supportedAbis else listOf(apkAbi)
+
 android {
     namespace = "me.rerere.rikkahub"
     compileSdk {
@@ -38,7 +44,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            // 不打 universal APK 时 AGP 不允许同时设置 ndk.abiFilters，此时由分包配置限定 ABI
+            if (apkAbi == null) abiFilters += supportedAbis
         }
     }
 
@@ -49,8 +56,8 @@ android {
             val isBuildingBundle = gradle.startParameter.taskNames.any { it.lowercase().contains("bundle") }
             isEnable = !isBuildingBundle
             reset()
-            include("arm64-v8a", "x86_64")
-            isUniversalApk = true
+            include(*apkAbis.toTypedArray())
+            isUniversalApk = apkAbi == null
         }
     }
 
