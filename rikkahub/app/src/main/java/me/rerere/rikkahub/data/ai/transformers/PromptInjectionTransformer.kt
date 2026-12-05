@@ -4,6 +4,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.ActivatedWorldInfo
+import me.rerere.rikkahub.data.ai.MacroContext
 import me.rerere.rikkahub.data.ai.WorldInfoChatMessage
 import me.rerere.rikkahub.data.ai.WorldInfoDepthMessages
 import me.rerere.rikkahub.data.ai.evaluateWorldInfo
@@ -40,6 +41,7 @@ object PromptInjectionTransformer : InputMessageTransformer {
             userName = ctx.settings.displaySetting.userNickname.ifBlank { "user" },
             charName = ctx.assistant.name.ifBlank { "assistant" },
             chatLength = ctx.chatLength,
+            macroContext = MacroContext(modelId = ctx.model.modelId, chatId = ctx.conversationId),
         )
     }
 }
@@ -56,6 +58,7 @@ internal fun transformMessages(
     userName: String,
     charName: String,
     chatLength: Int,
+    macroContext: MacroContext = MacroContext(),
 ): List<UIMessage> {
     // 1. 关联的 ModeInjection
     val modes = modeInjections.filter { it.enabled && assistant.modeInjectionIds.contains(it.id) }
@@ -73,13 +76,14 @@ internal fun transformMessages(
             .flatMap { it.entries },
         chat = chat.map { message ->
             val speaker = if (message.role == MessageRole.USER) userName else charName
-            WorldInfoChatMessage(message.role, speaker, message.toText())
+            WorldInfoChatMessage(message.role, speaker, message.toText(), message.createdAt)
         },
         setting = worldInfoSetting,
         userName = userName,
         charName = charName,
         characterContext = withModes.filter { it.role == MessageRole.SYSTEM }.joinToString("\n") { it.toText() },
         chatLength = chatLength,
+        macroContext = macroContext,
     )
     if (worldInfo.isEmpty) return withModes
 

@@ -16,6 +16,8 @@ class TransformerContext(
     val workspaceCwd: String? = null,
     // 会话里的消息总数，不受上下文裁剪影响
     val chatLength: Int = 0,
+    // 会话的标识，世界书的 {{pick}} 宏用它让选择保持稳定
+    val conversationId: String = "",
 )
 
 interface MessageTransformer {
@@ -69,6 +71,7 @@ suspend fun List<UIMessage>.transforms(
     processingStatus: MutableStateFlow<String?> = MutableStateFlow(null),
     workspaceCwd: String? = null,
     chatLength: Int = 0,
+    conversationId: String = "",
 ): List<UIMessage> {
     val ctx = TransformerContext(
         context = context,
@@ -78,6 +81,7 @@ suspend fun List<UIMessage>.transforms(
         processingStatus = processingStatus,
         workspaceCwd = workspaceCwd,
         chatLength = chatLength,
+        conversationId = conversationId,
     )
     return transformers.fold(this) { acc, transformer ->
         transformer.transform(ctx, acc)

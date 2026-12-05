@@ -120,6 +120,17 @@ onSuccess
 - outlet：不直接插入，替换提示词里的 `{{outlet::名称}}`
 - 同一落位内按 `order` 从小到大排列
 
+关键词和内容里的酒馆宏在匹配和激活时求值，写法与酒馆的宏引擎一致（`data/ai/Macro.kt`）：
+
+- 名字：`{{char}}`、`{{user}}`，以及旧写法 `<USER>`、`<BOT>`、`<CHAR>`；`{{group}}`、`{{notChar}}` 等在单人聊天里分别是角色名和用户名
+- 文本：`{{newline}}`、`{{space}}`、`{{trim}}`、`{{noop}}`、`{{// 注释}}`、`{{reverse::文本}}`
+- 随机：`{{random::a::b}}`（也接受 `{{random:a,b}}`）、`{{pick::a::b}}`（同一会话里的选择保持不变）、`{{roll::1d20}}`
+- 条件：`{{if 条件}}内容{{else}}其他{{/if}}`
+- 时间：`{{time}}`、`{{date}}`、`{{weekday}}`、`{{isotime}}`、`{{isodate}}`、`{{datetimeformat::格式}}`、`{{idle_duration}}`、`{{timeDiff::时间::时间}}`，输出固定为英文
+- 聊天与请求：`{{lastMessage}}`、`{{lastUserMessage}}`、`{{lastCharMessage}}`、`{{lastMessageId}}`、`{{allChatRange}}`、`{{firstIncludedMessageId}}`、`{{model}}`
+
+参数里的宏先求值；没有登记的宏、参数个数或类型不对的宏原样保留。变量（`{{setvar}}`、`{{getvar}}` 等）和角色卡字段的宏（`{{description}}` 等）依赖 rikkahub 没有的数据，不在替换范围内。
+
 扫描深度、递归扫描等全局设置在「提示词注入 → 世界书 → 世界书设置」里，默认值与酒馆一致。各提供商把开头的 system 消息作为系统提示词发送；聊天中间的 system 消息在 Claude 和 Gemini 接口里按 user 消息发送。
 ---
 
@@ -220,6 +231,10 @@ app/src/main/java/me/rerere/rikkahub/
 │   └── ConversationSession.kt      # 会话状态容器
 └── data/ai/
     ├── GenerationHandler.kt        # 核心生成逻辑
+    ├── WorldInfo.kt                # 世界书的扫描与落位
+    ├── Macro.kt                    # 酒馆宏的求值
+    ├── Moment.kt                   # 时间格式与时长描述
+    ├── SeedRandom.kt               # {{pick}} 用的可复现随机数
     ├── transformers/
     │   ├── Transformer.kt          # 接口定义与扩展函数
     │   ├── PromptInjectionTransformer.kt

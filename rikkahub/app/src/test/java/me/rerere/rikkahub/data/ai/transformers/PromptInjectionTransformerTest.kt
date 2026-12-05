@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.transformers
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.MacroContext
 import me.rerere.rikkahub.data.datastore.WorldInfoSetting
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.InjectionPosition
@@ -81,6 +82,7 @@ class PromptInjectionTransformerTest {
         messages: List<UIMessage>,
         vararg entries: LorebookEntry,
         setting: WorldInfoSetting = WorldInfoSetting(),
+        macroContext: MacroContext = MacroContext(),
     ): List<UIMessage> {
         val lorebook = Lorebook(entries = entries.toList())
         return transformMessages(
@@ -92,6 +94,7 @@ class PromptInjectionTransformerTest {
             userName = "user",
             charName = "assistant",
             chatLength = messages.size,
+            macroContext = macroContext,
         )
     }
 
@@ -544,6 +547,20 @@ class PromptInjectionTransformerTest {
 
 
     // region World info placement
+    @Test
+    fun `world info content resolves SillyTavern macros with the model and conversation of the request`() {
+        val result = transformWorldInfo(
+            chatMessages,
+            createEntry(content = "{{model}} | {{pick::happy::sad::calm::angry}} | {{lastUserMessage}}"),
+            macroContext = MacroContext(modelId = "gpt-4o", chatId = "c2"),
+        )
+
+        assertEquals(
+            listOf("system: gpt-4o | sad | trigger") + chatMessages.describe(),
+            result.describe(),
+        )
+    }
+
     private val chatMessages = listOf(
         UIMessage.user("u1"),
         UIMessage.assistant("a1"),

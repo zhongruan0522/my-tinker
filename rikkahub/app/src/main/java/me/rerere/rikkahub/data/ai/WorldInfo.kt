@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.ai
 
+import kotlinx.datetime.LocalDateTime
 import me.rerere.ai.core.MessageRole
 import me.rerere.rikkahub.data.datastore.WorldInfoSetting
 import me.rerere.rikkahub.data.model.LorebookEntry
@@ -9,8 +10,13 @@ import java.util.TreeSet
 import kotlin.random.Random
 import kotlin.uuid.Uuid
 
-/** 参与世界书扫描的一条聊天消息；[name] 是说话者的名字，和消息文本一起参与匹配 */
-internal data class WorldInfoChatMessage(val role: MessageRole, val name: String, val text: String)
+/** 参与世界书扫描的一条聊天消息；[name] 是说话者的名字，和消息文本一起参与匹配，[createdAt] 是发送时间 */
+internal data class WorldInfoChatMessage(
+    val role: MessageRole,
+    val name: String,
+    val text: String,
+    val createdAt: LocalDateTime? = null,
+)
 
 /** 插入到聊天内指定深度的一组消息，角色固定按 system、user、assistant 排列 */
 internal data class WorldInfoDepthMessages(val depth: Int, val messages: List<Pair<MessageRole, String>>)
@@ -57,6 +63,7 @@ private class ScanEntry(val entry: LorebookEntry, val decorators: List<String>, 
  *
  * [chat] 按时间顺序排列，只包含真实的聊天消息；[chatLength] 是会话里的消息总数，用于条目的 delay。
  * [characterContext] 代替酒馆的角色描述、性格、场景和角色深度提示，供条目的"匹配角色字段"开关使用。
+ * 关键词和内容里的酒馆宏在匹配和激活时求值，需要的信息由 [macroContext] 提供。
  */
 internal fun evaluateWorldInfo(
     entries: List<LorebookEntry>,
@@ -67,6 +74,7 @@ internal fun evaluateWorldInfo(
     characterContext: String,
     chatLength: Int,
     random: () -> Double = Random.Default::nextDouble,
+    macroContext: MacroContext = MacroContext(),
 ): ActivatedWorldInfo {
     val sortedEntries = entries
         .map {
@@ -80,6 +88,16 @@ internal fun evaluateWorldInfo(
             .map { it.trim() }
             .take(MAX_SCAN_DEPTH),
         setting = setting,
+    )
+    val macroEnv = MacroEnv(
+        userName = userName,
+        charName = charName,
+        modelId = macroContext.modelId,
+        chatId = macroContext.chatId,
+        chat = chat,
+        chatLength = chatLength,
+        now = macroContext.now,
+        random = random,
     )
     val recurseBuffer = mutableListOf<String>()
 
@@ -128,12 +146,12 @@ internal fun evaluateWorldInfo(
 
             val text = textToScan(entry)
             val primaryKeyMatch = entry.key.any { key ->
-                val substituted = key.substituteNames(userName, charName).trim()
+                val substituted = SillyTavernMacros.evaluate(key, macroEnv).trim()
                 substituted.isNotEmpty() && matchKeys(text, substituted, entry, setting)
             }
             if (!primaryKeyMatch) continue
 
-            if (matchesSecondaryKeys(entry, text, userName, charName, setting)) {
+            if (matchesSecondaryKeys(entry, text, macroEnv, setting)) {
                 activatedNow.add(scanEntry)
             }
         }
@@ -147,7 +165,7 @@ internal fun evaluateWorldInfo(
                 failedProbability.add(entry.id)
                 continue
             }
-            scanEntry.content = scanEntry.content.substituteNames(userName, charName)
+            scanEntry.content = SillyTavernMacros.evaluate(scanEntry.content, macroEnv)
             activated[entry.id] = scanEntry
         }
 
@@ -262,8 +280,7 @@ private fun buildPrompt(activated: Map<Uuid, ScanEntry>, addAuthorNote: Boolean)
 private fun matchesSecondaryKeys(
     entry: LorebookEntry,
     text: String,
-    userName: String,
-    charName: String,
+    macroEnv: MacroEnv,
     setting: WorldInfoSetting,
 ): Boolean {
     if (!entry.selective || entry.keysecondary.isEmpty()) return true
@@ -271,7 +288,7 @@ private fun matchesSecondaryKeys(
     var anyMatch = false
     var allMatch = true
     for (key in entry.keysecondary) {
-        val substituted = key.substituteNames(userName, charName).trim()
+        val substituted = SillyTavernMacros.evaluate(key, macroEnv).trim()
         val matched = substituted.isNotEmpty() && matchKeys(text, substituted, entry, setting)
         if (matched) anyMatch = true
         if (!matched) allMatch = false
@@ -518,12 +535,3 @@ private class WorldInfoScanBuffer(
         return sections.joinToString("\n$MATCHER", prefix = MATCHER)
     }
 }
-
-/** 替换 {{char}} 和 {{user}}，和 PlaceholderTransformer 的替换规则一致 */
-internal fun String.substituteNames(
-    userName: String,
-    charName: String
-): String = replace("{{char}}", charName, ignoreCase = true)
-    .replace("{char}", charName, ignoreCase = true)
-    .replace("{{user}}", userName, ignoreCase = true)
-    .replace("{user}", userName, ignoreCase = true)

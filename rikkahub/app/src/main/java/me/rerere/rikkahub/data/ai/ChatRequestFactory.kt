@@ -266,6 +266,7 @@ class ChatRequestFactory(
             processingStatus = processingStatus,
             workspaceCwd = turn.workspaceCwd,
             chatLength = chatLength,
+            conversationId = turn.conversationId.toString(),
         ).expandNotices()
         val params = TextGenerationParams(
             model = turn.model,

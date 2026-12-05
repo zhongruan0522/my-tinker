@@ -40,6 +40,7 @@ class WorldInfoTest {
         characterContext: String = "",
         chatLength: Int = chat.size,
         random: () -> Double = { 0.0 },
+        macroContext: MacroContext = MacroContext(),
     ) = evaluateWorldInfo(
         entries = entries.toList(),
         chat = chat,
@@ -49,6 +50,7 @@ class WorldInfoTest {
         characterContext = characterContext,
         chatLength = chatLength,
         random = random,
+        macroContext = macroContext,
     )
 
     // region Activation
@@ -220,6 +222,39 @@ class WorldInfoTest {
         val result = evaluate(greeting, chat = chat("dear Alice"), userName = "Alice", charName = "Bob")
 
         assertEquals(listOf("Bob greets Alice"), result.beforeChar)
+    }
+
+    @Test
+    fun `SillyTavern macros in the content are resolved when the entry activates`() {
+        val loot = entry(
+            key = "dragon",
+            content = "{{char}} rolls {{roll::1d6}} and picks {{pick::red::blue}}",
+        )
+
+        val result = evaluate(loot, chat = chat("a dragon"), charName = "Bob", random = { 0.0 })
+
+        assertEquals(listOf("Bob rolls 1 and picks red"), result.beforeChar)
+    }
+
+    @Test
+    fun `SillyTavern macros in keys are resolved before matching`() {
+        val greeting = entry(key = "{{roll::1}} dragon", content = "hello")
+
+        assertEquals(listOf("hello"), evaluate(greeting, chat = chat("1 dragon"), random = { 0.5 }).beforeChar)
+        assertTrue(evaluate(greeting, chat = chat("2 dragon"), random = { 0.5 }).isEmpty)
+    }
+
+    @Test
+    fun `pick keeps its choice across scans of the same conversation`() {
+        val mood = entry(key = "mood", content = "Mood: {{pick::happy::sad::calm::angry}}")
+
+        val first = evaluate(mood, chat = chat("mood"), macroContext = MacroContext(chatId = "c2")).beforeChar
+        val second = evaluate(mood, chat = chat("mood"), macroContext = MacroContext(chatId = "c2")).beforeChar
+        val other = evaluate(mood, chat = chat("mood"), macroContext = MacroContext(chatId = "chat-3")).beforeChar
+
+        assertEquals(listOf("Mood: calm"), first)
+        assertEquals(first, second)
+        assertEquals(listOf("Mood: angry"), other)
     }
     // endregion
 
