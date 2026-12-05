@@ -55,10 +55,9 @@ import { Route as SettingsSystemRouteImport } from './routes/settings/system'
 import { Route as SettingsUsageRouteImport } from './routes/settings/usage'
 import { Route as SettingsVoiceRouteImport } from './routes/settings/voice'
 import { Route as SettingsWebsearchRouteImport } from './routes/settings/websearch'
-import { Route as AppMiniAppIndexRouteImport } from './routes/app/mini-app.index'
-import { Route as AppMiniAppAppIdRouteImport } from './routes/app/mini-app/$appId'
 import { Route as AppPaintingsIndexRouteImport } from './routes/app/paintings.index'
 import { Route as AppPaintingsSplatRouteImport } from './routes/app/paintings/$'
+import { Route as AppWebPageIdRouteImport } from './routes/app/web.$pageId'
 import { Route as SettingsMcpIndexRouteImport } from './routes/settings/mcp.index'
 import { Route as SettingsMcpSplatRouteImport } from './routes/settings/mcp/$'
 import { Route as SettingsMcpBuiltinRouteImport } from './routes/settings/mcp/builtin'
@@ -302,16 +301,6 @@ const SettingsWebsearchRoute = SettingsWebsearchRouteImport.update({
   path: '/websearch',
   getParentRoute: () => SettingsRoute,
 } as any)
-const AppMiniAppIndexRoute = AppMiniAppIndexRouteImport.update({
-  id: '/mini-app/',
-  path: '/mini-app/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMiniAppAppIdRoute = AppMiniAppAppIdRouteImport.update({
-  id: '/mini-app/$appId',
-  path: '/mini-app/$appId',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppPaintingsIndexRoute = AppPaintingsIndexRouteImport.update({
   id: '/paintings/',
   path: '/paintings/',
@@ -320,6 +309,11 @@ const AppPaintingsIndexRoute = AppPaintingsIndexRouteImport.update({
 const AppPaintingsSplatRoute = AppPaintingsSplatRouteImport.update({
   id: '/paintings/$',
   path: '/paintings/$',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWebPageIdRoute = AppWebPageIdRouteImport.update({
+  id: '/web/$pageId',
+  path: '/web/$pageId',
   getParentRoute: () => AppRoute,
 } as any)
 const SettingsMcpIndexRoute = SettingsMcpIndexRouteImport.update({
@@ -421,8 +415,8 @@ export interface FileRoutesByFullPath {
   '/settings/voice': typeof SettingsVoiceRoute
   '/settings/websearch': typeof SettingsWebsearchRoute
   '/settings/': typeof SettingsIndexRoute
-  '/app/mini-app/$appId': typeof AppMiniAppAppIdRoute
   '/app/paintings/$': typeof AppPaintingsSplatRoute
+  '/app/web/$pageId': typeof AppWebPageIdRoute
   '/settings/mcp/$': typeof SettingsMcpSplatRoute
   '/settings/mcp/builtin': typeof SettingsMcpBuiltinRoute
   '/settings/mcp/marketplaces': typeof SettingsMcpMarketplacesRoute
@@ -430,7 +424,6 @@ export interface FileRoutesByFullPath {
   '/settings/mcp/npx-search': typeof SettingsMcpNpxSearchRoute
   '/settings/mcp/servers': typeof SettingsMcpServersRoute
   '/settings/skills/$skillId': typeof SettingsSkillsSkillIdRoute
-  '/app/mini-app/': typeof AppMiniAppIndexRoute
   '/app/paintings/': typeof AppPaintingsIndexRoute
   '/settings/mcp/': typeof SettingsMcpIndexRoute
   '/settings/skills/': typeof SettingsSkillsIndexRoute
@@ -480,8 +473,8 @@ export interface FileRoutesByTo {
   '/settings/voice': typeof SettingsVoiceRoute
   '/settings/websearch': typeof SettingsWebsearchRoute
   '/settings': typeof SettingsIndexRoute
-  '/app/mini-app/$appId': typeof AppMiniAppAppIdRoute
   '/app/paintings/$': typeof AppPaintingsSplatRoute
+  '/app/web/$pageId': typeof AppWebPageIdRoute
   '/settings/mcp/$': typeof SettingsMcpSplatRoute
   '/settings/mcp/builtin': typeof SettingsMcpBuiltinRoute
   '/settings/mcp/marketplaces': typeof SettingsMcpMarketplacesRoute
@@ -489,7 +482,6 @@ export interface FileRoutesByTo {
   '/settings/mcp/npx-search': typeof SettingsMcpNpxSearchRoute
   '/settings/mcp/servers': typeof SettingsMcpServersRoute
   '/settings/skills/$skillId': typeof SettingsSkillsSkillIdRoute
-  '/app/mini-app': typeof AppMiniAppIndexRoute
   '/app/paintings': typeof AppPaintingsIndexRoute
   '/settings/mcp': typeof SettingsMcpIndexRoute
   '/settings/skills': typeof SettingsSkillsIndexRoute
@@ -543,8 +535,8 @@ export interface FileRoutesById {
   '/settings/voice': typeof SettingsVoiceRoute
   '/settings/websearch': typeof SettingsWebsearchRoute
   '/settings/': typeof SettingsIndexRoute
-  '/app/mini-app/$appId': typeof AppMiniAppAppIdRoute
   '/app/paintings/$': typeof AppPaintingsSplatRoute
+  '/app/web/$pageId': typeof AppWebPageIdRoute
   '/settings/mcp/$': typeof SettingsMcpSplatRoute
   '/settings/mcp/builtin': typeof SettingsMcpBuiltinRoute
   '/settings/mcp/marketplaces': typeof SettingsMcpMarketplacesRoute
@@ -552,7 +544,6 @@ export interface FileRoutesById {
   '/settings/mcp/npx-search': typeof SettingsMcpNpxSearchRoute
   '/settings/mcp/servers': typeof SettingsMcpServersRoute
   '/settings/skills/$skillId': typeof SettingsSkillsSkillIdRoute
-  '/app/mini-app/': typeof AppMiniAppIndexRoute
   '/app/paintings/': typeof AppPaintingsIndexRoute
   '/settings/mcp/': typeof SettingsMcpIndexRoute
   '/settings/skills/': typeof SettingsSkillsIndexRoute
@@ -607,8 +598,8 @@ export interface FileRouteTypes {
     | '/settings/voice'
     | '/settings/websearch'
     | '/settings/'
-    | '/app/mini-app/$appId'
     | '/app/paintings/$'
+    | '/app/web/$pageId'
     | '/settings/mcp/$'
     | '/settings/mcp/builtin'
     | '/settings/mcp/marketplaces'
@@ -616,7 +607,6 @@ export interface FileRouteTypes {
     | '/settings/mcp/npx-search'
     | '/settings/mcp/servers'
     | '/settings/skills/$skillId'
-    | '/app/mini-app/'
     | '/app/paintings/'
     | '/settings/mcp/'
     | '/settings/skills/'
@@ -666,8 +656,8 @@ export interface FileRouteTypes {
     | '/settings/voice'
     | '/settings/websearch'
     | '/settings'
-    | '/app/mini-app/$appId'
     | '/app/paintings/$'
+    | '/app/web/$pageId'
     | '/settings/mcp/$'
     | '/settings/mcp/builtin'
     | '/settings/mcp/marketplaces'
@@ -675,7 +665,6 @@ export interface FileRouteTypes {
     | '/settings/mcp/npx-search'
     | '/settings/mcp/servers'
     | '/settings/skills/$skillId'
-    | '/app/mini-app'
     | '/app/paintings'
     | '/settings/mcp'
     | '/settings/skills'
@@ -728,8 +717,8 @@ export interface FileRouteTypes {
     | '/settings/voice'
     | '/settings/websearch'
     | '/settings/'
-    | '/app/mini-app/$appId'
     | '/app/paintings/$'
+    | '/app/web/$pageId'
     | '/settings/mcp/$'
     | '/settings/mcp/builtin'
     | '/settings/mcp/marketplaces'
@@ -737,7 +726,6 @@ export interface FileRouteTypes {
     | '/settings/mcp/npx-search'
     | '/settings/mcp/servers'
     | '/settings/skills/$skillId'
-    | '/app/mini-app/'
     | '/app/paintings/'
     | '/settings/mcp/'
     | '/settings/skills/'
@@ -1073,20 +1061,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsWebsearchRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/app/mini-app/': {
-      id: '/app/mini-app/'
-      path: '/mini-app'
-      fullPath: '/app/mini-app/'
-      preLoaderRoute: typeof AppMiniAppIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/app/mini-app/$appId': {
-      id: '/app/mini-app/$appId'
-      path: '/mini-app/$appId'
-      fullPath: '/app/mini-app/$appId'
-      preLoaderRoute: typeof AppMiniAppAppIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/app/paintings/': {
       id: '/app/paintings/'
       path: '/paintings'
@@ -1099,6 +1073,13 @@ declare module '@tanstack/react-router' {
       path: '/paintings/$'
       fullPath: '/app/paintings/$'
       preLoaderRoute: typeof AppPaintingsSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/web/$pageId': {
+      id: '/app/web/$pageId'
+      path: '/web/$pageId'
+      fullPath: '/app/web/$pageId'
+      preLoaderRoute: typeof AppWebPageIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/settings/mcp/': {
@@ -1187,9 +1168,8 @@ interface AppRouteChildren {
   AppNotesRoute: typeof AppNotesRoute
   AppReleaseNotesRoute: typeof AppReleaseNotesRoute
   AppTranslateRoute: typeof AppTranslateRoute
-  AppMiniAppAppIdRoute: typeof AppMiniAppAppIdRoute
   AppPaintingsSplatRoute: typeof AppPaintingsSplatRoute
-  AppMiniAppIndexRoute: typeof AppMiniAppIndexRoute
+  AppWebPageIdRoute: typeof AppWebPageIdRoute
   AppPaintingsIndexRoute: typeof AppPaintingsIndexRoute
 }
 
@@ -1206,9 +1186,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppNotesRoute: AppNotesRoute,
   AppReleaseNotesRoute: AppReleaseNotesRoute,
   AppTranslateRoute: AppTranslateRoute,
-  AppMiniAppAppIdRoute: AppMiniAppAppIdRoute,
   AppPaintingsSplatRoute: AppPaintingsSplatRoute,
-  AppMiniAppIndexRoute: AppMiniAppIndexRoute,
+  AppWebPageIdRoute: AppWebPageIdRoute,
   AppPaintingsIndexRoute: AppPaintingsIndexRoute,
 }
 

@@ -69,19 +69,6 @@ vi.mock('@renderer/utils/platform', () => ({
   platform: 'linux'
 }))
 
-vi.mock('@renderer/components/icons/miniAppsLogo', () => ({
-  getMiniAppsLogoRef: (logo?: string) => (logo === 'google' ? {} : undefined),
-  useMiniAppLogo: (logo?: string) => {
-    if (logo !== 'google') return undefined
-
-    return Object.assign(() => null, {
-      Avatar: ({ size, shape }: { size: number; shape: string }) => (
-        <span data-testid="preset-mini-app-avatar" data-shape={shape} style={{ width: size, height: size }} />
-      )
-    })
-  }
-}))
-
 vi.mock('@data/hooks/usePreference', () => ({
   usePreference: () => [false]
 }))
@@ -437,25 +424,16 @@ describe('AppShellTabBar', () => {
     })
   })
 
-  it('renders preset and installed mini app icons at the same circular size', () => {
-    const presetMiniAppTab = createTab('preset-mini-app', {
-      url: '/app/mini-app/google',
-      title: 'Preset Mini App',
-      icon: 'google'
-    })
-    const miniAppTab = createTab('installed-mini-app', {
-      url: '/app/mini-app/com.example.installed',
-      title: 'Installed Mini App',
-      icon: 'file:///files/installed.webp'
+  it('renders the icon of a transient web page tab as an 18px round mark', () => {
+    const guideTab = createTab('guide', {
+      url: '/app/web/cherrystudio-guide',
+      title: 'User guide',
+      icon: 'https://example.com/logo.png'
     })
 
-    renderTabBar({ tabs: [presetMiniAppTab, miniAppTab], activeTabId: miniAppTab.id })
+    renderTabBar({ tabs: [guideTab], activeTabId: guideTab.id })
 
-    const presetIcon = screen.getByTestId('preset-mini-app-avatar')
-    const tab = screen.getByRole('button', { name: 'Installed Mini App' })
-    const image = tab.querySelector('img')
-    expect(presetIcon).toHaveAttribute('data-shape', 'circle')
-    expect(presetIcon).toHaveStyle({ width: '18px', height: '18px' })
+    const image = screen.getByRole('button', { name: 'User guide' }).querySelector('img')
     expect(image).toHaveClass('rounded-full', 'object-cover')
     expect(image).toHaveStyle({ width: '18px', height: '18px' })
     expect(image?.style.backgroundColor).toBe('')
@@ -772,13 +750,13 @@ describe('AppShellTabBar', () => {
     expect(mocks.emitResourceListReveal).not.toHaveBeenCalled()
   })
 
-  it('does not offer pinning for transient mini-app tabs', () => {
-    const transientMiniAppTab = createTab('mini-app', {
-      url: '/app/mini-app/deepseek-harness',
-      metadata: { transientMiniApp: true }
+  it('does not offer pinning for transient web page tabs', () => {
+    const transientWebPageTab = createTab('web-page', {
+      url: '/app/web/openclaw-dashboard',
+      metadata: { transientWebPage: true }
     })
 
-    renderTabBar({ tabs: [transientMiniAppTab], activeTabId: transientMiniAppTab.id, detachTab: vi.fn() })
+    renderTabBar({ tabs: [transientWebPageTab], activeTabId: transientWebPageTab.id, detachTab: vi.fn() })
 
     expect(screen.queryByTestId('menu-tab.pin')).not.toBeInTheDocument()
     expect(screen.getByTestId('menu-tab.open-in-new-window')).toBeInTheDocument()
@@ -1197,9 +1175,9 @@ describe('getTabCapabilities', () => {
     )
   })
 
-  it('disables pinning for transient mini-app tabs', () => {
-    const transientMiniAppTab = createTab('mini-app', { metadata: { transientMiniApp: true } })
+  it('disables pinning for transient web page tabs', () => {
+    const transientWebPageTab = createTab('web-page', { metadata: { transientWebPage: true } })
 
-    expect(getTabCapabilities(transientMiniAppTab, ctx({ normalIndex: 0 })).togglePin).toBe(false)
+    expect(getTabCapabilities(transientWebPageTab, ctx({ normalIndex: 0 })).togglePin).toBe(false)
   })
 })

@@ -25,6 +25,6 @@ it.each([
   ['javascript:alert(1)', null],
   ['custom:page', null],
   ['', null]
-])('normalizes the same address for browser and MiniApp: %s', (input, expected) => {
+])('normalizes the address for the browser: %s', (input, expected) => {
   expect(normalizeWebviewAddress(input)).toBe(expected)
 })

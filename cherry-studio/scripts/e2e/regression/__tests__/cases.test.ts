@@ -42,7 +42,6 @@ describe('regression execution plan', () => {
     ['notes-export', ['MP-11']],
     ['customize-shortcuts', ['MP-109']],
     ['knowledge-smoke', ['K-01']],
-    ['mini-app-pinning', ['MP-103']],
     ['marketplace-smoke', ['MARKET-01']],
     ['chat-error-recovery', ['MP-17']],
     ['chat-web-tools', ['MP-10', 'MP-35']],

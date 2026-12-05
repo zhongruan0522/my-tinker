@@ -1,11 +1,11 @@
 import { existsSync, promises as fs } from 'fs'
 
-import { app, dialog, session, webContents } from 'electron'
+import { app, session, webContents } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
-import { getAppLanguage, t } from '@main/i18n'
+import { getAppLanguage } from '@main/i18n'
 import type { WindowId } from '@shared/ipc/types'
 import type { WebviewAnnotation, WebviewAnnotationTarget } from '@shared/types/webviewAnnotation'
 import { getWebviewPartition, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
@@ -17,9 +17,9 @@ import { HiddenGuestFreezer } from './HiddenGuestFreezer'
 import { RemoteDebuggingMonitor } from './RemoteDebuggingMonitor'
 
 const logger = loggerService.withContext('WebviewService')
-/** The one session site mini apps share; every other partition belongs to a policy this service must not touch. */
+/** The one session site guests share; every other partition belongs to a policy this service must not touch. */
 const WEBVIEW_PARTITION = 'persist:webview'
-/** Sessions whose guests run the annotation preload: mini-app sites plus the browser panes. */
+/** Sessions whose guests run the annotation preload: site guests plus the browser panes. */
 const ANNOTATION_PARTITIONS = [
   WEBVIEW_PARTITION,
   getWebviewPartition(WebviewSecurityProfile.Browser),
@@ -40,9 +40,8 @@ interface ExportAnnotationsInput {
  * WebviewService handles the behavior of links opened from webview elements
  * It controls whether links should be opened within the application or in an external browser.
  *
- * The caller checks that this is an owned site webview. A local mini app guest
- * (`persist:miniapp:*`) carries its own deny-all popup policy, and
- * `setWindowOpenHandler` replaces whatever was installed before it.
+ * The caller checks that this is an owned site webview: `setWindowOpenHandler` replaces
+ * whatever was installed before it.
  */
 function configureOpenLinkExternal(webview: Electron.WebContents, isExternal: boolean) {
   webview.setWindowOpenHandler(({ url, disposition }) => {
@@ -78,7 +77,6 @@ export class WebviewService extends BaseService {
   private readonly preloadBindings = new Map<Electron.WebContents, () => void>()
   private readonly annotationSessions = new Map<number, AnnotationSession>()
   private debuggingMonitor?: RemoteDebuggingMonitor
-  private debuggingRevision = 0
   private readonly debuggingTargets = new Map<string, number>()
   private readonly hiddenGuests = new HiddenGuestFreezer((guest) => this.isGuestDebugging(guest.id))
 
@@ -114,7 +112,6 @@ export class WebviewService extends BaseService {
         return activePort
       },
       (targetId, attached) => {
-        const revision = ++this.debuggingRevision
         const previousOwner = this.debuggingTargets.get(targetId)
         const guest = webContents.fromDevToolsTargetId(targetId)
         const owner =
@@ -122,11 +119,6 @@ export class WebviewService extends BaseService {
         if (!attached) this.debuggingTargets.delete(targetId)
         if (owner === undefined) return
         if (attached) this.debuggingTargets.set(targetId, owner)
-        application.get('IpcApiService').broadcast('webview.debugging.changed', {
-          webviewId: owner,
-          attached: this.isGuestDebugging(owner),
-          revision
-        })
       }
     )
     this.debuggingMonitor = monitor
@@ -135,14 +127,6 @@ export class WebviewService extends BaseService {
       if (this.debuggingMonitor === monitor) this.debuggingMonitor = undefined
     })
     monitor.start()
-  }
-
-  getDebuggingState(webviewId: number, senderId: WindowId | null) {
-    const guest = this.requireOwnedGuest(webviewId, senderId)
-    return {
-      attached: this.isGuestDebugging(guest.id),
-      revision: this.debuggingRevision
-    }
   }
 
   private isGuestDebugging(webviewId: number): boolean {
@@ -213,8 +197,8 @@ export class WebviewService extends BaseService {
       webPreferences: Electron.WebPreferences,
       params: { partition?: string }
     ) => {
-      // Local mini apps own a separate capability bridge and sandbox policy. Electron has
-      // one preload slot, so writing here would silently replace that bridge.
+      // Only the site session's guests are configured here; the other partitions
+      // install their own preload.
       if (params.partition !== WEBVIEW_PARTITION) return
       webPreferences.preload = preloadPath
       webPreferences.nodeIntegration = false
@@ -274,12 +258,6 @@ export class WebviewService extends BaseService {
     return guest
   }
 
-  private requireOwnedGuest(webviewId: number, senderId: WindowId | null) {
-    const guest = this.findOwnedGuest(webviewId, senderId)
-    if (!guest) throw new Error('The caller does not own this webview')
-    return guest
-  }
-
   private findOwnedSiteWebview(webviewId: number, senderId: WindowId | null): Electron.WebContents | null {
     const guest = this.findOwnedGuest(webviewId, senderId)
     if (!guest) return null
@@ -329,101 +307,5 @@ export class WebviewService extends BaseService {
   setOpenLinkExternal(webviewId: number, isExternal: boolean, senderId: WindowId | null): void {
     const webview = this.findOwnedSiteWebview(webviewId, senderId)
     if (webview) configureOpenLinkExternal(webview, isExternal)
-  }
-
-  /**
-   * Print webview content to PDF.
-   */
-  async printWebviewToPDF(webviewId: number, senderId: WindowId | null): Promise<string | null> {
-    const webview = this.requireOwnedGuest(webviewId, senderId)
-
-    const pageTitle = await webview.executeJavaScript('document.title || "webpage"').catch(() => 'webpage')
-    const sanitizedTitle = pageTitle.replace(/[<>:"/\\|?*]/g, '-').substring(0, 100)
-    const defaultFilename = sanitizedTitle ? `${sanitizedTitle}.pdf` : `webpage-${Date.now()}.pdf`
-
-    const { canceled, filePath } = await dialog.showSaveDialog({
-      title: t('dialog.save_as_pdf'),
-      defaultPath: defaultFilename,
-      filters: [{ name: t('dialog.pdf_files'), extensions: ['pdf'] }]
-    })
-
-    if (canceled || !filePath) {
-      return null
-    }
-
-    const pdfData = await webview.printToPDF({
-      printBackground: true,
-      landscape: false,
-      pageSize: 'A4',
-      preferCSSPageSize: true
-    })
-
-    await fs.writeFile(filePath, pdfData)
-
-    return filePath
-  }
-
-  /**
-   * Save webview content as HTML.
-   */
-  async saveWebviewAsHTML(webviewId: number, senderId: WindowId | null): Promise<string | null> {
-    const webview = this.requireOwnedGuest(webviewId, senderId)
-
-    const pageTitle = await webview.executeJavaScript('document.title || "webpage"').catch(() => 'webpage')
-    const sanitizedTitle = pageTitle.replace(/[<>:"/\\|?*]/g, '-').substring(0, 100)
-    const defaultFilename = sanitizedTitle ? `${sanitizedTitle}.html` : `webpage-${Date.now()}.html`
-
-    const { canceled, filePath } = await dialog.showSaveDialog({
-      title: t('dialog.save_as_html'),
-      defaultPath: defaultFilename,
-      filters: [
-        { name: t('dialog.html_files'), extensions: ['html', 'htm'] },
-        { name: t('dialog.all_files'), extensions: ['*'] }
-      ]
-    })
-
-    if (canceled || !filePath) {
-      return null
-    }
-
-    const html = await webview.executeJavaScript(`
-      (() => {
-        try {
-          // Build complete DOCTYPE string if present
-          let doctype = '';
-          if (document.doctype) {
-            const dt = document.doctype;
-            doctype = '<!DOCTYPE ' + (dt.name || 'html');
-
-            // Add PUBLIC identifier if publicId is present
-            if (dt.publicId) {
-              // Escape single quotes in publicId
-              const escapedPublicId = String(dt.publicId).replace(/'/g, "\\\\'");
-              doctype += " PUBLIC '" + escapedPublicId + "'";
-
-              // Add systemId if present (required when publicId is present)
-              if (dt.systemId) {
-                const escapedSystemId = String(dt.systemId).replace(/'/g, "\\\\'");
-                doctype += " '" + escapedSystemId + "'";
-              }
-            } else if (dt.systemId) {
-              // SYSTEM identifier (without PUBLIC)
-              const escapedSystemId = String(dt.systemId).replace(/'/g, "\\\\'");
-              doctype += " SYSTEM '" + escapedSystemId + "'";
-            }
-
-            doctype += '>';
-          }
-          return doctype + (document.documentElement?.outerHTML || '');
-        } catch (error) {
-          // Fallback: just return the HTML without DOCTYPE if there's an error
-          return document.documentElement?.outerHTML || '';
-        }
-      })()
-    `)
-
-    await fs.writeFile(filePath, html, 'utf-8')
-
-    return filePath
   }
 }

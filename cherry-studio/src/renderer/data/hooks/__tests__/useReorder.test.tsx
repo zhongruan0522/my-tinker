@@ -379,67 +379,6 @@ describe('useReorder - revalidateOnSuccess option', () => {
   })
 })
 
-describe('useReorder - idKey option', () => {
-  // Collection whose items expose identity under `appId` instead of `id`
-  // (mirrors the miniapp schema). The optimistic reorder must identify items
-  // by `appId` — reading `.id` would find nothing and fail the move.
-  type AppItem = { appId: string; label?: string }
-  type AppCollectionValue = { items: AppItem[] }
-
-  it('uses idKey to identify items during optimistic move', async () => {
-    const initial: AppCollectionValue = {
-      items: [
-        { appId: 'a', label: 'A' },
-        { appId: 'b', label: 'B' },
-        { appId: 'c', label: 'C' }
-      ]
-    }
-    const { Wrapper, cache } = makeWrapper(initial)
-    patchMock.mockResolvedValue({})
-
-    // Disable revalidation so the optimistic cache value is not overwritten by
-    // a post-PATCH `getMock` (which isn't wired to return appId-shaped data).
-    // This is the "idKey-on-optimistic" contract under test.
-    const { result } = renderReorder(COLLECTION, Wrapper, { idKey: 'appId', revalidateOnSuccess: false })
-
-    await act(async () => {
-      await result.current.move('c', { position: 'first' })
-    })
-
-    // Optimistic write should reorder by appId — without idKey, reorderLocally
-    // would throw "target id 'c' not found" because no item has `.id === 'c'`.
-    const optimistic = cache.get(COLLECTION_CACHE_KEY)?.data as AppCollectionValue
-    expect(optimistic.items.map((x) => x.appId)).toEqual(['c', 'a', 'b'])
-    // PATCH body is still just { params: { id: 'c' }, body: anchor } — the id
-    // string flows through unchanged regardless of idKey.
-    expect(patchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/c/order'),
-      expect.objectContaining({ body: { position: 'first' } })
-    )
-  })
-
-  it('uses idKey to diff applyReorderedList', async () => {
-    const initial: AppCollectionValue = {
-      items: [{ appId: 'a' }, { appId: 'b' }, { appId: 'c' }]
-    }
-    const { Wrapper } = makeWrapper(initial)
-    patchMock.mockResolvedValue({})
-
-    const { result } = renderReorder(COLLECTION, Wrapper, { idKey: 'appId', revalidateOnSuccess: false })
-
-    await act(async () => {
-      // Single move: c → first. Should downgrade to single PATCH (not batch).
-      await result.current.applyReorderedList([{ appId: 'c' }, { appId: 'a' }, { appId: 'b' }])
-    })
-
-    expect(patchMock).toHaveBeenCalledTimes(1)
-    expect(patchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/c/order'),
-      expect.objectContaining({ body: { position: 'first' } })
-    )
-  })
-})
-
 // ---------------------------------------------------------------------------
 // Cache-shape coverage: the three default shapes, plus custom-accessor and
 // graceful degradation for "cache not yet loaded" and "unrecognized shape".

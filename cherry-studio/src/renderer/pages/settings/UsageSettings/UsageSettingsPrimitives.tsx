@@ -12,8 +12,7 @@ import type { AiUsageRecordSourceType } from '@shared/data/types/aiUsageRecord'
 import { displayModelId } from './usageAnalytics'
 
 const SOURCE_TYPE_FALLBACK = {
-  assistant: 'A',
-  'mini-app': 'M'
+  assistant: 'A'
 } satisfies Record<AiUsageRecordSourceType, string>
 
 export function UsageModelAvatar({

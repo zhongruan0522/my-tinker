@@ -10,7 +10,6 @@ export interface WebviewRequest {
   key: string
   source?: WebviewSource
   visible: boolean
-  protected: boolean
   lastAccessTime: number
 }
 
@@ -73,10 +72,7 @@ export class WebviewRuntimeService {
       }
     }
     const candidates = next
-      .filter((item) => {
-        const demand = desired.get(item.key)!
-        return !demand.visible && !demand.protected
-      })
+      .filter((item) => !desired.get(item.key)!.visible)
       .sort((a, b) => desired.get(a.key)!.lastAccessTime - desired.get(b.key)!.lastAccessTime)
     const evicted = new Set(candidates.slice(0, Math.max(0, next.length - capacity)))
     // Preserve insertion order: moving a live Electron webview can recreate its guest.
@@ -88,16 +84,6 @@ export class WebviewRuntimeService {
       return [updated]
     })
     this.publish([...ordered, ...surviving.values()])
-  }
-
-  restart(key: string): void {
-    const current = this.get(key)
-    if (!current) return
-    this.publish(
-      this.resources.map((resource) =>
-        resource === current ? { ...resource, instance: ++this.nextInstance, element: null, loaded: false } : resource
-      )
-    )
   }
 
   bind(key: string, instance: number, element: WebviewTag | null): void {
@@ -125,15 +111,9 @@ export class WebviewRuntimeService {
     this.publish([])
   }
 
-  release(key: string): void {
-    this.publish(this.resources.filter((resource) => resource.key !== key))
-  }
-
   private publish(next: readonly WebviewResource[]): void {
     if (next.length === this.resources.length && next.every((item, i) => item === this.resources[i])) return
     this.resources = next
     for (const listener of this.listeners) listener()
   }
 }
-
-export const webviewRuntimeService = new WebviewRuntimeService()

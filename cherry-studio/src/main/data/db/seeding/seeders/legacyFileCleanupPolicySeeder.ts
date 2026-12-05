@@ -1,12 +1,7 @@
 import { sql } from 'drizzle-orm'
 
 import { fileEntryTable } from '@data/db/schemas/file'
-import {
-  chatMessageFileRefTable,
-  miniAppLogoFileRefTable,
-  paintingFileRefTable,
-  providerLogoFileRefTable
-} from '@data/db/schemas/fileRelations'
+import { chatMessageFileRefTable, paintingFileRefTable, providerLogoFileRefTable } from '@data/db/schemas/fileRelations'
 import { readMigrationV2CompletedAt } from '@data/migration/migrationStatus'
 
 import type { DbType, ISeeder } from '../../types'
@@ -31,9 +26,6 @@ export class LegacyFileCleanupPolicySeeder implements ISeeder {
         WHERE created_at <= ${completedAt}
         UNION
         SELECT file_entry_id FROM ${providerLogoFileRefTable}
-        WHERE created_at <= ${completedAt}
-        UNION
-        SELECT file_entry_id FROM ${miniAppLogoFileRefTable}
         WHERE created_at <= ${completedAt}
       )
       UPDATE ${fileEntryTable}

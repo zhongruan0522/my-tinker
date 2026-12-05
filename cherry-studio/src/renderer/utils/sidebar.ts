@@ -34,8 +34,6 @@ interface SidebarAppDefinition<Id extends SidebarFavorite = SidebarFavorite> {
   routePrefix: string
   /** Url to open when no tab exists yet (defaults to `routePrefix`). */
   resolveUrl?: (ctx: SidebarNavContext) => string
-  /** Highlight the sidebar entry only on the exact base route, not on sub-routes owned by the app. */
-  exactRouteFocus?: boolean
   conversationRoute?: SidebarConversationRoute
 }
 
@@ -70,11 +68,6 @@ const SIDEBAR_APP_DEFINITIONS = [
   {
     id: 'translate',
     routePrefix: '/app/translate'
-  },
-  {
-    id: 'mini_app',
-    routePrefix: '/app/mini-app',
-    exactRouteFocus: true
   },
   {
     id: 'knowledge',
@@ -136,7 +129,7 @@ export function getSidebarMenuPath(favorite: SidebarAppId, defaultPaintingProvid
 }
 
 export function resolveSidebarActiveItem(url: string): SidebarAppId | '' {
-  const match = SIDEBAR_APPS.find((app) => (app.exactRouteFocus ? url === app.routePrefix : tabBelongsToApp(app, url)))
+  const match = SIDEBAR_APPS.find((app) => tabBelongsToApp(app, url))
   return match?.id ?? ''
 }
 
@@ -146,7 +139,6 @@ export function isSidebarAppId(value: string): value is SidebarAppId {
 
 export const SIDEBAR_SHORTCUT_PROVIDER_IDS = {
   APP: 'core.app',
-  MINI_APP: 'core.mini-app',
   ASSISTANT: 'core.assistant',
   KNOWLEDGE_BASE: 'core.knowledge-base',
   TOPIC: 'core.topic',
@@ -160,7 +152,8 @@ const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set([
   'core.mcp-server',
   'core.provider',
   'core.agent',
-  'core.agent-session'
+  'core.agent-session',
+  'core.mini-app'
 ])
 
 export function createSidebarShortcutTarget(
@@ -177,7 +170,6 @@ export function createSidebarShortcutTarget(
 
 const LEGACY_PROVIDER_BY_TYPE = {
   app: SIDEBAR_SHORTCUT_PROVIDER_IDS.APP,
-  mini_app: SIDEBAR_SHORTCUT_PROVIDER_IDS.MINI_APP,
   assistant: SIDEBAR_SHORTCUT_PROVIDER_IDS.ASSISTANT
 } as const
 
@@ -372,9 +364,7 @@ export function isSidebarShortcutPinned(
 // --- Launchpad app order --------------------------------------------------
 //
 // The launchpad orders its built-in app tiles through its own preference
-// (`ui.launchpad.app_order`), completely independent of the sidebar favorites
-// order. Mini app tiles are ordered by their global `orderKey` instead, so the
-// launchpad never reads or writes `ui.sidebar_shortcut`.
+// (`ui.launchpad.app_order`), completely independent of the sidebar favorites order.
 
 /**
  * The ordered launchpad app ids. Stored order is filtered to valid app ids and

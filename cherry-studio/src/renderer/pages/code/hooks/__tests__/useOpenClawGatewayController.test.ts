@@ -8,7 +8,7 @@ import { CodeCli } from '@shared/types/codeCli'
 const mocks = vi.hoisted(() => ({
   gatewayPort: undefined as number | undefined,
   requestMock: vi.fn(),
-  openSmartMiniApp: vi.fn(),
+  openTransientWebPage: vi.fn(),
   toastError: vi.fn()
 }))
 
@@ -17,8 +17,8 @@ vi.mock('@data/hooks/usePreference', () => ({
 }))
 vi.mock('@data/hooks/useCache', async (importOriginal) => importOriginal())
 
-vi.mock('@renderer/hooks/useMiniAppPopup', () => ({
-  useMiniAppPopup: () => ({ openSmartMiniApp: mocks.openSmartMiniApp })
+vi.mock('@renderer/hooks/useOpenTransientWebPage', () => ({
+  useOpenTransientWebPage: () => mocks.openTransientWebPage
 }))
 
 vi.mock('@renderer/ipc', () => ({
@@ -100,7 +100,9 @@ describe('useOpenClawGatewayController', () => {
       await result.current.onOpenDashboard()
     })
 
-    const dashboardUrl = new URL(vi.mocked(mocks.openSmartMiniApp).mock.calls[0][0].url)
+    const page = mocks.openTransientWebPage.mock.calls[0][0]
+    expect(page).toMatchObject({ id: 'openclaw-dashboard', title: 'OpenClaw', icon: 'cli:openclaw' })
+    const dashboardUrl = new URL(page.url)
     expect(dashboardUrl.searchParams.get('cherry_navigation_revision')).toBe('1774560000000')
     expect(dashboardUrl.searchParams.get('theme')).toBe('dark')
     expect(dashboardUrl.hash).toBe('#token=secret')
@@ -132,7 +134,7 @@ describe('useOpenClawGatewayController', () => {
         await result.current.onOpenDashboard()
       })
       expect(actions).toEqual(success ? ['retain', 'open'] : ['retain'])
-      expect(mocks.openSmartMiniApp.mock.calls).toHaveLength(success ? 1 : 0)
+      expect(mocks.openTransientWebPage.mock.calls).toHaveLength(success ? 1 : 0)
       expect(result.current.launching).toBe(false)
     }
   )
@@ -158,7 +160,7 @@ describe('useOpenClawGatewayController', () => {
     })
 
     expect(mocks.requestMock).toHaveBeenCalledWith('openclaw.start_gateway', { port: 18888 })
-    expect(mocks.openSmartMiniApp).not.toHaveBeenCalled()
+    expect(mocks.openTransientWebPage).not.toHaveBeenCalled()
 
     act(() => cacheService.setShared('feature.openclaw.gateway_status', 'running'))
     expect(result.current.running).toBe(true)

@@ -24,7 +24,7 @@ interface SidebarSortableListProps<T> {
 
 /**
  * Renders resolved sidebar entries as one generic sortable list. The caller
- * decides whether the entries are built-in apps, mini apps, or future item types.
+ * decides whether the entries are built-in apps, resources, or future item types.
  */
 export function SidebarSortableList<T>({
   items,

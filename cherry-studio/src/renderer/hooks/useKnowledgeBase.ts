@@ -75,13 +75,13 @@ export const useKnowledgeBaseReorder = () =>
   useReorder('/knowledge-bases', {
     query: KNOWLEDGE_BASES_QUERY,
     infinite: { limit: KNOWLEDGE_BASES_MAX_LIMIT },
-    computeOptimistic: (items, id, anchor, idKey, request) => {
-      const moving = items.find((item) => item[idKey] === id)
+    computeOptimistic: (items, id, anchor, request) => {
+      const moving = items.find((item) => item.id === id)
       if (!moving) throw new Error(`Knowledge base ${id} not found in the cached list`)
       const groupId = 'anchor' in request && request.groupId !== undefined ? request.groupId : (moving.groupId ?? null)
-      const destination = items.filter((item) => item[idKey] !== id && (item.groupId ?? null) === groupId)
-      const reordered = reorderLocally([...destination, { ...moving, groupId }], id, anchor, idKey)
-      return [...items.filter((item) => item[idKey] !== id && (item.groupId ?? null) !== groupId), ...reordered]
+      const destination = items.filter((item) => item.id !== id && (item.groupId ?? null) === groupId)
+      const reordered = reorderLocally([...destination, { ...moving, groupId }], id, anchor)
+      return [...items.filter((item) => item.id !== id && (item.groupId ?? null) !== groupId), ...reordered]
     }
   })
 

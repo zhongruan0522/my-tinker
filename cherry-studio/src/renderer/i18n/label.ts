@@ -170,8 +170,6 @@ export const getRestoreProgressLabelKey = (key: string): string => {
 }
 
 const titleKeyMap = {
-  // TODO: update i18n key
-  apps: 'title.apps',
   code: 'title.code',
   files: 'title.files',
   home: 'title.home',
@@ -203,7 +201,6 @@ const sidebarIconKeyMap = {
   paintings: 'title.paintings',
   marketplace: 'title.marketplace',
   translate: 'translate.title',
-  mini_app: 'miniApp.title',
   knowledge: 'knowledge.title',
   files: 'files.title',
   code_tools: 'code.title',
@@ -223,7 +220,6 @@ const sidebarFavoriteKeyMap = {
   store: 'assistants.presets.title',
   paintings: 'title.paintings',
   translate: 'translate.title',
-  mini_app: 'miniApp.title',
   knowledge: 'knowledge.title',
   files: 'files.title',
   code_tools: 'code.title',
@@ -290,15 +286,6 @@ const mcpTypeKeyMap = {
 
 export const getMcpTypeLabelKey = (key: string): string => {
   return getLabelKey(mcpTypeKeyMap, key)
-}
-
-const miniAppsStatusKeyMap = {
-  visible: 'settings.miniApps.visible',
-  disabled: 'settings.miniApps.disabled'
-} as const
-
-export const getMiniAppsStatusLabelKey = (key: string): string => {
-  return getLabelKey(miniAppsStatusKeyMap, key)
 }
 
 const httpMessageKeyMap = {

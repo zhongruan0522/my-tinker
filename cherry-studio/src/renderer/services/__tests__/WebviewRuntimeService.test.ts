@@ -7,41 +7,11 @@ const demand = (key: string, patch: Partial<WebviewRequest> = {}): WebviewReques
   key,
   source: { src: `https://${key}.example`, partition: 'persist:webview' },
   visible: true,
-  protected: false,
   lastAccessTime: 0,
   ...patch
 })
 
 describe('WebView resource lifetime', () => {
-  it('rejects callbacks from a guest replaced by restart', () => {
-    const service = new WebviewRuntimeService()
-    service.sync([demand('a')], 1)
-    const old = service.get('a')!
-    service.bind('a', old.instance, {} as WebviewTag)
-    service.reportLoaded('a', old.instance, true)
-
-    service.restart('a')
-    const current = service.get('a')!
-    expect(current.instance).not.toBe(old.instance)
-    expect(current).toMatchObject({ source: old.source, visible: true, element: null, loaded: false })
-    const guest = {} as WebviewTag
-    service.bind('a', current.instance, guest)
-    service.reportLoaded('a', old.instance, true)
-    service.bind('a', old.instance, null)
-    expect(service.get('a')).toMatchObject({ element: guest, loaded: false })
-    service.reportLoaded('a', current.instance, true)
-    service.bind('a', old.instance, {} as WebviewTag)
-    expect(service.get('a')).toMatchObject({ element: guest, loaded: true })
-  })
-
-  it('does not resurrect an unowned guest when a late restart arrives', () => {
-    const service = new WebviewRuntimeService()
-    service.sync([demand('a')], 1)
-    service.sync([], 1)
-    service.restart('a')
-    expect(service.getSnapshot()).toEqual([])
-  })
-
   it('releases unowned resources while keeping referenced guests unchanged', () => {
     const service = new WebviewRuntimeService()
     service.sync([demand('a'), demand('b')], 10)
@@ -52,7 +22,7 @@ describe('WebView resource lifetime', () => {
     service.sync([demand('b')], 10)
     expect(service.get('a')).toBeUndefined()
     expect(service.get('b')).toMatchObject({ instance: b.instance, element: guest, loaded: true })
-    service.release('b')
+    service.sync([], 10)
     expect(service.getSnapshot()).toEqual([])
   })
 
@@ -69,7 +39,7 @@ describe('WebView resource lifetime', () => {
     expect(service.get('b')).toBeUndefined()
   })
 
-  it('protects both visible panes even when the capacity is one', () => {
+  it('keeps both visible guests even when the capacity is one', () => {
     const service = new WebviewRuntimeService()
     service.sync([demand('a'), demand('b')], 1)
     expect(service.getSnapshot().map((resource) => resource.key)).toEqual(['a', 'b'])
@@ -77,7 +47,7 @@ describe('WebView resource lifetime', () => {
     expect(service.get('b')).toBeUndefined()
   })
 
-  it('rejects old load and ref callbacks after closing and reopening the same app', () => {
+  it('rejects old load and ref callbacks after closing and reopening the same page', () => {
     const service = new WebviewRuntimeService()
     service.sync([demand('a')], 1)
     const old = service.get('a')!
@@ -123,18 +93,6 @@ describe('WebView resource lifetime', () => {
     expect(current.loaded).toBe(false)
     service.reportLoaded('a', old.instance, true)
     expect(service.get('a')!.loaded).toBe(false)
-  })
-
-  it('keeps protected background resources but releases them once unowned', () => {
-    const service = new WebviewRuntimeService()
-    service.sync([demand('a')], 1)
-    const guest = {} as WebviewTag
-    const instance = service.get('a')!.instance
-    service.bind('a', instance, guest)
-    service.sync([demand('a', { visible: false, protected: true }), demand('b')], 1)
-    expect(service.get('a')).toMatchObject({ instance, element: guest })
-    service.sync([demand('b')], 1)
-    expect(service.get('a')).toBeUndefined()
   })
 
   it('waits for a source without discarding an already known source', () => {

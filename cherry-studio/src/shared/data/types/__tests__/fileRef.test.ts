@@ -6,7 +6,6 @@ import {
   FileRefSchema,
   jobFileRefSchema,
   jobSourceType,
-  miniAppLogoRef,
   paintingFileRefSchema,
   paintingSourceType,
   providerLogoRef,
@@ -86,21 +85,19 @@ describe('paintingFileRefSchema', () => {
   })
 })
 
-describe('single-file ref variants (provider_logo / mini_app_logo)', () => {
+describe('single-file ref variants (provider_logo)', () => {
   it('accepts a well-formed roleless logo ref (free-string sourceId)', () => {
-    for (const ref of [providerLogoRef, miniAppLogoRef]) {
-      const parsed = ref.schema.parse({
-        id: REF_ID,
-        fileEntryId: ENTRY_ID,
-        sourceType: ref.sourceType,
-        sourceId: 'preset-or-uuid-id',
-        createdAt: TS,
-        updatedAt: TS
-      })
-      expect(parsed.sourceType).toBe(ref.sourceType)
-      // Roleless: the variant has no `role` field (constant, unread downstream).
-      expect('role' in parsed).toBe(false)
-    }
+    const parsed = providerLogoRef.schema.parse({
+      id: REF_ID,
+      fileEntryId: ENTRY_ID,
+      sourceType: providerLogoRef.sourceType,
+      sourceId: 'preset-or-uuid-id',
+      createdAt: TS,
+      updatedAt: TS
+    })
+    expect(parsed.sourceType).toBe(providerLogoRef.sourceType)
+    // Roleless: the variant has no `role` field (constant, unread downstream).
+    expect('role' in parsed).toBe(false)
   })
 
   it('drops a stray role rather than carrying it (the slot has no role field)', () => {

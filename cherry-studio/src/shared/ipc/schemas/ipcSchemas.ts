@@ -22,7 +22,6 @@ import { hermesDashboardRequestSchemas } from './hermesDashboard'
 import { knowledgeRequestSchemas } from './knowledge'
 import { localModelRequestSchemas } from './localModel'
 import { type McpEventSchemas, mcpRequestSchemas } from './mcp'
-import { type MiniAppEventSchemas, miniAppRequestSchemas } from './miniApp'
 import { type NavigationEventSchemas, navigationRequestSchemas } from './navigation'
 import { type NotificationEventSchemas, notificationRequestSchemas } from './notification'
 import { oauthRequestSchemas } from './oauth'
@@ -45,7 +44,7 @@ import { type TranslateEventSchemas, translateRequestSchemas } from './translate
 import { trashRequestSchemas } from './trash'
 import { type VoiceEventSchemas, voiceRequestSchemas } from './voice'
 import { type WebSearchEventSchemas, webSearchRequestSchemas } from './webSearch'
-import { type WebviewEventSchemas, webviewRequestSchemas } from './webview'
+import { webviewRequestSchemas } from './webview'
 import { type WindowEventSchemas, windowRequestSchemas } from './window'
 
 /**
@@ -79,7 +78,6 @@ export const ipcRequestSchemas = {
   ...knowledgeRequestSchemas,
   ...localModelRequestSchemas,
   ...mcpRequestSchemas,
-  ...miniAppRequestSchemas,
   ...navigationRequestSchemas,
   ...notificationRequestSchemas,
   ...oauthRequestSchemas,
@@ -125,7 +123,6 @@ export type IpcEventSchemas = AiEventSchemas &
   FileEventSchemas &
   FileObservationEventSchemas &
   McpEventSchemas &
-  MiniAppEventSchemas &
   NavigationEventSchemas &
   NotificationEventSchemas &
   QuickAssistantEventSchemas &
@@ -137,7 +134,6 @@ export type IpcEventSchemas = AiEventSchemas &
   TranslateEventSchemas &
   VoiceEventSchemas &
   WebSearchEventSchemas &
-  WebviewEventSchemas &
   WindowEventSchemas
 /** Union of all declared event names. */
 export type IpcEventName = keyof IpcEventSchemas

@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 
 import { appStateTable } from '@data/db/schemas/appState'
 import { assistantTable } from '@data/db/schemas/assistant'
-import { miniAppTable } from '@data/db/schemas/miniApp'
 import { preferenceTable } from '@data/db/schemas/preference'
 import { seeders } from '@data/db/seeding/seederRegistry'
 import { SidebarShortcutMigrationSeeder } from '@data/db/seeding/seeders/sidebarShortcutMigrationSeeder'
@@ -35,16 +34,11 @@ describe('SidebarShortcutMigrationSeeder', () => {
       .returning({ id: assistantTable.id })
       .get()
     dbh.db
-      .insert(miniAppTable)
-      .values({ appId: 'mini-1', name: 'Calendar', url: 'https://example.com', orderKey: 'a0' })
-      .run()
-    dbh.db
       .insert(preferenceTable)
       .values({
         scope: 'default',
         key: 'ui.sidebar.favorites',
         value: [
-          { type: 'mini_app', id: 'mini-1' },
           { type: 'assistant', id: assistant.id },
           { type: 'app', id: 'translate' }
         ]
@@ -57,10 +51,6 @@ describe('SidebarShortcutMigrationSeeder', () => {
     const first = readPreference()
 
     expect(first).toEqual([
-      expect.objectContaining({
-        fallbackLabel: 'Calendar',
-        target: expect.objectContaining({ locator: { providerId: 'core.mini-app', resourceId: 'mini-1' } })
-      }),
       expect.objectContaining({
         fallbackLabel: 'Writer',
         target: expect.objectContaining({ locator: { providerId: 'core.assistant', resourceId: assistant.id } })

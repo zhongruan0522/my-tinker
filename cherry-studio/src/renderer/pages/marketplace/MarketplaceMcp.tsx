@@ -70,7 +70,7 @@ const builtinMcpIcons: Partial<Record<McpServerPreset['name'], LucideIcon>> = {
 
 function BuiltinMcpIcon({ name, large = false }: { name: McpServerPreset['name']; large?: boolean }) {
   const Icon = builtinMcpIcons[name] ?? Wrench
-  const displayConfig = getIconDisplayConfig('mini-app', 'mcp')
+  const displayConfig = getIconDisplayConfig('marketplace', 'mcp')
   return (
     <span
       aria-hidden="true"

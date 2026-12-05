@@ -4,10 +4,13 @@ import { join } from 'node:path'
 
 import { resolveMigrationsPath } from '@test-helpers/db/internal/migrationsPath'
 import Database from 'better-sqlite3'
+import { and, eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { applyMigrations } from '@data/db/applyMigrations'
+import { fileEntryTable } from '@data/db/schemas/file'
+import { persistentRefAbsenceConditions } from '@data/db/schemas/fileRelations'
 import { LegacyFileCleanupPolicySeeder } from '@data/db/seeding/seeders/legacyFileCleanupPolicySeeder'
 import type { DbType } from '@data/db/types'
 
@@ -203,35 +206,7 @@ describe('applyMigrations over a populated database', () => {
     expect(() => insert.run('88888888-8888-7888-8888-888888888888', 'bogus', 'whatever', now, now)).toThrow()
   })
 
-  it('carries mini_app rows through the kind rebuild and calls every pre-existing one a site', () => {
-    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0019_colorful_gladiator'))
-    const now = Date.now()
-    const insert = sqlite.prepare(
-      `INSERT INTO mini_app (app_id, name, url, order_key, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    )
-    insert.run('com.example.alpha', 'Alpha', 'https://example.com/alpha', 'a0', now, now)
-    insert.run('com.example.beta', 'Beta', 'https://example.com/beta', 'a1', now, now)
-
-    applyMigrations(db, resolveMigrationsPath())
-
-    // The rebuild is `INSERT … SELECT` into a new table and a `DROP`: an unqualified
-    // column list, a wrong literal or a failed statement each lose every row silently.
-    expect(sqlite.prepare('SELECT app_id, name, url, kind FROM mini_app ORDER BY app_id').all()).toEqual([
-      { app_id: 'com.example.alpha', name: 'Alpha', url: 'https://example.com/alpha', kind: 'site' },
-      { app_id: 'com.example.beta', name: 'Beta', url: 'https://example.com/beta', kind: 'site' }
-    ])
-    // The value the migration exists to allow, and the check that bounds it — a local
-    // package is the only thing that may claim `app`.
-    const typed = sqlite.prepare(
-      `INSERT INTO mini_app (app_id, kind, name, url, order_key, created_at, updated_at)
-       VALUES (?, ?, 'Local', 'cherry-miniapp://com.example.local/index.html', 'a2', ?, ?)`
-    )
-    expect(() => typed.run('com.example.local', 'app', now, now)).not.toThrow()
-    expect(() => typed.run('com.example.bogus', 'webapp', now, now)).toThrow()
-  })
-
-  it('widens the ai_usage_record source_type check to accept mini-app without dropping records', () => {
+  it('keeps assistant usage records through the ai_usage_record rebuilds and rejects unknown source types', () => {
     applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0019_colorful_gladiator'))
     const now = Date.now()
     // A REALISTIC row, because the table carries four composite identity checks: an
@@ -264,10 +239,6 @@ describe('applyMigrations over a populated database', () => {
         total_tokens: 120
       }
     ])
-    // `billingHook` writes exactly this value for every mini app call that reaches `finish`.
-    expect(() =>
-      insert.run('bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb', 'req-mini', 'mini-app', 'com.example.alpha', 'Alpha', 90, now)
-    ).not.toThrow()
     expect(() =>
       insert.run('cccccccc-cccc-7ccc-8ccc-cccccccccccc', 'req-bogus', 'plugin', 'plugin-1', 'Plugin', 10, now)
     ).toThrow()
@@ -458,7 +429,6 @@ describe('applyMigrations over a populated database', () => {
     const recentReferenced = 'cccccccc-cccc-7ccc-8ccc-cccccccccccc'
     const legacyChat = 'dddddddd-dddd-7ddd-8ddd-dddddddddddd'
     const legacyPainting = 'eeeeeeee-eeee-7eee-8eee-eeeeeeeeeeee'
-    const legacyMiniApp = 'ffffffff-ffff-7fff-8fff-ffffffffffff'
     const legacyReferencedLater = 'abababab-abab-7aba-8aba-abababababab'
     const legacyUserRetained = 'acacacac-acac-7aca-8aca-acacacacacac'
     const insertEntry = sqlite.prepare(
@@ -471,7 +441,6 @@ describe('applyMigrations over a populated database', () => {
     insertEntry.run(recentReferenced, 'recent-referenced', migrationCompletedAt + 1, migrationCompletedAt + 1)
     insertEntry.run(legacyChat, 'legacy-chat', migrationCompletedAt - 1, migrationCompletedAt - 1)
     insertEntry.run(legacyPainting, 'legacy-painting', migrationCompletedAt - 1, migrationCompletedAt - 1)
-    insertEntry.run(legacyMiniApp, 'legacy-mini-app', migrationCompletedAt - 1, migrationCompletedAt - 1)
     insertEntry.run(
       legacyReferencedLater,
       'legacy-referenced-later',
@@ -571,24 +540,10 @@ describe('applyMigrations over a populated database', () => {
       )
       .run(legacyPainting, migrationCompletedAt - 1, migrationCompletedAt - 1)
 
-    sqlite
-      .prepare(
-        `INSERT INTO mini_app (app_id, name, url, status, order_key, created_at, updated_at)
-         VALUES ('legacy-mini-app', 'Legacy mini app', 'https://example.com', 'enabled', 'a0', ?, ?)`
-      )
-      .run(migrationCompletedAt - 1, migrationCompletedAt - 1)
-    sqlite
-      .prepare(
-        `INSERT INTO mini_app_logo_file_ref (id, file_entry_id, source_id, created_at, updated_at)
-         VALUES ('99999999-9999-7999-8999-999999999999', ?, 'legacy-mini-app', ?, ?)`
-      )
-      .run(legacyMiniApp, migrationCompletedAt - 1, migrationCompletedAt - 1)
-
     new LegacyFileCleanupPolicySeeder().run(db)
 
     expect(sqlite.prepare(`SELECT name, cleanup_policy FROM file_entry ORDER BY name`).all()).toEqual([
       { name: 'legacy-chat', cleanup_policy: 'delete_when_unreferenced' },
-      { name: 'legacy-mini-app', cleanup_policy: 'delete_when_unreferenced' },
       { name: 'legacy-painting', cleanup_policy: 'delete_when_unreferenced' },
       { name: 'legacy-referenced', cleanup_policy: 'delete_when_unreferenced' },
       { name: 'legacy-referenced-later', cleanup_policy: 'manual' },
@@ -927,6 +882,15 @@ describe('applyMigrations over a populated database', () => {
     'agent_session_message_fts_idx'
   ]
 
+  /** The tables whose rows all belong to mini apps. */
+  const miniAppTables = [
+    'mini_app',
+    'mini_app_file_ref',
+    'mini_app_grant',
+    'mini_app_installation',
+    'mini_app_logo_file_ref'
+  ]
+
   function schemaObjectNames(type: string): Array<{ name: string; tbl_name: string }> {
     return sqlite
       .prepare("SELECT name, tbl_name FROM sqlite_master WHERE type = ? AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -1063,21 +1027,6 @@ END`)
         'assistant-1',
         'Author',
         120,
-        now
-      ],
-      [
-        'usage-mini-app',
-        'request-mini-app',
-        'invocation',
-        1,
-        null,
-        null,
-        'openai',
-        'gpt-4o',
-        'mini-app',
-        'com.example.alpha',
-        'Alpha',
-        90,
         now
       ],
       [
@@ -1365,7 +1314,7 @@ END`)
 
     expect(keptRows()).toEqual(before)
     expect(schemaObjectNames('table').map(({ name }) => name)).toEqual(
-      tablesBefore.filter((name) => !droppedTables.includes(name))
+      tablesBefore.filter((name) => !droppedTables.includes(name) && !miniAppTables.includes(name))
     )
     // No index, trigger or view belongs to a dropped table any more.
     expect(
@@ -1460,8 +1409,7 @@ END`)
       { type: 'app', id: 'paintings' },
       { type: 'agent', id: 'agent-1' },
       { type: 'assistant', id: 'assistant-1' },
-      { type: 'app', id: 'scheduled_tasks' },
-      { type: 'mini_app', id: 'com.example.alpha' }
+      { type: 'app', id: 'scheduled_tasks' }
     ])
     const search = {
       id: 'search',
@@ -1548,8 +1496,7 @@ END`)
     expect(value('ui.launchpad.app_order')).toBe('["paintings","knowledge"]')
     expect(JSON.parse(value('ui.sidebar.favorites'))).toEqual([
       { type: 'app', id: 'paintings' },
-      { type: 'assistant', id: 'assistant-1' },
-      { type: 'mini_app', id: 'com.example.alpha' }
+      { type: 'assistant', id: 'assistant-1' }
     ])
     expect(JSON.parse(value('feature.selection.action_items'))).toEqual([
       {
@@ -1718,5 +1665,354 @@ END`)
       VALUES ('prompt-1', ?, 'target-1', 'a0', ?, ?)`)
     expect(() => binding.run('assistant', now, now)).not.toThrow()
     expect(() => binding.run('agent', now, now)).toThrow('CHECK constraint failed: prompt_binding_target_type_check')
+  })
+
+  /** Brings the database to the baseline of migration 0045, where foreign keys are enforced while it is seeded. */
+  function useAgentAndScheduledTaskRemovalBaseline(): void {
+    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0045_remove_agents_and_scheduled_tasks'))
+    sqlite.pragma('foreign_keys = ON')
+  }
+
+  it('keeps chat, knowledge, file and state rows while dropping the mini app tables and preferences', () => {
+    useAgentAndScheduledTaskRemovalBaseline()
+    const now = Date.now()
+    const insertUsage = `INSERT INTO ai_usage_record
+      (id, request_id, record_kind, request_count, message_kind, message_id, provider_id, model_id,
+       source_type, source_id, source_name, modality, api_key_attribution, total_tokens, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'language', 'unknown', ?, ?)`
+    const insertEntry = `INSERT INTO file_entry (id, origin, name, ext, size, cleanup_policy, created_at, updated_at)
+      VALUES (?, 'internal', ?, 'png', 12, ?, ?, ?)`
+    const insertState = 'INSERT INTO app_state (key, value, created_at, updated_at) VALUES (?, ?, ?, ?)'
+    const insertPreference = `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`
+    const shortcut = (providerId: string, resourceId: string) => ({
+      type: 'shortcut',
+      id: `sidebar-shortcut:${providerId}:${resourceId}`,
+      target: { kind: 'resource', locator: { providerId, resourceId } }
+    })
+
+    // Rows that stay.
+    insertRows(insertEntry, [
+      ['file-chat', 'attachment', 'delete_when_unreferenced', now, now],
+      ['file-provider', 'provider logo', 'delete_when_unreferenced', now, now],
+      ['file-manual', 'kept by hand', 'manual', now, now]
+    ])
+    insertRows(
+      `INSERT INTO user_provider (provider_id, name, order_key, created_at, updated_at)
+      VALUES ('openai', 'OpenAI', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO provider_logo_file_ref (id, file_entry_id, source_id, created_at, updated_at)
+      VALUES ('ref-provider', 'file-provider', 'openai', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO assistant (id, name, emoji, settings, order_key, created_at, updated_at)
+      VALUES ('assistant-1', 'Author', '👩🏽‍💻', '{}', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO knowledge_base (id, name, order_key, status, chunk_size, chunk_overlap, created_at, updated_at)
+      VALUES ('knowledge-1', 'Manuals', 'a0', 'completed', 1000, 200, ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO topic (id, name, assistant_id, order_key, last_activity_at, created_at, updated_at)
+      VALUES ('topic-1', 'History', 'assistant-1', 'a0', ?, ?, ?)`,
+      [[now, now, now]]
+    )
+    insertRows(
+      `INSERT INTO message (id, topic_id, parent_id, role, data, status, created_at, updated_at)
+      VALUES (?, 'topic-1', ?, ?, '{"parts":[]}', 'success', ?, ?)`,
+      [
+        ['message-root', null, 'root', now, now],
+        ['message-1', 'message-root', 'user', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO chat_message_file_ref (id, file_entry_id, source_id, role, created_at, updated_at)
+      VALUES ('ref-chat', 'file-chat', 'message-1', 'attachment', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(insertUsage, [
+      [
+        'usage-chat',
+        'request-chat',
+        'invocation',
+        1,
+        'chat',
+        'message-1',
+        'openai',
+        'gpt-4o',
+        'assistant',
+        'assistant-1',
+        'Author',
+        120,
+        now
+      ]
+    ])
+    insertRows(insertState, [
+      ['seed:preference', '{"version":"1"}', now, now],
+      ['seed:sidebar-shortcut-migration', '{"version":"2"}', now, now]
+    ])
+    insertRows(insertPreference, [
+      ['app.language', '"zh-CN"', now, now],
+      ['app.notification.assistant.enabled', 'true', now, now]
+    ])
+
+    // Rows of mini apps.
+    insertRows(insertEntry, [
+      ['file-mini-app-logo', 'mini app logo', 'delete_when_unreferenced', now, now],
+      ['file-mini-app-blob', 'blob', 'delete_when_unreferenced', now, now]
+    ])
+    insertRows(
+      `INSERT INTO mini_app (app_id, kind, name, url, status, order_key, created_at, updated_at)
+      VALUES ('com.example.alpha', 'site', 'Alpha', 'https://example.com/alpha', 'enabled', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO mini_app_installation
+        (app_id, version, content_hash, source, source_url, source_origin, manifest_json, created_at, updated_at)
+      VALUES ('com.example.alpha', '1.0.0', 'hash-1', 'url', 'https://example.com/alpha/manifest.json', 'https://example.com', '{}', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO mini_app_grant (id, app_id, permission, granted_version, created_at, updated_at)
+      VALUES ('grant-1', 'com.example.alpha', 'ai.generate', '1.0.0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO mini_app_logo_file_ref (id, file_entry_id, source_id, created_at, updated_at)
+      VALUES ('ref-mini-app-logo', 'file-mini-app-logo', 'com.example.alpha', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO mini_app_file_ref (id, file_entry_id, source_id, logical_name, created_at, updated_at)
+      VALUES ('ref-mini-app-blob', 'file-mini-app-blob', 'com.example.alpha', 'blob', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(insertUsage, [
+      [
+        'usage-mini-app',
+        'request-mini-app',
+        'invocation',
+        1,
+        null,
+        null,
+        'openai',
+        'gpt-4o',
+        'mini-app',
+        'com.example.alpha',
+        'Alpha',
+        90,
+        now
+      ]
+    ])
+    insertRows(insertState, [['seed:miniApp', '{"version":"1"}', now, now]])
+    insertRows(insertPreference, [
+      ['app.notification.mini_app.enabled', 'true', now, now],
+      ['feature.mini_app.check_updates_on_open', 'true', now, now],
+      ['feature.mini_app.max_keep_alive', '3', now, now],
+      ['feature.mini_app.open_link_external', 'false', now, now],
+      ['feature.mini_app.region', '"auto"', now, now],
+      [
+        'ui.sidebar_shortcut',
+        JSON.stringify([
+          shortcut('core.mini-app', 'com.example.alpha'),
+          shortcut('core.app', 'assistants'),
+          shortcut('core.app', 'mini_app'),
+          shortcut('core.assistant', 'assistant-1'),
+          { type: 'mini_app', id: 'com.example.alpha' },
+          { type: 'app', id: 'mini_app' },
+          shortcut('core.topic', 'topic-1')
+        ]),
+        now,
+        now
+      ],
+      [
+        'ui.sidebar.favorites',
+        JSON.stringify([
+          { type: 'app', id: 'mini_app' },
+          { type: 'app', id: 'paintings' },
+          { type: 'mini_app', id: 'com.example.alpha' },
+          { type: 'assistant', id: 'assistant-1' }
+        ]),
+        now,
+        now
+      ],
+      ['ui.launchpad.app_order', JSON.stringify(['mini_app', 'paintings', 'mini_app', 'knowledge']), now, now]
+    ])
+
+    const keptSql = [
+      'SELECT * FROM assistant ORDER BY id',
+      'SELECT * FROM knowledge_base ORDER BY id',
+      'SELECT * FROM topic ORDER BY id',
+      'SELECT * FROM message ORDER BY id',
+      'SELECT * FROM file_entry ORDER BY id',
+      'SELECT * FROM chat_message_file_ref ORDER BY id',
+      'SELECT * FROM provider_logo_file_ref ORDER BY id',
+      "SELECT * FROM preference WHERE key IN ('app.language', 'app.notification.assistant.enabled') ORDER BY key",
+      "SELECT * FROM app_state WHERE key <> 'seed:miniApp' ORDER BY key"
+    ]
+    const keptRows = (): unknown[][] => keptSql.map((sql) => sqlite.prepare(sql).all())
+    const before = keptRows()
+    const tablesBefore = schemaObjectNames('table').map(({ name }) => name)
+    expect(sqlite.prepare('SELECT id, source_type FROM ai_usage_record ORDER BY id').all()).toEqual([
+      { id: 'usage-chat', source_type: 'assistant' },
+      { id: 'usage-mini-app', source_type: 'mini-app' }
+    ])
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(keptRows()).toEqual(before)
+    // The five tables are gone, and apart from what migration 0045 drops no table changed.
+    expect(schemaObjectNames('table').map(({ name }) => name)).toEqual(
+      tablesBefore.filter((name) => !miniAppTables.includes(name) && !droppedTables.includes(name))
+    )
+    // No index, trigger or view belongs to a dropped table any more.
+    expect(
+      ['index', 'trigger', 'view']
+        .flatMap((type) => schemaObjectNames(type).map(({ tbl_name }) => tbl_name))
+        .filter((table) => miniAppTables.includes(table) || droppedTables.includes(table))
+    ).toEqual([])
+    expect(sqlite.prepare('SELECT id, source_type FROM ai_usage_record ORDER BY id').all()).toEqual([
+      { id: 'usage-chat', source_type: 'assistant' }
+    ])
+    expect(sqlite.prepare("SELECT key FROM app_state WHERE key LIKE 'seed:%' ORDER BY key").all()).toEqual([
+      { key: 'seed:preference' },
+      { key: 'seed:sidebar-shortcut-migration' }
+    ])
+    const value = (key: string) =>
+      (sqlite.prepare("SELECT value FROM preference WHERE scope = 'default' AND key = ?").get(key) as { value: string })
+        .value
+    expect(sqlite.prepare('SELECT key FROM preference ORDER BY key').all()).toEqual(
+      [
+        'app.language',
+        'app.notification.assistant.enabled',
+        'ui.launchpad.app_order',
+        'ui.sidebar.favorites',
+        'ui.sidebar_shortcut'
+      ].map((key) => ({ key }))
+    )
+    expect(JSON.parse(value('ui.sidebar_shortcut'))).toEqual([
+      shortcut('core.app', 'assistants'),
+      shortcut('core.assistant', 'assistant-1'),
+      shortcut('core.topic', 'topic-1')
+    ])
+    expect(JSON.parse(value('ui.sidebar.favorites'))).toEqual([
+      { type: 'app', id: 'paintings' },
+      { type: 'assistant', id: 'assistant-1' }
+    ])
+    expect(value('ui.launchpad.app_order')).toBe('["paintings","knowledge"]')
+    // The file entries of mini apps keep their row and their cleanup policy: with the
+    // reference tables gone they are what the cleanup pass selects on, while a file
+    // that another feature references is not.
+    expect(
+      db
+        .select({ id: fileEntryTable.id })
+        .from(fileEntryTable)
+        .where(and(eq(fileEntryTable.cleanupPolicy, 'delete_when_unreferenced'), ...persistentRefAbsenceConditions()))
+        .orderBy(fileEntryTable.id)
+        .all()
+    ).toEqual([{ id: 'file-mini-app-blob' }, { id: 'file-mini-app-logo' }])
+    // The rebuilt table carries the narrowed check forward.
+    const usage = sqlite.prepare(`INSERT INTO ai_usage_record
+      (id, request_id, record_kind, request_count, source_type, source_id, modality, api_key_attribution, created_at)
+      VALUES (?, 'request', 'invocation', 1, ?, 'com.example.alpha', 'language', 'unknown', ?)`)
+    expect(() => usage.run('usage-2', 'mini-app', now)).toThrow(
+      'CHECK constraint failed: ai_usage_record_source_type_check'
+    )
+    expectHealthyMigratedDatabase()
+  })
+
+  it('keeps the entries that are not mini app entries when it rewrites a preference array', () => {
+    useAgentAndScheduledTaskRemovalBaseline()
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        [
+          'ui.sidebar_shortcut',
+          JSON.stringify([
+            'pinned',
+            {
+              type: 'shortcut',
+              target: { kind: 'resource', locator: { providerId: 'core.mini-app', resourceId: 'com.example.alpha' } }
+            },
+            {
+              type: 'shortcut',
+              target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'mini_app' } }
+            },
+            { type: 'mini_app', id: 'com.example.alpha' },
+            { type: 'app', id: 'mini_app' },
+            {
+              type: 'shortcut',
+              target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'paintings' } }
+            },
+            { type: 'app', id: 'paintings' },
+            { type: 'assistant', id: 'assistant-1' },
+            null
+          ]),
+          now,
+          now
+        ],
+        [
+          'ui.sidebar.favorites',
+          JSON.stringify([
+            { type: 'mini_app', id: 'com.example.alpha' },
+            { type: 'app', id: 'mini_app' },
+            { type: 'app', id: 'paintings' },
+            'later',
+            null
+          ]),
+          now,
+          now
+        ],
+        ['ui.launchpad.app_order', JSON.stringify(['mini_app', 'paintings', null]), now, now]
+      ]
+    )
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    const value = (key: string) =>
+      (sqlite.prepare("SELECT value FROM preference WHERE scope = 'default' AND key = ?").get(key) as { value: string })
+        .value
+    expect(JSON.parse(value('ui.sidebar_shortcut'))).toEqual([
+      'pinned',
+      { type: 'shortcut', target: { kind: 'resource', locator: { providerId: 'core.app', resourceId: 'paintings' } } },
+      { type: 'app', id: 'paintings' },
+      { type: 'assistant', id: 'assistant-1' },
+      null
+    ])
+    expect(JSON.parse(value('ui.sidebar.favorites'))).toEqual([{ type: 'app', id: 'paintings' }, 'later', null])
+    expect(JSON.parse(value('ui.launchpad.app_order'))).toEqual(['paintings', null])
+    expectHealthyMigratedDatabase()
+  })
+
+  it.each([
+    ['not JSON', 'not json'],
+    ['null', null],
+    ['a JSON object', '{"mini_app":true}']
+  ])('leaves sidebar and launchpad values that are %s as they are', (_, value) => {
+    useAgentAndScheduledTaskRemovalBaseline()
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        ['ui.sidebar_shortcut', value, now, now],
+        ['ui.sidebar.favorites', value, now, now],
+        ['ui.launchpad.app_order', value, now, now]
+      ]
+    )
+    const preferences = () => sqlite.prepare('SELECT * FROM preference ORDER BY key').all()
+    const before = preferences()
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(preferences()).toEqual(before)
+    expectHealthyMigratedDatabase()
   })
 })

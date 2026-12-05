@@ -2,8 +2,8 @@ import { Activity, type CSSProperties, useCallback, useEffect, useRef } from 're
 
 import { WindowFrameProvider } from '@renderer/components/chat/shell/WindowFrameContext'
 import { TabRouter } from '@renderer/components/layout/TabRouter'
-import MiniAppTabsPool from '@renderer/components/MiniApp/MiniAppTabsPool'
 import { ResourceViewSourceProvider } from '@renderer/components/ResourceViewSourceProvider'
+import WebPageTabsPool from '@renderer/components/webPage/WebPageTabsPool'
 import { WINDOW_CONTROLS_OVERLAY_WIDTH } from '@renderer/components/WindowControls'
 import { useCommandHandler } from '@renderer/hooks/command'
 import { useTabs } from '@renderer/hooks/tab'
@@ -19,7 +19,7 @@ import { SubWindowTitleBar } from './SubWindowTitleBar'
 
 const WINDOW_FRAME: WindowFrame = { mode: 'window' }
 
-// Mock Webview component (TODO: Replace with actual MinApp/Webview)
+// Mock Webview component (TODO: Replace with the actual webview)
 const WebviewContainer = ({ url, isActive }: { url: string; isActive: boolean }) => (
   <Activity mode={isActive ? 'visible' : 'hidden'}>
     <div className="flex h-full w-full flex-col items-center justify-center bg-background">
@@ -58,8 +58,8 @@ export const SubWindowAppShell = () => {
   }, [init, attachTab])
 
   // Sync internal navigation back to tab state. Mirror the main AppShell:
-  // clear the per-entity icon override so a mini-app logo doesn't stick onto
-  // an unrelated route after navigation inside the same tab.
+  // clear the per-entity icon override so it doesn't stick onto an unrelated
+  // route after navigation inside the same tab.
   const handleUrlChange = (tabId: string, url: string) => {
     // Chat tabs are page-titled (topic name + emoji), so navigation keeps them.
     if (isPageTitledRoute(url)) {
@@ -111,7 +111,7 @@ export const SubWindowAppShell = () => {
             ))}
 
           {/* Keep window-local guests outside route Activities so page dormancy does not release them. */}
-          <MiniAppTabsPool />
+          <WebPageTabsPool />
         </main>
       </div>
     </WindowFrameProvider>

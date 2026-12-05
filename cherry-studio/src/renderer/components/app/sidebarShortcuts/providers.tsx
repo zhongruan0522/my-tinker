@@ -1,13 +1,11 @@
 import { renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
 import { CLI_TOOLS } from '@renderer/components/icons/CliIcon'
 import { LocalAgentIcon } from '@renderer/components/icons/LocalAgentIcon'
-import MiniAppIcon from '@renderer/components/icons/MiniAppIcon'
 import { dataApiService } from '@renderer/data/DataApiService'
 import { preferenceService } from '@renderer/data/PreferenceService'
 import { getSidebarIconLabelKey } from '@renderer/i18n/label'
 import i18n from '@renderer/i18n/resolver'
 import { resolveChatEntryTopicIdForAssistant } from '@renderer/utils/conversationEntry'
-import { miniAppIdFromTabUrl } from '@renderer/utils/miniAppKeepAlive'
 import {
   getSidebarApp,
   getSidebarMenuPath,
@@ -145,39 +143,8 @@ const appProvider: SidebarShortcutProvider = {
   subscribe: (_targets, invalidate) => languageSubscription(invalidate),
   isActive(target, navigation) {
     const app = isSidebarAppId(target.locator.resourceId) ? getSidebarApp(target.locator.resourceId) : undefined
-    return !!app && (app.exactRouteFocus ? navigation.url === app.routePrefix : tabBelongsToApp(app, navigation.url))
+    return !!app && tabBelongsToApp(app, navigation.url)
   }
-}
-
-const miniAppProvider: SidebarShortcutProvider = {
-  id: SIDEBAR_SHORTCUT_PROVIDER_IDS.MINI_APP,
-  validate: (target) => validates(SIDEBAR_SHORTCUT_PROVIDER_IDS.MINI_APP, target),
-  async resolveMany(targets) {
-    const miniApps = await dataApiService.get('/mini-apps')
-    return mapRequested(
-      targets,
-      miniApps,
-      (app) => app.appId,
-      (app) => ({
-        label: app.nameKey ? i18n.t(app.nameKey) : app.name,
-        renderIcon: ({ slotSize, glyphSize, active }) =>
-          app.logo || app.logoSrc ? (
-            <MiniAppIcon app={app} appearance="sidebar" size={slotSize} />
-          ) : (
-            <SidebarIcon icon="miniApp" active={active} size={glyphSize} strokeWidth={1.6} />
-          ),
-        tabIcon: app.logoSrc ?? app.logo,
-        supportsNewTab: true
-      })
-    )
-  },
-  subscribe: localizedCollectionSubscription('/mini-apps'),
-  activate(target, gateway) {
-    if (!this.validate(target)) return
-    const id = target.locator.resourceId
-    gateway.openWorkspace({ url: `/app/mini-app/${encodeURIComponent(id)}`, title: id })
-  },
-  isActive: (target, navigation) => miniAppIdFromTabUrl(navigation.url) === target.locator.resourceId
 }
 
 const renderLocalAgentShortcutIcon =
@@ -392,7 +359,6 @@ const localAgentProvider: SidebarShortcutProvider = {
 
 export const CORE_SIDEBAR_SHORTCUT_PROVIDERS: readonly SidebarShortcutProvider[] = [
   appProvider,
-  miniAppProvider,
   assistantProvider,
   knowledgeBaseProvider,
   topicProvider,

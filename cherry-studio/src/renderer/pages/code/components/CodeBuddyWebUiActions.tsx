@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useSharedCacheValue } from '@data/hooks/useCache'
 import { AgentWebUiControl } from '@renderer/components/localAgent/AgentWebUiControl'
-import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
+import { useOpenTransientWebPage } from '@renderer/hooks/useOpenTransientWebPage'
 import { ipcApi } from '@renderer/ipc'
 import { loggerService } from '@renderer/services/LoggerService'
 import { toast } from '@renderer/services/toast'
@@ -14,7 +14,7 @@ const logger = loggerService.withContext('CodeBuddyWebUiActions')
 
 export function CodeBuddyWebUiActions({ config, disabled }: { config: LocalAgentConfiguration; disabled: boolean }) {
   const { t } = useTranslation()
-  const { openSmartMiniApp } = useMiniAppPopup()
+  const openWebPage = useOpenTransientWebPage()
   const status = useSharedCacheValue('feature.codebuddy.web_ui.status')
   const [pending, setPending] = useState(false)
   useEffect(() => {
@@ -25,11 +25,11 @@ export function CodeBuddyWebUiActions({ config, disabled }: { config: LocalAgent
   const open = (url: string) => {
     const target = new URL(url)
     target.searchParams.set('cherry_navigation_revision', String(Date.now()))
-    openSmartMiniApp({
-      appId: 'codebuddy-web',
-      name: 'CodeBuddy Code',
+    openWebPage({
+      id: 'codebuddy-web',
+      title: 'CodeBuddy Code',
       url: target.toString(),
-      logo: cliTabIcon('codebuddy-code')
+      icon: cliTabIcon('codebuddy-code')
     })
   }
   const run = async (stop: boolean) => {

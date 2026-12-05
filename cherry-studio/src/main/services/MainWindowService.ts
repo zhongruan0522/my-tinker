@@ -14,7 +14,6 @@ import { isLinux, isLinuxWayland, isMac, isWin } from '@main/core/platform'
 import { isAppRendererUrl } from '@main/core/security/validateSender'
 import { getTitleBarOverlay, syncTitleBarOverlayWithTheme } from '@main/core/window/titleBarOverlay'
 import { WindowType } from '@main/core/window/types'
-import { isMiniAppPartition } from '@main/features/miniApp/runtime/partition'
 import { t } from '@main/i18n'
 import { openRequestPath } from '@main/services/file'
 import { fitMainWindowBounds, resolveMainWindowOptions } from '@main/services/mainWindowBounds'
@@ -142,7 +141,7 @@ export class MainWindowService extends BaseService {
   private registerContextMenu() {
     // App-level so every webContents gets the menu — the main window's own
     // (web-contents-created fires during BrowserWindow construction, before
-    // onWindowCreatedByType) and all webviews like miniapp. Must stay a single
+    // onWindowCreatedByType) and all webviews. Must stay a single
     // registration here: a per-window one would stack one app listener per
     // singleton main-window rebuild and pop duplicate menus.
     const handler = (_: Electron.Event, webContents: Electron.WebContents) => {
@@ -313,7 +312,6 @@ export class MainWindowService extends BaseService {
   /**
    * Spell check is preference-driven and not window-scoped: `defaultSession` is shared by
    * every app window, so it converges once here and on every subsequent preference change.
-   * Miniapp webviews live in their own partition and reconcile themselves.
    */
   private setupSpellCheck() {
     const preferenceService = application.get('PreferenceService')
@@ -458,13 +456,12 @@ export class MainWindowService extends BaseService {
       // MCP App attachments are authorized by McpAppViewService for every host.
       if (params.partition?.startsWith(MCP_APP_PARTITION_PREFIX)) return
       const securityProfile = getWebviewSecurityProfile(params.partition ?? '')
-      // Mini app partitions carry their own gate (installMiniAppWebviewHost) and the
-      // shared `persist:webview` lockdown lives in WebviewService.attachWebviewPreload.
+      // The `persist:webview` lockdown lives in WebviewService.attachWebviewPreload.
       if (!securityProfile) {
-        if (!isMiniAppPartition(params.partition)) event.preventDefault()
+        event.preventDefault()
         return
       }
-      if (securityProfile === WebviewSecurityProfile.MiniApp) return
+      if (securityProfile === WebviewSecurityProfile.Site) return
 
       if (
         (securityProfile === WebviewSecurityProfile.Browser &&
@@ -696,7 +693,7 @@ export class MainWindowService extends BaseService {
           action: 'allow',
           overrideBrowserWindowOptions: {
             webPreferences: {
-              partition: getWebviewPartition(WebviewSecurityProfile.MiniApp),
+              partition: getWebviewPartition(WebviewSecurityProfile.Site),
               // Electron 45 needs the opener's sandbox mode to preserve postMessage callbacks.
               sandbox: !isOAuthPopup,
               nodeIntegration: false,

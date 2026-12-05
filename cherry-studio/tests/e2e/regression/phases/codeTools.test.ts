@@ -182,7 +182,7 @@ test(...caseDefinition('CODE-03'), async ({ app, mainWindow: page }, testInfo) =
       await codeView.getByRole('button', { name: 'Open WebUI', exact: true }).click()
     }
     await expect(dashboardTab).toHaveAttribute('data-active', 'true')
-    const guest = page.locator('webview[data-mini-app-id="openclaw-dashboard"]:visible')
+    const guest = page.locator('webview[data-web-page-id="openclaw-dashboard"]:visible')
     await expect(guest).toBeVisible()
     await expect
       .poll(() =>

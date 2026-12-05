@@ -75,12 +75,16 @@ describe('main i18n', () => {
 
     it('interpolates {{var}} placeholders', () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
-      expect(t('dialog.mini_app_export', { name: '/tmp/x' })).toBe('Export from /tmp/x')
+      expect(t('code_cli.terminal.directory_not_directory', { path: '/tmp/x' })).toBe(
+        'Working directory path is not a directory: /tmp/x'
+      )
     })
 
     it('leaves placeholders without a matching param intact', () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
-      expect(t('dialog.mini_app_export', { other: 'x' })).toBe('Export from {{name}}')
+      expect(t('code_cli.terminal.directory_not_directory', { other: 'x' })).toBe(
+        'Working directory path is not a directory: {{path}}'
+      )
     })
 
     it('returns the key itself when it is missing from the catalog', () => {

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   language: 'en-US',
   openFeedback: vi.fn(),
   openReleaseNotes: vi.fn(),
-  openSmartMiniApp: vi.fn(),
+  openTransientWebPage: vi.fn(),
   showDoctor: vi.fn()
 }))
 
@@ -26,8 +26,8 @@ vi.mock('@renderer/hooks/useOpenReleaseNotes', () => ({
   useOpenReleaseNotes: () => mocks.openReleaseNotes
 }))
 
-vi.mock('@renderer/hooks/useMiniAppPopup', () => ({
-  useMiniAppPopup: () => ({ openSmartMiniApp: mocks.openSmartMiniApp })
+vi.mock('@renderer/hooks/useOpenTransientWebPage', () => ({
+  useOpenTransientWebPage: () => mocks.openTransientWebPage
 }))
 
 vi.mock('@renderer/components/doctor', () => ({
@@ -187,10 +187,10 @@ describe('HelpMenu', () => {
     await user.click(screen.getByRole('button', { name: 'help.guide' }))
 
     await waitFor(() =>
-      expect(mocks.openSmartMiniApp).toHaveBeenCalledWith(
+      expect(mocks.openTransientWebPage).toHaveBeenCalledWith(
         expect.objectContaining({
-          appId: 'cherrystudio-guide',
-          name: 'help.guide',
+          id: 'cherrystudio-guide',
+          title: 'help.guide',
           url: expectedUrl
         })
       )

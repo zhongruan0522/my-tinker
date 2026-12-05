@@ -271,23 +271,28 @@ describe('sidebar conversation navigation', () => {
     expect(state.tabs.find((tab) => tab.id === 'current')?.url).toBe('/app/chat?topicId=topic-1')
   })
 
-  it('replaces the active mini app for an app shortcut without opening or focusing a sibling tab', async () => {
+  it('replaces the active web page tab for an app shortcut without opening or focusing a sibling tab', async () => {
     const { context, state } = statefulTabContext([
-      { id: 'mini-app', type: 'route', url: '/app/mini-app/foo', title: 'Mini App' },
+      {
+        id: 'web-page',
+        type: 'route',
+        url: '/app/web/openclaw-dashboard',
+        title: 'OpenClaw',
+        metadata: { transientWebPage: true }
+      },
       { id: 'sibling', type: 'route', url: '/app/translate', title: 'Translate' }
     ])
 
     await activateShortcut(context, 'core.app', 'translate')
 
-    expect(state.activeTabId).toBe('mini-app')
+    expect(state.activeTabId).toBe('web-page')
     expect(state.tabs).toEqual([
-      { id: 'mini-app', type: 'route', url: '/app/translate', title: expect.any(String), metadata: {} },
+      { id: 'web-page', type: 'route', url: '/app/translate', title: expect.any(String), metadata: {} },
       { id: 'sibling', type: 'route', url: '/app/translate', title: 'Translate' }
     ])
   })
 
   it.each([
-    ['core.mini-app', 'one', '/app/mini-app/one'],
     ['core.knowledge-base', 'one', '/app/knowledge?baseId=one'],
     [
       'core.file-entry',

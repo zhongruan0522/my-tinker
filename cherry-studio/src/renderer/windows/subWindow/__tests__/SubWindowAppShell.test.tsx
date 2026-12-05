@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -90,8 +90,8 @@ async function renderSubWindowAppShell({
   vi.doMock('@renderer/components/layout/TabRouter', () => ({
     TabRouter: () => <section data-testid="tab-router" />
   }))
-  vi.doMock('@renderer/components/MiniApp/MiniAppTabsPool', () => ({
-    default: () => <div data-testid="mini-app-pool" />
+  vi.doMock('@renderer/components/webPage/WebPageTabsPool', () => ({
+    default: () => <div data-testid="web-page-pool" />
   }))
   vi.doMock('@renderer/components/ResourceViewSourceProvider', () => ({
     ResourceViewSourceProvider: ({ children }: { children: ReactNode }) => (
@@ -136,6 +136,12 @@ describe('SubWindowAppShell', () => {
       })
     })
     expect(openTab).toHaveBeenCalledOnce()
+  })
+
+  it('hosts the guests of transient web page tabs in the detached window', async () => {
+    await renderSubWindowAppShell()
+
+    expect(screen.getByTestId('web-page-pool')).toBeInTheDocument()
   })
 
   it('closes the detached window from the tab-close shortcut', async () => {

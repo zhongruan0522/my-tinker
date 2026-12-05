@@ -118,9 +118,9 @@ The filename is validated — absolute paths, `..`, and separators trigger a war
 ### 3. Dynamic directory segment → `path.join` over a registered key
 
 ```ts
-const packageDir = path.join(
-  application.getPath('feature.mini_app.packages'),
-  appId
+const parked = path.join(
+  application.getPath('feature.backup.restore.staging'),
+  restoreId
 )
 ```
 

@@ -114,10 +114,6 @@ vi.mock('../../GlobalSearch/globalSearchGroups', () => ({
   upsertGlobalSearchRecentEntry: (items: unknown[]) => items
 }))
 
-vi.mock('../../MiniApp/MiniAppTabsPool', () => ({
-  default: () => <div data-testid="mini-app-pool" />
-}))
-
 vi.mock('../../ResourceViewSourceProvider', () => ({
   ResourceViewSourceProvider: ({ children }: { children: ReactNode }) => (
     <div data-testid="resource-view-source-provider">{children}</div>
@@ -326,6 +322,12 @@ describe('AppShell', () => {
     expect(container.querySelectorAll('[data-ui~="app.shell"]')).toHaveLength(1)
 
     expect(screen.getByRole('main')).toHaveAttribute('data-ui', 'app.content')
+  })
+
+  it('hosts the guests of transient web page tabs inside the app content', () => {
+    render(<AppShell />)
+
+    expect(screen.getByRole('main').querySelector('[data-web-page-tabs-pool]')).toBeInTheDocument()
   })
 
   it('uses the native titlebar area for the macOS traffic-light drag region', () => {

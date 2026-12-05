@@ -7,11 +7,9 @@ import {
   Folder,
   Icon,
   Languages,
-  LayoutGrid,
   MessageSquare,
   MessagesSquare,
   NotepadText,
-  Package,
   Palette,
   Store
 } from 'lucide-react'
@@ -35,7 +33,6 @@ export const SIDEBAR_ICON_COMPONENTS = {
   paintings: Palette,
   marketplace: Store,
   translate: Languages,
-  mini_app: LayoutGrid,
   knowledge: FileSearch,
   files: Folder,
   code_tools: CodeMateIcon,
@@ -48,8 +45,7 @@ export const SIDEBAR_ICON_COMPONENTS = {
 const RESOURCE_ICON_COMPONENTS = {
   knowledgeBase: Database,
   topic: MessagesSquare,
-  fileEntry: FileText,
-  miniApp: Package
+  fileEntry: FileText
 }
 
 const NAVIGATION_ICON_COMPONENTS = { ...SIDEBAR_ICON_COMPONENTS, ...RESOURCE_ICON_COMPONENTS }
@@ -72,9 +68,7 @@ const FILLED_PATHS: Partial<Record<SidebarGlyph, string>> = {
   topic:
     'M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z M16 9h4a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-3h2a4 4 0 0 0 4-4Z',
   fileEntry:
-    'M6 2h7v5a2 2 0 0 0 2 2h5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M15 2l5 5h-5Z M8 8v2h3V8Z M8 12v2h8v-2Z M8 16v2h8v-2Z',
-  miniApp:
-    'M8.3 3.813 11 2.27a2 2 0 0 1 2 0l7 4a2 2 0 0 1 .38.28L16.5 8.78Z M6.7 4.727 4 6.27a2 2 0 0 0-.38.28L12 11.36l2.9-1.665Z M3 8.03l8.2 4.706v9.095a2 2 0 0 1-.2-.101l-7-4A2 2 0 0 1 3 16Z M21 8.03l-8.2 4.706v9.095a2 2 0 0 0 .2-.101l7-4A2 2 0 0 0 21 16Z'
+    'M6 2h7v5a2 2 0 0 0 2 2h5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M15 2l5 5h-5Z M8 8v2h3V8Z M8 12v2h8v-2Z M8 16v2h8v-2Z'
 }
 
 export function SidebarIcon({

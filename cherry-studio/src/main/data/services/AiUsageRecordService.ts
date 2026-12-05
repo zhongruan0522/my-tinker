@@ -1425,7 +1425,7 @@ export class AiUsageRecordService {
     return getAiUsageRecordStats(query)
   }
 
-  /** Tokens used in `range`, optionally only those attributed to one Assistant / mini app. */
+  /** Tokens used in `range`, optionally only those attributed to one Assistant. */
   totalTokens(range: { from: number; to: number }, source?: { type: AiUsageRecordSourceType; id: string }): number {
     const sourceConditions = source
       ? [eq(aiUsageRecordTable.sourceType, source.type), eq(aiUsageRecordTable.sourceId, source.id)]

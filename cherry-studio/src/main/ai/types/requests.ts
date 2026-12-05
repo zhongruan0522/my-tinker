@@ -136,6 +136,6 @@ export interface AiStreamRequest extends AiChatRequest {
    * consumers fall back to scanning `messages`.
    */
   retainedContext?: RetainedContext
-  /** Attribution for callers with no assistant to derive it from (mini apps). */
+  /** Attribution for a caller that has no assistant to derive it from. */
   source?: SourceSnapshot | null
 }

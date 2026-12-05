@@ -1,5 +1,5 @@
 export const WebviewSecurityProfile = {
-  MiniApp: 'mini-app',
+  Site: 'site',
   Browser: 'browser',
   HtmlFile: 'html-file',
   HtmlArtifactPreview: 'html-artifact-preview'
@@ -9,7 +9,7 @@ export type WebviewSecurityProfile = (typeof WebviewSecurityProfile)[keyof typeo
 
 export const WEBVIEW_SECURITY_PARTITIONS = {
   [WebviewSecurityProfile.Browser]: 'persist:agent-browser',
-  [WebviewSecurityProfile.MiniApp]: 'persist:webview',
+  [WebviewSecurityProfile.Site]: 'persist:webview',
   [WebviewSecurityProfile.HtmlFile]: 'html-file',
   [WebviewSecurityProfile.HtmlArtifactPreview]: 'html-artifact-preview'
 } as const satisfies Record<WebviewSecurityProfile, string>

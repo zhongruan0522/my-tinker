@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useSharedCacheValue } from '@data/hooks/useCache'
 import { usePreference } from '@data/hooks/usePreference'
-import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
+import { useOpenTransientWebPage } from '@renderer/hooks/useOpenTransientWebPage'
 import { ipcApi } from '@renderer/ipc'
 import { resolveLaunchModelId } from '@renderer/services/codeCliConfig'
 import { loggerService } from '@renderer/services/LoggerService'
@@ -47,7 +47,7 @@ export function useOpenClawGatewayController({
   setCurrentProvider
 }: UseOpenClawGatewayControllerOptions): OpenClawGatewayController {
   const { t } = useTranslation()
-  const { openSmartMiniApp } = useMiniAppPopup()
+  const openWebPage = useOpenTransientWebPage()
   const [gatewayPort] = usePreference('feature.openclaw.gateway_port')
   const isOpenClawTool = selectedCliTool === CodeCli.OPENCLAW
   // Status comes from main-pushed events (single source of truth); only the local
@@ -63,13 +63,13 @@ export function useOpenClawGatewayController({
     // A per-open revision makes equal dashboard URLs observable through the
     // cross-window transient descriptor registry after a gateway restart.
     url.searchParams.set('cherry_navigation_revision', String(Date.now()))
-    openSmartMiniApp({
-      appId: 'openclaw-dashboard',
-      name: 'OpenClaw',
+    openWebPage({
+      id: 'openclaw-dashboard',
+      title: 'OpenClaw',
       url: url.toString(),
-      logo: cliTabIcon(CodeCli.OPENCLAW)
+      icon: cliTabIcon(CodeCli.OPENCLAW)
     })
-  }, [openSmartMiniApp])
+  }, [openWebPage])
 
   const handleLaunch = useCallback(async () => {
     const parsedModelId = await resolveLaunchModelId({

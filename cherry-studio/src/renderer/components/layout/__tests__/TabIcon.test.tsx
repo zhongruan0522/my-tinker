@@ -58,7 +58,7 @@ it('renders CLI Web UI tabs with a local circular icon at the tab size, without 
   const tab: Tab = {
     id: 'kilo',
     type: 'route',
-    url: '/app/mini-app/local-agent-web-kilo',
+    url: '/app/web/local-agent-web-kilo',
     title: 'Kilo',
     icon: 'cli:kilo'
   }
@@ -66,6 +66,12 @@ it('renders CLI Web UI tabs with a local circular icon at the tab size, without 
   expect(container.querySelector('img')).not.toBeInTheDocument()
   expect(container.querySelector('[data-slot="cli-icon"] svg')).toBeInTheDocument()
   expect(container.querySelector('[data-slot="cli-icon"]')).toHaveStyle({ width: '16px', height: '16px' })
+})
+
+it('shows a globe for a transient web page tab that was opened without an icon', () => {
+  const tab: Tab = { id: 'guide', type: 'route', url: '/app/web/cherrystudio-guide', title: 'User guide' }
+  const { container } = render(<TabIcon tab={tab} size={16} />)
+  expect(container.querySelector('svg.lucide-globe')).toBeInTheDocument()
 })
 
 // Catches a chat tab showing a broken image instead of the assistant's saved emoji.

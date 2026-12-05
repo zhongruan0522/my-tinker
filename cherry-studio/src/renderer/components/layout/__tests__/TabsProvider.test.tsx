@@ -409,7 +409,7 @@ function PinnedOverflowSeeder() {
   )
 }
 
-function TransientMiniAppPinner() {
+function TransientWebPagePinner() {
   const { openTab, pinTab, tabs } = useTabsContext()
   const didOpenRef = useRef(false)
   const didPinRef = useRef(false)
@@ -417,21 +417,21 @@ function TransientMiniAppPinner() {
   useEffect(() => {
     if (didOpenRef.current) return
     didOpenRef.current = true
-    openTab('/app/mini-app/deepseek-harness', {
-      id: 'transient-mini-app',
-      title: 'DeepSeek Harness',
-      metadata: { transientMiniApp: true },
+    openTab('/app/web/openclaw-dashboard', {
+      id: 'transient-web-page',
+      title: 'OpenClaw',
+      metadata: { transientWebPage: true },
       forceNew: true
     })
   }, [openTab])
 
   useEffect(() => {
-    if (didPinRef.current || !tabs.some((tab) => tab.id === 'transient-mini-app')) return
+    if (didPinRef.current || !tabs.some((tab) => tab.id === 'transient-web-page')) return
     didPinRef.current = true
-    pinTab('transient-mini-app')
+    pinTab('transient-web-page')
   }, [pinTab, tabs])
 
-  return <div data-testid="transient-tab-ids">{tabs.map((tab) => tab.id).join(',')}</div>
+  return <div data-testid="web-page-tab-ids">{tabs.map((tab) => `${tab.id}:${tab.isPinned === true}`).join(',')}</div>
 }
 
 beforeEach(() => {
@@ -606,18 +606,22 @@ describe('TabsProvider', () => {
     await waitFor(() => expect(setPinnedTabsMock).toHaveBeenCalled())
   })
 
-  it('keeps a transient mini-app tab visible when pinning is requested programmatically', async () => {
+  it('keeps a transient web page tab unpinned and out of the stored session', async () => {
     render(
       <TabsProvider initialDefaultTab={HOME_TAB}>
-        <TransientMiniAppPinner />
+        <TransientWebPagePinner />
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('transient-tab-ids')).toHaveTextContent('transient-mini-app'))
-    for (const [write] of setPinnedTabsMock.mock.calls) {
-      const pinned = typeof write === 'function' ? write(pinnedTabsValue) : write
-      expect(pinned.some((tab: Tab) => tab.id === 'transient-mini-app')).toBe(false)
-    }
+    await waitFor(() =>
+      expect(screen.getByTestId('web-page-tab-ids')).toHaveTextContent('home:false,transient-web-page:false')
+    )
+    // Every value the session stores received, with updater functions resolved as the cache does.
+    const storedTabs = (writes: unknown[][]): Tab[] =>
+      writes.flatMap(([write]) => (typeof write === 'function' ? write([]) : ((write as Tab[] | undefined) ?? [])))
+    await waitFor(() => expect(storedTabs(setNormalTabsMock.mock.calls)).not.toHaveLength(0))
+    expect(storedTabs(setNormalTabsMock.mock.calls).some((tab) => tab.id === 'transient-web-page')).toBe(false)
+    expect(storedTabs(setPinnedTabsMock.mock.calls).some((tab) => tab.id === 'transient-web-page')).toBe(false)
   })
 
   it('removes a menu-closed pinned tab from the persistent pinned list', async () => {
@@ -875,7 +879,7 @@ describe('TabsProvider', () => {
 })
 
 describe('TabsProvider session restore', () => {
-  it('drops transient mini-app tabs whose in-memory descriptor disappears on restart', async () => {
+  it('does not restore a transient web page tab', async () => {
     const codeTab: Tab = {
       id: 'code',
       type: 'route',
@@ -884,17 +888,17 @@ describe('TabsProvider session restore', () => {
       lastAccessTime: 1,
       isDormant: false
     }
-    const transientMiniAppTab: Tab = {
-      id: 'deepseek-harness',
+    const transientWebPageTab: Tab = {
+      id: 'openclaw-dashboard',
       type: 'route',
-      url: '/app/mini-app/deepseek-harness-web',
-      title: 'DeepSeek Harness',
-      metadata: { transientMiniApp: true },
+      url: '/app/web/openclaw-dashboard',
+      title: 'OpenClaw',
+      metadata: { transientWebPage: true },
       lastAccessTime: 2,
       isDormant: false
     }
-    normalTabsValue = [codeTab, transientMiniAppTab]
-    activeTabIdValue = transientMiniAppTab.id
+    normalTabsValue = [codeTab, transientWebPageTab]
+    activeTabIdValue = transientWebPageTab.id
 
     render(
       <TabsProvider initialDefaultTab={null}>
@@ -903,8 +907,41 @@ describe('TabsProvider session restore', () => {
     )
 
     await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(codeTab.id))
-    expect(screen.getByTestId('session-ids')).not.toHaveTextContent(transientMiniAppTab.id)
+    expect(screen.getByTestId('session-ids')).not.toHaveTextContent(transientWebPageTab.id)
   })
+
+  it.each(['/app/library', '/app/mini-app', '/app/mini-app/deepseek'])(
+    'does not restore a tab of a retired route: %s',
+    async (url) => {
+      const codeTab: Tab = {
+        id: 'code',
+        type: 'route',
+        url: '/app/code',
+        title: 'Code',
+        lastAccessTime: 1,
+        isDormant: false
+      }
+      const retiredTab: Tab = {
+        id: 'retired',
+        type: 'route',
+        url,
+        title: 'Retired',
+        lastAccessTime: 2,
+        isDormant: false
+      }
+      normalTabsValue = [retiredTab, codeTab]
+      activeTabIdValue = retiredTab.id
+
+      render(
+        <TabsProvider initialDefaultTab={null}>
+          <SessionInspector />
+        </TabsProvider>
+      )
+
+      await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(codeTab.id))
+      expect(screen.getByTestId('session-ids')).not.toHaveTextContent(retiredTab.id)
+    }
+  )
 
   it('restores the persisted session and keeps only the active tab awake', async () => {
     const tabA: Tab = { id: 'a', type: 'route', url: '/app/chat', title: '', lastAccessTime: 1, isDormant: false }
@@ -1033,15 +1070,15 @@ describe('TabsProvider session restore', () => {
 })
 
 describe('migratePinnedTabs', () => {
-  it('drops pinned transient mini-app tabs on restore', () => {
-    const transientMiniAppTab: Tab = {
+  it('drops a pinned transient web page tab on restore', () => {
+    const transientWebPageTab: Tab = {
       ...PINNED_FILES_TAB,
-      id: 'transient-mini-app',
-      url: '/app/mini-app/transient',
-      metadata: { transientMiniApp: true }
+      id: 'transient-web-page',
+      url: '/app/web/openclaw-dashboard',
+      metadata: { transientWebPage: true }
     }
 
-    const { tabs, changed } = migratePinnedTabs([transientMiniAppTab, PINNED_FILES_TAB])
+    const { tabs, changed } = migratePinnedTabs([transientWebPageTab, PINNED_FILES_TAB])
     expect(changed).toBe(true)
     expect(tabs).toEqual([PINNED_FILES_TAB])
   })
@@ -1063,11 +1100,14 @@ describe('migratePinnedTabs', () => {
     expect(tabs).toEqual([{ ...PINNED_OPENCLAW_TAB, url: '/app/code', title: '/app/code' }])
   })
 
-  it('drops legacy library pins', () => {
-    const { tabs, changed } = migratePinnedTabs([LEGACY_LIBRARY_PINNED_TAB, PINNED_FILES_TAB])
-    expect(changed).toBe(true)
-    expect(tabs).toEqual([PINNED_FILES_TAB])
-  })
+  it.each(['/app/library?resourceType=assistant', '/app/mini-app', '/app/mini-app/deepseek'])(
+    'drops pins of retired routes: %s',
+    (url) => {
+      const { tabs, changed } = migratePinnedTabs([{ ...PINNED_FILES_TAB, id: 'retired', url }, PINNED_FILES_TAB])
+      expect(changed).toBe(true)
+      expect(tabs).toEqual([PINNED_FILES_TAB])
+    }
+  )
 
   it('is a no-op when nothing needs migrating', () => {
     const input = [PINNED_FILES_TAB, PINNED_CODE_TAB]

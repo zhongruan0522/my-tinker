@@ -16,10 +16,6 @@ import {
   assistantAvatarFileRefTable,
   chatMessageFileRefTable,
   jobFileRefTable,
-  type MiniAppFileRefRow,
-  miniAppFileRefTable,
-  type MiniAppLogoFileRefRow,
-  miniAppLogoFileRefTable,
   missingExternalRefProtection,
   paintingFileRefTable,
   type PersistentFileRefSourceType,
@@ -35,8 +31,6 @@ import {
   chatMessageSourceType,
   FileRefSchema,
   jobSourceType,
-  miniAppFileRef,
-  miniAppLogoRef,
   paintingSourceType,
   providerLogoRef,
   translateHistorySourceType
@@ -91,12 +85,8 @@ function paintingRowToFileRef(row: PaintingFileRefRow): FileRef {
  * the caller-supplied `sourceType` and validates against its variant schema.
  */
 function singleFileRowToFileRef(
-  row: ProviderLogoFileRefRow | MiniAppLogoFileRefRow | MiniAppFileRefRow,
-  sourceType:
-    | typeof assistantAvatarRef.sourceType
-    | typeof providerLogoRef.sourceType
-    | typeof miniAppLogoRef.sourceType
-    | typeof miniAppFileRef.sourceType
+  row: ProviderLogoFileRefRow,
+  sourceType: typeof assistantAvatarRef.sourceType | typeof providerLogoRef.sourceType
 ): FileRef {
   return FileRefSchema.parse({ ...row, sourceType })
 }
@@ -155,24 +145,6 @@ class FileRefServiceImpl implements FileRefService {
           .orderBy(asc(providerLogoFileRefTable.createdAt), asc(providerLogoFileRefTable.id))
           .all()
         return rows.map((row) => singleFileRowToFileRef(row, providerLogoRef.sourceType))
-      },
-      [miniAppLogoRef.sourceType]: () => {
-        const rows = this.getDb()
-          .select()
-          .from(miniAppLogoFileRefTable)
-          .where(eq(miniAppLogoFileRefTable.fileEntryId, fileEntryId))
-          .orderBy(asc(miniAppLogoFileRefTable.createdAt), asc(miniAppLogoFileRefTable.id))
-          .all()
-        return rows.map((row) => singleFileRowToFileRef(row, miniAppLogoRef.sourceType))
-      },
-      [miniAppFileRef.sourceType]: () => {
-        const rows = this.getDb()
-          .select()
-          .from(miniAppFileRefTable)
-          .where(eq(miniAppFileRefTable.fileEntryId, fileEntryId))
-          .orderBy(asc(miniAppFileRefTable.createdAt), asc(miniAppFileRefTable.id))
-          .all()
-        return rows.map((row) => singleFileRowToFileRef(row, miniAppFileRef.sourceType))
       },
       [jobSourceType]: () => {
         const rows = this.getDb()
@@ -237,24 +209,6 @@ class FileRefServiceImpl implements FileRefService {
           .all()
         return rows.map((row) => singleFileRowToFileRef(row, providerLogoRef.sourceType))
       }
-      case miniAppLogoRef.sourceType: {
-        const rows = this.getDb()
-          .select()
-          .from(miniAppLogoFileRefTable)
-          .where(eq(miniAppLogoFileRefTable.sourceId, source.sourceId))
-          .orderBy(asc(miniAppLogoFileRefTable.createdAt), asc(miniAppLogoFileRefTable.id))
-          .all()
-        return rows.map((row) => singleFileRowToFileRef(row, miniAppLogoRef.sourceType))
-      }
-      case miniAppFileRef.sourceType: {
-        const rows = this.getDb()
-          .select()
-          .from(miniAppFileRefTable)
-          .where(eq(miniAppFileRefTable.sourceId, source.sourceId))
-          .orderBy(asc(miniAppFileRefTable.createdAt), asc(miniAppFileRefTable.id))
-          .all()
-        return rows.map((row) => singleFileRowToFileRef(row, miniAppFileRef.sourceType))
-      }
       case jobSourceType: {
         const rows = this.getDb()
           .select()
@@ -314,20 +268,6 @@ class FileRefServiceImpl implements FileRefService {
             .from(providerLogoFileRefTable)
             .where(inArray(providerLogoFileRefTable.fileEntryId, chunk))
             .groupBy(providerLogoFileRefTable.fileEntryId)
-            .all(),
-        [miniAppLogoRef.sourceType]: () =>
-          this.getDb()
-            .select({ entryId: miniAppLogoFileRefTable.fileEntryId, refCount: count() })
-            .from(miniAppLogoFileRefTable)
-            .where(inArray(miniAppLogoFileRefTable.fileEntryId, chunk))
-            .groupBy(miniAppLogoFileRefTable.fileEntryId)
-            .all(),
-        [miniAppFileRef.sourceType]: () =>
-          this.getDb()
-            .select({ entryId: miniAppFileRefTable.fileEntryId, refCount: count() })
-            .from(miniAppFileRefTable)
-            .where(inArray(miniAppFileRefTable.fileEntryId, chunk))
-            .groupBy(miniAppFileRefTable.fileEntryId)
             .all(),
         [jobSourceType]: () =>
           this.getDb()

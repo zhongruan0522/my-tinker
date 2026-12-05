@@ -7,12 +7,12 @@ import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
-  openSmartMiniApp: vi.fn(),
+  openTransientWebPage: vi.fn(),
   toastError: vi.fn()
 }))
 
-vi.mock('@renderer/hooks/useMiniAppPopup', () => ({
-  useMiniAppPopup: () => ({ openSmartMiniApp: mocks.openSmartMiniApp })
+vi.mock('@renderer/hooks/useOpenTransientWebPage', () => ({
+  useOpenTransientWebPage: () => mocks.openTransientWebPage
 }))
 
 vi.mock('@data/hooks/useCache', async (importOriginal) => importOriginal())
@@ -74,19 +74,19 @@ describe('useDeepSeekHarnessController', () => {
       agentPreset: 'code',
       permissionMode: 'read-only'
     })
-    expect(mocks.openSmartMiniApp).not.toHaveBeenCalled()
+    expect(mocks.openTransientWebPage).not.toHaveBeenCalled()
     await act(async () => {
       emitStatusChanged({ status: 'running', url: 'http://127.0.0.1:43123' })
     })
     expect(result.current.running).toBe(true)
     await act(async () => result.current.onOpenWebUi())
-    const descriptor = mocks.openSmartMiniApp.mock.calls[0][0]
-    expect(descriptor).toMatchObject({
-      appId: 'deepseek-harness-web',
-      name: 'DeepSeek Harness',
-      logo: 'cli:deepseek-harness'
+    const page = mocks.openTransientWebPage.mock.calls[0][0]
+    expect(page).toMatchObject({
+      id: 'deepseek-harness-web',
+      title: 'DeepSeek Harness',
+      icon: 'cli:deepseek-harness'
     })
-    expect(new URL(descriptor.url).searchParams.get('cherry_navigation_revision')).toBe('1776000000000')
+    expect(new URL(page.url).searchParams.get('cherry_navigation_revision')).toBe('1776000000000')
   })
 
   it('uses gateway mode for the synthetic gateway provider', async () => {
@@ -121,14 +121,14 @@ describe('useDeepSeekHarnessController', () => {
     })
   })
 
-  it('does not open a Mini App when main rejects the launch', async () => {
+  it('does not open the Web UI when main rejects the launch', async () => {
     mocks.request.mockImplementation((route: string) => {
       if (route === 'deepseek_harness.start') return Promise.resolve({ success: false, message: 'config collision' })
       return Promise.resolve({ success: true })
     })
     const { result } = renderController()
     await act(async () => result.current.onLaunch())
-    expect(mocks.openSmartMiniApp).not.toHaveBeenCalled()
+    expect(mocks.openTransientWebPage).not.toHaveBeenCalled()
     expect(mocks.toastError).toHaveBeenCalledWith('config collision')
   })
 
@@ -145,7 +145,7 @@ describe('useDeepSeekHarnessController', () => {
     await waitFor(() => expect(result.current.running).toBe(true))
 
     await act(async () => result.current.onOpenWebUi())
-    expect(mocks.openSmartMiniApp).toHaveBeenCalledOnce()
+    expect(mocks.openTransientWebPage).toHaveBeenCalledOnce()
 
     // A kill surfaces immediately through the pushed event — no 5s polling wait.
     await act(async () => {

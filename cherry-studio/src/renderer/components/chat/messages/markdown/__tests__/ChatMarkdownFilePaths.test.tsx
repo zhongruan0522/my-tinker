@@ -140,7 +140,7 @@ describe('ChatMarkdown code entries', () => {
     expect(await screen.findByRole('link', { name: expected })).toHaveAttribute('data-file-path', expected)
   })
 
-  it.each(['/app/chat', '/settings/skills', '/app/mini-app/example'])(
+  it.each(['/app/chat', '/settings/skills', '/app/paintings/example'])(
     'routes %s through the navigation entry',
     async (path) => {
       const user = userEvent.setup()

@@ -97,13 +97,6 @@
       "description": "Show a system notification when a background update check finds a new version (v2 new feature, no v1 source)"
     },
     {
-      "targetKey": "app.notification.mini_app.enabled",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Show system notifications from installed mini apps that hold the notification grant (v2 new feature, no v1 source)"
-    },
-    {
       "targetKey": "app.onboarding.provider_setup.status",
       "type": "PreferenceTypes.OnboardingProviderSetupStatus",
       "defaultValue": "pending",
@@ -1164,13 +1157,6 @@
       "defaultValue": null,
       "status": "classified",
       "description": "Global default Assistant reply language independent of UI (app.language). Human-readable label via ReplyLanguageSchema (e.g. \"English\"); null means no language constraint is injected; an Assistant settings.replyLanguage overrides it with inherit=follow the global value, off=no constraint, custom=a fixed language"
-    },
-    {
-      "targetKey": "feature.mini_app.check_updates_on_open",
-      "type": "boolean",
-      "defaultValue": true,
-      "status": "classified",
-      "description": "Check installed mini apps for updates when they are opened (v2 new feature, no v1 source)"
     },
     {
       "targetKey": "data.backup.webdav.allow_self_signed_tls",

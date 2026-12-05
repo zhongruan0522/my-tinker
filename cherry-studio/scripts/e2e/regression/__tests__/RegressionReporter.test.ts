@@ -59,7 +59,7 @@ describe('Playwright reporter contract', () => {
     reporter.onEnd({ status: 'passed', startTime: new Date(), duration: 10 })
     expect(getRunVerdict(readRun(paths.runState))).toBe('mock_pass')
     expect(readRun(paths.runState).metadata.task).toBe('startup-smoke,notes-smoke')
-    expect(readRun(paths.runState).cases['APP-01'].status).toBe('not_applicable')
+    expect(readRun(paths.runState).cases['MARKET-01'].status).toBe('not_applicable')
   })
 
   it('retains the case fixture provenance and redacts sensitive values before reporting it', () => {
@@ -122,15 +122,18 @@ describe('Playwright reporter contract', () => {
     // record must already be on disk or the whole execution loses its selection evidence.
     const paths = getRunPaths(directory)
     const startRun = readRun(paths.runState)
-    writeRun(paths.runState, createRun({ ...startRun.metadata, task: 'mini-app-smoke' }))
+    writeRun(paths.runState, createRun({ ...startRun.metadata, task: 'notes-smoke' }))
+    const marketplace = {
+      title: 'Marketplace',
+      annotations: [{ type: 'regression-case', description: 'MARKET-01' }]
+    } as TestCase
     const note = { title: 'Note', annotations: [{ type: 'regression-case', description: 'N-01' }] } as TestCase
-    const miniApp = { title: 'Mini App', annotations: [{ type: 'regression-case', description: 'APP-01' }] } as TestCase
     const reporter = new RegressionReporter()
-    reporter.onBegin(config, { allTests: () => [note, miniApp] } as Suite)
-    reporter.onTestBegin(note)
+    reporter.onBegin(config, { allTests: () => [marketplace, note] } as Suite)
+    reporter.onTestBegin(marketplace)
     const run = readRun(paths.runState)
-    expect(run.cases['N-01'].status).toBe('not_applicable')
-    expect(run.selections?.basicFeatures?.ids).toEqual(['N-01', 'APP-01'])
+    expect(run.cases['MARKET-01'].status).toBe('not_applicable')
+    expect(run.selections?.basicFeatures?.ids).toEqual(['MARKET-01', 'N-01'])
   })
 
   it('does not mutate run state during enumeration without test execution', () => {

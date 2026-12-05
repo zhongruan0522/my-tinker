@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useSharedCacheValue } from '@data/hooks/useCache'
-import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
+import { useOpenTransientWebPage } from '@renderer/hooks/useOpenTransientWebPage'
 import { ipcApi } from '@renderer/ipc'
 import { loggerService } from '@renderer/services/LoggerService'
 import { toast } from '@renderer/services/toast'
@@ -44,7 +44,7 @@ export function useHermesDashboardController(
   { onConfigMayHaveChanged }: HermesDashboardControllerOptions = {}
 ): HermesDashboardController {
   const { t } = useTranslation()
-  const { openSmartMiniApp } = useMiniAppPopup()
+  const openWebPage = useOpenTransientWebPage()
   const snapshot = useSharedCacheValue('feature.hermes_dashboard.status') ?? { status: 'stopped' as const }
   const previousStatus = useRef(snapshot.status)
   const operationEpoch = useRef(0)
@@ -66,14 +66,14 @@ export function useHermesDashboardController(
     (dashboardUrl: string) => {
       const target = new URL(dashboardUrl)
       target.searchParams.set('cherry_navigation_revision', String(Date.now()))
-      openSmartMiniApp({
-        appId: 'hermes-dashboard',
-        name: t('code.cli_tools.hermes'),
+      openWebPage({
+        id: 'hermes-dashboard',
+        title: t('code.cli_tools.hermes'),
         url: target.toString(),
-        logo: cliTabIcon(CodeCli.HERMES)
+        icon: cliTabIcon(CodeCli.HERMES)
       })
     },
-    [openSmartMiniApp, t]
+    [openWebPage, t]
   )
 
   const onLaunch = useCallback(async () => {

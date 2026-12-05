@@ -2,7 +2,6 @@ import type { AiUsageRecordListSortBy, AiUsageRecordSortOrder } from '@shared/da
 import type { JobProgress, JobSnapshot } from '@shared/data/api/schemas/jobs'
 import type { LocalModelStatusSnapshots } from '@shared/data/presets/localModel'
 import type { FileProcessingTask } from '@shared/data/types/fileProcessing'
-import type { MiniAppRegion, TransientMiniApp } from '@shared/data/types/miniApp'
 import type { Currency } from '@shared/data/types/model'
 import type { CherryCloudPlanModel } from '@shared/ipc/schemas/cherryCloud'
 import type { AutoBackupEvent, AutoBackupType } from '@shared/types/backup'
@@ -155,10 +154,6 @@ export type UseCacheSchema = {
   // Notes page state
   'notes.active_file_path': AbsoluteFilePath | undefined
 
-  // MiniApp management
-  'mini_app.detected_region': MiniAppRegion | null
-  'mini_app.split': { appId: string | null } | null
-
   // Topic management
   'topic.renaming': string[]
   'topic.newly_renamed': string[]
@@ -238,10 +233,6 @@ export const DefaultUseCache: UseCacheSchema = {
   'knowledge.recall.search_queries': {},
   'notes.active_file_path': undefined,
 
-  // MiniApp management
-  'mini_app.detected_region': null,
-  'mini_app.split': null,
-
   // Topic management
   'topic.renaming': [],
   'topic.newly_renamed': [],
@@ -317,19 +308,14 @@ export type SharedCacheSchema = {
   // active, then left to linger under a short TTL after the job exits so the
   // polled item status can reach its terminal state before the value vanishes.
   'knowledge.item.embedding_progress.${itemId}': number | null
-  // A mini app opened via `openSmartMiniApp` (OpenClaw's dashboard, the S3 help page,
-  // the release notes) has no database row, so `/app/mini-app/<id>` is unresolvable
-  // through DataApi. Publishing the descriptor here — not into the keep-alive list,
-  // which doubles as the per-window WebView LRU — makes it readable by every window
-  // and outlives any single window's eviction, so detaching such a tab and attaching
-  // it back both keep resolving. Memory-only: the URL can hold a session secret (the
-  // OpenClaw dashboard embeds the gateway auth token) and must not reach disk.
-  // Nothing evicts an entry — that is the point, and it costs a handful of rows per
-  // session. Null is the cache miss (see the `jobs.state` precedent above).
-  'mini_app.transient_descriptor.${appId}': TransientMiniApp | null
-  // Apps that want the user's attention, and why (a host-added permission, or an update).
-  // Main-owned runtime state, shared with every renderer window.
-  'mini_app.attention': CacheValueTypes.CacheMiniAppAttention[]
+  // A page opened as a transient web page tab (a tool's web UI, the user guide, the S3 help
+  // page) has no stored record, so `/app/web/<id>` resolves only through this descriptor.
+  // The shared cache makes it readable by every window — a detached tab included — and
+  // keeps it beyond any single window's guest eviction. Memory-only: the URL can carry a
+  // session secret (the OpenClaw dashboard embeds the gateway auth token) and must not
+  // reach disk. Nothing evicts an entry; a session opens a handful at most. Null is the
+  // cache miss, as with `jobs.state` above.
+  'web_page.transient_descriptor.${pageId}': CacheValueTypes.TransientWebPage | null
   'storage.health': StorageHealth
   'backup.auto_sync.state.${type}': AutoBackupEvent | null
   // Directory copy progress for a knowledge item, main -> all windows. Like
@@ -381,8 +367,7 @@ export const DefaultSharedCache: SharedCacheSchema = {
   'jobs.state.${jobId}': null,
   'jobs.progress.${jobId}': { progress: 0 },
   'knowledge.item.embedding_progress.${itemId}': null,
-  'mini_app.transient_descriptor.${appId}': null,
-  'mini_app.attention': [],
+  'web_page.transient_descriptor.${pageId}': null,
   'storage.health': { level: 'ok', freeBytes: 0, totalBytes: 0, checkedAt: 0 },
   'backup.auto_sync.state.${type}': null,
   'knowledge.item.directory_copy_progress.${itemId}': null,

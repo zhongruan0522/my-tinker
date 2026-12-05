@@ -30,7 +30,6 @@ const NOTIFICATION_PREF_KEYS = [
   'app.notification.backup.enabled',
   'app.notification.knowledge.enabled',
   'app.notification.update.enabled',
-  'app.notification.mini_app.enabled',
   'app.notification.usage.os.enabled'
 ] as const
 

@@ -8,7 +8,7 @@ vi.mock('@renderer/i18n/resolver', () => ({
         'title.chat': '对话',
         'title.paintings': '绘画',
         'title.translate': '翻译',
-        'title.apps': '小程序',
+        'webPage.title': '网页',
         'title.knowledge': '知识库',
         'title.files': '文件',
         'title.code': 'Code',
@@ -33,6 +33,12 @@ describe('routeTitle', () => {
     expect(getRouteTitleKey('/app/api-gateway')).toBe('code.api_gateway.title')
     expect(getDefaultRouteTitle('/app/api-gateway')).toBe('统一网关')
     expect(isTopLevelRoute('/app/api-gateway')).toBe(true)
+  })
+
+  it('titles a transient web page tab generically without treating it as a top-level route', () => {
+    expect(getRouteTitleKey('/app/web/openclaw-dashboard')).toBe('webPage.title')
+    expect(getDefaultRouteTitle('/app/web/openclaw-dashboard')).toBe('网页')
+    expect(isTopLevelRoute('/app/web/openclaw-dashboard')).toBe(false)
   })
 
   describe('getDefaultRouteTitle', () => {

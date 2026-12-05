@@ -19,7 +19,7 @@ vi.mock('@renderer/components/LazyCodeEditor', () => ({
 }))
 vi.unmock('@cherrystudio/ui')
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request: vi.fn() }, useIpcOn: vi.fn() }))
-vi.mock('@renderer/hooks/useMiniAppPopup', () => ({ useMiniAppPopup: () => ({ openSmartMiniApp: vi.fn() }) }))
+vi.mock('@renderer/hooks/useOpenTransientWebPage', () => ({ useOpenTransientWebPage: () => vi.fn() }))
 vi.mock('@renderer/hooks/useApiGateway', () => ({
   useApiGateway: () => ({
     apiGatewayConfig: { host: '127.0.0.1', port: 23333, apiKey: null },

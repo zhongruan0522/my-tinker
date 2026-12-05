@@ -5,7 +5,7 @@ export interface IconDisplayConfig {
   borderRadius?: number
 }
 
-export type IconDisplayContext = 'mini-app' | 'provider-list'
+export type IconDisplayContext = 'marketplace' | 'provider-list'
 
 export const SETTINGS_LIST_ICON_FRAME_CLASS = 'shrink-0 rounded-md border border-border-subtle'
 export const SETTINGS_LIST_TILE_RADIUS = 5
@@ -20,5 +20,5 @@ export function getIconDisplayConfig(
   const isTile =
     getProviderIconAssetMetrics({ kind: 'provider', iconId }).kind === 'tile' ||
     getProviderIconAssetMetrics({ kind: 'model', iconId }).kind === 'tile'
-  return isTile ? { scale: 1, borderRadius: context === 'mini-app' ? 10 : SETTINGS_LIST_TILE_RADIUS } : defaultIcon
+  return isTile ? { scale: 1, borderRadius: context === 'marketplace' ? 10 : SETTINGS_LIST_TILE_RADIUS } : defaultIcon
 }

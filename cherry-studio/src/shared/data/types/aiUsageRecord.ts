@@ -107,9 +107,8 @@ export type AiUsageRecordModality = z.infer<typeof AiUsageRecordModalitySchema>
 /**
  * User-facing source that produced the usage:
  * - `assistant`: regular chat topic owned by an assistant
- * - `mini-app`: locally installed mini app
  */
-export const AiUsageRecordSourceTypeSchema = z.enum(['assistant', 'mini-app'])
+export const AiUsageRecordSourceTypeSchema = z.enum(['assistant'])
 export type AiUsageRecordSourceType = z.infer<typeof AiUsageRecordSourceTypeSchema>
 
 export const AiUsageRecordEntrySchema = z.strictObject({

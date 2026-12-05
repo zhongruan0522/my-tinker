@@ -1796,7 +1796,7 @@ describe('MainWindowService', () => {
     })
   })
 
-  it('leaves MiniApp site webviews to the WebviewService preload gate', () => {
+  it('leaves site webviews to the WebviewService preload gate', () => {
     ;(svc as any).setupWebviewSecurityProfiles(win)
     const listener = win.webContents.on.mock.calls.find(([event]) => event === 'will-attach-webview')?.[1]
     if (!listener) throw new Error('will-attach-webview listener was not registered')
@@ -1804,7 +1804,7 @@ describe('MainWindowService', () => {
     const preventDefault = vi.fn()
 
     listener({ preventDefault }, webPreferences, {
-      partition: getWebviewPartition(WebviewSecurityProfile.MiniApp),
+      partition: getWebviewPartition(WebviewSecurityProfile.Site),
       src: 'https://example.com'
     })
 
@@ -1826,7 +1826,7 @@ describe('MainWindowService', () => {
       action: 'allow',
       overrideBrowserWindowOptions: {
         webPreferences: {
-          partition: getWebviewPartition(WebviewSecurityProfile.MiniApp),
+          partition: getWebviewPartition(WebviewSecurityProfile.Site),
           sandbox: false,
           nodeIntegration: false,
           contextIsolation: true,

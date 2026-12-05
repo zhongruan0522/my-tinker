@@ -293,7 +293,7 @@ releaseInfo:
     - [Feedback] Problem reports omit chat history by default; select the option to include the last 24 hours of the affected conversation.
     - [Privacy] Updated desktop privacy policy disclosures and consent version. (action required: review the updated privacy policy if data collection is enabled.)
     - [Models] The model service list filter explains what its tabs group by, and the model selector can pin or unpin the CherryAI group.
-    - [UI] Fixed tooltip and sidebar selection flicker, opened Mini Apps directly from Launchpad, and made Mini App and CodeMate icons consistent, including Codex dark mode.
+    - [UI] Fixed tooltip and sidebar selection flicker and made CodeMate icons consistent, including Codex dark mode.
     - [Files] File type icons are consistent across the Files library, composer, and message attachments.
     - [Diagnostics] A new Doctor check reports unreadable provider registry files and whether the built-in or downloaded catalog is in use.
     - [Settings] Settings search tolerates accents, case, and full-width characters, and composers focus their input when you switch conversations or tabs.
@@ -378,7 +378,7 @@ releaseInfo:
     - [反馈] 问题反馈默认不包含聊天记录；可选择包含受影响对话最近 24 小时的记录。
     - [隐私] 更新桌面端隐私政策说明和同意版本。（需要操作：如已启用数据收集，请查看更新后的隐私政策。）
     - [模型] 模型服务列表筛选会说明各标签的分组方式，模型选择器可固定或取消固定 CherryAI 分组。
-    - [界面] 修复提示气泡和侧边栏选中闪烁，支持从启动台直接打开小程序，并统一小程序和 CodeMate 图标（包括 Codex 深色模式）。
+    - [界面] 修复提示气泡和侧边栏选中闪烁，并统一 CodeMate 图标（包括 Codex 深色模式）。
     - [文件] 文件类型图标在文件库、输入框和消息附件中保持一致。
     - [诊断] 新增 Doctor 检查，报告无法读取的服务商注册表文件，以及当前使用的是内置还是下载的目录。
     - [设置] 设置搜索可忽略重音、大小写和全角字符差异；切换会话或标签页时，输入框会自动获得焦点。

@@ -19,7 +19,7 @@ const {
   getWindow,
   getPath,
   siteSession,
-  localSession,
+  otherSession,
   partitionSessions
 } = vi.hoisted(() => ({
   getBrowserService: vi.fn(),
@@ -37,7 +37,7 @@ const {
     setSpellCheckerEnabled: vi.fn(),
     webRequest: { onBeforeSendHeaders: vi.fn() }
   },
-  localSession: { setSpellCheckerEnabled: vi.fn(), removeListener: vi.fn() }
+  otherSession: { setSpellCheckerEnabled: vi.fn(), removeListener: vi.fn() }
 }))
 
 vi.mock('@application', async () => {
@@ -86,12 +86,11 @@ vi.mock('electron', () => ({
       getSwitchValue: vi.fn(() => '')
     }
   },
-  dialog: { showSaveDialog: vi.fn() },
   session: {
     fromPartition: vi.fn((partition: string) => {
       if (partition === 'persist:webview') return siteSession
       // Shared browser partitions are annotation-capable and must stay distinct
-      // from the local mini app session the non-site rejection cases use.
+      // from the site session the non-site rejection cases use.
       if (partition === 'html-file' || partition === 'persist:agent-browser') {
         let partitionSession = partitionSessions.get(partition)
         if (!partitionSession) {
@@ -100,7 +99,7 @@ vi.mock('electron', () => ({
         }
         return partitionSession
       }
-      return localSession
+      return otherSession
     })
   },
   shell: { openExternal: vi.fn() },
@@ -113,6 +112,7 @@ vi.mock('electron', () => ({
 
 import { BrowserSessionService } from '@main/features/browser'
 
+import { HIDDEN_FREEZE_DELAY_MS } from '../HiddenGuestFreezer'
 import { WebviewService } from '../WebviewService'
 
 let browserService: BrowserSessionService
@@ -139,6 +139,7 @@ interface MockContents extends EventEmitter {
   getURL: ReturnType<typeof vi.fn>
   isDestroyed: ReturnType<typeof vi.fn>
   isDevToolsOpened: ReturnType<typeof vi.fn>
+  isCurrentlyAudible: ReturnType<typeof vi.fn>
   isLoadingMainFrame: ReturnType<typeof vi.fn>
   send: ReturnType<typeof vi.fn>
   setWindowOpenHandler: ReturnType<typeof vi.fn>
@@ -169,6 +170,7 @@ function createContents(
   contents.getURL = vi.fn(() => options.url ?? 'https://example.com/page')
   contents.isDestroyed = vi.fn(() => false)
   contents.isDevToolsOpened = vi.fn(() => options.devToolsOpened ?? false)
+  contents.isCurrentlyAudible = vi.fn(() => false)
   contents.isLoadingMainFrame = vi.fn(() => options.loadingMainFrame ?? false)
   contents.send = vi.fn()
   contents.setWindowOpenHandler = vi.fn()
@@ -217,7 +219,7 @@ const initializeReady = (service: WebviewService, guest: MockContents) => {
 const input = (documentSessionId: string, annotations: WebviewAnnotation[] = [annotation]) => ({
   webviewId: 7,
   documentSessionId,
-  target: { id: 'mini-app:demo', label: 'Demo' },
+  target: { id: 'web-page:demo', label: 'Demo' },
   annotations
 })
 
@@ -278,15 +280,7 @@ describe('WebviewService webview ownership', () => {
     service = new WebviewService()
   })
 
-  it('only discloses debugging state for a guest owned by the calling window', () => {
-    const guest = createContents(7, host)
-    guestById.set(7, guest)
-    expect(service.getDebuggingState(7, 'owner')).toEqual({ attached: false, revision: 0 })
-    getWindow.mockReturnValue(undefined)
-    expect(() => service.getDebuggingState(7, 'other')).toThrow('The caller does not own this webview')
-  })
-
-  it('keeps the page indicator until the last attached frame is gone', async () => {
+  it('keeps a hidden guest awake while a remote debugger is attached, until its last frame is gone', async () => {
     let port = 0
     const server = createServer((_request, response) => {
       response.setHeader('Content-Type', 'application/json')
@@ -309,27 +303,42 @@ describe('WebviewService webview ownership', () => {
     guestByTarget.set('child', guest)
     vi.mocked(app.commandLine.hasSwitch).mockReturnValue(true)
     vi.mocked(app.commandLine.getSwitchValue).mockReturnValue(String(port))
-    const broadcast = vi.mocked(application.get('IpcApiService').broadcast)
+    const internal = service as unknown as {
+      isGuestDebugging(webviewId: number): boolean
+      debuggingTargets: Map<string, number>
+    }
+    // A guest skipped by the freezer is re-checked on its next hide, not by a timer of its own.
+    const hideUntilTheFreezeAttempt = async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        service.setGuestVisible(7, true, 'owner')
+        service.setGuestVisible(7, false, 'owner')
+        await vi.advanceTimersByTimeAsync(HIDDEN_FREEZE_DELAY_MS)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
     try {
       await (service as unknown as { onInit(): Promise<void> }).onInit()
-      await vi.waitFor(() => expect(service.getDebuggingState(7, 'owner').attached).toBe(true))
+      await vi.waitFor(() => expect(internal.isGuestDebugging(7)).toBe(true))
       notify('Target.targetInfoChanged', { targetInfo: { targetId: 'child', attached: true } })
-      await vi.waitFor(() =>
-        expect(broadcast).toHaveBeenLastCalledWith(
-          'webview.debugging.changed',
-          expect.objectContaining({ webviewId: 7, attached: true })
-        )
-      )
+      await vi.waitFor(() => expect(internal.debuggingTargets.has('child')).toBe(true))
+
+      await hideUntilTheFreezeAttempt()
+      expect(guest.debugger.attach).not.toHaveBeenCalled()
+
       notify('Target.targetInfoChanged', { targetInfo: { targetId: 'main', attached: false } })
-      await vi.waitFor(() => expect(service.getDebuggingState(7, 'owner').revision).toBeGreaterThan(2))
-      expect(service.getDebuggingState(7, 'owner').attached).toBe(true)
+      await vi.waitFor(() => expect(internal.debuggingTargets.has('main')).toBe(false))
+      expect(internal.isGuestDebugging(7)).toBe(true)
+      await hideUntilTheFreezeAttempt()
+      expect(guest.debugger.attach).not.toHaveBeenCalled()
+
       guestByTarget.delete('child')
       notify('Target.targetDestroyed', { targetId: 'child' })
-      await vi.waitFor(() => expect(service.getDebuggingState(7, 'owner').attached).toBe(false))
-      expect(broadcast).toHaveBeenLastCalledWith(
-        'webview.debugging.changed',
-        expect.objectContaining({ webviewId: 7, attached: false })
-      )
+      await vi.waitFor(() => expect(internal.isGuestDebugging(7)).toBe(false))
+      await hideUntilTheFreezeAttempt()
+      expect(guest.debugger.attach).toHaveBeenCalledOnce()
+      expect(guest.debugger.sendCommand).toHaveBeenCalledWith('Page.setWebLifecycleState', { state: 'frozen' })
     } finally {
       await (service as unknown as { onStop(): Promise<void> }).onStop()
       for (const socket of sockets.clients) socket.terminate()
@@ -342,18 +351,18 @@ describe('WebviewService webview ownership', () => {
     const site = createContents(7, host)
     const browser = createContents(8, host, { session: session.fromPartition('persist:agent-browser') })
     const popup = createContents(9, null, { type: 'window' })
-    const local = createContents(10, host, { session: localSession })
+    const unrelated = createContents(10, host, { session: otherSession })
     const other = createContents(11, host, { session: {} })
     const destroyed = createContents(12, host)
     destroyed.isDestroyed.mockReturnValue(true)
-    getAllWebContents.mockReturnValue([site, browser, popup, local, other, destroyed])
+    getAllWebContents.mockReturnValue([site, browser, popup, unrelated, other, destroyed])
 
     await (service as unknown as { onInit: () => Promise<void> }).onInit()
 
     for (const guest of [site, browser, popup]) {
       expect(guest.getWebRTCIPHandlingPolicy()).toBe('disable_non_proxied_udp')
     }
-    for (const guest of [local, other, destroyed]) {
+    for (const guest of [unrelated, other, destroyed]) {
       expect(guest.getWebRTCIPHandlingPolicy()).toBe('default')
     }
     await (service as unknown as { onStop: () => Promise<void> }).onStop()
@@ -487,7 +496,7 @@ describe('WebviewService webview ownership', () => {
       'The caller does not own this webview'
     )
     getWindow.mockReturnValue({ webContents: host })
-    guest.session = localSession
+    guest.session = otherSession
     await expect(service.exportAnnotations(input(sessionId), 'owner')).rejects.toThrow(
       'The caller does not own this webview'
     )
@@ -501,27 +510,22 @@ describe('WebviewService webview ownership', () => {
     expect(guest.debugger.attach).not.toHaveBeenCalled()
   })
 
-  it('rejects unowned print, save, and spell-check operations before touching the guest', async () => {
+  it('rejects an unowned spell-check operation before touching the guest', () => {
     const guest = createContents(7, host)
     guestById.set(7, guest)
     getWindow.mockReturnValue(undefined)
 
-    await expect(service.printWebviewToPDF(7, 'other')).rejects.toThrow('The caller does not own this webview')
-    await expect(service.saveWebviewAsHTML(7, 'other')).rejects.toThrow('The caller does not own this webview')
     expect(() => service.setSpellCheckerEnabled(7, false, 'other')).toThrow('The caller does not own this webview')
     expect(siteSession.setSpellCheckerEnabled).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['site webview', siteSession],
-    ['local mini app', localSession]
-  ])('applies spell-check settings for an owned %s', (_label, guestSession) => {
-    const guest = createContents(7, host, { session: guestSession })
+  it('applies spell-check settings for an owned site webview', () => {
+    const guest = createContents(7, host)
     guestById.set(7, guest)
 
     service.setSpellCheckerEnabled(7, false, 'owner')
 
-    expect(guestSession.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
+    expect(siteSession.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
   })
 
   it('ignores best-effort guest settings after the guest has detached', () => {
@@ -587,7 +591,7 @@ describe('WebviewService webview ownership', () => {
     expect(guest.setWindowOpenHandler).toHaveBeenCalledTimes(2)
 
     getWindow.mockReturnValue({ webContents: host })
-    guest.session = localSession
+    guest.session = otherSession
     expect(() => service.setOpenLinkExternal(7, false, 'owner')).toThrow('The caller does not own this webview')
     expect(guest.setWindowOpenHandler).toHaveBeenCalledTimes(2)
   })

@@ -26,7 +26,7 @@ export default function CodeCliPage() {
             {
               type: 'item',
               id: `code-cli.toggle-sidebar.${id}`,
-              label: t(pinned ? 'miniApp.remove_from_sidebar' : 'miniApp.add_to_sidebar'),
+              label: t(pinned ? 'code.remove_from_sidebar' : 'code.add_to_sidebar'),
               icon: <SidebarShortcutIcon size={14} pinned={pinned} />,
               onSelect: () => setPinned(target, !pinned, name)
             }

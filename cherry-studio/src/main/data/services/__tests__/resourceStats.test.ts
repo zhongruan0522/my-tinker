@@ -80,9 +80,8 @@ describe('Assistant stats', () => {
         usageRow('assistant', 'writer', 500, NOW - 6 * DAY),
         // Outside the rolling 7-day window.
         usageRow('assistant', 'writer', 9000, NOW - 8 * DAY),
-        // Another Assistant, and a mini app sharing the id: neither is this Assistant's usage.
-        usageRow('assistant', 'coder', 7000, NOW - DAY),
-        usageRow('mini-app', 'writer', 3000, NOW - DAY)
+        // Another Assistant sharing the id: not this Assistant's usage.
+        usageRow('assistant', 'coder', 7000, NOW - DAY)
       ])
       .run()
 

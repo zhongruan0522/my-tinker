@@ -142,7 +142,7 @@ describe('pinned persistence with the real store and hook', () => {
       pin('blank-url', { url: '  ' }),
       pin('num-url', { url: 9 }),
       pin('library', { url: '/app/library' }),
-      pin('temp', { metadata: { transientMiniApp: true } }),
+      pin('temp', { metadata: { transientWebPage: true } }),
       pin('a'),
       pin('b', {
         title: null,

@@ -281,7 +281,7 @@ export function useSidebarActivationGateway(): SidebarActivationGateway {
           updateTab(activeTab.id, {
             url: destination.url,
             title: destination.title,
-            icon: destination.icon,
+            icon: undefined,
             metadata: {}
           })
           return
@@ -289,8 +289,7 @@ export function useSidebarActivationGateway(): SidebarActivationGateway {
       }
       openTab(destination.url, {
         forceNew: true,
-        title: destination.title,
-        icon: destination.icon
+        title: destination.title
       })
     },
     [activeTab, openTab, setActiveTab, tabs, updateTab]
@@ -337,8 +336,7 @@ export function useSidebarShortcutActivation() {
             latestGateway.current.openWorkspace(
               {
                 ...destination,
-                title: resource.label,
-                icon: resource.tabIcon ?? destination.icon
+                title: resource.label
               },
               { inNewTab }
             )

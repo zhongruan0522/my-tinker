@@ -102,28 +102,14 @@ export interface UseReorderOptions {
    */
   revalidateOnSuccess?: boolean
   /**
-   * Name of the item field used as identity. Defaults to `'id'`.
-   *
-   * Pass `'appId'` (or any other field name) when the collection's primary key
-   * is exposed under a different name. The same `idKey` is used consistently
-   * by the internal `reorderLocally` / `computeMinimalMoves` helpers and for
-   * extracting ids from the `applyReorderedList` input.
-   *
-   * The `id` argument to `move(id, anchor)` and the `before`/`after` anchor
-   * values are already strings — callers pass the same pk value the server
-   * knows, regardless of what field name it lives under on the client.
-   */
-  idKey?: string
-  /**
    * Custom optimistic reducer. Defaults to {@link reorderLocally}.
-   * Receives the current items, the moving id, the anchor, and the resolved
-   * `idKey`, and full request; must return a new array — inputs must not be mutated.
+   * Receives the current items, the moving id, the anchor, and the full
+   * request; must return a new array — inputs must not be mutated.
    */
   computeOptimistic?: <T extends Record<string, unknown>>(
     current: T[],
     id: string,
     anchor: OrderRequest,
-    idKey: string,
     request: ReorderRequest
   ) => T[]
   /**
@@ -152,7 +138,7 @@ export interface UseReorderResult {
    * Drop-in callback for dnd libraries: accepts the fully reordered list and
    * internally diffs it against the cached collection, dispatching either a
    * single `move` or a batch PATCH depending on how many positions changed.
-   * Items are identified by `idKey` (default `'id'`).
+   * Items are identified by `id`.
    */
   applyReorderedList: (reorderedList: ItemList) => Promise<void>
   /** True while any mutation owned by this hook is in flight. */
@@ -176,14 +162,14 @@ type ReorderParamsOption<TCollection extends TemplateApiPaths> =
  *
  * - **Flat array** `T[]` — e.g. `GET /pins`, `GET /groups`, `GET /tags`
  * - **Wrapped pagination** `{ items, total, page }` or `{ items, nextCursor }`
- *   — e.g. `GET /mini-apps`, `GET /mcp-servers`, `GET /assistants`
+ *   — e.g. `GET /mcp-servers`, `GET /assistants`
  * - **Naked items wrapper** `{ items: T[] }` — e.g. `GET /knowledges/:id/items`
  *
  * For nested or otherwise custom shapes (grouped views, GraphQL connections,
  * envelopes with a different field name), pass `options.selectItems` and
  * `options.updateItems` together.
  *
- * Each item must expose a string id under `idKey` (default `'id'`).
+ * Each item must expose a string `id`.
  *
  * ### Degradation
  *
@@ -214,8 +200,8 @@ type ReorderParamsOption<TCollection extends TemplateApiPaths> =
  * <ReorderableList items={data ?? []} getId={getId} renderItem={renderRow} onReorder={applyReorderedList} />
  *
  * @example Paginated collection (items live under `.items`)
- * const { data } = useQuery('/mini-apps')
- * const { applyReorderedList } = useReorder('/mini-apps', { idKey: 'appId' })
+ * const { data } = useQuery('/mcp-servers')
+ * const { applyReorderedList } = useReorder('/mcp-servers')
  * <ReorderableList items={data?.items ?? []} getId={getId} renderItem={renderRow} onReorder={applyReorderedList} />
  *
  * @example Nested group view via accessors
@@ -260,7 +246,6 @@ export function useReorder(
   const unrecognizedWarnedRef = useRef(false)
 
   const revalidate = options?.revalidateOnSuccess !== false
-  const idKey = options?.idKey ?? 'id'
   const computeOptimistic = options?.computeOptimistic ?? reorderLocally
   const mutationParams = options?.params as Record<string, string | number> | undefined
   if (mutationParams && Object.hasOwn(mutationParams, 'id')) {
@@ -333,7 +318,7 @@ export function useReorder(
       const anchor = 'anchor' in request ? request.anchor : request
       const items = selectItems(current)
       const optimistic =
-        items !== undefined ? updateItems(current, computeOptimistic(items, id, anchor, idKey, request)) : undefined
+        items !== undefined ? updateItems(current, computeOptimistic(items, id, anchor, request)) : undefined
       if (items === undefined) warnUnrecognizedShape('move')
 
       setIsPending(true)
@@ -357,7 +342,6 @@ export function useReorder(
       selectItems,
       updateItems,
       computeOptimistic,
-      idKey,
       writeCurrent,
       invalidateCache,
       collectionUrl,
@@ -375,7 +359,7 @@ export function useReorder(
       setIsPending(true)
       let next = items
       for (const m of moves) {
-        next = computeOptimistic(next, m.id, m.anchor, idKey, m.anchor)
+        next = computeOptimistic(next, m.id, m.anchor, m.anchor)
       }
       const optimistic = updateItems(current, next)
 
@@ -393,7 +377,6 @@ export function useReorder(
     [
       updateItems,
       computeOptimistic,
-      idKey,
       writeCurrent,
       invalidateCache,
       collectionUrl,
@@ -415,14 +398,14 @@ export function useReorder(
         warnUnrecognizedShape('applyReorderedList')
         return
       }
-      const moves = computeMinimalMoves(items, newList, idKey)
+      const moves = computeMinimalMoves(items, newList)
       if (moves.length === 0) return
       if (moves.length === 1) {
         return move(moves[0].id, moves[0].anchor)
       }
       return applyBatch(current, items, moves)
     },
-    [readCurrent, selectItems, idKey, move, applyBatch, collectionUrl, warnUnrecognizedShape]
+    [readCurrent, selectItems, move, applyBatch, collectionUrl, warnUnrecognizedShape]
   )
 
   return { move, applyReorderedList, isPending }

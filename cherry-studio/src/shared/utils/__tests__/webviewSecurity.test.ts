@@ -10,8 +10,8 @@ describe('webview security profiles', () => {
     )
   })
 
-  it('keeps only MiniApps in the existing persistent WebView session', () => {
-    expect(getWebviewPartition(WebviewSecurityProfile.MiniApp)).toBe('persist:webview')
+  it('maps only the site profile to the persistent WebView session', () => {
+    expect(getWebviewPartition(WebviewSecurityProfile.Site)).toBe('persist:webview')
     expect(getWebviewPartition(WebviewSecurityProfile.HtmlFile)).not.toMatch(/^persist:/)
     expect(getWebviewPartition(WebviewSecurityProfile.HtmlArtifactPreview)).not.toMatch(/^persist:/)
   })

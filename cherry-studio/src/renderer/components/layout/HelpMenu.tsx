@@ -15,8 +15,8 @@ import { loggerService } from '@logger'
 import AppLogo from '@renderer/assets/images/logo.png'
 import { DoctorPopup } from '@renderer/components/doctor'
 import { useAccountSubmenu } from '@renderer/hooks/useAccountSubmenu'
-import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
 import { useOpenReleaseNotes } from '@renderer/hooks/useOpenReleaseNotes'
+import { useOpenTransientWebPage } from '@renderer/hooks/useOpenTransientWebPage'
 
 const logger = loggerService.withContext('HelpMenu')
 
@@ -28,7 +28,7 @@ export function HelpMenu({
   onRequestClose?: () => void
 }) {
   const { t, i18n } = useTranslation()
-  const { openSmartMiniApp } = useMiniAppPopup()
+  const openWebPage = useOpenTransientWebPage()
   const openReleaseNotes = useOpenReleaseNotes()
   const {
     open: menuOpen,
@@ -48,11 +48,11 @@ export function HelpMenu({
     const language = i18n.resolvedLanguage ?? i18n.language
     const url =
       language === 'zh-CN' || language === 'zh-TW' ? 'https://cherryai.com.cn/docs' : 'https://cherryai.com/docs'
-    openSmartMiniApp({
-      appId: 'cherrystudio-guide',
-      name: t('help.guide'),
+    openWebPage({
+      id: 'cherrystudio-guide',
+      title: t('help.guide'),
       url,
-      logo: AppLogo
+      icon: AppLogo
     })
   }
 

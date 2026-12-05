@@ -3,7 +3,6 @@ import path from 'node:path'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { isSameOrInside } from '@main/utils/file'
 import type { CacheCleanupGroupResult, CacheCleanupSizeSnapshot } from '@shared/types/cacheCleanupIpc'
 
 import {
@@ -52,10 +51,6 @@ async function collectLogTargets(minAgeDays: number): Promise<{
   issues: CacheCleanupIssue[]
 }> {
   const logsDir = application.getPath('app.logs')
-  // Mini apps keep their newest activity days however old those are — a monthly app must
-  // still show its last session — so calendar retention stays off that tree. Only the
-  // manual sweep, which the user asked for explicitly, takes those files.
-  const miniAppLogsDir = minAgeDays === 0 ? null : application.getPath('feature.mini_app.logs')
 
   let entries
   try {
@@ -68,12 +63,7 @@ async function collectLogTargets(minAgeDays: number): Promise<{
 
   return collectOwnedTargets(
     entries
-      .filter(
-        (entry) =>
-          entry.isFile() &&
-          isRemovable(entry.name, minAgeDays) &&
-          !(miniAppLogsDir && isSameOrInside(entry.parentPath, miniAppLogsDir))
-      )
+      .filter((entry) => entry.isFile() && isRemovable(entry.name, minAgeDays))
       .map((entry): CleanupTarget => ({ item: 'logs', path: path.join(entry.parentPath, entry.name), kind: 'file' }))
   )
 }

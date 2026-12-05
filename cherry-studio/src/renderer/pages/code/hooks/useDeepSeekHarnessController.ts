@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
+import { useOpenTransientWebPage } from '@renderer/hooks/useOpenTransientWebPage'
 import { ipcApi } from '@renderer/ipc'
 import { resolveLaunchModelId } from '@renderer/services/codeCliConfig'
 import { loggerService } from '@renderer/services/LoggerService'
@@ -44,7 +44,7 @@ export function useDeepSeekHarnessController({
   setCurrentProvider
 }: UseDeepSeekHarnessControllerOptions): DeepSeekHarnessController {
   const { t } = useTranslation()
-  const { openSmartMiniApp } = useMiniAppPopup()
+  const openWebPage = useOpenTransientWebPage()
   const isDeepSeekHarness = selectedCliTool === CodeCli.DEEPSEEK_HARNESS
   // Status comes from main-pushed events (single source of truth); only the local
   // launching/stopping intents live here, covering the gap until events arrive.
@@ -60,14 +60,14 @@ export function useDeepSeekHarnessController({
     (webUrl: string) => {
       const target = new URL(webUrl)
       target.searchParams.set('cherry_navigation_revision', String(Date.now()))
-      openSmartMiniApp({
-        appId: 'deepseek-harness-web',
-        name: 'DeepSeek Harness',
+      openWebPage({
+        id: 'deepseek-harness-web',
+        title: 'DeepSeek Harness',
         url: target.toString(),
-        logo: cliTabIcon(CodeCli.DEEPSEEK_HARNESS)
+        icon: cliTabIcon(CodeCli.DEEPSEEK_HARNESS)
       })
     },
-    [openSmartMiniApp]
+    [openWebPage]
   )
 
   const handleLaunch = useCallback(async () => {

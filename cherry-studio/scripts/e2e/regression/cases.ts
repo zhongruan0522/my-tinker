@@ -9,25 +9,11 @@ export const REGRESSION_CASES = [
     tasks: ['startup-smoke']
   },
   {
-    id: 'APP-01',
-    capabilities: [],
-    phase: 'basicFeatures',
-    title: 'Open a Mini App',
-    tasks: ['mini-app', 'mini-app-smoke']
-  },
-  {
     id: 'N-01',
     capabilities: [],
     phase: 'basicFeatures',
     title: 'Create and save a note',
     tasks: ['notes', 'notes-smoke']
-  },
-  {
-    id: 'MP-103',
-    title: 'Pin Mini Apps to the sidebar or launchpad',
-    tasks: ['mini-app', 'mini-app-pinning'],
-    phase: 'basicFeatures',
-    capabilities: []
   },
   {
     id: 'MARKET-01',
@@ -612,13 +598,6 @@ export const REGRESSION_CASES = [
     title: 'Page load failures and local service disconnections',
     tasks: ['browser', 'browser-recovery'],
     phase: 'browser',
-    capabilities: []
-  },
-  {
-    id: 'MP-130',
-    title: 'Pin and open launchpad items',
-    tasks: ['system-integration'],
-    phase: 'system',
     capabilities: []
   },
   {

@@ -15,7 +15,6 @@ export interface SidebarActivationGateway {
     destination: {
       url: string
       title: string
-      icon?: string
       conversation?: ConversationNavigationTarget
       /** Whether the active view already renders this destination, so activation can no-op. */
       matchesCurrent?: (url: string) => boolean
@@ -32,7 +31,6 @@ export interface SidebarActivationGateway {
 export interface ResolvedShortcut {
   label: string
   renderIcon: (presentation: SidebarIconPresentation) => ReactNode
-  tabIcon?: string
   supportsNewTab?: boolean
 }
 

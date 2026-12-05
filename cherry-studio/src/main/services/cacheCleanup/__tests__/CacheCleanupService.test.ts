@@ -171,7 +171,6 @@ describe('CacheCleanupService', () => {
         ),
         'feature.trace': tracePath,
         'app.logs': logsPath,
-        'feature.mini_app.logs': path.join(logsPath, 'mini-apps'),
         'v1.trace': rootPath('Home', 'trace'),
         'v1.cli.install': rootPath('Home', 'install'),
         'v1.database.file': path.join(userDataPath, 'cherrystudio.sqlite'),
@@ -258,22 +257,23 @@ describe('CacheCleanupService', () => {
     await expectExisting(...retained)
   })
 
-  it('cleans only cache data from existing legacy and mini-app partitions', async () => {
-    const known = [
+  it('cleans only cache data from every partition directory outside the site and browser sessions', async () => {
+    const additional = [
       { name: 'persist:default', root: rootPath('Session', 'Partitions', 'default') },
-      { name: 'persist:miniapp:com.example.app', root: rootPath('Session', 'Partitions', 'miniapp%3Acom.example.app') }
+      { name: 'persist:guest:demo', root: rootPath('Session', 'Partitions', 'guest%3Ademo') }
     ]
-    for (const { root } of known) {
+    for (const { root } of additional) {
       await writeTestFile(path.join(root, 'Service Worker', 'CacheStorage', 'cache'), Buffer.alloc(10))
       await writeTestFile(path.join(root, 'Cookies'), 'keep')
       await writeTestFile(path.join(root, 'IndexedDB', 'data'), 'keep')
     }
-    const unexpected = rootPath('Session', 'Partitions', 'miniapp%3Acom%2Funsafe', 'Code Cache', 'resource')
-    await writeTestFile(unexpected, 'keep')
+    // The site and browser sessions are items of their own; their directories are no additional partitions.
+    await writeTestFile(rootPath('Session', 'Partitions', 'webview', 'Code Cache', 'resource'), 'keep')
+    await writeTestFile(rootPath('Session', 'Partitions', 'agent-browser', 'Code Cache', 'resource'), 'keep')
     const partitionLookup = vi.mocked(session.fromPartition)
     const lookup = partitionLookup.getMockImplementation()!
     partitionLookup.mockImplementation((name) => {
-      const partition = known.find((entry) => entry.name === name)
+      const partition = additional.find((entry) => entry.name === name)
       if (!partition) return lookup(name)
       return Object.assign({}, lookup(name), {
         getCacheSize: async () => 0,
@@ -289,14 +289,14 @@ describe('CacheCleanupService', () => {
     })
 
     try {
-      expect((await cacheCleanupService.inspect(['normal_cache'])).results[0]?.size.bytes).toBe(20)
+      expect((await cacheCleanupService.inspect(['normal_cache'])).results[0]?.size.bytes).toBe(28)
       expect((await cacheCleanupService.run(['normal_cache'])).results[0]?.status).toBe('cleared')
-      for (const { root } of known) {
+      for (const { root } of additional) {
         await expectMissing(path.join(root, 'Service Worker', 'CacheStorage'))
         await expectExisting(path.join(root, 'Cookies'), path.join(root, 'IndexedDB', 'data'))
       }
-      await expectExisting(unexpected)
-      expect(partitionLookup.mock.calls.map(([name]) => name)).not.toContain('persist:miniapp:com/unsafe')
+      expect(webviewSession.clearCodeCaches).toHaveBeenCalledTimes(1)
+      expect(browserSession.clearCodeCaches).not.toHaveBeenCalled()
     } finally {
       partitionLookup.mockImplementation(lookup)
     }
@@ -322,9 +322,9 @@ describe('CacheCleanupService', () => {
     await expectExisting(cache)
   })
 
-  it('measures and clears independent mini-app site data without counting or clearing its cache', async () => {
-    const miniApp = 'persist:miniapp:com.example.app'
-    const root = rootPath('Session', 'Partitions', 'miniapp%3Acom.example.app')
+  it('measures and clears site data of an additional partition without counting or clearing its cache', async () => {
+    const additional = 'persist:guest:demo'
+    const root = rootPath('Session', 'Partitions', 'guest%3Ademo')
     const storage = path.join(root, 'Local Storage', 'data.bin')
     const cache = path.join(root, 'Service Worker', 'CacheStorage', 'data.bin')
     await writeTestFile(rootPath('Session', 'Partitions', 'webview', 'Local Storage', 'data.bin'), Buffer.alloc(17))
@@ -334,7 +334,7 @@ describe('CacheCleanupService', () => {
     const partitionLookup = vi.mocked(session.fromPartition)
     const lookup = partitionLookup.getMockImplementation()!
     partitionLookup.mockImplementation((name) => {
-      if (name !== miniApp) return lookup(name)
+      if (name !== additional) return lookup(name)
       return Object.assign({}, lookup(name), {
         clearData: async (options) => {
           if (options?.dataTypes?.includes('localStorage')) await fs.rm(storage)
@@ -613,19 +613,15 @@ describe('CacheCleanupService', () => {
     const now = new Date()
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     const activeLog = path.join(logsPath, `app.${today}.log`)
-    const activeMiniAppLog = path.join(logsPath, 'mini-apps', 'app-1', `activity.${today}.log`)
     const activeShard = path.join(logsPath, `app.${today}.log.2`)
     const oldLog = path.join(logsPath, 'app.2020-01-01.log')
     const oldShard = path.join(logsPath, 'app.2020-01-01.log.1')
-    const oldMiniAppLog = path.join(logsPath, 'mini-apps', 'app-1', 'activity.2020-01-01.log')
     const auditFile = path.join(logsPath, '.1234-audit.json')
     const sizes = [
       [activeLog, 3],
       [activeShard, 2],
-      [activeMiniAppLog, 5],
       [oldLog, 7],
       [oldShard, 1],
-      [oldMiniAppLog, 11],
       [auditFile, 13]
     ] as const
     for (const [filePath, size] of sizes) {
@@ -635,10 +631,10 @@ describe('CacheCleanupService', () => {
     const inspection = await cacheCleanupService.inspect(['logs'])
     const cleanup = await cacheCleanupService.run(['logs'])
 
-    expect(inspection.results[0]?.size).toMatchObject({ bytes: 19, accuracy: 'exact', completeness: 'complete' })
+    expect(inspection.results[0]?.size).toMatchObject({ bytes: 8, accuracy: 'exact', completeness: 'complete' })
     expect(cleanup.results[0]?.status).toBe('cleared')
-    await expectMissing(oldLog, oldShard, oldMiniAppLog)
-    await expectExisting(activeLog, activeShard, activeMiniAppLog, auditFile)
+    await expectMissing(oldLog, oldShard)
+    await expectExisting(activeLog, activeShard, auditFile)
   })
 
   it('sweeps only logs past the retention window, keeping undated files', async () => {
@@ -650,9 +646,7 @@ describe('CacheCleanupService', () => {
     const kept = [
       path.join(logsPath, `app.${stamp(0)}.log`),
       path.join(logsPath, `app.${stamp(7)}.log`),
-      path.join(logsPath, 'app.log'),
-      // Mini apps keep their newest activity days however old they are.
-      path.join(logsPath, 'mini-apps', 'app-1', `activity.${stamp(40)}.log`)
+      path.join(logsPath, 'app.log')
     ]
     const expired = [
       path.join(logsPath, `app.${stamp(8)}.log`),
@@ -674,8 +668,7 @@ describe('CacheCleanupService', () => {
       rootPath('config.json'),
       rootPath('window-state.json'),
       rootPath('miniWindow-state.json'),
-      rootPath('quickAssistant-state.json'),
-      rootPath('Data', 'Files', 'custom-minapps.json')
+      rootPath('quickAssistant-state.json')
     ]
     const legacyDirectories = [rootPath('migration_temp'), rootPath('Home', 'install')]
     const restoreDirectories = [

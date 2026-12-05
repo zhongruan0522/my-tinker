@@ -209,17 +209,15 @@ export type WindowBoundsState = {
 }
 
 /**
- * Why a mini app's tile carries a dot. Derived by main, identical in every window; an
- * entry exists only while at least one reason does.
+ * What a transient web page tab shows: a page opened for the current session only (a
+ * tool's web UI, a help page). It is published under `web_page.transient_descriptor.<id>`
+ * so every window can host the tab.
  */
-export type CacheMiniAppAttention = {
-  appId: string
-  /** The version the last update check found, or null. */
-  updateVersion: string | null
-  /** Leaves a Cherry release added under a namespace the app declared, still awaiting the user. */
-  pendingPermissions: string[]
-  /** An update in flight: the version landing, and how far its download is (`null` = not measurable yet). */
-  updating: { version: string; fraction: number | null } | null
+export type TransientWebPage = {
+  title: string
+  url: string
+  /** The tab icon descriptor: an image URL, or a CLI avatar written as `cli:<id>`. */
+  icon?: string
 }
 
 /** System Doctor run state; see `@shared/types/doctor`. */

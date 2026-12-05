@@ -16,11 +16,6 @@ import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/scre
 import { expect, test } from '../fixture'
 import { openLaunchpad, selectSidebarApp } from '../helpers/navigation'
 import { openSettingsSection } from '../helpers/settings'
-import { launchpadPinning } from '../scenarios/launchpadPinning'
-
-test(...caseDefinition('MP-130'), async ({ app, mainWindow }, testInfo) => {
-  await launchpadPinning(app, mainWindow, testInfo)
-})
 
 test(...caseDefinition('MP-131'), async ({ app, mainWindow: page }, testInfo) => {
   test.setTimeout(180_000)

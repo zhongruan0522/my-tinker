@@ -18,7 +18,7 @@ import {
   SettingTitle
 } from '@renderer/components/SettingsPrimitives'
 import { useBackupSyncState } from '@renderer/hooks/useBackupSyncState'
-import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
+import { useOpenTransientWebPage } from '@renderer/hooks/useOpenTransientWebPage'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { settingsControlClasses } from '@renderer/pages/settings/settingsStyles'
 
@@ -41,7 +41,7 @@ const S3Settings: FC = () => {
   const { theme } = useTheme()
   const { t, i18n } = useTranslation()
 
-  const { openSmartMiniApp } = useMiniAppPopup()
+  const openWebPage = useOpenTransientWebPage()
 
   const s3Sync = useBackupSyncState('s3')
 
@@ -55,11 +55,11 @@ const S3Settings: FC = () => {
   }
 
   const handleTitleClick = () => {
-    openSmartMiniApp({
-      appId: 's3-help',
-      name: 'S3 Compatible Storage Help',
+    openWebPage({
+      id: 's3-help',
+      title: 'S3 Compatible Storage Help',
       url: `${i18n.language.startsWith('zh') ? 'https://cherryai.com.cn/docs/zh-cn' : 'https://cherryai.com/docs/en'}/pre-basic/data-settings/s3-compatible/`,
-      logo: AppLogo
+      icon: AppLogo
     })
   }
 

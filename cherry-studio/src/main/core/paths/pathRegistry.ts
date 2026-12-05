@@ -133,7 +133,7 @@ export function buildPathRegistry() {
     // bundled data when present (see ProviderRegistryUpdaterService). Writable.
     'feature.provider_registry.override': appUserDataProviderRegistryOverride,
 
-    // Isolated preload for site `<webview>` guests. Local mini apps keep their capability bridge.
+    // Isolated preload for site `<webview>` guests.
     'feature.webview.preload_file': path.join(app.getAppPath(), 'out/preload/webview.js'),
     'feature.mcp.app_preload_file': path.join(app.getAppPath(), 'out/preload/mcpAppGuest.js'),
 
@@ -250,22 +250,6 @@ export function buildPathRegistry() {
     'feature.files.data': path.join(appUserDataData, 'Files'),
     'feature.notes.data': path.join(appUserDataData, 'Notes'),
     'feature.knowledgebase.data': path.join(appUserDataData, 'KnowledgeBase'),
-
-    // Mini apps
-    // Installed mini app packages, one directory per appId
-    'feature.mini_app.packages': path.join(appUserDataData, 'MiniApps', 'packages'),
-    // Rollback snapshots, PARALLEL to packages/ — `.` is a legal appId character, so a
-    // snapshot held beside the install trees is also a legal appId's own directory
-    'feature.mini_app.snapshots': path.join(appUserDataData, 'MiniApps', 'snapshots'),
-    // Per-app data (saves), OUTSIDE the package tree — updates rename packages/<id> wholesale
-    'feature.mini_app.data': path.join(appUserDataData, 'MiniApps', 'data'),
-    // Publish journals, one `<appId>.json` per app
-    'feature.mini_app.publish_journal': path.join(appUserDataData, 'MiniApps', '.publish-journal'),
-    // Builtin packages ship INSIDE the app bundle, so this one is not under userData
-    'feature.mini_app.builtin': path.join(appRootResources, 'builtin-mini-apps'),
-    // Per-app activity logs, one `<appId>/activity.<day>.log` tree each — under the logs
-    // directory, NOT the app's data: "clear data" must not erase what the app did
-    'feature.mini_app.logs': path.join(LOGS_DIR, 'mini-apps'),
 
     // OCR
     'feature.ocr.tesseract': path.join(appUserData, 'tesseract'),
@@ -493,7 +477,6 @@ const NO_ENSURE = [
   'feature.mcp.app_preload_file',
   'feature.code_cli.skills.builtin',
   'feature.agents.skills.builtin',
-  'feature.mini_app.builtin',
   'feature.binary.data.cache',
   'feature.binary.data.npm_cache',
   'feature.binary.data.aube_metadata_cache',

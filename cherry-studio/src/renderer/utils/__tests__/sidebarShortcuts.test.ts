@@ -71,6 +71,7 @@ describe('sidebar shortcut storage transforms', () => {
         shortcut('core.provider', 'provider-1'),
         shortcut('core.agent', 'agent-1'),
         shortcut('core.agent-session', 'session-1'),
+        shortcut('core.mini-app', 'mini-app-1'),
         assistant
       ])
     ).toEqual([assistant])
@@ -104,12 +105,12 @@ describe('sidebar shortcut storage transforms', () => {
 
   it('uses the first built-in app shortcut as the startup destination', () => {
     const stored = [
-      shortcut('core.mini-app', 'mini-1'),
+      shortcut('core.assistant', 'assistant-1'),
       shortcut('core.app', 'paintings'),
       shortcut('core.app', 'assistants')
     ]
 
     expect(getSidebarDefaultLandingUrl(stored, 'openai')).toBe('/app/paintings/openai')
-    expect(getSidebarDefaultLandingUrl([shortcut('core.mini-app', 'mini-1')], 'openai')).toBe('')
+    expect(getSidebarDefaultLandingUrl([shortcut('core.assistant', 'assistant-1')], 'openai')).toBe('')
   })
 })
