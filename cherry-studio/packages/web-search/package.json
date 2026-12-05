@@ -378,7 +378,7 @@
   "dependencies": {
     "eventsource-parser": "3.1.1",
     "js-base64": "3.7.7",
-    "tokenx": "^1.1.0",
+    "tokenx": "^2.2.2",
     "zod": "4.6.6"
   },
   "devDependencies": {
