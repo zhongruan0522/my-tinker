@@ -147,7 +147,7 @@
     "@google/genai": "3.6.1",
     "@huggingface/transformers": "4.2.0",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@napi-rs/canvas": "0.1.80",
+    "@napi-rs/canvas": "1.2.1",
     "@napi-rs/system-ocr": "1.2.0",
     "@node-rs/xxhash": "1.7.6",
     "@paymoapp/electron-shutdown-handler": "1.2.0",
