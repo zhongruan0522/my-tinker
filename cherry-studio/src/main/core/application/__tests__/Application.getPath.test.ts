@@ -43,7 +43,7 @@ vi.mock('@main/core/paths/pathRegistry', async () => {
         'app.exe_file': resolvePath('/mock/install/CherryStudio'),
         'app.extra_resources': resolvePath('/mock/resources'),
         // NO_ENSURE — namespace prefixes
-        'external.openclaw.config': resolvePath('/mock/home/.openclaw'),
+        'external.grok.version_file': resolvePath('/mock/home/.grok/version.json'),
         'sys.home': resolvePath('/mock/home')
       })
   }
@@ -158,7 +158,7 @@ describe('Application.getPath', () => {
     })
 
     it('does not mkdir for keys under the external.* prefix', () => {
-      app.getPath('external.openclaw.config')
+      app.getPath('external.grok.version_file')
       expect(fs.mkdirSync).not.toHaveBeenCalled()
     })
 

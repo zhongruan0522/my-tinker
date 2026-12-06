@@ -16,10 +16,10 @@ import { uiLocator } from './utils/uiLocator'
 const gatewayTile = (page: Page) =>
   uiLocator(page, 'app.content')
     .locator('button[data-dnd-row-control]')
-    .filter({ hasText: uiLocale['code.api_gateway.title'] })
+    .filter({ hasText: uiLocale['apiGateway.title'] })
 
 const sidebarGatewayEntry = (page: Page) =>
-  uiLocator(page, 'app.sidebar').getByLabel(uiLocale['code.api_gateway.title'], { exact: true })
+  uiLocator(page, 'app.sidebar').getByLabel(uiLocale['apiGateway.title'], { exact: true })
 
 async function waitForShell(page: Page) {
   await expect(uiLocator(page, 'app.content').first()).toBeVisible({ timeout: 60000 })
@@ -192,9 +192,9 @@ test('Spanish gateway tile shows its full label', async ({ mainWindow: page }) =
   await page.reload()
   await waitForShell(page)
   await page.evaluate(() => window.api.ipcApi.request('navigation.open_route_in_main', { path: '/app/launchpad' }))
-  const tile = page.locator('button[data-dnd-row-control]').filter({ hasText: esLocale['code.api_gateway.title'] })
+  const tile = page.locator('button[data-dnd-row-control]').filter({ hasText: esLocale['apiGateway.title'] })
   await expect(tile).toBeVisible()
-  const label = tile.getByText(esLocale['code.api_gateway.title'], { exact: true })
+  const label = tile.getByText(esLocale['apiGateway.title'], { exact: true })
   await expect
     .poll(() =>
       label.evaluate(

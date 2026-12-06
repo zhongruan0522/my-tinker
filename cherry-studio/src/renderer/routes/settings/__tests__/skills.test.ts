@@ -26,7 +26,7 @@ describe.each([
     expect(await readSearch(`?scope=${scope}`)).toMatchObject({ scope: 'all' })
   })
 
-  it.each(['all', 'system', 'builtin'])('preserves the selected scope: %s', async (scope) => {
+  it.each(['all', 'builtin'])('preserves the selected scope: %s', async (scope) => {
     expect(await readSearch(`?scope=${scope}`)).toMatchObject({ scope })
   })
 })

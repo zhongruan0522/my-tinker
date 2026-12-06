@@ -321,11 +321,11 @@ describe('Sentry consent gate', () => {
       options.beforeSend({
         tags: {
           'event.process': 'renderer',
-          'failure.source': 'sdk',
+          'failure.source': 'environment',
           'failure.kind': 'expected',
-          'failure.reason': 'output_limit',
+          'failure.reason': 'auth',
           'failure.outcome': 'failed',
-          'failure.runtime': 'pi'
+          'failure.runtime': 'ai-sdk'
         }
       })
     ).toBeNull()

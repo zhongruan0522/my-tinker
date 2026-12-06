@@ -96,16 +96,6 @@ export function serializeError(error: unknown): SerializedError {
     if ('providerErrorCategory' in e && isErrorCategory(e.providerErrorCategory)) {
       serialized.providerErrorCategory = e.providerErrorCategory
     }
-    if ('claudeCodeExitCategory' in e && isErrorCategory(e.claudeCodeExitCategory)) {
-      serialized.claudeCodeExitCategory = e.claudeCodeExitCategory
-    }
-    if ('diagnosticReference' in e && typeof e.diagnosticReference === 'string') {
-      serialized.diagnosticReference = e.diagnosticReference
-    }
-    if ('processExitCode' in e && typeof e.processExitCode === 'number') serialized.processExitCode = e.processExitCode
-    if ('processExitSignal' in e && typeof e.processExitSignal === 'string') {
-      serialized.processExitSignal = e.processExitSignal
-    }
 
     return serialized
   }

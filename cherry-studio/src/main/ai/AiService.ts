@@ -63,7 +63,7 @@ import {
   isNonChatModel,
   isRerankModel
 } from '@shared/utils/model'
-import { isExternalCliProvider, isOllamaProvider } from '@shared/utils/provider'
+import { isOllamaProvider } from '@shared/utils/provider'
 import { getDefaultProviderBilling } from '@shared/utils/providerBillingDefaults'
 
 import { createAnalyticsHook } from './hooks/analyticsHook'
@@ -457,18 +457,10 @@ export class AiService extends BaseService {
     // would otherwise overwrite (see installProviderUserAgentInterceptor).
     this.registerDisposable(installProviderUserAgentInterceptor())
     application.get('JobManager').registerHandler('image-generation.generate', imageGenerationJobHandler)
-    this.registerDisposable(
-      application.get('PreferenceService').subscribeChange('agent.skills.external_export.enabled', () => {
-        void skillService.syncExternalExports().catch((error) => {
-          logger.warn('Failed to sync external skill exports after preference change', { error })
-        })
-      })
-    )
-    // Install built-in skills, then heal the CLAUDE_CONFIG_DIR/skills mirror once at
-    // startup — chained (not two independent fire-and-forgets) so the mirror reconcile
-    // always runs after builtin skills have synced to agent_global_skill this boot,
-    // regardless of whether the install succeeded. Fire-and-forget as a pair so
-    // neither blocks init.
+    // Install built-in skills, then reconcile the skill library with its catalog once at
+    // startup — chained (not two independent fire-and-forgets) so the reconcile always
+    // runs after builtin skills have synced to agent_global_skill this boot, regardless
+    // of whether the install succeeded. Fire-and-forget as a pair so neither blocks init.
     void installBuiltinSkills()
       .catch((error) => {
         logger.error('Failed to install built-in skills', error as Error)
@@ -1575,7 +1567,6 @@ export class AiService extends BaseService {
       baseUrl: routeToEndpoint(endpoint.baseUrl).baseURL,
       // Cherry Cloud has no model-list API; availability is the account's entitlement set.
       supportsModelListing: provider.modelListSource !== 'registry' && !isManagedCherryCloudModel(provider.id),
-      isExternalCli: isExternalCliProvider(provider),
       supportsChat: chatPrimary || !isNonChatModel(model),
       listModels: async (signal: AbortSignal) => {
         const { models } = await listModelsFromProvider(

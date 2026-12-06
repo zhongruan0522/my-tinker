@@ -78,21 +78,14 @@ export type AiUsagePricingSnapshot = z.infer<typeof AiUsagePricingSnapshotSchema
  * - `explicit`: configured key captured by the serving-key selection owner.
  * - `matched`: caller override matched to a configured key.
  * - `auth`: provider authenticates with a provider-level credential
- *   (IAM/OAuth/external CLI), not an API key.
+ *   (IAM/OAuth), not an API key.
  * - `unknown`: the serving credential cannot be safely identified.
  */
 export const AiUsageRecordAttributionSchema = z.enum(['explicit', 'matched', 'auth', 'unknown'])
 export type AiUsageRecordAttribution = z.infer<typeof AiUsageRecordAttributionSchema>
 
 /** Non-secret provider-level authentication mechanism used for `auth` attribution. */
-export const AiUsageRecordAuthMethodSchema = z.enum([
-  'oauth',
-  'external-cli',
-  'iam-aws',
-  'api-key-aws',
-  'iam-gcp',
-  'iam-azure'
-])
+export const AiUsageRecordAuthMethodSchema = z.enum(['oauth', 'iam-aws', 'api-key-aws', 'iam-gcp', 'iam-azure'])
 export type AiUsageRecordAuthMethod = z.infer<typeof AiUsageRecordAuthMethodSchema>
 
 /**

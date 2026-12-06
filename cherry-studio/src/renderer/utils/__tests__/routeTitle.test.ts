@@ -11,8 +11,7 @@ vi.mock('@renderer/i18n/resolver', () => ({
         'webPage.title': '网页',
         'title.knowledge': '知识库',
         'title.files': '文件',
-        'title.code': 'Code',
-        'code.api_gateway.title': '统一网关',
+        'apiGateway.title': '统一网关',
         'title.notes': '笔记',
         'settings.about.releases.title': '更新日志',
         'title.settings': '设置'
@@ -30,22 +29,22 @@ describe('routeTitle', () => {
   })
 
   it('localizes the gateway tab title', () => {
-    expect(getRouteTitleKey('/app/api-gateway')).toBe('code.api_gateway.title')
+    expect(getRouteTitleKey('/app/api-gateway')).toBe('apiGateway.title')
     expect(getDefaultRouteTitle('/app/api-gateway')).toBe('统一网关')
     expect(isTopLevelRoute('/app/api-gateway')).toBe(true)
   })
 
   it('titles a transient web page tab generically without treating it as a top-level route', () => {
-    expect(getRouteTitleKey('/app/web/openclaw-dashboard')).toBe('webPage.title')
-    expect(getDefaultRouteTitle('/app/web/openclaw-dashboard')).toBe('网页')
-    expect(isTopLevelRoute('/app/web/openclaw-dashboard')).toBe(false)
+    expect(getRouteTitleKey('/app/web/user-guide')).toBe('webPage.title')
+    expect(getDefaultRouteTitle('/app/web/user-guide')).toBe('网页')
+    expect(isTopLevelRoute('/app/web/user-guide')).toBe(false)
   })
 
   describe('getDefaultRouteTitle', () => {
     describe('unknown routes', () => {
       it('should return last segment for unknown routes', () => {
         expect(getDefaultRouteTitle('/unknown')).toBe('unknown')
-        expect(getDefaultRouteTitle('/app/openclaw')).toBe('openclaw')
+        expect(getDefaultRouteTitle('/app/retired')).toBe('retired')
         expect(getDefaultRouteTitle('/foo/bar/baz')).toBe('baz')
       })
 
@@ -68,7 +67,7 @@ describe('routeTitle', () => {
     describe('unknown routes', () => {
       it('should return undefined for unknown routes', () => {
         expect(getRouteTitleKey('/unknown')).toBeUndefined()
-        expect(getRouteTitleKey('/app/openclaw')).toBeUndefined()
+        expect(getRouteTitleKey('/app/retired')).toBeUndefined()
         expect(getRouteTitleKey('/foo/bar')).toBeUndefined()
       })
     })

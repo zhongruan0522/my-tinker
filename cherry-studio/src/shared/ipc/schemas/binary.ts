@@ -15,7 +15,7 @@ import type {
 import { defineRoute } from '../define'
 
 /**
- * BinaryManager IPC schemas — CLI binary acquisition (install/remove/query) driven
+ * BinaryManager IPC schemas — managed tool binary acquisition (install/remove/query) driven
  * by the renderer's Environment Dependencies settings.
  *
  * Two blocks per the framework's two-axis model:

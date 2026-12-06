@@ -17,7 +17,6 @@ import type { TransientWebPage } from '@shared/data/cache/cacheValueTypes'
 
 /**
  * The session every transient web page shares with the application's other site guests.
- * A tool's web UI answers its basic-auth challenge only for webview guests of this session.
  */
 const WEB_PAGE_PARTITION = 'persist:webview'
 

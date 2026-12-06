@@ -263,9 +263,7 @@ vi.mock('@renderer/components/resourceCatalog/dialogs/edit', () => ({
 }))
 
 vi.mock('@renderer/components/icons/SvgIcon', () => ({
-  McpLogo: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />,
-  OpenClawIcon: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />,
-  OpenClawSidebarIcon: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />
+  McpLogo: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />
 }))
 
 vi.mock('@renderer/components/VirtualList', async () => {
@@ -372,8 +370,6 @@ vi.mock('@renderer/utils/routeTitle', () => ({
       '/app/paintings/zhipu': 'Paintings',
       '/app/translate': 'Translate',
       '/app/files': 'Files',
-      '/app/code': 'Code',
-      '/app/openclaw': 'OpenClaw',
       '/app/notes': 'Notes',
       '/app/library': 'Library'
     })[path] ?? path
@@ -462,9 +458,7 @@ vi.mock('@renderer/i18n/label', () => ({
       translate: 'Translate',
       knowledge: 'Knowledge',
       files: 'Files',
-      code_tools: 'Code',
-      notes: 'Notes',
-      openclaw: 'OpenClaw'
+      notes: 'Notes'
     })[key]
 }))
 
@@ -488,7 +482,6 @@ vi.mock('react-i18next', () => ({
           'globalSearch.keyboard.select': 'Select',
           'launchpad.apps': 'Apps',
           'library.title': 'Library',
-          'title.code': 'Code',
           'title.files': 'Files',
           'title.knowledge': 'Knowledge',
           'title.notes': 'Notes',

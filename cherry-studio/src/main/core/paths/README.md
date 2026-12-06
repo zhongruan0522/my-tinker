@@ -36,8 +36,8 @@ application.getPath('invalid.key')
 | `sys.*` | OS-managed directories | `sys.home`, `sys.temp`, `sys.downloads` |
 | `app.*` | Electron app: install dir, userData, database, logs, temp root | `app.userdata`, `app.database.file` |
 | `feature.*` | Cherry-owned feature data (grouped by feature) | `feature.files.data`, `feature.mcp.oauth` |
-| `v1.*` | Old-version paths retained only for cleanup | `v1.trace`, `v1.cli.install` |
-| `external.*` | Third-party paths (Cherry reads/writes, does NOT own) | `external.openclaw.config` |
+| `v1.*` | Old-version paths retained only for cleanup | `v1.trace`, `v1.database.file` |
+| `external.*` | Third-party paths (Cherry reads/writes, does NOT own) | `external.grok.version_file` |
 
 **Default to `feature.*` for active data.** Use `v1.*` only for old-version cleanup targets. The other scopes are effectively closed.
 `feature.*` → Cherry creates/manages/may delete. `v1.*` → Cherry never creates and may only inspect/delete during

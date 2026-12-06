@@ -264,8 +264,8 @@ export default function OnboardingPage({
         if (expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
 
         const exhaustedModelIds = new Set(quotaExhaustedModelIds)
-        const hasAgentModel = availableModelIds.agent.some((modelId) => !exhaustedModelIds.has(modelId))
-        if (hasAgentModel) {
+        const hasModel = availableModelIds.general.some((modelId) => !exhaustedModelIds.has(modelId))
+        if (hasModel) {
           void completeWithCloudAccount(expectedStatus)
         } else {
           setShowNoCloudModelsDialog(true)

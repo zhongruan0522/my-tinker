@@ -226,8 +226,7 @@ export default function Sidebar({
             toast.error(t('common.error'))
           )
         }
-        const activateInNewTab =
-          isResolved && provider && resolution.resource.supportsNewTab ? () => activate(true) : undefined
+        const activateInNewTab = isResolved && provider ? () => activate(true) : undefined
 
         return {
           key: shortcut.id,

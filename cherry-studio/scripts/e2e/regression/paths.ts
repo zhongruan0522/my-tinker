@@ -28,8 +28,6 @@ export function getRunPaths(runDirectory: string): RunPaths {
     artifacts: join(root, 'release'),
     evidence: join(root, 'evidence'),
     fixtures: join(root, 'fixtures'),
-    // Isolated HOME for the launched application: the code-CLI tests configure providers through
-    // the app, which would otherwise rewrite the machine owner's real ~/.codex and ~/.claude files.
     home: join(root, 'home'),
     installed: join(root, 'installed'),
     installation: join(root, 'release', 'installation.json'),

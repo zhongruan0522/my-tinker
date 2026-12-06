@@ -200,9 +200,3 @@ export const SECRET_TOKEN_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> 
 export function redactSecretTokens(text: string, replacement: string = REDACTED): string {
   return SECRET_TOKEN_PATTERNS.reduce((result, { re }) => result.replace(re, replacement), text)
 }
-
-/** Redact an exact runtime-known secret literal wherever it occurs. */
-export function redactLiteral(text: string, secret: string | undefined): string {
-  if (!secret) return text
-  return text.split(secret).join(REDACTED)
-}

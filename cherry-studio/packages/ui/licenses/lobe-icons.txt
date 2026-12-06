@@ -1,4 +1,4 @@
-Brand icons: Cursor, Kiro, TRAE, Amp, CodeBuddy, Devin, Junie, Mistral, Poolside and Snowflake.
+Brand icons: HappyHorse.
 SVG source files and their generated React components.
 Source: https://github.com/lobehub/lobe-icons
 

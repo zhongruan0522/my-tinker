@@ -54,8 +54,6 @@ export function validateBinaryToolDefinition(tool: BinaryToolGrammar): void {
 export interface BinaryToolPreset {
   name: string
   tool: string
-  /** Exact npm packages whose lifecycle scripts mise may run during installation. */
-  npmAllowBuilds?: readonly string[]
   /** mise leaves transitive pipx requirements unbounded; Cherry enforces these in the installed environment. */
   pipDependencies?: readonly string[]
   displayName: string
@@ -163,5 +161,4 @@ export const PRESETS_BINARY_TOOLS: BinaryToolPreset[] = [
     repoUrl: 'https://github.com/eeee0717/BabelDOC',
     homepage: 'https://pypi.org/project/babeldoc-stream/'
   }
-  // Managed Code CLIs are listed in codeCliTools.ts instead of here.
 ]

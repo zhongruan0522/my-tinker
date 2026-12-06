@@ -72,6 +72,8 @@ describe('sidebar shortcut storage transforms', () => {
         shortcut('core.agent', 'agent-1'),
         shortcut('core.agent-session', 'session-1'),
         shortcut('core.mini-app', 'mini-app-1'),
+        shortcut('core.code-cli', 'claude-code'),
+        shortcut('core.local-agent', 'openclaw'),
         assistant
       ])
     ).toEqual([assistant])

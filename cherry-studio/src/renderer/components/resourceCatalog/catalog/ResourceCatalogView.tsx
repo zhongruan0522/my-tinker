@@ -54,7 +54,6 @@ export function ResourceCatalogView({
     (resourceType === 'assistant' && dialogs.assistantLibraryOpen) ||
     dialogs.skillImportOpen ||
     dialogs.skillMarketplaceOpen ||
-    (resourceType === 'skill' && dialogs.systemSkillOpen) ||
     dialogs.createDialogOpen ||
     dialogs.createDialogKind ||
     dialogs.editDialogTarget
@@ -107,7 +106,6 @@ export function ResourceCatalogView({
             hasHiddenResources={hasHiddenResources}
             headerActions={headerActions}
             toolbarFooter={toolbarFooter}
-            onOpenSystemSkills={resourceType === 'skill' ? gridProps.onOpenSystemSkills : undefined}
             toolbarLeading={toolbarLeading}
             variant={variant}
             title={title}

@@ -60,9 +60,9 @@ describe('i18n-check-unused', () => {
         'common.count_other',
         'common.save',
         'common.tooltip',
-        'openclaw.migration.title',
-        'openclaw.not_installed.title',
         'paintings.zhipu.image_sizes.1024x1024_default',
+        'plugins.migration.title',
+        'plugins.not_installed.title',
         'settings.title',
         'trace.title'
       ])
@@ -71,7 +71,7 @@ describe('i18n-check-unused', () => {
         const label = t('common.save')
         const count = t('common.count', { count: 2 })
         const title = i18n.t('settings.title')
-        const openclawTitle = t(needsMigration ? 'openclaw.migration.title' : 'openclaw.not_installed.title')
+        const pluginsTitle = t(needsMigration ? 'plugins.migration.title' : 'plugins.not_installed.title')
         const config = { titleKey: 'assistants.title', unrelated: 'common.cancel' }
         const option = { label: 'paintings.zhipu.image_sizes.1024x1024_default', value: '1024x1024' }
         export function View() {
@@ -86,9 +86,9 @@ describe('i18n-check-unused', () => {
         'common.count_other',
         'common.save',
         'common.tooltip',
-        'openclaw.migration.title',
-        'openclaw.not_installed.title',
         'paintings.zhipu.image_sizes.1024x1024_default',
+        'plugins.migration.title',
+        'plugins.not_installed.title',
         'settings.title',
         'trace.title'
       ])

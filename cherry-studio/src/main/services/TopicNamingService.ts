@@ -1,6 +1,5 @@
 import { application } from '@application'
 import { modelService } from '@data/services/ModelService'
-import { providerService } from '@data/services/ProviderService'
 import { topicService } from '@data/services/TopicService'
 import { loggerService } from '@logger'
 import type { AiGenerateRequest, AsInProcessChat } from '@main/ai/AiService'
@@ -18,7 +17,6 @@ import {
   truncateFirstUserMessageTitleSource
 } from '@shared/utils/conversationTitle'
 import { languageEnglishNameMap } from '@shared/utils/languages'
-import { isExternalCliProvider } from '@shared/utils/provider'
 
 const logger = loggerService.withContext('TopicNamingService')
 
@@ -269,10 +267,7 @@ export class TopicNamingService {
 
   /**
    * Validate a `providerId::modelId` candidate for topic naming. Returns the id when usable, else
-   * `null`. A candidate is rejected when it fails to parse, its model no longer exists, or its
-   * provider is an external-CLI provider — those reuse a CLI's own login, hold no
-   * app-side credential, and cannot serve a generation request, so they can never name a topic
-   * (capability-derived, so any such provider is covered without keying on a specific id).
+   * `null`. A candidate is rejected when it fails to parse or its model no longer exists.
    */
   private toUsableNamingModelId(candidate: string | null | undefined): UniqueModelId | null {
     const parsed = UniqueModelIdSchema.safeParse(candidate)
@@ -280,8 +275,6 @@ export class TopicNamingService {
 
     const { providerId, modelId } = parseUniqueModelId(parsed.data)
     try {
-      const provider = providerService.getByProviderId(providerId)
-      if (isExternalCliProvider(provider)) return null
       modelService.getByKey(providerId, modelId)
       return parsed.data
     } catch {

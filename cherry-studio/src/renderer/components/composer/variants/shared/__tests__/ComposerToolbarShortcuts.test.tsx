@@ -268,7 +268,7 @@ describe('ComposerToolbarShortcuts', () => {
     })
 
     expect(mocks.toastError).toHaveBeenCalledTimes(3)
-    expect(mocks.toastError).toHaveBeenCalledWith('code.model_required')
+    expect(mocks.toastError).toHaveBeenCalledWith('message.error.model_required')
     expect(onCustomSelect).not.toHaveBeenCalled()
   })
 

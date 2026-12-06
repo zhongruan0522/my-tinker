@@ -752,7 +752,7 @@ describe('AppShellTabBar', () => {
 
   it('does not offer pinning for transient web page tabs', () => {
     const transientWebPageTab = createTab('web-page', {
-      url: '/app/web/openclaw-dashboard',
+      url: '/app/web/user-guide',
       metadata: { transientWebPage: true }
     })
 

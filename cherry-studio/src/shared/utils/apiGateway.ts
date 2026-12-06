@@ -20,9 +20,9 @@ export function gatewayClientOrigin(host: string, port: number): string {
  * Build the gateway-addressable model id the gateway routes expect: `providerId:apiModelId`
  * (single colon, `apiModelId` — NOT the `::`-separated internal `UniqueModelId`). The gateway
  * splits on the first `:` (see `apiGateway/proxyStream.ts`) and advertises the same shape from
- * `/v1/models` (see `apiGateway/utils/models.ts`), so both the CLI-config writer and the in-app
- * Claude Code runtime must format ids identically. CherryAI managed default models are not
- * routable through the gateway and throw, mirroring the gateway's own guard.
+ * `/v1/models` (see `apiGateway/utils/models.ts`), so every caller that addresses a gateway
+ * model formats ids identically. CherryAI managed default models are not routable through
+ * the gateway and throw, mirroring the gateway's own guard.
  */
 export function formatGatewayModelId(providerId: string, apiModelId: string): string {
   // The single-colon format cannot round-trip a provider id that itself contains ':' —
@@ -45,8 +45,8 @@ export function formatGatewayModelId(providerId: string, apiModelId: string): st
  * `providerId:apiModelId` address whose model happens to end in "flash" (e.g.
  * `agent/deepseek-v4-flash` → sent as `gemini-3.5-flash`). The suffix makes the
  * string unrecognizable to those checks and rides along verbatim in the request
- * URL; the gateway's Gemini route (and the CLI-config connection readback) strip
- * exactly one trailing sentinel via {@link stripGeminiGatewayModelSuffix}.
+ * URL; the gateway's Gemini route strips exactly one trailing sentinel via
+ * {@link stripGeminiGatewayModelSuffix}.
  *
  * The suffix is RESERVED: a real gateway model id may not end with it (see
  * {@link isReservedGeminiGatewayModelId}). The gemini `/v1beta/models` list omits
@@ -55,12 +55,7 @@ export function formatGatewayModelId(providerId: string, apiModelId: string): st
  */
 export const GEMINI_GATEWAY_MODEL_SUFFIX = '@cherry'
 
-/** {@link formatGatewayModelId} plus the gemini-cli sentinel suffix (see above). */
-export function formatGeminiGatewayModelId(providerId: string, apiModelId: string): string {
-  return `${formatGatewayModelId(providerId, apiModelId)}${GEMINI_GATEWAY_MODEL_SUFFIX}`
-}
-
-/** Undo {@link formatGeminiGatewayModelId}: strip one trailing sentinel, if present. */
+/** Strip one trailing {@link GEMINI_GATEWAY_MODEL_SUFFIX} sentinel, if present. */
 export function stripGeminiGatewayModelSuffix(model: string): string {
   return model.endsWith(GEMINI_GATEWAY_MODEL_SUFFIX) ? model.slice(0, -GEMINI_GATEWAY_MODEL_SUFFIX.length) : model
 }

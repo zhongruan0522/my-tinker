@@ -14,7 +14,7 @@ describe('Sentry context', () => {
       getSentryLogContext({
         level: 'error',
         stack: 'Error: output limit',
-        failure: { source: 'sdk', kind: 'expected', reason: 'output_limit', outcome: 'failed', runtime: 'pi' }
+        failure: { source: 'sdk', kind: 'expected', reason: 'output_limit', outcome: 'failed', runtime: 'ai-sdk' }
       })
     ).toBeUndefined()
   })

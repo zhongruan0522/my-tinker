@@ -5,13 +5,6 @@ import { temporaryChatService } from '@data/services/TemporaryChatService'
 import { readToolResult } from '@main/ai/messages/toolResultRead'
 import { generateProfileStarters } from '@main/ai/profileStarters'
 import { AiStreamAdmissionError, type MainDispatchRequest, persistentChatContextProvider } from '@main/ai/streamManager'
-import {
-  checkLocalAgent,
-  detectLocalAgents,
-  listLocalAgentModels,
-  openLocalAgentTerminal,
-  readLocalAgentAccount
-} from '@main/services/codeCli'
 import type { ProjectionNotification } from '@shared/ai/messageProjection'
 import { ErrorCode, isDataApiError } from '@shared/data/api/errors'
 import { aiErrorCodes } from '@shared/ipc/errors/ai'
@@ -129,34 +122,6 @@ export const aiHandlers: IpcHandlersFor<typeof aiRequestSchemas> = {
   // The continuation dispatch streams to the caller window, so it needs that window's WebContents.
   'ai.tool.respond_approval': (payload, { senderId }) =>
     application.get('AiService').respondToolApproval(payload, senderWebContents(senderId)),
-  // ── Local CLI tools: detection, installation, model catalog and account. ──
-  'ai.local_agents.detect': detectLocalAgents,
-  'ai.local_agents.install': ({ presetId, targetVersion, systemOnly }) =>
-    application.get('LocalAgentInstallService').install(presetId, targetVersion, systemOnly),
-  'ai.local_agents.version': ({ presetId, latest }) =>
-    application.get('LocalAgentInstallService').getVersion(presetId, latest),
-  'ai.local_agents.uninstall_components': ({ presetId, expectedPath }) =>
-    application.get('LocalAgentInstallService').getUninstallComponents(presetId, expectedPath),
-  'ai.local_agents.uninstall': ({ presetId, expectedPath, expectedComponents }) =>
-    application.get('LocalAgentInstallService').uninstall(presetId, expectedPath, expectedComponents),
-  'ai.local_agents.check': (config) => checkLocalAgent(config),
-  'ai.local_agents.models': (config) => listLocalAgentModels(config),
-  'ai.local_agents.read_account': (config) => readLocalAgentAccount(config),
-  'ai.local_agents.authenticate': ({ requestId, config, methodId, secret, provider }, { senderId }) =>
-    application.get('LocalAgentAuthService').authenticate(requestId, config, methodId, { secret, provider }, senderId),
-  'ai.local_agents.cancel_auth': ({ requestId }, { senderId }) =>
-    application.get('LocalAgentAuthService').cancel(requestId, senderId),
-  'ai.local_agents.respond_auth_consent': async ({ requestId, promptId, decision }, { senderId }) =>
-    application.get('LocalAgentAuthService').respondToBrowserConsent(requestId, promptId, decision, senderId),
-
-  // ── Terminals and managed web UIs. ──
-  'ai.local_agents.open_terminal': (config) => openLocalAgentTerminal(config),
-  'ai.local_agents.web_start': (config) => application.get('LocalAgentWebUiService').start(config),
-  'ai.local_agents.web_stop': ({ presetId }) => application.get('LocalAgentWebUiService').stop(presetId),
-  'ai.codebuddy_web.status': () => application.get('CodeBuddyWebUiService').getStatus(),
-  'ai.codebuddy_web.start': (config) => application.get('CodeBuddyWebUiService').start(config),
-  'ai.codebuddy_web.stop': () => application.get('CodeBuddyWebUiService').stop(),
-
   'ai.temporary_topic.create': async (dto) => temporaryChatService.createTopic(dto),
   'ai.temporary_topic.delete': async ({ id }) => {
     temporaryChatService.deleteTopic(id)

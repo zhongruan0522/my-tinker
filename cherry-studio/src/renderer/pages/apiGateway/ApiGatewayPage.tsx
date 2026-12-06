@@ -6,7 +6,7 @@ export default function ApiGatewayPage() {
   const { t } = useTranslation()
   return (
     <div data-ui="api-gateway.view" className="flex h-full min-h-0 flex-col bg-background">
-      <ApiGatewayContent title={t('code.api_gateway.title')} innerClassName="max-w-3xl" />
+      <ApiGatewayContent title={t('apiGateway.title')} innerClassName="max-w-3xl" />
     </div>
   )
 }

@@ -115,8 +115,8 @@ function hashServerName(serverName: string): string {
 
 /**
  * Builds the legacy name-based MCP tool id used by persisted source-policy
- * rules and the Claude Code adapter. AI SDK catalog identities must use the
- * main-process `buildMcpToolWireId`, which includes stable server identity.
+ * rules. AI SDK catalog identities must use the main-process `buildMcpToolWireId`,
+ * which includes stable server identity.
  *
  * Format: `mcp__{server}__{tool}` (camelCase), max 63 chars.
  *

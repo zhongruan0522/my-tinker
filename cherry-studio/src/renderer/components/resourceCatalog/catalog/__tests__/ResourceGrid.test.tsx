@@ -46,7 +46,6 @@ vi.mock('react-i18next', () => ({
           'library.skill_add.add': '添加技能',
           'library.skill_add.local_import': '本地导入',
           'library.skill_add.online_search': '在线搜索',
-          'library.skill_add.system_search': '系统搜索',
           'library.toolbar.all_groups': '全部分组',
           'library.toolbar.group_button': '分组',
           'library.type.assistant': '助手',
@@ -603,17 +602,15 @@ describe('ResourceGrid assistant add actions', () => {
 })
 
 describe('ResourceGrid skill add actions', () => {
-  it('renders skill actions inline and dispatches online, system, or local actions', async () => {
+  it('renders skill actions inline and dispatches online or local actions', async () => {
     const user = userEvent.setup()
     const onCreate = vi.fn()
     const onOpenSkillMarketplace = vi.fn()
-    const onOpenSystemSkills = vi.fn()
 
     renderResourceGrid({
       activeResourceType: 'skill',
       onCreate,
-      onOpenSkillMarketplace,
-      onOpenSystemSkills
+      onOpenSkillMarketplace
     })
 
     expect(screen.getByRole('button', { name: '添加技能' })).toBeInTheDocument()
@@ -622,7 +619,6 @@ describe('ResourceGrid skill add actions', () => {
 
     expect(screen.getByRole('menuitem', { name: '在线搜索' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: '本地导入' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: '系统搜索' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('menuitem', { name: '在线搜索' }))
 
@@ -632,18 +628,6 @@ describe('ResourceGrid skill add actions', () => {
     await user.click(screen.getByRole('menuitem', { name: '本地导入' }))
 
     expect(onCreate).toHaveBeenCalledWith('skill')
-
-    await user.click(screen.getByRole('menuitem', { name: '系统搜索' }))
-
-    expect(onOpenSystemSkills).toHaveBeenCalledTimes(1)
-  })
-
-  it('hides system search when no handler is provided', () => {
-    renderResourceGrid({ activeResourceType: 'skill' })
-
-    fireEvent.click(screen.getByRole('button', { name: '添加技能' }))
-
-    expect(screen.queryByRole('menuitem', { name: '系统搜索' })).not.toBeInTheDocument()
   })
 })
 

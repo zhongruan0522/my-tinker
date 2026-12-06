@@ -178,20 +178,6 @@ export const REGRESSION_CASES = [
     capabilities: []
   },
   {
-    id: 'CODE-01',
-    capabilities: ['desktopAutomation'],
-    phase: 'codeTools',
-    title: 'Launch Claude Code',
-    tasks: ['code-tools', 'code-cli']
-  },
-  {
-    id: 'CODE-03',
-    capabilities: ['desktopAutomation'],
-    phase: 'codeTools',
-    title: 'Launch OpenClaw',
-    tasks: ['code-tools', 'openclaw']
-  },
-  {
     id: 'MP-91',
     title: 'Prompt templates and enhancement',
     tasks: ['paintings'],
@@ -709,11 +695,11 @@ export function missingCapabilities(id: CaseId, capabilities: Record<string, { a
 
 /**
  * A case may be implemented for a subset of the platforms the regression
- * workflow runs on — native notification automation, System Events driven
- * tray and single-instance checks, and Terminal permission flows only exist on
- * macOS. Such cases declare `platforms`; runs on the other platform record
- * them as not applicable instead of executing a macOS-only implementation and
- * reporting an application failure.
+ * workflow runs on — native notification automation and System Events driven
+ * tray and single-instance checks only exist on macOS. Such cases declare
+ * `platforms`; runs on the other platform record them as not applicable
+ * instead of executing a macOS-only implementation and reporting an
+ * application failure.
  */
 export function supportsPlatform(id: CaseId, platform: Platform): boolean {
   const { platforms } = getCase(id) as { platforms?: readonly Platform[] }

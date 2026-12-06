@@ -1,9 +1,10 @@
 import { isDeepStrictEqual } from 'node:util'
 
-import { cloneObservationValue, snapshotToolPart } from '@cherrystudio/agent-runtime'
 import { projectMessagePartForRenderer } from '@main/utils/messageOutputProjection'
 import { isDeferredToolOutput } from '@shared/ai/transport'
 import type { CherryMessagePart } from '@shared/data/types/message'
+
+import { cloneObservationValue, snapshotToolPart } from './acceptedToolPart'
 
 /** Results are admitted by actual tool updates; text publication only reuses their compact parts. */
 export class AcceptedToolResults {

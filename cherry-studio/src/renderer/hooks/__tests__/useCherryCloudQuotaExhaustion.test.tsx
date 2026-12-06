@@ -215,7 +215,7 @@ describe('useCherryCloudQuotaExhaustion', () => {
 
   it('does not turn an unobserved session into signed-out', () => {
     Object.assign(facts, { phase: undefined, loadState: 'loading', locked: true, exhausted: false, plansReady: false })
-    const { result } = renderHook(() => useCherryCloudQuotaExhaustion(paidModel, true))
+    const { result } = renderHook(() => useCherryCloudQuotaExhaustion(paidModel))
     expect(result.current).toMatchObject({ reason: 'unknown', state: 'loading', isSubscribed: undefined })
   })
 
@@ -241,7 +241,7 @@ describe('useCherryCloudQuotaExhaustion', () => {
       activePaid: paid === 'active' ? paidPlan() : undefined,
       upcomingPaid: paid === 'upcoming' ? { ...paidPlan(), state: 'upcoming' } : undefined
     })
-    const { result } = renderHook(() => useCherryCloudQuotaExhaustion(paidModel, true))
+    const { result } = renderHook(() => useCherryCloudQuotaExhaustion(paidModel))
     expect(result.current?.reason).toBe(reason)
   })
 

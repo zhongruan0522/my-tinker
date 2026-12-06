@@ -31,7 +31,6 @@ export interface SidebarActivationGateway {
 export interface ResolvedShortcut {
   label: string
   renderIcon: (presentation: SidebarIconPresentation) => ReactNode
-  supportsNewTab?: boolean
 }
 
 export interface SidebarShortcutProvider {

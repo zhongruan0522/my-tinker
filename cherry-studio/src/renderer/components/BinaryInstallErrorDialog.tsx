@@ -51,9 +51,8 @@ export interface BinaryOperationError {
 
 /**
  * Detail view for a failed binary operation: full mise output, copyable for bug
- * reports. Opened on demand from a card's failed state (Dependencies settings
- * and the Code CLI page) — never auto-popped, the persistent card state is the
- * first-level notification.
+ * reports. Opened on demand from a card's failed state (Dependencies settings)
+ * — never auto-popped, the persistent card state is the first-level notification.
  */
 export const BinaryInstallErrorDialog: FC<{
   error: BinaryOperationError | null

@@ -12,8 +12,8 @@
  * live in the shipped registry (`packages/provider-registry/data/*`). Because
  * Grok CLI cannot list models over an API, its registry entry sets
  * `modelListSource: 'registry'`, so `AiService.listModels` serves the shipped
- * catalog at runtime (no DB seeding needed — same as `openai-codex` and
- * `claude-code`). The row stays disabled until the user completes OAuth sign-in.
+ * catalog at runtime (no DB seeding needed — same as `openai-codex`). The row
+ * stays disabled until the user completes OAuth sign-in.
  *
  * This is distinct from the existing api-key `grok` provider, which talks to
  * `api.x.ai` with a platform key.

@@ -39,7 +39,7 @@ function setup(guest: WebviewTag, onReload = vi.fn()) {
   const view = render(
     <I18nextProvider i18n={i18n}>
       <WebPageToolbar
-        pageId="openclaw-dashboard"
+        pageId="user-guide"
         url="http://127.0.0.1:18790/"
         webviewRef={{ current: guest }}
         webviewRevision={1}

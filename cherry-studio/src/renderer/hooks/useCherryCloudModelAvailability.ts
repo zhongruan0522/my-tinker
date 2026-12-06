@@ -18,8 +18,7 @@ const CHERRY_CLOUD_AVAILABILITY_REFRESH_INTERVAL_MS = 60_000
 
 /**
  * Cherry Cloud's server-declared model availability, expressed in model-selector terms so no other
- * module needs to know about Cloud features. Agent pickers (`includeAgentOnlyModels`) follow the
- * server's `agent` list, every other picker its `general` list.
+ * module needs to know about Cloud features.
  */
 export function useCherryCloudModelAvailability(enabled = true) {
   const { t } = useTranslation()
@@ -72,8 +71,7 @@ export function useCherryCloudModelAvailability(enabled = true) {
         settled && isManagedCherryCloudModel(model.providerId) && !!catalogModelIds && !catalogModelIds.has(model.id),
       isModelHidden: access.isHidden,
       /** Unusable here per a settled snapshot: signed out, not entitled, or not enabled for this module. */
-      isModelLocked: (model: Pick<Model, 'id' | 'providerId'>, includeAgentOnlyModels: boolean) =>
-        settled && access.isHidden(model, includeAgentOnlyModels),
+      isModelLocked: (model: Pick<Model, 'id' | 'providerId'>) => settled && access.isHidden(model),
       /** The built-in CherryAI models and Cloud models granted only by a free plan. */
       isModelFree: (model: Pick<Model, 'id' | 'providerId'>) =>
         isManagedCherryAiProviderId(model.providerId) || freeModelIds.has(model.id),
@@ -85,11 +83,7 @@ export function useCherryCloudModelAvailability(enabled = true) {
           return t(isFree ? 'models.detail.free_quota_exhausted' : 'models.detail.quota_exhausted')
         }
         if (!isFree) return undefined
-        return t(
-          access.isHidden(model, false)
-            ? 'models.detail.limited_time_free_agent_only'
-            : 'models.detail.limited_time_free'
-        )
+        return t('models.detail.limited_time_free')
       }
     }
   }, [fact, cloudAvailability, availabilityError, availabilityFreshness, receipt?.status.revision, scopeId, t])

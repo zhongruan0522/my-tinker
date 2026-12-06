@@ -3635,106 +3635,6 @@
       "reason": "CherryIN free endpoint accepts text and image_url parts only"
     },
     {
-      "modelId": "claude-fable-5",
-      "providerId": "claude-code"
-    },
-    {
-      "modelId": "claude-fable-5-1",
-      "providerId": "claude-code"
-    },
-    {
-      "modelId": "claude-haiku-4-5",
-      "providerId": "claude-code"
-    },
-    {
-      "modelId": "claude-haiku-5-5",
-      "providerId": "claude-code"
-    },
-    {
-      "modelId": "claude-opus-4-1",
-      "providerId": "claude-code"
-    },
-    {
-      "modelId": "claude-opus-4-5",
-      "providerId": "claude-code"
-    },
-    {
-      "apiModelId": "claude-opus-4-6",
-      "modelId": "claude-opus-4-6",
-      "providerId": "claude-code"
-    },
-    {
-      "apiModelId": "claude-opus-4-6[1m]",
-      "modelId": "claude-opus-4-6",
-      "name": "Claude Opus 4.6 (1M context)",
-      "providerId": "claude-code"
-    },
-    {
-      "apiModelId": "claude-opus-4-7",
-      "modelId": "claude-opus-4-7",
-      "providerId": "claude-code"
-    },
-    {
-      "apiModelId": "claude-opus-4-7[1m]",
-      "modelId": "claude-opus-4-7",
-      "name": "Claude Opus 4.7 (1M context)",
-      "providerId": "claude-code"
-    },
-    {
-      "apiModelId": "claude-opus-4-8",
-      "modelId": "claude-opus-4-8",
-      "providerId": "claude-code",
-      "supportsFastMode": true
-    },
-    {
-      "apiModelId": "claude-opus-4-8[1m]",
-      "modelId": "claude-opus-4-8",
-      "name": "Claude Opus 4.8 (1M context)",
-      "providerId": "claude-code",
-      "supportsFastMode": true
-    },
-    {
-      "apiModelId": "claude-opus-5",
-      "modelId": "claude-opus-5",
-      "providerId": "claude-code",
-      "supportsFastMode": true
-    },
-    {
-      "apiModelId": "claude-opus-5[1m]",
-      "modelId": "claude-opus-5",
-      "name": "Claude Opus 5 (1M context)",
-      "providerId": "claude-code",
-      "supportsFastMode": true
-    },
-    {
-      "modelId": "claude-opus-5-5",
-      "providerId": "claude-code",
-      "supportsFastMode": true
-    },
-    {
-      "modelId": "claude-sonnet-4-5",
-      "providerId": "claude-code"
-    },
-    {
-      "apiModelId": "claude-sonnet-4-6",
-      "modelId": "claude-sonnet-4-6",
-      "providerId": "claude-code"
-    },
-    {
-      "apiModelId": "claude-sonnet-4-6[1m]",
-      "modelId": "claude-sonnet-4-6",
-      "name": "Claude Sonnet 4.6 (1M context)",
-      "providerId": "claude-code"
-    },
-    {
-      "modelId": "claude-sonnet-5",
-      "providerId": "claude-code"
-    },
-    {
-      "modelId": "claude-sonnet-5-5",
-      "providerId": "claude-code"
-    },
-    {
       "apiModelId": "claude-fable-5",
       "modelId": "claude-fable-5",
       "pricing": {
@@ -46426,5 +46326,5 @@
       "providerId": "zhipu"
     }
   ],
-  "version": "6ccad83ba9155937"
+  "version": "9b66e26fd41a27c4"
 }

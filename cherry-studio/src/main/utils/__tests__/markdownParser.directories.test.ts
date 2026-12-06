@@ -39,7 +39,7 @@ describe('findAllSkillDirectories', () => {
     const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'skill-directories-'))
     tempDirs.push(root)
     const visible = path.join(root, 'skills', 'my-skill')
-    const hidden = path.join(root, '.openclaw', 'skills', 'my-skill')
+    const hidden = path.join(root, '.hiddentool', 'skills', 'my-skill')
     const nodeModules = path.join(root, 'node_modules', 'my-skill')
     await Promise.all([
       fs.promises.mkdir(visible, { recursive: true }),

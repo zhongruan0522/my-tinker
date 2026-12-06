@@ -16,10 +16,10 @@ const EFFORT_LABEL_KEYS: Record<ThinkingOption, string> = {
 }
 
 const NATIVE_EFFORT_LABEL_KEYS: Record<string, string> = {
-  Balanced: 'local_agents.config.balanced',
-  Deep: 'local_agents.config.deep',
-  On: 'local_agents.thinking_on',
-  'On (default)': 'local_agents.thinking_on_default'
+  Balanced: 'assistants.settings.reasoning_effort.balanced',
+  Deep: 'assistants.settings.reasoning_effort.deep',
+  On: 'assistants.settings.reasoning_effort.on',
+  'On (default)': 'assistants.settings.reasoning_effort.on_default'
 }
 
 export function reasoningEffortLabel(value: string, t: TFunction, nativeName?: string) {
@@ -27,6 +27,6 @@ export function reasoningEffortLabel(value: string, t: TFunction, nativeName?: s
   if (value === 'off') return t('assistants.settings.reasoning_effort.off')
   const name = nativeName ?? value
   if (Object.hasOwn(NATIVE_EFFORT_LABEL_KEYS, name)) return t(NATIVE_EFFORT_LABEL_KEYS[name])
-  if (value === 'on') return t('local_agents.thinking_on')
+  if (value === 'on') return t('assistants.settings.reasoning_effort.on')
   return name
 }

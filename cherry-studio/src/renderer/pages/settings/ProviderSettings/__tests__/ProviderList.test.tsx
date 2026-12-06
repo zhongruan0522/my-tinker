@@ -267,10 +267,10 @@ describe('ProviderList', () => {
         { ...canonicalOpenAI, id: 'openai-work' },
         {
           ...providers[1],
-          id: 'claude-code',
-          presetProviderId: 'claude-code',
+          id: 'openai-codex',
+          presetProviderId: 'openai-codex',
           authType: 'api-key',
-          authMethods: ['external-cli']
+          authMethods: ['oauth']
         }
       ],
       createProvider: vi.fn()

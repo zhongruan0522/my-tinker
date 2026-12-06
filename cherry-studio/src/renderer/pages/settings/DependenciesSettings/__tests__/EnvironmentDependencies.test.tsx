@@ -515,18 +515,6 @@ describe('EnvironmentDependencies', () => {
     expect(ipcMocks.installTool).toHaveBeenCalledWith({ name: 'mytool' })
   })
 
-  it('excludes Code CLI snapshots from the dependency grid', async () => {
-    setSnapshots({
-      claude: miseSnapshot('claude', 'claude'),
-      pi: miseSnapshot('pi', 'npm:@earendil-works/pi-coding-agent'),
-      'some-tool': miseSnapshot('some-tool', 'npm:some-tool')
-    })
-    render(<EnvironmentDependencies />)
-    expect(await screen.findByText('some-tool')).toBeInTheDocument()
-    expect(screen.queryByText('claude')).not.toBeInTheDocument()
-    expect(screen.queryByText('pi')).not.toBeInTheDocument()
-  })
-
   it('uses latest versions for exactly applied tools regardless of a custom definition', async () => {
     setSnapshots({ uv: miseSnapshot('uv', 'uv', '1.0.0'), fd: miseSnapshot('fd', 'fd', '1.0.0', false) })
     ipcMocks.latestVersions.mockResolvedValue({ uv: '2.0.0', fd: '2.0.0' })
@@ -880,21 +868,6 @@ describe('EnvironmentDependencies', () => {
     expect(ipcMocks.addCustomTool).not.toHaveBeenCalled()
   })
 
-  it('rejects a reserved Code CLI name even when no CLI snapshot is displayed', async () => {
-    ipcMocks.searchRegistry.mockResolvedValue([{ name: 'claude', tool: 'npm:other-claude' }])
-    render(<EnvironmentDependencies />)
-
-    fireEvent.click(screen.getByText('settings.dependencies.addTool'))
-    fireEvent.change(screen.getByPlaceholderText('settings.dependencies.searchRegistry'), {
-      target: { value: 'claude' }
-    })
-    fireEvent.click(await screen.findByRole('button', { name: /npm:other-claude/ }))
-    fireEvent.click(screen.getByText('common.add'))
-
-    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('settings.dependencies.duplicateName'))
-    expect(ipcMocks.addCustomTool).not.toHaveBeenCalled()
-  })
-
   it('shows no mini warning when system core dependencies are available', async () => {
     setSnapshots({
       uv: { name: 'uv', availability: { source: 'system', path: '/usr/local/bin/uv' } },
@@ -1112,7 +1085,6 @@ describe('EnvironmentDependencies', () => {
       setSnapshots({
         uv: miseSnapshot('uv', 'uv', '1.0.0', false),
         custom: miseSnapshot('custom', 'github:example/custom'),
-        codex: miseSnapshot('codex', 'npm:codex'),
         node: miseSnapshot('node', 'core:node', '22.0.0', false)
       })
       render(<EnvironmentDependencies />)
@@ -1122,7 +1094,6 @@ describe('EnvironmentDependencies', () => {
       expect(screen.getAllByTitle('settings.dependencies.update')).toHaveLength(2)
       expect(screen.queryByText(sizeText)).not.toBeInTheDocument()
       expect(ipcMocks.installedSizes.mock.calls[0][0]).toContain('custom')
-      expect(ipcMocks.installedSizes.mock.calls[0][0]).not.toContain('codex')
       expect(ipcMocks.installedSizes.mock.calls[0][0]).not.toContain('node')
       await act(async () => sizes.resolve({ uv: 1_048_576, custom: 2_097_152 }))
       expect(screen.getByText('1.0 MB')).toBeInTheDocument()

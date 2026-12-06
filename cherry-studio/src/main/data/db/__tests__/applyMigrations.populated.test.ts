@@ -73,7 +73,7 @@ describe('applyMigrations over a populated database', () => {
     rmSync(tempDir, { recursive: true, force: true })
   })
 
-  it('adds mirror_enabled when upgrading a populated pre-export database', () => {
+  it('keeps the skills of a populated database that predates migration 0030', () => {
     applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0030_skill_mirror_export'))
     sqlite
       .prepare(`INSERT INTO agent_global_skill
@@ -84,12 +84,12 @@ describe('applyMigrations over a populated database', () => {
     sqlite = new Database(join(tempDir, 'test.db'))
     db = drizzle({ client: sqlite, casing: 'snake_case' })
     applyMigrations(db, resolveMigrationsPath())
-    expect(sqlite.prepare('SELECT name, mirror_enabled, is_enabled FROM agent_global_skill').all()).toEqual([
-      { name: 'Existing skill', mirror_enabled: 1, is_enabled: 1 }
+    expect(sqlite.prepare('SELECT name, is_enabled, created_at, updated_at FROM agent_global_skill').all()).toEqual([
+      { name: 'Existing skill', is_enabled: 1, created_at: 1000, updated_at: 2000 }
     ])
-    sqlite.prepare('UPDATE agent_global_skill SET mirror_enabled = 0').run()
+    sqlite.prepare('UPDATE agent_global_skill SET is_enabled = 0').run()
     applyMigrations(db, resolveMigrationsPath())
-    expect(sqlite.prepare('SELECT mirror_enabled FROM agent_global_skill').get()).toEqual({ mirror_enabled: 0 })
+    expect(sqlite.prepare('SELECT is_enabled FROM agent_global_skill').get()).toEqual({ is_enabled: 0 })
     expect(sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
   })
 
@@ -1108,9 +1108,9 @@ END`)
       `INSERT INTO preference (scope, key, value, created_at, updated_at)
       VALUES ('default', ?, ?, ?, ?)`,
       [
-        ['agent.skills.external_export.enabled', 'false', now, now],
+        ['chat.code.execution.enabled', 'false', now, now],
         ['app.browser.agent_control.enabled', 'true', now, now],
-        ['feature.code_cli.agent_order', '["cursor","claude-code"]', now, now],
+        ['feature.binary.tools', '[{"name":"uv"}]', now, now],
         ['app.language', '"zh-CN"', now, now]
       ]
     )
@@ -1359,9 +1359,9 @@ END`)
       id: `sidebar-shortcut:${providerId}:${resourceId}`,
       target: { kind: 'resource', locator: { providerId, resourceId } }
     })
-    put('agent.skills.external_export.enabled', false)
+    put('chat.code.execution.enabled', false)
     put('app.browser.agent_control.enabled', true)
-    put('feature.code_cli.agent_order', ['cursor', 'claude-code'])
+    put('feature.binary.tools', [{ name: 'uv' }])
     put('app.language', null)
     const kept = sqlite.prepare('SELECT * FROM preference ORDER BY key').all()
 
@@ -1465,11 +1465,11 @@ END`)
         .value
     expect(sqlite.prepare('SELECT key FROM preference ORDER BY key').all()).toEqual(
       [
-        'agent.skills.external_export.enabled',
         'app.browser.agent_control.enabled',
         'app.language',
         'assistant.language',
-        'feature.code_cli.agent_order',
+        'chat.code.execution.enabled',
+        'feature.binary.tools',
         'feature.selection.action_items',
         'ui.launchpad.app_order',
         'ui.sidebar.favorites',
@@ -1479,12 +1479,7 @@ END`)
     expect(
       sqlite
         .prepare('SELECT * FROM preference WHERE key IN (?, ?, ?, ?) ORDER BY key')
-        .all(
-          'agent.skills.external_export.enabled',
-          'app.browser.agent_control.enabled',
-          'feature.code_cli.agent_order',
-          'app.language'
-        )
+        .all('app.browser.agent_control.enabled', 'app.language', 'chat.code.execution.enabled', 'feature.binary.tools')
     ).toEqual(kept)
     expect(value('assistant.language')).toBe('"日本語"')
     expect(JSON.parse(value('ui.sidebar_shortcut'))).toEqual([
@@ -1988,6 +1983,592 @@ END`)
     ])
     expect(JSON.parse(value('ui.sidebar.favorites'))).toEqual([{ type: 'app', id: 'paintings' }, 'later', null])
     expect(JSON.parse(value('ui.launchpad.app_order'))).toEqual(['paintings', null])
+    expectHealthyMigratedDatabase()
+  })
+
+  /** Brings the database to the baseline of migration 0046, where foreign keys are enforced while it is seeded. */
+  function useMiniAppRemovalBaseline(): void {
+    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0046_remove_mini_apps'))
+    sqlite.pragma('foreign_keys = ON')
+  }
+
+  it('keeps the rows of chat and knowledge bases while dropping the Claude Code provider with its models', () => {
+    useMiniAppRemovalBaseline()
+    const now = Date.now()
+    // Each column that references a model holds a model of the provider, next to a row that references a model of a kept provider.
+    insertRows(
+      `INSERT INTO user_provider (provider_id, preset_provider_id, name, order_key, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        ['openai', 'openai', 'OpenAI', 'a0', now, now],
+        ['claude-code', 'claude-code', 'Claude Code', 'a1', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO user_model (id, provider_id, model_id, preset_model_id, order_key, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        ['openai::gpt-4o', 'openai', 'gpt-4o', 'gpt-4o', 'a0', now, now],
+        ['claude-code::claude-sonnet-4-5', 'claude-code', 'claude-sonnet-4-5', 'claude-sonnet-4-5', 'a0', now, now],
+        ['claude-code::claude-opus-5', 'claude-code', 'claude-opus-5', 'claude-opus-5', 'a1', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO assistant (id, name, emoji, settings, model_id, order_key, created_at, updated_at)
+      VALUES (?, ?, '👩🏽‍💻', '{}', ?, ?, ?, ?)`,
+      [
+        ['assistant-kept', 'Author', 'openai::gpt-4o', 'a0', now, now],
+        ['assistant-claude-code', 'Coder', 'claude-code::claude-sonnet-4-5', 'a1', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO topic (id, name, assistant_id, order_key, last_activity_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        ['topic-kept', 'Trips', 'assistant-kept', 'a0', now, now, now],
+        ['topic-claude-code', 'Coding', 'assistant-claude-code', 'a1', now, now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO message (id, topic_id, parent_id, role, data, status, created_at, updated_at)
+      VALUES (?, ?, NULL, 'root', '{"parts":[]}', 'success', ?, ?)`,
+      [
+        ['root-kept', 'topic-kept', now, now],
+        ['root-claude-code', 'topic-claude-code', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO message (id, topic_id, parent_id, role, data, status, model_id, created_at, updated_at)
+      VALUES (?, ?, ?, 'assistant', '{"parts":[]}', 'success', ?, ?, ?)`,
+      [
+        ['message-kept', 'topic-kept', 'root-kept', 'openai::gpt-4o', now, now],
+        ['message-claude-code', 'topic-claude-code', 'root-claude-code', 'claude-code::claude-sonnet-4-5', now, now]
+      ]
+    )
+    // A completed base pairs its embedding model with its dimensions.
+    insertRows(
+      `INSERT INTO knowledge_base
+        (id, name, order_key, status, dimensions, embedding_model_id, rerank_model_id, chunk_size, chunk_overlap, created_at, updated_at)
+      VALUES (?, ?, ?, 'completed', ?, ?, ?, 1000, 200, ?, ?)`,
+      [
+        ['knowledge-kept', 'Manuals', 'a0', 1536, 'openai::gpt-4o', 'openai::gpt-4o', now, now],
+        ['knowledge-embedding', 'Papers', 'a1', 1536, 'claude-code::claude-sonnet-4-5', 'openai::gpt-4o', now, now],
+        ['knowledge-rerank', 'Reports', 'a2', 1536, 'openai::gpt-4o', 'claude-code::claude-opus-5', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO file_entry (id, origin, name, ext, size, cleanup_policy, created_at, updated_at)
+      VALUES (?, 'internal', ?, 'png', 12, 'manual', ?, ?)`,
+      [
+        ['file-openai', 'OpenAI logo', now, now],
+        ['file-claude-code', 'Claude Code logo', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO provider_logo_file_ref (id, file_entry_id, source_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)`,
+      [
+        ['ref-openai', 'file-openai', 'openai', now, now],
+        ['ref-claude-code', 'file-claude-code', 'claude-code', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO pin (id, entity_type, entity_id, order_key, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        ['pin-model-kept', 'model', 'openai::gpt-4o', 'a0', now, now],
+        ['pin-model-claude-code', 'model', 'claude-code::claude-sonnet-4-5', 'a1', now, now],
+        ['pin-topic-kept', 'topic', 'topic-claude-code', 'a2', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        ['chat.default_model_id', '"claude-code::claude-sonnet-4-5"', now, now],
+        ['feature.quick_assistant.model_id', '"claude-code::claude-opus-5"', now, now],
+        ['feature.translate.model_id', '"claude-code::claude-opus-5"', now, now],
+        ['chat.context_settings.compress.model_id', '"openai::gpt-4o"', now, now]
+      ]
+    )
+    const keptSql = [
+      "SELECT * FROM user_provider WHERE provider_id = 'openai'",
+      "SELECT * FROM user_model WHERE provider_id = 'openai'",
+      'SELECT * FROM file_entry ORDER BY id',
+      "SELECT * FROM provider_logo_file_ref WHERE source_id = 'openai'",
+      "SELECT * FROM assistant WHERE id = 'assistant-kept'",
+      'SELECT * FROM topic ORDER BY id',
+      "SELECT * FROM message WHERE topic_id = 'topic-kept' ORDER BY id",
+      "SELECT * FROM knowledge_base WHERE id = 'knowledge-kept'",
+      "SELECT * FROM pin WHERE id <> 'pin-model-claude-code' ORDER BY id",
+      "SELECT * FROM preference WHERE key = 'chat.context_settings.compress.model_id'"
+    ]
+    const keptRows = (): unknown[][] => keptSql.map((sql) => sqlite.prepare(sql).all())
+    const before = keptRows()
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(keptRows()).toEqual(before)
+    expect(sqlite.prepare('SELECT provider_id FROM user_provider').all()).toEqual([{ provider_id: 'openai' }])
+    expect(sqlite.prepare('SELECT id FROM user_model').all()).toEqual([{ id: 'openai::gpt-4o' }])
+    expect(sqlite.prepare('SELECT id FROM provider_logo_file_ref').all()).toEqual([{ id: 'ref-openai' }])
+    expect(sqlite.prepare('SELECT id, model_id FROM assistant ORDER BY id').all()).toEqual([
+      { id: 'assistant-claude-code', model_id: null },
+      { id: 'assistant-kept', model_id: 'openai::gpt-4o' }
+    ])
+    expect(sqlite.prepare('SELECT id, model_id FROM message ORDER BY id').all()).toEqual([
+      { id: 'message-claude-code', model_id: null },
+      { id: 'message-kept', model_id: 'openai::gpt-4o' },
+      { id: 'root-claude-code', model_id: null },
+      { id: 'root-kept', model_id: null }
+    ])
+    expect(
+      sqlite.prepare('SELECT id, dimensions, embedding_model_id, rerank_model_id FROM knowledge_base ORDER BY id').all()
+    ).toEqual([
+      { id: 'knowledge-embedding', dimensions: null, embedding_model_id: null, rerank_model_id: 'openai::gpt-4o' },
+      {
+        id: 'knowledge-kept',
+        dimensions: 1536,
+        embedding_model_id: 'openai::gpt-4o',
+        rerank_model_id: 'openai::gpt-4o'
+      },
+      { id: 'knowledge-rerank', dimensions: 1536, embedding_model_id: 'openai::gpt-4o', rerank_model_id: null }
+    ])
+    expect(sqlite.prepare('SELECT id, entity_type, entity_id FROM pin ORDER BY id').all()).toEqual([
+      { id: 'pin-model-kept', entity_type: 'model', entity_id: 'openai::gpt-4o' },
+      { id: 'pin-topic-kept', entity_type: 'topic', entity_id: 'topic-claude-code' }
+    ])
+    expect(sqlite.prepare('SELECT key, value FROM preference ORDER BY key').all()).toEqual([
+      { key: 'chat.context_settings.compress.model_id', value: '"openai::gpt-4o"' },
+      { key: 'chat.default_model_id', value: null },
+      { key: 'feature.quick_assistant.model_id', value: null },
+      { key: 'feature.translate.model_id', value: null }
+    ])
+    expectHealthyMigratedDatabase()
+  })
+
+  /** The Claude Code provider with two models, next to a model of a kept provider. */
+  function seedClaudeCodeProviderModels(): void {
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO user_provider (provider_id, preset_provider_id, name, order_key, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        ['openai', 'openai', 'OpenAI', 'a0', now, now],
+        ['claude-code', 'claude-code', 'Claude Code', 'a1', now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO user_model (id, provider_id, model_id, preset_model_id, order_key, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        ['openai::gpt-4o', 'openai', 'gpt-4o', 'gpt-4o', 'a0', now, now],
+        ['claude-code::claude-sonnet-4-5', 'claude-code', 'claude-sonnet-4-5', 'claude-sonnet-4-5', 'a0', now, now],
+        ['claude-code::claude-opus-5', 'claude-code', 'claude-opus-5', 'claude-opus-5', 'a1', now, now]
+      ]
+    )
+  }
+
+  it.each([
+    [
+      'next to models of other providers',
+      ['openai::gpt-4o', 'claude-code::claude-sonnet-4-5', 'openai::gpt-4o-mini', 'claude-code::claude-opus-5'],
+      ['openai::gpt-4o', 'openai::gpt-4o-mini']
+    ],
+    ['when the list holds no other model', ['claude-code::claude-opus-5', 'claude-code::claude-sonnet-4-5'], []]
+  ])(
+    'drops the models of the Claude Code provider from the fallback models %s and from the compression model',
+    (_, fallbackModelIds, remainingModelIds) => {
+      useMiniAppRemovalBaseline()
+      seedClaudeCodeProviderModels()
+      const now = Date.now()
+      insertRows(
+        `INSERT INTO preference (scope, key, value, created_at, updated_at)
+        VALUES ('default', ?, ?, ?, ?)`,
+        [
+          ['chat.retry.fallback_model_ids', JSON.stringify(fallbackModelIds), now, now],
+          ['chat.context_settings.compress.model_id', '"claude-code::claude-opus-5"', now, now],
+          ['chat.default_model_id', '"openai::gpt-4o"', now, now],
+          ['chat.retry.max_attempts', '3', now, now],
+          ['chat.context_settings.enabled', 'true', now, now]
+        ]
+      )
+      const keptSql =
+        "SELECT * FROM preference WHERE key IN ('chat.default_model_id', 'chat.retry.max_attempts', 'chat.context_settings.enabled') ORDER BY key"
+      const before = sqlite.prepare(keptSql).all()
+
+      applyMigrations(db, resolveMigrationsPath())
+
+      expect(sqlite.prepare(keptSql).all()).toEqual(before)
+      expect(sqlite.prepare('SELECT key, value FROM preference ORDER BY key').all()).toEqual([
+        // An unset compression model and an empty list of fallback models are the defaults of their preferences.
+        { key: 'chat.context_settings.compress.model_id', value: null },
+        { key: 'chat.context_settings.enabled', value: 'true' },
+        { key: 'chat.default_model_id', value: '"openai::gpt-4o"' },
+        { key: 'chat.retry.fallback_model_ids', value: JSON.stringify(remainingModelIds) },
+        { key: 'chat.retry.max_attempts', value: '3' }
+      ])
+      expectHealthyMigratedDatabase()
+    }
+  )
+
+  it.each([
+    ['not JSON', 'not json'],
+    ['null', null],
+    ['a JSON object', '{"claude-code::claude-opus-5":true}']
+  ])('leaves a fallback model list that is %s as it is', (_, value) => {
+    useMiniAppRemovalBaseline()
+    seedClaudeCodeProviderModels()
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [['chat.retry.fallback_model_ids', value, now, now]]
+    )
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(sqlite.prepare('SELECT * FROM preference').all()).toEqual([
+      { scope: 'default', key: 'chat.retry.fallback_model_ids', value, created_at: now, updated_at: now }
+    ])
+    expectHealthyMigratedDatabase()
+  })
+
+  it('keeps the usage records of every auth method while dropping those of the Claude Code provider and of external CLI sign-ins', () => {
+    useMiniAppRemovalBaseline()
+    const now = Date.now()
+    // `auth` attribution names its mechanism in auth_method; `explicit` and `matched` name an API key and no method.
+    const insertAuth = `INSERT INTO ai_usage_record
+      (id, request_id, record_kind, request_count, message_kind, message_id, provider_id, model_id,
+       source_type, source_id, modality, api_key_attribution, auth_method, total_tokens, created_at)
+      VALUES (?, ?, 'invocation', 1, 'chat', ?, ?, ?, 'assistant', 'assistant-1', 'language', 'auth', ?, ?, ?)`
+    insertRows(insertAuth, [
+      [
+        'usage-api-key-aws',
+        'request-api-key-aws',
+        'message-1',
+        'aws-bedrock',
+        'claude-sonnet-4-5',
+        'api-key-aws',
+        110,
+        now
+      ],
+      ['usage-iam-aws', 'request-iam-aws', 'message-1', 'aws-bedrock', 'claude-sonnet-4-5', 'iam-aws', 120, now],
+      ['usage-iam-azure', 'request-iam-azure', 'message-1', 'azure-openai', 'gpt-4o', 'iam-azure', 130, now],
+      ['usage-iam-gcp', 'request-iam-gcp', 'message-1', 'vertexai', 'gemini-2.5-pro', 'iam-gcp', 140, now],
+      ['usage-oauth', 'request-oauth', 'message-1', 'anthropic', 'claude-sonnet-4-5', 'oauth', 150, now]
+    ])
+    insertRows(
+      `INSERT INTO ai_usage_record
+        (id, request_id, record_kind, request_count, message_kind, message_id, provider_id, model_id,
+         source_type, source_id, modality, api_key_id, api_key_attribution, total_tokens, created_at)
+        VALUES (?, ?, 'invocation', 1, 'chat', ?, 'openai', 'gpt-4o', 'assistant', 'assistant-1', 'language', ?, ?, ?, ?)`,
+      [
+        ['usage-explicit', 'request-explicit', 'message-2', 'key-1', 'explicit', 160, now],
+        ['usage-matched', 'request-matched', 'message-2', 'key-1', 'matched', 170, now]
+      ]
+    )
+    const insertUnknown = `INSERT INTO ai_usage_record
+      (id, request_id, record_kind, request_count, message_kind, message_id, provider_id, model_id,
+       source_type, source_id, modality, api_key_attribution, total_tokens, created_at)
+      VALUES (?, ?, 'invocation', 1, 'chat', ?, ?, ?, 'assistant', 'assistant-1', 'language', 'unknown', ?, ?)`
+    insertRows(insertUnknown, [['usage-unknown', 'request-unknown', 'message-3', 'openai', 'gpt-4o', 180, now]])
+    const records = () => sqlite.prepare('SELECT * FROM ai_usage_record ORDER BY id').all()
+    const before = records()
+
+    // The auth method alone decides for a record of another provider, the provider id alone for a record without one.
+    insertRows(insertAuth, [
+      [
+        'usage-claude-code',
+        'request-claude-code',
+        'message-4',
+        'claude-code',
+        'claude-sonnet-4-5',
+        'external-cli',
+        210,
+        now
+      ],
+      [
+        'usage-external-cli',
+        'request-external-cli',
+        'message-4',
+        'anthropic',
+        'claude-sonnet-4-5',
+        'external-cli',
+        220,
+        now
+      ]
+    ])
+    insertRows(insertUnknown, [
+      [
+        'usage-claude-code-unknown',
+        'request-claude-code-unknown',
+        'message-4',
+        'claude-code',
+        'claude-sonnet-4-5',
+        230,
+        now
+      ]
+    ])
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(records()).toEqual(before)
+    // The rebuilt table carries the narrowed check forward.
+    const insertAgain = sqlite.prepare(insertAuth)
+    expect(() =>
+      insertAgain.run(
+        'usage-external-cli-again',
+        'request-external-cli-again',
+        'message-5',
+        'anthropic',
+        'claude-sonnet-4-5',
+        'external-cli',
+        10,
+        now
+      )
+    ).toThrow('CHECK constraint failed: ai_usage_record_auth_method_check')
+    insertAgain.run(
+      'usage-oauth-again',
+      'request-oauth-again',
+      'message-5',
+      'anthropic',
+      'claude-sonnet-4-5',
+      'oauth',
+      10,
+      now
+    )
+    expectHealthyMigratedDatabase()
+  })
+
+  it('keeps the skills of the library while dropping those of the coding CLIs', () => {
+    useMiniAppRemovalBaseline()
+    const now = Date.now()
+    insertRows(
+      `INSERT INTO agent_global_skill
+        (id, name, description, folder_name, source, source_url, namespace, author, version, tags, content_hash, is_enabled, mirror_enabled, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        [
+          'skill-local',
+          'Added by hand',
+          'Notes of the user',
+          'local-skill',
+          'local',
+          null,
+          null,
+          null,
+          null,
+          '["notes"]',
+          'hash-local',
+          1,
+          0,
+          now,
+          now
+        ],
+        [
+          'skill-browser',
+          'Browser',
+          null,
+          'cherry-browser',
+          'builtin',
+          null,
+          null,
+          null,
+          '1.0.0',
+          '[]',
+          'hash-browser',
+          1,
+          1,
+          now,
+          now
+        ],
+        [
+          'skill-marketplace',
+          'Frontend design',
+          null,
+          'frontend-design',
+          'marketplace',
+          'https://skills.example/design',
+          'cherryin:design',
+          null,
+          null,
+          '[]',
+          'hash-marketplace',
+          0,
+          1,
+          now,
+          now
+        ],
+        [
+          'skill-claude-code',
+          'Claude Code guide',
+          null,
+          'claude-code-guide',
+          'builtin',
+          null,
+          'code-cli:claude-code',
+          null,
+          null,
+          '[]',
+          'hash-claude-code',
+          1,
+          1,
+          now,
+          now
+        ],
+        [
+          'skill-codex',
+          'Codex guide',
+          null,
+          'codex-guide',
+          'builtin',
+          null,
+          'code-cli:codex',
+          null,
+          null,
+          '[]',
+          'hash-codex',
+          0,
+          1,
+          now,
+          now
+        ]
+      ]
+    )
+    const keptSql = `SELECT id, name, description, folder_name, source, source_url, namespace, author, version, tags, content_hash, is_enabled, created_at, updated_at
+      FROM agent_global_skill WHERE namespace IS NULL OR namespace NOT LIKE 'code-cli:%' ORDER BY id`
+    const before = sqlite.prepare(keptSql).all()
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(sqlite.prepare(keptSql).all()).toEqual(before)
+    expect(sqlite.prepare('SELECT id FROM agent_global_skill ORDER BY id').all()).toEqual([
+      { id: 'skill-browser' },
+      { id: 'skill-local' },
+      { id: 'skill-marketplace' }
+    ])
+    const columns = (sqlite.pragma('table_info(agent_global_skill)') as Array<{ name: string }>).map(({ name }) => name)
+    expect(columns).toEqual([
+      'id',
+      'name',
+      'description',
+      'folder_name',
+      'source',
+      'source_url',
+      'namespace',
+      'author',
+      'version',
+      'tags',
+      'content_hash',
+      'is_enabled',
+      'created_at',
+      'updated_at'
+    ])
+    expect(schemaObjectNames('index').filter(({ tbl_name }) => tbl_name === 'agent_global_skill')).toEqual(
+      [
+        'agent_global_skill_folder_name_unique',
+        'agent_global_skill_is_enabled_idx',
+        'agent_global_skill_source_idx'
+      ].map((name) => ({ name, tbl_name: 'agent_global_skill' }))
+    )
+    // A folder name still names at most one skill.
+    expect(() =>
+      sqlite
+        .prepare(
+          `INSERT INTO agent_global_skill (id, name, folder_name, source, content_hash, created_at, updated_at)
+          VALUES ('skill-dupe', 'Duplicate', 'local-skill', 'local', 'hash-dupe', ?, ?)`
+        )
+        .run(now, now)
+    ).toThrow(/UNIQUE/)
+    expectHealthyMigratedDatabase()
+  })
+
+  it('keeps the preferences of other features while dropping those of Code Mate', () => {
+    useMiniAppRemovalBaseline()
+    const now = Date.now()
+    const shortcut = (providerId: string, resourceId: string) => ({
+      type: 'shortcut',
+      id: `sidebar-shortcut:${providerId}:${resourceId}`,
+      target: { kind: 'resource', locator: { providerId, resourceId } }
+    })
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        ['feature.code_cli.agent_order', '["cursor","claude-code"]', now, now],
+        ['feature.code_cli.configs', '{"cursor":{"enabled":false}}', now, now],
+        ['feature.code_cli.workspace', '{"cursor":{"path":"/tmp/project"}}', now, now],
+        ['feature.openclaw.gateway_port', '18790', now, now],
+        ['feature.openclaw.selected_model_id', 'null', now, now],
+        ['agent.skills.external_export.enabled', 'false', now, now],
+        ['app.language', '"zh-CN"', now, now],
+        ['app.browser.agent_control.enabled', 'true', now, now],
+        ['feature.binary.tools', '[{"name":"uv"}]', now, now],
+        [
+          'ui.sidebar_shortcut',
+          JSON.stringify([
+            shortcut('core.app', 'code_tools'),
+            { type: 'app', id: 'code_tools' },
+            shortcut('core.code-cli', 'claude-code'),
+            { ...shortcut('core.local-agent', 'claude-code'), fallbackLabel: 'Claude Code' },
+            'pinned',
+            shortcut('core.app', 'assistants'),
+            { type: 'app', id: 'paintings' },
+            { ...shortcut('core.assistant', 'assistant-1'), fallbackLabel: 'Author' },
+            shortcut('core.topic', 'topic-1'),
+            null
+          ]),
+          now,
+          now
+        ],
+        [
+          'ui.sidebar.favorites',
+          JSON.stringify([
+            { type: 'app', id: 'code_tools' },
+            { type: 'app', id: 'openclaw' },
+            { type: 'app', id: 'paintings' },
+            { type: 'assistant', id: 'assistant-1' }
+          ]),
+          now,
+          now
+        ],
+        ['ui.launchpad.app_order', JSON.stringify(['code_tools', 'openclaw', 'paintings', null, 'knowledge']), now, now]
+      ]
+    )
+    const keptSql =
+      "SELECT * FROM preference WHERE key IN ('app.language', 'app.browser.agent_control.enabled', 'feature.binary.tools') ORDER BY key"
+    const before = sqlite.prepare(keptSql).all()
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    const value = (key: string) =>
+      (sqlite.prepare("SELECT value FROM preference WHERE scope = 'default' AND key = ?").get(key) as { value: string })
+        .value
+    expect(sqlite.prepare('SELECT key FROM preference ORDER BY key').all()).toEqual(
+      [
+        'app.browser.agent_control.enabled',
+        'app.language',
+        'feature.binary.tools',
+        'ui.launchpad.app_order',
+        'ui.sidebar.favorites',
+        'ui.sidebar_shortcut'
+      ].map((key) => ({ key }))
+    )
+    expect(sqlite.prepare(keptSql).all()).toEqual(before)
+    expect(JSON.parse(value('ui.sidebar_shortcut'))).toEqual([
+      'pinned',
+      shortcut('core.app', 'assistants'),
+      { type: 'app', id: 'paintings' },
+      { ...shortcut('core.assistant', 'assistant-1'), fallbackLabel: 'Author' },
+      shortcut('core.topic', 'topic-1'),
+      null
+    ])
+    expect(JSON.parse(value('ui.sidebar.favorites'))).toEqual([
+      { type: 'app', id: 'paintings' },
+      { type: 'assistant', id: 'assistant-1' }
+    ])
+    expect(JSON.parse(value('ui.launchpad.app_order'))).toEqual(['paintings', null, 'knowledge'])
     expectHealthyMigratedDatabase()
   })
 

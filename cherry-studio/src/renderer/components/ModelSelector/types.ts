@@ -21,7 +21,6 @@ interface ModelSelectorCommonProps {
   showPinnedModels?: boolean
   showPinActions?: boolean
   isModelDisabled?: ModelSelectorFilter
-  includeAgentOnlyModels?: boolean
   prioritizedProviderIds?: readonly string[]
   side?: ModelSelectorSide
   align?: ModelSelectorAlign
@@ -143,7 +142,6 @@ export type FlatListItem = ModelSelectorGroupItem | ModelSelectorNavigableItem
 
 export interface UseModelSelectorDataOptions {
   enabled?: boolean
-  includeAgentOnlyModels?: boolean
   selectedModelIds?: readonly UniqueModelId[]
   maxSelectedCount?: number
   searchText: string

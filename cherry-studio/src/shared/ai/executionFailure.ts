@@ -46,9 +46,7 @@ export function toExecutionFailure(
   const status = typeof error.statusCode === 'number' ? error.statusCode : extractHttpStatus(raw)
   const category = isErrorCategory(error.providerErrorCategory)
     ? error.providerErrorCategory
-    : isErrorCategory(error.claudeCodeExitCategory)
-      ? error.claudeCodeExitCategory
-      : classifyErrorCategory({ text: raw, status })
+    : classifyErrorCategory({ text: raw, status })
   const message =
     safeText(
       getSafeProviderErrorMessage({

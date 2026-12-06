@@ -199,7 +199,7 @@ describe('OnboardingPage', () => {
         return {
           entitledModelIds: [],
           freeModelIds: [],
-          availableModelIds: { agent: [], general: [] },
+          availableModelIds: { general: [] },
           quotaExhaustedModelIds: []
         }
       }
@@ -609,19 +609,15 @@ describe('OnboardingPage', () => {
   })
 
   it('completes onboarding with a Cherry Cloud account once a model is available', async () => {
-    const chatOnlyCloudModelId = `${CHERRY_CLOUD_PROVIDER_ID}::chat-only-model`
-    const firstCloudAgentModelId = `${CHERRY_CLOUD_PROVIDER_ID}::first-agent-model`
+    const cloudModelId = `${CHERRY_CLOUD_PROVIDER_ID}::first-model`
     cloudMocks.appEdition = 'cn'
     cloudMocks.ipcRequest.mockImplementation(async (route: string) => {
       if (route === 'cherry_cloud.status.get') return { phase: 'signed-out', accountId: null, displayName: null }
       if (route === 'cherry_cloud.models.sync') {
         return {
-          entitledModelIds: [chatOnlyCloudModelId, firstCloudAgentModelId],
-          freeModelIds: [firstCloudAgentModelId],
-          availableModelIds: {
-            agent: [firstCloudAgentModelId],
-            general: [chatOnlyCloudModelId]
-          },
+          entitledModelIds: [cloudModelId],
+          freeModelIds: [cloudModelId],
+          availableModelIds: { general: [cloudModelId] },
           quotaExhaustedModelIds: []
         }
       }

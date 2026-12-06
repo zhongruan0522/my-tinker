@@ -1,9 +1,9 @@
 import { afterEach, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { cloneObservationValue } from '@cherrystudio/agent-runtime'
 import type { ProjectedExecution } from '@shared/ai/messageProjection'
 import type { CherryUIMessage } from '@shared/data/types/message'
 
+import { cloneObservationValue } from '../../messages/acceptedToolPart'
 import type { PersistenceBackend } from '../persistence/PersistenceBackend'
 import { TopicMessageProjection } from '../TopicMessageProjection'
 

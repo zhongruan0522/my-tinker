@@ -5,9 +5,7 @@ import type { FileProcessingTask } from '@shared/data/types/fileProcessing'
 import type { Currency } from '@shared/data/types/model'
 import type { CherryCloudPlanModel } from '@shared/ipc/schemas/cherryCloud'
 import type { AutoBackupEvent, AutoBackupType } from '@shared/types/backup'
-import type { BinaryToolSnapshot } from '@shared/types/binary'
 import type { AbsoluteFilePath } from '@shared/types/file'
-import type { CodeBuddyWebUiStatus, ManagedToolStatusState } from '@shared/types/managedTool'
 import type { MarketplaceSkillMember, SkillSubscriptionSnapshot } from '@shared/types/skillMarketplace'
 import type { StorageHealth } from '@shared/types/storageMonitor'
 
@@ -158,9 +156,6 @@ export type UseCacheSchema = {
   'topic.renaming': string[]
   'topic.newly_renamed': string[]
 
-  'local_agent.versions': Record<string, { path: string; current?: string; latest?: string; canUpgrade: boolean }>
-  'code_cli.versions': Record<string, { snapshot?: BinaryToolSnapshot; latest?: string }>
-
   // Translate page state management
   /** Input text */
   'translate.input': string
@@ -237,9 +232,6 @@ export const DefaultUseCache: UseCacheSchema = {
   'topic.renaming': [],
   'topic.newly_renamed': [],
 
-  'local_agent.versions': {},
-  'code_cli.versions': {},
-
   // Translate page state management
   'translate.input': '',
   'translate.output': '',
@@ -278,12 +270,6 @@ export type SharedCacheSchema = {
   'message.context.compacting.${messageId}': boolean
   'topic.stream.statuses.${topicId}': TopicStatusSnapshotEntry | null
   'topic.stream.last_seen_completion.${topicId}': number | null
-  'feature.openclaw.gateway_owned': boolean
-  'feature.openclaw.gateway_status': CacheValueTypes.OpenClawGatewayStatus
-  'feature.deepseek_harness.status': ManagedToolStatusState
-  'feature.local_agent.web_ui.status': Record<string, ManagedToolStatusState>
-  'feature.codebuddy.web_ui.status': CodeBuddyWebUiStatus
-  'feature.hermes_dashboard.status': ManagedToolStatusState
   // API gateway  runtime running state.
   'feature.api_gateway.running': boolean
   'feature.api_gateway.endpoint': { host: string; port: number } | null
@@ -308,13 +294,12 @@ export type SharedCacheSchema = {
   // active, then left to linger under a short TTL after the job exits so the
   // polled item status can reach its terminal state before the value vanishes.
   'knowledge.item.embedding_progress.${itemId}': number | null
-  // A page opened as a transient web page tab (a tool's web UI, the user guide, the S3 help
-  // page) has no stored record, so `/app/web/<id>` resolves only through this descriptor.
-  // The shared cache makes it readable by every window — a detached tab included — and
-  // keeps it beyond any single window's guest eviction. Memory-only: the URL can carry a
-  // session secret (the OpenClaw dashboard embeds the gateway auth token) and must not
-  // reach disk. Nothing evicts an entry; a session opens a handful at most. Null is the
-  // cache miss, as with `jobs.state` above.
+  // A page opened as a transient web page tab (the user guide, the S3 help page) has no stored
+  // record, so `/app/web/<id>` resolves only through this descriptor. The shared cache makes it
+  // readable by every window — a detached tab included — and keeps it beyond any single window's
+  // guest eviction. Memory-only: the URL can carry a session secret and must not reach disk.
+  // Nothing evicts an entry; a session opens a handful at most. Null is the cache miss, as with
+  // `jobs.state` above.
   'web_page.transient_descriptor.${pageId}': CacheValueTypes.TransientWebPage | null
   'storage.health': StorageHealth
   'backup.auto_sync.state.${type}': AutoBackupEvent | null
@@ -348,12 +333,6 @@ export const DefaultSharedCache: SharedCacheSchema = {
   'message.context.compacting.${messageId}': false,
   'topic.stream.statuses.${topicId}': null,
   'topic.stream.last_seen_completion.${topicId}': null,
-  'feature.openclaw.gateway_owned': false,
-  'feature.openclaw.gateway_status': 'stopped',
-  'feature.deepseek_harness.status': { status: 'stopped' },
-  'feature.local_agent.web_ui.status': {},
-  'feature.codebuddy.web_ui.status': { status: 'stopped', owned: false },
-  'feature.hermes_dashboard.status': { status: 'stopped' },
   'feature.api_gateway.running': false,
   'feature.api_gateway.endpoint': null,
   'feature.remote_access.discovery_status': 'inactive',
@@ -380,7 +359,6 @@ export const DefaultSharedCache: SharedCacheSchema = {
  * This ensures type safety and prevents key conflicts
  */
 export type RendererPersistCacheSchema = {
-  'local_agent.model_catalogs': Record<string, CacheValueTypes.LocalAgentModelCacheEntry>
   'ui.model_selector.presentation': 'popover' | 'dialog'
   'ui.model_selector.cherryai_pinned': boolean
   'ui.browser.import_prompt_hidden': boolean
@@ -458,7 +436,6 @@ export type RendererPersistCacheSchema = {
 }
 
 export const DefaultRendererPersistCache: RendererPersistCacheSchema = {
-  'local_agent.model_catalogs': {},
   'ui.model_selector.presentation': 'popover',
   'ui.model_selector.cherryai_pinned': true,
   'ui.browser.import_prompt_hidden': false,

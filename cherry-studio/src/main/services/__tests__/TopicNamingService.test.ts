@@ -319,27 +319,6 @@ describe('TopicNamingService', () => {
     expect(mocks.broadcast).not.toHaveBeenCalled()
   })
 
-  it('falls back when the quick model points to an external-CLI provider', async () => {
-    MockMainPreferenceServiceUtils.setPreferenceValue('feature.quick_assistant.model_id', 'claude-code::haiku')
-    mocks.getProviderByProviderId.mockReturnValue({ authMethods: ['external-cli'] })
-
-    await createService().maybeRenameFromConversationSummary('topic-1', 'assistant-1', 'message-1', {
-      role: 'assistant',
-      parts: [{ type: 'text', text: 'Assistant response' }]
-    } as never)
-
-    expect(mocks.getModelByKey).not.toHaveBeenCalledWith('claude-code', 'haiku')
-    expect(mocks.generateText).toHaveBeenCalledWith(
-      expect.objectContaining({
-        uniqueModelId: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
-      })
-    )
-    expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
-      'Quick assistant model is not usable for topic naming; falling back to managed CherryAI default',
-      { configured: 'claude-code::haiku' }
-    )
-  })
-
   it('uses an oauth login-based quick model (e.g. Codex/Grok) for topic naming', async () => {
     MockMainPreferenceServiceUtils.setPreferenceValue('feature.quick_assistant.model_id', 'openai-codex::gpt-5')
     mocks.getProviderByProviderId.mockReturnValue({ authMethods: ['oauth'] })

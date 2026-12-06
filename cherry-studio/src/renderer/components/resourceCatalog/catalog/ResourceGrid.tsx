@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  FolderSearch,
   Import,
   Library,
   Pencil,
@@ -76,7 +75,6 @@ interface Props {
   /** Open the community assistant library dialog. When omitted the add menu hides the library item. */
   onOpenAssistantLibrary?: () => void
   onOpenSkillMarketplace: () => void
-  onOpenSystemSkills?: () => void
   groups: GroupItem[]
   activeGroupId: string | null
   onGroupFilter: (groupId: string | null) => void
@@ -166,11 +164,10 @@ function AssistantAddActions({ onNew, onImport, onExportAssistants, onOpenLibrar
 
 interface SkillAddActionsProps {
   onSearchMarketplace: () => void
-  onSearchSystem?: () => void
   onImportLocal: () => void
 }
 
-function SkillAddActions({ onSearchMarketplace, onSearchSystem, onImportLocal }: SkillAddActionsProps) {
+function SkillAddActions({ onSearchMarketplace, onImportLocal }: SkillAddActionsProps) {
   const { t } = useTranslation()
 
   return (
@@ -187,12 +184,6 @@ function SkillAddActions({ onSearchMarketplace, onSearchSystem, onImportLocal }:
           <Search size={13} />
           <span>{t('library.skill_add.online_search')}</span>
         </DropdownMenuItem>
-        {onSearchSystem ? (
-          <DropdownMenuItem onSelect={onSearchSystem} className="gap-2">
-            <FolderSearch size={13} />
-            <span>{t('library.skill_add.system_search')}</span>
-          </DropdownMenuItem>
-        ) : null}
         <DropdownMenuItem onSelect={onImportLocal} className="gap-2">
           <Import size={13} />
           <span>{t('library.skill_add.local_import')}</span>
@@ -218,7 +209,6 @@ export const ResourceGrid: FC<Props> = ({
   onExportAssistants,
   onOpenAssistantLibrary,
   onOpenSkillMarketplace,
-  onOpenSystemSkills,
   groups,
   activeGroupId,
   onGroupFilter,
@@ -343,11 +333,7 @@ export const ResourceGrid: FC<Props> = ({
         onOpenLibrary={onOpenAssistantLibrary}
       />
     ) : activeResourceType === 'skill' ? (
-      <SkillAddActions
-        onSearchMarketplace={onOpenSkillMarketplace}
-        onSearchSystem={onOpenSystemSkills}
-        onImportLocal={() => onCreate('skill')}
-      />
+      <SkillAddActions onSearchMarketplace={onOpenSkillMarketplace} onImportLocal={() => onCreate('skill')} />
     ) : (
       <Button
         variant="default"

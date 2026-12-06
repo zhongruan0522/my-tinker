@@ -106,7 +106,7 @@ it.each(['error', 'unresolved'] as const)('reports an ordinary queued %s failure
 it('surfaces the trailing text detail when an error finish carries no data-error part', async () => {
   const ipc = projectionIpc()
   const topic = 'unstructured-error-detail'
-  const detail = 'Claude Code open: native-storage-unavailable'
+  const detail = 'runtime open failed'
   const { result } = renderHook(() => {
     const feedback = useConversationErrorToasts(topic)
     useTopicCompletion(topic, [], feedback.onFinish)

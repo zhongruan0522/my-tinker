@@ -8,7 +8,6 @@ import { Sortable } from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
 import apiGatewayIcon from '@renderer/assets/images/apps/launchpad-api-gateway.svg'
 import assistantsIcon from '@renderer/assets/images/apps/launchpad-assistants.svg'
-import codeToolsIcon from '@renderer/assets/images/apps/launchpad-code-tools.svg'
 import filesIcon from '@renderer/assets/images/apps/launchpad-files.svg'
 import knowledgeIcon from '@renderer/assets/images/apps/launchpad-knowledge.svg'
 import marketplaceIcon from '@renderer/assets/images/apps/launchpad-marketplace.svg'
@@ -20,7 +19,6 @@ import SidebarShortcutIcon from '@renderer/components/icons/SidebarShortcutIcon'
 import { useLaunchpadAppOrder } from '@renderer/hooks/useLaunchpadAppOrder'
 import { useSidebarShortcuts } from '@renderer/hooks/useSidebarShortcuts'
 import { getSidebarIconLabelKey } from '@renderer/i18n/label'
-import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
 import type { SidebarAppId } from '@renderer/utils/sidebar'
 import { createSidebarShortcutTarget, getSidebarMenuPath, SIDEBAR_SHORTCUT_PROVIDER_IDS } from '@renderer/utils/sidebar'
@@ -40,7 +38,6 @@ const APP_ICON_SOURCES: Record<SidebarAppId, string> = {
   translate: translateIcon,
   knowledge: knowledgeIcon,
   files: filesIcon,
-  code_tools: codeToolsIcon,
   notes: notesIcon,
   api_gateway: apiGatewayIcon
 }
@@ -89,10 +86,6 @@ export default function LaunchpadPage() {
 
   const openLaunchpadItem = (favorite: SidebarAppId) => {
     if (shouldSuppressLaunchClick(favorite)) return
-    if (favorite === 'code_tools') {
-      openSettingsTab('/settings/local-agents')
-      return
-    }
 
     // Launchpad opens each app at its base entry (chat -> new conversation).
     // Resuming the last-used instance is the sidebar's job, not the launcher's.

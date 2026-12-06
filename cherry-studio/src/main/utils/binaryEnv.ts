@@ -3,8 +3,6 @@ import path from 'path'
 import { application } from '@application'
 import { isMac, isWin } from '@main/core/platform'
 
-import { getBundledGitDir } from './bundledGit'
-
 /**
  * Layout and environment primitives for Cherry-managed binaries — where the
  * binaries live and what Cherry injects into a child process's env, independent
@@ -84,14 +82,14 @@ export function getBinarySearchDirs(): string[] {
 }
 
 /**
- * Env injected into every process that *runs* a managed binary (the CLIs, the
- * mise shims, ripgrep, …). Carries only `MISE_*` so the shims resolve against
+ * Env injected into every process that *runs* a managed binary (the mise shims,
+ * ripgrep, bun, babeldoc, …). Carries only `MISE_*` so the shims resolve against
  * Cherry's isolated mise data dir.
  *
- * Deliberately does NOT relocate `HOME`/`XDG_*`: the tools we launch
- * (claude/codex/gemini/qwen, the OpenClaw gateway) must read the user's real
- * home for their config and credentials. HOME/XDG isolation belongs only to the
- * mise *install* subprocess — see `getBinaryIsolatedHomeEnv()`.
+ * Deliberately does NOT relocate `HOME`/`XDG_*`: the tools launched through the
+ * mise shims (uv, bun, babeldoc) must read the user's real home for their own
+ * configuration. HOME/XDG isolation belongs only to the mise *install*
+ * subprocess — see `getBinaryIsolatedHomeEnv()`.
  */
 export function getBinaryExecutionEnv(): Record<string, string> {
   const dataDir = binaryDataDir()
@@ -117,8 +115,8 @@ export function getBinaryExecutionEnv(): Record<string, string> {
  * the mise install subprocess (`BinaryManager.buildIsolatedEnv`) so mise and the
  * package managers it drives cannot read user-level config/creds
  * (`~/.npmrc`, `~/.netrc`, …). Never fold this into the shared execution env, or
- * the launched CLIs read their config/creds from the isolated dir and appear
- * logged-out on every run.
+ * the launched tools read their configuration from the isolated dir instead of
+ * the user's.
  */
 export function getBinaryIsolatedHomeEnv(): Record<string, string> {
   const dataDir = binaryDataDir()
@@ -201,20 +199,4 @@ export function mergeBinaryExecutionEnv(
     ...mergePathPrefixes(env, [binaryEnv.MISE_SHIMS_DIR, ...extraPathPrefixes]),
     ...binaryEnv
   }
-}
-
-/**
- * Append the bundled MinGit dir (Windows-only; null elsewhere) to the tail of
- * every PATH-cased key so a launched CLI resolves a bare `git` as a last resort
- * while any git already on PATH keeps winning (#16402).
- */
-export function appendBundledGitPathTail(env: Record<string, string>): void {
-  const gitDir = getBundledGitDir()
-  if (!gitDir) return
-  const pathKeys = Object.keys(env).filter((key) => key.toLowerCase() === 'path')
-  const canonicalKey = pathKeys[0] ?? 'Path'
-  const segments = pathKeys.flatMap((key) => (env[key] ?? '').split(';'))
-  const updated = dedupePathSegments([...segments, gitDir]).join(';')
-  for (const key of pathKeys) env[key] = updated
-  if (pathKeys.length === 0) env[canonicalKey] = updated
 }

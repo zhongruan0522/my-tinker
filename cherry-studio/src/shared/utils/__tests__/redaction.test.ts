@@ -5,7 +5,6 @@ import {
   isSensitiveKey,
   redactDeep,
   REDACTED,
-  redactLiteral,
   redactRecord,
   redactSecretText,
   redactServerKey,
@@ -343,16 +342,5 @@ describe('redactSecretText', () => {
     const message = realTomlParseErrorMessage(`api_key = "sk-ant-don't-SECRET"\nbroken=====`)
     expect(message).toContain('SECRET') // sanity: the real message does leak it pre-redaction
     expect(redactSecretText(message)).not.toContain('SECRET')
-  })
-})
-
-describe('redactLiteral', () => {
-  it('replaces an exact runtime-known secret everywhere', () => {
-    expect(redactLiteral('prefix sk-abc middle sk-abc end', 'sk-abc')).toBe(`prefix ${REDACTED} middle ${REDACTED} end`)
-  })
-
-  it('ignores an empty secret instead of destroying the text', () => {
-    expect(redactLiteral('text', '')).toBe('text')
-    expect(redactLiteral('text', undefined)).toBe('text')
   })
 })

@@ -284,8 +284,7 @@ vi.mock('@application', () => ({
         'app.database.file': '/mock/userData/Data/cherrystudio.sqlite',
         'feature.backup.temp': '/mock/temp/backup',
         'feature.backup.restore.file': '/mock/userData/Data/restore-journal.json',
-        'feature.backup.restore.staging': '/mock/userData/restore-staging',
-        'feature.agents.claude.root': '/mock/userData/Data/Agents/.claude'
+        'feature.backup.restore.staging': '/mock/userData/restore-staging'
       }
       const base = paths[key] ?? '/mock/unknown'
       return filename ? `${base}/${filename}` : base
@@ -352,7 +351,6 @@ describe('BackupManager direct v2 data compatibility', () => {
       cache: true,
       indexedDB: true,
       localStorage: true,
-      appClaude: true,
       data: false
     }
   }
@@ -363,7 +361,6 @@ describe('BackupManager direct v2 data compatibility', () => {
       cache: true,
       indexedDB: true,
       localStorage: true,
-      appClaude: false,
       data: true
     }
   }
@@ -566,7 +563,6 @@ describe('BackupManager direct v2 data compatibility', () => {
           cache: true,
           indexedDB: true,
           localStorage: true,
-          appClaude: false,
           data: true
         }
       }),
@@ -654,7 +650,6 @@ describe('BackupManager direct v2 data compatibility', () => {
     expect(options.excludeRelativePath('cherrystudio.sqlite-shm')).toBe(true)
     expect(options.excludeRelativePath('restore-journal.json')).toBe(true)
     expect(options.excludeRelativePath('restore-journal.json.tmp')).toBe(true)
-    expect(options.excludeRelativePath('Agents/.claude/projects/session.jsonl')).toBe(false)
     expect(options.excludeRelativePath('Files/document.pdf')).toBe(false)
   })
 
@@ -678,7 +673,7 @@ describe('BackupManager direct v2 data compatibility', () => {
     expect(options.excludeRelativePath('cherrystudio.sqlite-wal')).toBe(true)
     expect(options.excludeRelativePath('cherrystudio.sqlite-shm')).toBe(true)
     expect(options.excludeRelativePath('restore-journal.json')).toBe(true)
-    expect(options.excludeRelativePath('Agents')).toBe(true)
+    expect(options.excludeRelativePath('Skills')).toBe(true)
     expect(options.excludeRelativePath('Files/document.pdf')).toBe(true)
     expect(fs.writeJson).toHaveBeenCalledWith(
       '/mock/temp/backup/create-operation-id/metadata.json',
@@ -689,7 +684,6 @@ describe('BackupManager direct v2 data compatibility', () => {
           cache: true,
           indexedDB: false,
           localStorage: false,
-          appClaude: false,
           data: true
         }
       }),
@@ -784,7 +778,6 @@ describe('BackupManager direct v2 data compatibility', () => {
     vi.mocked(fs.lstat).mockResolvedValue(createStats('file') as never)
     vi.mocked(fs.pathExists).mockImplementation(async (entryPath) => String(entryPath).startsWith('/mock/userData/'))
     vi.spyOn(backupManager as any, 'stageArchiveDirectory').mockResolvedValue(undefined)
-    vi.spyOn(backupManager as any, 'copyClaudeState').mockResolvedValue(undefined)
     vi.spyOn(backupManager as any, 'validateStagedDatabase').mockReturnValue([
       { folderMillis: 1, hash: 'migration-hash' }
     ])
@@ -868,12 +861,7 @@ describe('BackupManager direct v2 data compatibility', () => {
             stagingPath: 'restore-staging/operation-id/resources/cache.json'
           }),
           expect.objectContaining({ kind: 'overwrite', livePath: 'IndexedDB' }),
-          expect.objectContaining({ kind: 'overwrite', livePath: 'Local Storage' }),
-          expect.objectContaining({
-            kind: 'overwrite',
-            livePath: 'Data/Agents/.claude',
-            asidePath: 'restore-staging/operation-id/aside/Data/Agents/.claude'
-          })
+          expect.objectContaining({ kind: 'overwrite', livePath: 'Local Storage' })
         ])
       })
     )
@@ -1199,7 +1187,7 @@ describe('BackupManager direct v2 data compatibility', () => {
     }
   })
 
-  it('restores complete-Data version 7 archives without reading standalone SQLite or .claude resources', async () => {
+  it('restores complete-Data version 7 archives without reading standalone SQLite resources', async () => {
     arrangeDirectRestore(completeDataMetadata)
     vi.mocked(fs.lstat).mockImplementation(async (entryPath) => {
       return createStats(String(entryPath) === '/extract/Data' ? 'directory' : 'file') as never
@@ -1216,7 +1204,6 @@ describe('BackupManager direct v2 data compatibility', () => {
       '/extract/cherrystudio.sqlite',
       '/mock/userData/restore-staging/operation-id/work.sqlite'
     )
-    expect((backupManager as any).copyClaudeState).not.toHaveBeenCalled()
     expect(createDataResources).toHaveBeenCalledWith(
       '/mock/userData/restore-staging/operation-id',
       '/mock/userData/restore-staging/operation-id/resources/Data'
@@ -1263,7 +1250,7 @@ describe('BackupManager direct v2 data compatibility', () => {
     )
   })
 
-  it('journals Data children without overlapping SQLite, the restore journal, or .claude', async () => {
+  it('journals Data children without overlapping SQLite or the restore journal', async () => {
     arrangeDirectRestore({
       ...metadata,
       resources: { ...metadata.resources, data: true }
@@ -1271,10 +1258,10 @@ describe('BackupManager direct v2 data compatibility', () => {
     vi.mocked(fs.readdir).mockImplementation(async (entryPath) => {
       const directory = String(entryPath)
       if (directory === '/mock/userData/restore-staging/operation-id/resources/Data') {
-        return ['Files', 'Agents'] as never
+        return ['Files', 'Skills'] as never
       }
       if (directory === '/mock/userData/Data') {
-        return ['Files', 'Agents', 'KnowledgeBase', 'cherrystudio.sqlite', 'restore-journal.json'] as never
+        return ['Files', 'Skills', 'KnowledgeBase', 'cherrystudio.sqlite', 'restore-journal.json'] as never
       }
       return [] as never
     })
@@ -1283,7 +1270,7 @@ describe('BackupManager direct v2 data compatibility', () => {
       if (
         entry === '/extract/Data' ||
         entry.startsWith('/mock/userData/restore-staging/operation-id/resources/Data/') ||
-        ['/mock/userData/Data/Files', '/mock/userData/Data/Agents', '/mock/userData/Data/KnowledgeBase'].includes(entry)
+        ['/mock/userData/Data/Files', '/mock/userData/Data/Skills', '/mock/userData/Data/KnowledgeBase'].includes(entry)
       ) {
         return createStats('directory') as never
       }
@@ -1297,14 +1284,9 @@ describe('BackupManager direct v2 data compatibility', () => {
     const dataResourcePaths = journal.fileResources
       .map((resource: { livePath: string }) => resource.livePath)
       .filter((livePath: string) => livePath.startsWith('Data/'))
-    expect(dataResourcePaths).toEqual(['Data/Agents', 'Data/Files', 'Data/KnowledgeBase'])
+    expect(dataResourcePaths).toEqual(['Data/Files', 'Data/KnowledgeBase', 'Data/Skills'])
     expect(dataResourcePaths).not.toContain('Data/cherrystudio.sqlite')
     expect(dataResourcePaths).not.toContain('Data/restore-journal.json')
-    expect(dataResourcePaths).not.toContain('Data/Agents/.claude')
-    expect((backupManager as any).copyClaudeState).toHaveBeenCalledWith(
-      '/extract/.claude',
-      '/mock/userData/restore-staging/operation-id/resources/Data/Agents/.claude'
-    )
     expect(fs.ensureDir).toHaveBeenCalledWith(
       '/mock/userData/restore-staging/operation-id/resources/Data/KnowledgeBase'
     )
@@ -1343,8 +1325,9 @@ describe('BackupManager direct v2 data compatibility', () => {
       ...completeDataMetadata,
       resources: {
         ...completeDataMetadata.resources,
-        database: false,
-        appClaude: true
+        database: true,
+        indexedDB: false,
+        localStorage: false
       }
     })
 
@@ -1424,37 +1407,6 @@ describe('BackupManager direct v2 data compatibility', () => {
     expect(direct).toHaveBeenCalledTimes(1)
     releaseFirst()
     await expect(first).resolves.toBe('/backups/first.zip')
-  })
-
-  it('restores legacy standalone .claude state but excludes the generated skills mirror', async () => {
-    vi.mocked(fs.lstat).mockImplementation(async (entryPath) => {
-      return createStats(String(entryPath).endsWith('settings.json') ? 'file' : 'directory') as never
-    })
-    vi.mocked(fs.readdir).mockResolvedValue([
-      createDirent('skills'),
-      createDirent('projects'),
-      createDirent('settings.json')
-    ] as never)
-    const copyDirectory = vi.spyOn(backupManager as any, 'copyDirWithProgress').mockResolvedValue(undefined)
-
-    await (backupManager as any).copyClaudeState('/mock/userData/Data/Agents/.claude', '/archive/.claude')
-
-    expect(copyDirectory).toHaveBeenCalledWith(
-      '/mock/userData/Data/Agents/.claude/projects',
-      '/archive/.claude/projects',
-      expect.any(Function),
-      { dereferenceSymlinks: false }
-    )
-    expect(fs.copy).toHaveBeenCalledWith(
-      '/mock/userData/Data/Agents/.claude/settings.json',
-      '/archive/.claude/settings.json'
-    )
-    expect(copyDirectory).not.toHaveBeenCalledWith(
-      expect.stringContaining('/skills'),
-      expect.anything(),
-      expect.anything(),
-      expect.anything()
-    )
   })
 })
 
@@ -1683,7 +1635,7 @@ describe('BackupManager.copyDirWithProgress', () => {
       )
     })
 
-    it.each(['.claude', 'notleveldb'])(
+    it.each(['Documents', 'notleveldb'])(
       'should reject EBUSY for a LOCK file in non-LevelDB directory %s during an automatic backup copy',
       async (parentDirectory) => {
         const busyFileError = createBusyFileError()
@@ -1730,7 +1682,7 @@ describe('BackupManager.copyDirWithProgress', () => {
       vi.mocked(fs.copy).mockRejectedValueOnce(busyFileError)
 
       await expect(
-        (backupManager as any).copyDirWithProgress('/src/.claude', '/dest/.claude', vi.fn(), {
+        (backupManager as any).copyDirWithProgress('/src/Documents', '/dest/Documents', vi.fn(), {
           dereferenceSymlinks: false
         })
       ).rejects.toBe(busyFileError)

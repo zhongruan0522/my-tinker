@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { SerializedError } from '@renderer/types/error'
 
-import { classifyError, getLocalModelResolutionFailure, isUnattributedClaudeCodeExit } from '../errorClassifier'
+import { classifyError, getLocalModelResolutionFailure } from '../errorClassifier'
 import { serializeToastError } from '../errorToast'
 
 function makeError(overrides: Partial<SerializedError> = {}): SerializedError {
@@ -182,81 +182,11 @@ required service tier.`
       'quota'
     ],
     [Object.assign(new Error('Too many requests'), { status: 429 }), 'rate_limit'],
-    [{ name: 'Error', message: 'Process exited', stack: null, claudeCodeExitCategory: 'proxy' }, 'proxy'],
     ['net::ERR_INTERNET_DISCONNECTED', 'network'],
     ['Unexplained failure', 'unknown']
   ] as const)('preserves the diagnosis when a thrown value enters a toast (%s)', (error, category) => {
     expect(classifyError(serializeToastError(error)).category).toBe(category)
   })
-  it.each([
-    ['auth', '/settings/provider?id=anthropic'],
-    ['model', '/settings/provider?id=anthropic'],
-    ['rate_limit', '/settings/provider?id=anthropic'],
-    ['network', '/settings/general'],
-    ['mcp', '/settings/mcp/servers'],
-    ['unknown', null]
-  ] as const)('uses an explicit Claude Code %s exit category', (category, navTarget) => {
-    expect(
-      classifyError(
-        {
-          name: 'ClaudeCodeProcessExitError',
-          message: 'Claude Code process exited with code 1',
-          stack: null,
-          claudeCodeExitCategory: category
-        },
-        'anthropic'
-      )
-    ).toMatchObject({ category, navTarget })
-  })
-
-  it('falls back to the message when the exit category is not one the app knows', () => {
-    const result = classifyError(
-      makeError({ message: 'HTTP 429 too many requests', claudeCodeExitCategory: 'sandbox_denied' }),
-      'anthropic'
-    )
-    expect(result.category).toBe('rate_limit')
-  })
-
-  it('routes ACP local-agent Authentication required errors (without HTTP status or API key mention) to local_agent_auth', () => {
-    expect(classifyError(makeError({ message: 'Authentication required: Authentication is required.' }))).toEqual({
-      category: 'auth',
-      i18nKey: 'error.diagnosis.local_agent_auth',
-      navTarget: '/settings/provider'
-    })
-
-    // HTTP 401 or explicit API key mentions keep the standard auth diagnosis.
-    expect(classifyError(makeError({ message: 'Authentication required', statusCode: 401 }))).toMatchObject({
-      category: 'auth',
-      i18nKey: 'error.diagnosis.auth'
-    })
-    expect(
-      classifyError(makeError({ message: 'Authentication required', statusCode: undefined }), 'openai')
-    ).toMatchObject({ category: 'auth', i18nKey: 'error.diagnosis.auth' })
-  })
-
-  it('routes LOCAL_AGENT_HOST_REQUIRED errors (top-level or nested) to local_agent_host_required', () => {
-    expect(
-      classifyError(
-        makeError({
-          code: 'LOCAL_AGENT_HOST_REQUIRED',
-          message: 'ZCode requires ZCode Desktop / zcode CLI to be installed (or configured via ZCODE_BIN).'
-        })
-      )
-    ).toEqual({
-      category: 'unknown',
-      i18nKey: 'error.diagnosis.local_agent_host_required',
-      navTarget: '/settings/provider'
-    })
-
-    expect(
-      classifyError(makeCopiedRetry('Agent host missing', [makeError({ code: 'LOCAL_AGENT_HOST_REQUIRED' })]))
-    ).toEqual({
-      category: 'unknown',
-      i18nKey: 'error.diagnosis.local_agent_host_required',
-      navTarget: '/settings/provider'
-    })
-  })
-
   it('returns unknown for undefined error', () => {
     const result = classifyError(undefined)
     expect(result.category).toBe('unknown')
@@ -372,7 +302,7 @@ required service tier.`
     expect(classifyError(terminalRateLimit).category).toBe('rate_limit')
   })
 
-  it('keeps outer status, provider category, Claude category, and finishReason ahead of a terminal 503', () => {
+  it('keeps outer status, provider category, and finishReason ahead of a terminal 503', () => {
     const terminalServer = [
       makeApiCallAttempt({ statusCode: 503, providerErrorCategory: 'server', message: 'unauthorized' })
     ]
@@ -389,9 +319,6 @@ required service tier.`
     expect(
       classifyError(makeCopiedRetry('unauthorized', terminalServer, { providerErrorCategory: 'quota' })).category
     ).toBe('quota')
-    expect(
-      classifyError(makeCopiedRetry('unauthorized', terminalServer, { claudeCodeExitCategory: 'mcp' })).category
-    ).toBe('mcp')
     expect(
       classifyError(makeCopiedRetry('blocked by safety', terminalServer, { finishReason: 'SAFETY' })).category
     ).toBe('content')
@@ -610,6 +537,16 @@ required service tier.`
   })
 
   // Rate limit
+  it('sends an unsupported Codex model to the provider settings', () => {
+    const error = makeError({ message: 'model is not supported when using Codex with a ChatGPT account' })
+    expect(classifyError(error, 'openai-codex')).toMatchObject({
+      category: 'model',
+      i18nKey: 'error.diagnosis.codex_model_unsupported',
+      navTarget: '/settings/provider?id=openai-codex'
+    })
+    expect(classifyError(error).navTarget).toBe('/settings/provider')
+  })
+
   it('classifies 429 as rate_limit', () => {
     const result = classifyError(makeError({ statusCode: 429 }))
     expect(result.category).toBe('rate_limit')
@@ -677,14 +614,6 @@ required service tier.`
   it('classifies econnrefused as network', () => {
     const result = classifyError(makeError({ message: 'connect ECONNREFUSED 127.0.0.1:443' }))
     expect(result.category).toBe('network')
-  })
-
-  it('offers network recovery for the embedded runtime connection code', () => {
-    expect(classifyError(makeError({ message: 'API Error: Unable to connect to API (ConnectionRefused)' }))).toEqual({
-      category: 'network',
-      i18nKey: 'error.diagnosis.network',
-      navTarget: '/settings/general'
-    })
   })
 
   it('does not infer a network failure from explanatory connection prose in provider data', () => {
@@ -994,43 +923,4 @@ it('uses the terminal structured quota identity ahead of copied retry text, pres
     makeApiCallAttempt({ statusCode: 429, message: 'Too Many Requests' })
   ])
   expect(classifyError(unmarkedTerminal).category).toBe('rate_limit')
-})
-
-describe('isUnattributedClaudeCodeExit', () => {
-  it.each([
-    ['POSIX code', { processExitCode: 134 }, true],
-    ['code 3 control', { processExitCode: 3 }, true],
-    ['Windows status', { processExitCode: 3221225785 }, true],
-    ['signal only', { processExitSignal: 'SIGABRT' }, true],
-    ['null code with signal', { processExitCode: null, processExitSignal: 'SIGABRT' }, true],
-    ['recognised category', { claudeCodeExitCategory: 'auth', processExitCode: 1 }, false],
-    ['invalid category', { claudeCodeExitCategory: 'future-category', processExitCode: 134 }, false],
-    ['missing reference', { diagnosticReference: undefined, processExitCode: 134 }, false],
-    ['empty reference', { diagnosticReference: '', processExitCode: 134 }, false],
-    ['blank reference', { diagnosticReference: ' \t ', processExitCode: 134 }, false],
-    ['code zero', { processExitCode: 0 }, false],
-    ['code zero with signal', { processExitCode: 0, processExitSignal: 'SIGABRT' }, false],
-    ['no exit status', {}, false],
-    ['blank signal', { processExitSignal: ' \t ' }, false],
-    ['string code', { processExitCode: '134' }, false],
-    ['string code with signal', { processExitCode: '134', processExitSignal: 'SIGABRT' }, false],
-    ['fractional code', { processExitCode: 1.5 }, false],
-    ['unsafe integer', { processExitCode: Number.MAX_SAFE_INTEGER + 1 }, false],
-    ['non-finite code', { processExitCode: Infinity }, false],
-    ['ordinary error mentioning 134', { claudeCodeExitCategory: undefined, message: 'Unmapped failure 134' }, false]
-  ] as const)('%s', (_case, fields, expected) => {
-    expect(
-      isUnattributedClaudeCodeExit(
-        makeError({
-          claudeCodeExitCategory: 'unknown',
-          diagnosticReference: 'diagnostic-ref',
-          ...fields
-        })
-      )
-    ).toBe(expected)
-  })
-
-  it('does not attribute an absent error', () => {
-    expect(isUnattributedClaudeCodeExit()).toBe(false)
-  })
 })

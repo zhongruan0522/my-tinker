@@ -51,7 +51,7 @@ export function useCherryCloudModelSelectorPolicy({
   }, [isCherryAIPinned, prioritizedProviderIds, providers])
   const { isModelHidden, isModelFree, getModelDescription, isModelUnavailable } = availability
   const modelFilter = useCallback<ModelSelectorFilter>(
-    (model, provider) => !isModelHidden(model, false) && (filter?.(model, provider) ?? true),
+    (model, provider) => !isModelHidden(model) && (filter?.(model, provider) ?? true),
     [isModelHidden, filter]
   )
   const getModelPresentation = useCallback(

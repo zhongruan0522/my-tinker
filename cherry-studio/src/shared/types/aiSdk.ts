@@ -21,7 +21,7 @@ type NotUndefined<T> = Exclude<T, undefined>
  *   - `undefined` → parameter is omitted from the request
  *   - `null` → verbosity is explicitly disabled
  */
-export type OpenAIVerbosity = OpenAI.Responses.ResponseTextConfig['verbosity']
+type OpenAIVerbosity = OpenAI.Responses.ResponseTextConfig['verbosity']
 export type ValidOpenAIVerbosity = NotUndefined<OpenAIVerbosity>
 
 /**

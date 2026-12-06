@@ -10,30 +10,22 @@ import { PluginError } from '@main/utils/markdownParser'
 
 const {
   installMock,
-  setMirrorEnabledMock,
   uninstallMock,
   installFromZipMock,
   installFromDirectoryMock,
-  discoverSystemMock,
   getByIdMock,
   getInstalledSkillDirectoryMock,
-  importSystemMock,
-  syncExternalExportsMock,
   reconcileMock,
   reconcileSkillMock,
   checkRemoteUpdateMock,
   applyRemoteUpdateMock
 } = vi.hoisted(() => ({
   installMock: vi.fn(),
-  setMirrorEnabledMock: vi.fn(),
   uninstallMock: vi.fn(),
   installFromZipMock: vi.fn(),
   installFromDirectoryMock: vi.fn(),
-  discoverSystemMock: vi.fn(),
   getByIdMock: vi.fn(),
   getInstalledSkillDirectoryMock: vi.fn(),
-  importSystemMock: vi.fn(),
-  syncExternalExportsMock: vi.fn(),
   reconcileMock: vi.fn(),
   reconcileSkillMock: vi.fn(),
   checkRemoteUpdateMock: vi.fn(),
@@ -51,15 +43,11 @@ vi.mock('@main/ai/skills/SkillService', () => ({
   },
   skillService: {
     install: installMock,
-    setMirrorEnabled: setMirrorEnabledMock,
     uninstall: uninstallMock,
     installFromZip: installFromZipMock,
     installFromDirectory: installFromDirectoryMock,
-    discoverSystem: discoverSystemMock,
     getById: getByIdMock,
     getInstalledSkillDirectory: getInstalledSkillDirectoryMock,
-    importSystem: importSystemMock,
-    syncExternalExports: syncExternalExportsMock,
     reconcileSkills: reconcileMock,
     reconcileSkill: reconcileSkillMock,
     checkRemoteUpdate: checkRemoteUpdateMock,
@@ -81,31 +69,6 @@ beforeEach(() => {
 })
 
 describe('skillHandlers', () => {
-  it('routes export-only reconciliation without running full reconciliation', async () => {
-    syncExternalExportsMock.mockResolvedValueOnce(undefined)
-    await skillHandlers['skill.reconcile']({ externalExportsOnly: true }, ctx)
-    expect(syncExternalExportsMock).toHaveBeenCalledOnce()
-    expect(reconcileMock).not.toHaveBeenCalled()
-    expect(reconcileSkillMock).not.toHaveBeenCalled()
-  })
-
-  it('returns mirror mutation data directly and propagates failures to IpcApi', async () => {
-    const skill = { id: 's1', mirrorEnabled: false }
-    setMirrorEnabledMock.mockResolvedValueOnce(skill)
-    await expect(
-      skillHandlers['skill.set_mirror_enabled']({ skillId: 's1', mirrorEnabled: false }, ctx)
-    ).resolves.toEqual(skill)
-    const error = new Error('export denied')
-    setMirrorEnabledMock.mockRejectedValueOnce(error)
-    await expect(skillHandlers['skill.set_mirror_enabled']({ skillId: 's1', mirrorEnabled: true }, ctx)).rejects.toBe(
-      error
-    )
-    setMirrorEnabledMock.mockResolvedValueOnce(null)
-    await expect(
-      skillHandlers['skill.set_mirror_enabled']({ skillId: 'missing', mirrorEnabled: true }, ctx)
-    ).rejects.toThrow('Skill not found')
-  })
-
   it('install wraps the installed skill in a success envelope', async () => {
     installMock.mockResolvedValue({ id: 's1' })
     expect(await skillHandlers['skill.install']({ installSource: 'src' }, ctx)).toEqual({
@@ -226,13 +189,6 @@ describe('skillHandlers', () => {
     expect(logger.error).toHaveBeenLastCalledWith('Failed to install skill', error)
   })
 
-  it('discover_system returns native IpcApi data without a nested SkillResult envelope', async () => {
-    discoverSystemMock.mockResolvedValue([{ id: 'candidate-1' }])
-
-    await expect(skillHandlers['skill.discover_system']({}, ctx)).resolves.toEqual([{ id: 'candidate-1' }])
-    expect(discoverSystemMock).toHaveBeenCalledWith()
-  })
-
   it('scopes reconcile to one Skill when skillId is present', async () => {
     reconcileSkillMock.mockResolvedValue(undefined)
 
@@ -322,14 +278,6 @@ describe('skillHandlers', () => {
 
     await expect(skillHandlers['skill.folder.open']({ skillId: 's1' }, ctx)).rejects.toThrow(
       'Failed to open skill folder: The file does not exist'
-    )
-  })
-
-  it('import_system lets errors propagate to IpcApi', async () => {
-    importSystemMock.mockRejectedValue(new Error('import failed'))
-
-    await expect(skillHandlers['skill.import_system']({ directoryPath: '/skill' }, ctx)).rejects.toThrow(
-      'import failed'
     )
   })
 })

@@ -15,7 +15,6 @@ import {
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
-  openSettingsTab: vi.fn(),
   setSidebarFavorites: vi.fn<(value: SidebarShortcutItem[]) => Promise<void>>(() => Promise.resolve()),
   sidebarFavorites: [] as SidebarShortcutItem[],
   setAppOrder: vi.fn(() => Promise.resolve()),
@@ -45,10 +44,6 @@ vi.mock('@data/hooks/usePreference', () => ({
     if (key === 'ui.launchpad.app_order') return [mocks.appOrder, mocks.setAppOrder]
     return [mocks.sidebarFavorites, mocks.setSidebarFavorites]
   }
-}))
-
-vi.mock('@renderer/components/icons/SvgIcon', () => ({
-  OpenClawSidebarIcon: (props: React.ComponentProps<'svg'>) => <svg aria-hidden="true" {...props} />
 }))
 
 vi.mock('@renderer/components/command', () => ({
@@ -97,8 +92,6 @@ vi.mock('@renderer/hooks/useSidebarShortcuts', () => ({
   })
 }))
 
-vi.mock('@renderer/services/mainWindowNavigation', () => ({ openSettingsTab: mocks.openSettingsTab }))
-
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate
 }))
@@ -112,8 +105,7 @@ vi.mock('react-i18next', () => ({
           'title.paintings': 'Paintings',
           'title.marketplace': 'Marketplace',
           'assistants.presets.title': 'Library',
-          'code.title': 'Code',
-          'code.api_gateway.title': 'Unified Gateway',
+          'apiGateway.title': 'Unified Gateway',
           'files.title': 'Files',
           'knowledge.title': 'Knowledge',
           'launchpad.apps': 'Apps',
@@ -177,9 +169,7 @@ describe('LaunchpadPage', () => {
       .getAllByRole('button')
       .map((button) => button.textContent)
       .filter((label): label is string =>
-        ['Translate', 'Chat', 'Paintings', 'Library', 'Knowledge', 'Files', 'Code', 'Notes', 'OpenClaw'].includes(
-          label ?? ''
-        )
+        ['Translate', 'Chat', 'Paintings', 'Library', 'Knowledge', 'Files', 'Notes'].includes(label ?? '')
       )
 
     expect(appLabels.slice(0, 3)).toEqual(['Translate', 'Chat', 'Paintings'])
@@ -207,16 +197,6 @@ describe('LaunchpadPage', () => {
     expect(persisted.slice(0, 3)).toEqual(['assistants', 'paintings', 'translate'])
     expect(persisted).toHaveLength(systemSortable.items.length)
     expect(mocks.setSidebarFavorites).not.toHaveBeenCalled()
-  })
-
-  it('opens Code Mate settings without replacing the launchpad tab', async () => {
-    const user = userEvent.setup()
-    render(<LaunchpadPage />)
-
-    await user.click(screen.getByRole('button', { name: 'Code' }))
-
-    expect(mocks.openSettingsTab).toHaveBeenCalledExactlyOnceWith('/settings/local-agents')
-    expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
   it('navigates knowledge inside the current launchpad tab', async () => {

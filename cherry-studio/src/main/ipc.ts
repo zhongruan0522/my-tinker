@@ -72,8 +72,6 @@ export async function registerIpc() {
 
   // system
   handleGuarded(IpcChannel.System_GetHostname, getHostname)
-  // Git Bash has no IPC: the Claude Code runtime resolves it in-process via
-  // autoDiscoverGitBash() (ai/runtime/claudeCode/settingsBuilder.ts).
 
   // backup
   handleGuarded(IpcChannel.Backup_Backup, (event, fileName, destinationPath, slimBackup) =>

@@ -11,8 +11,6 @@ import { browserHandlers } from './browser'
 import { cherryCloudHandlers } from './cherryCloud'
 import { cherryinHandlers } from './cherryin'
 import { citationHandlers } from './citation'
-import { codeCliHandlers } from './codeCli'
-import { deepSeekHarnessHandlers } from './deepSeekHarness'
 import { diagnosticsHandlers } from './diagnostics'
 import { doctorHandlers } from './doctor'
 import { exportHandlers } from './export'
@@ -20,14 +18,12 @@ import { externalAppHandlers } from './externalApp'
 import { fileHandlers } from './file'
 import { fileObservationHandlers } from './fileObservation'
 import { fileProcessingHandlers } from './fileProcessing'
-import { hermesDashboardHandlers } from './hermesDashboard'
 import { knowledgeHandlers } from './knowledge'
 import { localModelHandlers } from './localModel'
 import { mcpHandlers } from './mcp'
 import { navigationHandlers } from './navigation'
 import { notificationHandlers } from './notification'
 import { oauthHandlers } from './oauth'
-import { openclawHandlers } from './openclaw'
 import { ovmsHandlers } from './ovms'
 import { pdfjsHandlers } from './pdfjs'
 import { printHandlers } from './print'
@@ -69,8 +65,6 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...cherryinHandlers,
   ...cherryCloudHandlers,
   ...citationHandlers,
-  ...codeCliHandlers,
-  ...deepSeekHarnessHandlers,
   ...diagnosticsHandlers,
   ...doctorHandlers,
   ...exportHandlers,
@@ -78,14 +72,12 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...fileHandlers,
   ...fileObservationHandlers,
   ...fileProcessingHandlers,
-  ...hermesDashboardHandlers,
   ...knowledgeHandlers,
   ...localModelHandlers,
   ...mcpHandlers,
   ...navigationHandlers,
   ...notificationHandlers,
   ...oauthHandlers,
-  ...openclawHandlers,
   ...ovmsHandlers,
   ...pdfjsHandlers,
   ...printHandlers,

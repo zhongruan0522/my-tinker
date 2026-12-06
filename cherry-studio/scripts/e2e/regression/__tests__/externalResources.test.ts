@@ -163,8 +163,8 @@ it('preserves foreign tabs and records bounded cleanup identities without privat
   expect(beforeQuit.windows).toEqual(foreign.slice(0, 32).map(({ id, pid, matches }) => ({ id, pid, matches })))
 })
 
-it('preserves a recorded terminal window that gained an unrelated tab and retries only after ownership returns', () => {
-  const id = registerExternalResource(paths, 'macos', { kind: 'terminal', directory: paths.scratch })
+it('preserves a recorded window that gained unrelated content and retries only after ownership returns', () => {
+  const id = registerExternalResource(paths, 'macos', target())
   opened()
   observeExternalResource(paths, id)
   desktop.windows[0].matches = false

@@ -13,15 +13,13 @@ const {
   refetchMock,
   resourceCatalogControllerMock,
   resourceCreateWizardMock,
-  resourceGridMock,
-  systemSkillDialogMock
+  resourceGridMock
 } = vi.hoisted(() => ({
   dialogImplementationsLoadedMock: vi.fn(),
   refetchMock: vi.fn(),
   resourceCatalogControllerMock: vi.fn(),
   resourceCreateWizardMock: vi.fn(),
-  resourceGridMock: vi.fn(),
-  systemSkillDialogMock: vi.fn()
+  resourceGridMock: vi.fn()
 }))
 
 vi.mock('react-i18next', () => ({
@@ -89,11 +87,7 @@ vi.mock('@renderer/components/resourceCatalog/dialogs/skill', () => {
   dialogImplementationsLoadedMock('skill')
   return {
     ImportSkillDialog: () => null,
-    SkillMarketplaceDialog: () => null,
-    SystemSkillDialog: (props: { open: boolean }) => {
-      systemSkillDialogMock(props)
-      return null
-    }
+    SkillMarketplaceDialog: () => null
   }
 })
 
@@ -141,7 +135,6 @@ function createController(resourceError?: Error, resources: ResourceItem[] = [])
       onExportAssistants: vi.fn(),
       onOpenAssistantLibrary: vi.fn(),
       onOpenSkillMarketplace: vi.fn(),
-      onOpenSystemSkills: vi.fn(),
       onSearchChange: vi.fn(),
       onGroupFilter: vi.fn(),
       resources,
@@ -169,10 +162,8 @@ function createController(resourceError?: Error, resources: ResourceItem[] = [])
       setEditDialogTarget: vi.fn(),
       setSkillImportOpen: vi.fn(),
       setSkillMarketplaceOpen: vi.fn(),
-      setSystemSkillOpen: vi.fn(),
       skillImportOpen: false,
-      skillMarketplaceOpen: false,
-      systemSkillOpen: false
+      skillMarketplaceOpen: false
     }
   }
 }
@@ -184,7 +175,6 @@ describe('ResourceCatalogView', () => {
     resourceCatalogControllerMock.mockReset()
     resourceCreateWizardMock.mockClear()
     resourceGridMock.mockClear()
-    systemSkillDialogMock.mockClear()
     resourceCatalogControllerMock.mockReturnValue(createController())
   })
 

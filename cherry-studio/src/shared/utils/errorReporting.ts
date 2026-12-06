@@ -7,7 +7,7 @@ const failureFactsSchema = z.object({
   kind: z.enum(['defect', 'reliability', 'expected', 'unknown']),
   reason: z.string().regex(/^[a-z][a-z0-9_.-]{0,79}$/i),
   outcome: z.enum(['retrying', 'recovered', 'failed', 'cancelled']),
-  runtime: z.enum(['claude-code', 'pi', 'ai-sdk']).optional()
+  runtime: z.enum(['ai-sdk']).optional()
 })
 
 export function parseFailureFacts(value: unknown): FailureFacts | undefined {

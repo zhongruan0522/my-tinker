@@ -9,7 +9,6 @@ import {
   Button,
   ConfirmDialog,
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -17,10 +16,8 @@ import {
   EmptyState,
   Label,
   Skeleton,
-  Switch,
-  Tooltip
+  Switch
 } from '@cherrystudio/ui'
-import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import { SkillSourceBadge } from '@renderer/components/resourceCatalog/catalog'
 import { SettingDescription, SettingsContentBody } from '@renderer/components/SettingsPrimitives'
@@ -40,13 +37,10 @@ export function SkillDetails({ skillId }: { skillId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   // Received from the list route; handed back on return so the list restores the active tab.
-  const { scope }: { scope?: 'all' | 'system' | 'builtin' } = useSearch({ strict: false })
+  const { scope }: { scope?: 'all' | 'builtin' } = useSearch({ strict: false })
   const { data: skill, isLoading, error, refetch } = useQuery('/skills/:skillId', { params: { skillId } })
-  const { updateGlobalEnabled, setMirrorEnabled, uninstallSkill, isUpdating } = useSkillMutationsById(skillId)
-  const [appExternalExportEnabled] = usePreference('agent.skills.external_export.enabled')
-  const mirrorToggleId = useId()
+  const { updateGlobalEnabled, uninstallSkill, isUpdating } = useSkillMutationsById(skillId)
   const globalToggleId = useId()
-  const [isUpdatingMirror, setIsUpdatingMirror] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [remoteCheck, setRemoteCheck] = useState<Extract<SkillRemoteUpdateCheck, { state: 'available' }> | null>(null)
@@ -76,20 +70,6 @@ export function SkillDetails({ skillId }: { skillId: string }) {
     } catch (error) {
       logger.error('Failed to update Skill global state', error as Error, { skillId })
       toast.error(t('settings.skills.toggleFailed', { name: skill.name }))
-    }
-  }
-
-  const handleMirrorToggle = async (checked: boolean) => {
-    if (!skill || !appExternalExportEnabled) return
-    setIsUpdatingMirror(true)
-    try {
-      await setMirrorEnabled(checked)
-      await refetch()
-    } catch (error) {
-      logger.error('Failed to update Skill export', error as Error, { skillId })
-      toast.error(t('settings.skills.mirrorToggleFailed', { name: skill.name }))
-    } finally {
-      setIsUpdatingMirror(false)
     }
   }
 
@@ -253,26 +233,6 @@ export function SkillDetails({ skillId }: { skillId: string }) {
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuSeparator />
-              <Tooltip
-                title={t('settings.skills.externalAgentsDescription', { path: '~/.agents/skills' })}
-                placement="right"
-                asChild>
-                <DropdownMenuCheckboxItem
-                  checked={appExternalExportEnabled && skill.mirrorEnabled}
-                  disabled={!appExternalExportEnabled || isUpdating || isUpdatingMirror}
-                  aria-label={t('settings.skills.externalAgents')}
-                  aria-describedby={`${mirrorToggleId}-description`}
-                  onSelect={(event) => event.preventDefault()}
-                  onCheckedChange={(checked) => void handleMirrorToggle(checked)}>
-                  {t('settings.skills.externalAgents')}
-                  <span id={`${mirrorToggleId}-description`} className="sr-only">
-                    {t('settings.skills.externalAgentsDescription', { path: '~/.agents/skills' })}
-                  </span>
-                </DropdownMenuCheckboxItem>
-              </Tooltip>
-              {!appExternalExportEnabled && (
-                <SettingDescription>{t('settings.skills.externalExportOverridden')}</SettingDescription>
-              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
                 <Trash2 size={14} />

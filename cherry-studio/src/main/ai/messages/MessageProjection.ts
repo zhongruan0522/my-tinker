@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { omit } from 'es-toolkit'
 
-import { cloneHistoryData } from '@cherrystudio/agent-runtime'
 import { loggerService } from '@logger'
 import type {
   MessageViewPatch,
@@ -13,6 +12,8 @@ import type {
 } from '@shared/ai/messageProjection'
 import type { DeferredToolResultRef } from '@shared/ai/transport'
 import type { CherryUIMessage } from '@shared/data/types/message'
+
+import { cloneHistoryData } from './cloneHistoryData'
 
 const logger = loggerService.withContext('MessageProjection')
 

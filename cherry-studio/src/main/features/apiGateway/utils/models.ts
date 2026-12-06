@@ -7,7 +7,7 @@ import { type Model, parseUniqueModelId, type UniqueModelId } from '@shared/data
 import type { Provider } from '@shared/data/types/provider'
 import { formatGatewayModelId } from '@shared/utils/apiGateway'
 import { isGatewayRoutableModel, isPublicGatewayRoutableModel, stripClaudeContextMarker } from '@shared/utils/model'
-import { isAgentOnlyProvider, isExternalCliProvider, isLoginBasedProvider } from '@shared/utils/provider'
+import { isLoginBasedProvider } from '@shared/utils/provider'
 
 const logger = loggerService.withContext('ApiGatewayModels')
 
@@ -114,9 +114,6 @@ export async function resolveGatewayModelAddress(
   } catch {
     throw gatewayModelError(`Model "${modelAddress}" is not available through the API gateway`, 400)
   }
-  if (isExternalCliProvider(provider)) {
-    throw gatewayModelError(`Model "${modelAddress}" is not available through the API gateway`, 400)
-  }
   if (isLoginBasedProvider(provider) && provider.authMethods?.includes('oauth')) {
     const authConfig = providerService.getAuthConfig(providerId)
     if (authConfig?.type !== 'oauth' || !authConfig.accessToken) {
@@ -157,12 +154,7 @@ export async function getGatewayModelCatalog(): Promise<{ apiModel: ApiModel; na
     const uniqueModels = new Map<string, { apiModel: ApiModel; name: string }>()
     for (const model of models) {
       const provider = providers.find((p) => p.id === model.providerId)
-      // External-CLI providers carry no app-side credentials and cannot be proxied.
-      if (provider && isAgentOnlyProvider(provider)) {
-        continue
-      }
-      // Same routable-model predicate as the renderer's gateway picker — the
-      // listing must never advertise a model the proxy cannot route.
+      // The listing must never advertise a model the proxy cannot route.
       if (!isPublicGatewayRoutableModel(model)) {
         continue
       }

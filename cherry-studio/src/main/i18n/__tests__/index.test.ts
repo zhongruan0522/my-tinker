@@ -75,16 +75,12 @@ describe('main i18n', () => {
 
     it('interpolates {{var}} placeholders', () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
-      expect(t('code_cli.terminal.directory_not_directory', { path: '/tmp/x' })).toBe(
-        'Working directory path is not a directory: /tmp/x'
-      )
+      expect(t('notification.center.version_available', { version: '2.1.0' })).toBe('Cherry Studio 2.1.0 is available')
     })
 
     it('leaves placeholders without a matching param intact', () => {
       MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
-      expect(t('code_cli.terminal.directory_not_directory', { other: 'x' })).toBe(
-        'Working directory path is not a directory: {{path}}'
-      )
+      expect(t('notification.center.version_available', { other: 'x' })).toBe('Cherry Studio {{version}} is available')
     })
 
     it('returns the key itself when it is missing from the catalog', () => {

@@ -81,7 +81,7 @@ export const isTextToSpeechModel = (model: Model): boolean =>
   model.capabilities.includes(MODEL_CAPABILITY.AUDIO_GENERATION)
 
 /** Check if model is a dedicated text-to-image model (no text chat) */
-export const isTextToImageModel = (model: Model): boolean =>
+const isTextToImageModel = (model: Model): boolean =>
   model.capabilities.includes(MODEL_CAPABILITY.IMAGE_GENERATION) &&
   !model.capabilities.includes(MODEL_CAPABILITY.REASONING)
 
@@ -97,9 +97,9 @@ export const isNonChatModel = (model: Model): boolean =>
 
 /**
  * Models the API gateway can route — the single predicate shared by the gateway's
- * `/v1/models` listing and the renderer's gateway model picker, so the CLI can only
- * pick what the gateway will actually serve. Excludes non-chat models (the gateway
- * only proxies chat dialects), the CherryAI managed default (the gateway's own
+ * `/v1/models` listing and the model pickers of features that call through the gateway,
+ * so a picker can only pick what the gateway will actually serve. Excludes non-chat models
+ * (the gateway only proxies chat dialects), the CherryAI managed default (the gateway's own
  * guard), and models of a provider whose id contains ':' — the gateway address
  * ("providerId:apiModelId") splits on the FIRST ':', so such ids cannot round-trip.
  */
@@ -108,7 +108,7 @@ export const isGatewayRoutableModel = (model: Model): boolean => {
   return !isManagedCherryAiDefaultModel(model.providerId, getRawModelId(model))
 }
 
-/** Models the public API gateway and Code Mate may expose. */
+/** Models the public API gateway may expose. */
 export const isPublicGatewayRoutableModel = isGatewayRoutableModel
 
 // ---------------------------------------------------------------------------

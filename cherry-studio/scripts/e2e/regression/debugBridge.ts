@@ -244,12 +244,11 @@ export async function assertOwnedAppIsolation(record: AppRecord, homeDirectory: 
         .map(module => module.exports?.application).find(candidate => candidate?.getPath)
       return {
         home: application.getPath('sys.home'), temp: application.getPath('sys.temp'),
-        appData: application.getPath('sys.appdata'),
-        claude: process.env.CLAUDE_CONFIG_DIR, codex: process.env.CODEX_HOME
+        appData: application.getPath('sys.appdata')
       }
     })()`
   )
-  const required = ['home', 'temp', 'claude', 'codex']
+  const required = ['home', 'temp']
   if (record.platform === 'windows') required.push('appData')
   for (const key of required) {
     const directory = directories[key]

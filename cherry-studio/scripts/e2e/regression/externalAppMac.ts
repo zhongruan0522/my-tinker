@@ -6,12 +6,10 @@ ObjC.import('CoreGraphics')
 function run(argv) {
   const request = JSON.parse(argv[0])
   const target = request.target
-  const originalDirectory = target.directory
   const events = Application('System Events')
   let bundles = target.kind === 'document'
     ? { Preview: ['com.apple.Preview'], Pages: ['com.apple.iWork.Pages'], TextEdit: ['com.apple.TextEdit'] }[target.application]
     : target.kind === 'folder' ? ['com.apple.finder']
-    : target.kind === 'terminal' ? ['com.apple.Terminal']
     : target.kind === 'settings' ? ['com.apple.systempreferences']
     : ['com.apple.Safari', 'com.google.Chrome', 'com.microsoft.edgemac', 'com.brave.Browser']
   if (target.kind === 'browser') {
@@ -31,29 +29,6 @@ function run(argv) {
     return value(() => ObjC.unwrap($(decodeURIComponent(String(url)).replace(/^file:\/\//, '')).stringByResolvingSymlinksInPath).replace(/\/$/, ''), '')
   }
   if (target.path) target.path = path(target.path)
-  if (target.directory) target.directory = path(target.directory)
-  const shell = Application.currentApplication()
-  shell.includeStandardAdditions = true
-  function containsTerminalDirectory(text) {
-    return [target.directory, originalDirectory].some(directory => {
-      for (let index = text.indexOf(directory); index >= 0; index = text.indexOf(directory, index + 1)) {
-        const next = text[index + directory.length]
-        if (next === undefined || !/[A-Za-z0-9._-]/.test(next)) return true
-      }
-      return false
-    })
-  }
-  function terminalTabMatches(tab) {
-    if (containsTerminalDirectory(tab.contents())) return true
-    const tty = tab.tty().replace(/^\/dev\//, '')
-    if (!/^ttys[0-9]+$/.test(tty)) return false
-    const pids = value(() => shell.doShellScript('/bin/ps -t ' + tty + ' -o pid='), '').trim().split(/\s+/)
-    return pids.some(pid => {
-      if (!/^[0-9]+$/.test(pid)) return false
-      const cwd = value(() => shell.doShellScript('/usr/sbin/lsof -a -p ' + pid + ' -d cwd -Fn'), '')
-      return cwd.split(/[\r\n]+/).some(line => line[0] === 'n' && path(line.slice(1)) === target.directory)
-    })
-  }
   function dismissCloseConfirmation(window) {
     delay(0.2)
     for (const sheet of value(() => window.sheets(), [])) {
@@ -150,35 +125,9 @@ function run(argv) {
         const id = prefix + 'window:' + number
         let matches = target.kind === 'settings'
         if (target.kind === 'document') matches = path(document) === target.path
-        if (target.kind === 'terminal') {
-          matches = path(document) === target.directory
-          if (!matches) {
-            const containsDirectory = (element, depth) => {
-              if (element.role() === 'AXTextArea') {
-                const text = String(element.value())
-                return containsTerminalDirectory(text)
-              }
-              return depth < 8 && element.uiElements().some(child => containsDirectory(child, depth + 1))
-            }
-            matches = containsDirectory(window, 0)
-          }
-          const terminalWindow = Application('com.apple.Terminal').windows.byId(number)
-          if (terminalWindow.exists()) {
-            const tabs = terminalWindow.tabs()
-            matches = tabs.length > 0 && tabs.every(terminalTabMatches)
-          }
-        }
         if (target.kind === 'browser') matches = title.indexOf(target.title) >= 0
         result.windows.push({ id, pid, matches })
         handles[id] = { close: () => {
-          if (target.kind === 'terminal') {
-            const terminalWindow = Application('com.apple.Terminal').windows.byId(number)
-            if (terminalWindow.exists()) {
-              terminalWindow.close({ saving: 'no' })
-              dismissCloseConfirmation(window)
-              return
-            }
-          }
           if (target.kind === 'document' && target.application === 'Pages') {
             for (const document of Application(bundle).documents()) {
               if (path(value(() => String(document.file()), '')) === target.path) document.close({ saving: 'no' })

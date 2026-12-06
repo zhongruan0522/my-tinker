@@ -4,10 +4,10 @@ import { context as otelContext, type Span, SpanStatusCode, trace } from '@opent
 import { isToolUIPart, type UIMessageChunk } from 'ai'
 
 import { application } from '@application'
-import { cloneObservationValue } from '@cherrystudio/agent-runtime'
 import { loggerService } from '@logger'
 import { CHAT_STREAM_IDLE_TIMEOUT_MS } from '@main/ai/constants'
 import { logAiFailure } from '@main/ai/errorReporting'
+import { cloneObservationValue } from '@main/ai/messages/acceptedToolPart'
 import { AcceptedToolResults } from '@main/ai/messages/AcceptedToolResults'
 import { ProjectionSubscriptions } from '@main/ai/messages/ProjectionSubscriptions'
 import { classifyAiSdkFailure } from '@main/ai/runtime/aiSdk'

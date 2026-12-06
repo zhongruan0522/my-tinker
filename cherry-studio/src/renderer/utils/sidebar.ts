@@ -78,10 +78,6 @@ const SIDEBAR_APP_DEFINITIONS = [
     routePrefix: '/app/files'
   },
   {
-    id: 'code_tools',
-    routePrefix: '/settings/local-agents'
-  },
-  {
     id: 'notes',
     routePrefix: '/app/notes'
   },
@@ -142,9 +138,7 @@ export const SIDEBAR_SHORTCUT_PROVIDER_IDS = {
   ASSISTANT: 'core.assistant',
   KNOWLEDGE_BASE: 'core.knowledge-base',
   TOPIC: 'core.topic',
-  FILE_ENTRY: 'core.file-entry',
-  CODE_CLI: 'core.code-cli',
-  LOCAL_AGENT: 'core.local-agent'
+  FILE_ENTRY: 'core.file-entry'
 } as const
 
 const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set([
@@ -153,7 +147,9 @@ const RETIRED_SIDEBAR_SHORTCUT_PROVIDER_IDS = new Set([
   'core.provider',
   'core.agent',
   'core.agent-session',
-  'core.mini-app'
+  'core.mini-app',
+  'core.code-cli',
+  'core.local-agent'
 ])
 
 export function createSidebarShortcutTarget(

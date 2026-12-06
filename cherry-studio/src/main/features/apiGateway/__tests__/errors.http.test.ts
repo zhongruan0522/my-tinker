@@ -12,6 +12,7 @@ import { APICallError, generateText, streamText, type UIMessageChunk } from 'ai'
 import { Elysia } from 'elysia'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { isContextOverflowError } from '@cherrystudio/ai-core'
 import { normalizeProviderError } from '@main/ai/runtime/aiSdk/params/features/providerErrorBoundary'
 import { SseListener } from '@main/ai/streamManager/listeners/SseListener'
 import { pipeStreamLoop } from '@main/ai/streamManager/pipeStreamLoop'
@@ -748,7 +749,6 @@ it.each([
   ['anthropic', '/v1/messages'],
   ['gemini', '/v1beta/models/fixture:generateContent']
 ] as const)('preserves context overflow evidence for %s across HTTP and SSE', async (format, path) => {
-  const { fauxAssistantMessage, isContextOverflow } = await import('@earendil-works/pi-ai')
   const cases = [
     { message: 'The request cannot be processed.', code: 'context_length_exceeded', overflow: true },
     {
@@ -793,8 +793,26 @@ it.each([
         expect(response.status).toBe(400)
         body = await response.text()
       }
-      const message = fauxAssistantMessage('', { stopReason: 'error', errorMessage: body })
-      expect(isContextOverflow(message), `${format} ${mode} ${sample.message.slice(0, 40)}`).toBe(sample.overflow)
+      const label = `${format} ${mode} ${sample.message.slice(0, 40)}`
+      // The application meets a rejected request as the `APICallError` of the response and an error
+      // event of a committed stream as the error of the stream, and classifies both alike.
+      const payload = JSON.parse(
+        mode === 'after-commit'
+          ? body
+              .split('\n')
+              .findLast((line) => line.startsWith('data: '))!
+              .slice(6)
+          : body
+      )
+      const detail = payload.error ?? payload
+      const error = new APICallError({
+        message: detail.message,
+        url: `${baseUrl}${path}`,
+        requestBodyValues: {},
+        ...(mode === 'before-commit' ? { statusCode: response.status } : {}),
+        responseBody: body
+      })
+      expect(isContextOverflowError(error), label).toBe(sample.overflow)
       if (sample.overflow && (format === 'openai' || format === 'openai-responses'))
         expect(body).toContain('"code":"context_length_exceeded"')
       expect(body).not.toContain('fixture.invalid')

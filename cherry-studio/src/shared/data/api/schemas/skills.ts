@@ -19,8 +19,6 @@ export const InstalledSkillSchema = z.strictObject({
   contentHash: z.string(),
   /** Whether the installed skill is enabled. */
   isGlobalEnabled: z.boolean(),
-  /** Whether the skill is projected into ~/.agents/skills for external agents. */
-  mirrorEnabled: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string()
 })

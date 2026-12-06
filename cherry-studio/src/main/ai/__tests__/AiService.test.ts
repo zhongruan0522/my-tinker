@@ -8,7 +8,6 @@ import { trace } from '@opentelemetry/api'
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
 import { defaultServiceInstances } from '@test-mocks/main/application'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
-import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { generateImage, generateText, modelMessageSchema, NoImageGeneratedError, streamText } from 'ai'
 import { net } from 'electron'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
@@ -74,7 +73,6 @@ const mockIsRegistryProvider = vi.fn()
 const mockListModelsFromProvider = vi.fn()
 const mockInstallBuiltinSkills = vi.fn()
 const mockReconcileSkills = vi.fn()
-const mockSyncExternalExports = vi.fn()
 const mockRegisterBuiltinTools = vi.fn()
 const mockInstallProviderUserAgentInterceptor = vi.fn(() => vi.fn())
 const mockRecordRequest = vi.fn()
@@ -106,8 +104,7 @@ vi.mock('@main/utils/builtinSkills', () => ({
 
 vi.mock('../skills/SkillService', () => ({
   skillService: {
-    reconcileSkills: (...args: unknown[]) => mockReconcileSkills(...args),
-    syncExternalExports: (...args: unknown[]) => mockSyncExternalExports(...args)
+    reconcileSkills: (...args: unknown[]) => mockReconcileSkills(...args)
   }
 }))
 
@@ -1779,28 +1776,7 @@ describe('AiService.onInit', () => {
           ? defaultServiceInstances.PreferenceService
           : undefined
     )
-    mockSyncExternalExports.mockResolvedValue(undefined)
     mockReconcileSkills.mockResolvedValue(undefined)
-  })
-
-  it('subscribes to export preference changes and catches sync failures', async () => {
-    MockMainPreferenceServiceUtils.resetMocks()
-    mockInstallBuiltinSkills.mockResolvedValue(undefined)
-    mockSyncExternalExports.mockRejectedValueOnce(new Error('sync failed'))
-    const service = createService()
-    await service._doInit()
-    expect(defaultServiceInstances.PreferenceService.subscribeChange).toHaveBeenCalledWith(
-      'agent.skills.external_export.enabled',
-      expect.any(Function)
-    )
-    MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-    await vi.waitFor(() => expect(mockSyncExternalExports).toHaveBeenCalledOnce())
-    await vi.waitFor(() =>
-      expect(mockMainLoggerService.warn).toHaveBeenCalledWith(
-        'Failed to sync external skill exports after preference change',
-        { error: expect.any(Error) }
-      )
-    )
   })
 
   it('logs and continues to reconcile when installBuiltinSkills rejects', async () => {
@@ -3472,15 +3448,15 @@ describe('AiService.listModels', () => {
 
   it('returns the shipped registry catalog for a registry-sourced provider without calling the API', async () => {
     const service = createService()
-    const registryModels = [{ id: 'claude-code::haiku' }, { id: 'claude-code::sonnet' }]
-    mockProviderGetByProviderId.mockReturnValue({ id: 'claude-code', modelListSource: 'registry' })
+    const registryModels = [{ id: 'voyageai::voyage-3' }, { id: 'voyageai::voyage-code-3' }]
+    mockProviderGetByProviderId.mockReturnValue({ id: 'voyageai', modelListSource: 'registry' })
     mockListProviderRegistryModels.mockReturnValue(registryModels)
 
-    const result = await service.listModels({ providerId: 'claude-code' })
+    const result = await service.listModels({ providerId: 'voyageai' })
 
     expect(result).toEqual({ models: registryModels })
     expect(mockListProviderRegistryModels).toHaveBeenCalledWith({
-      providerId: 'claude-code',
+      providerId: 'voyageai',
       presetProviderId: null
     })
     expect(mockListModelsFromProvider).not.toHaveBeenCalled()

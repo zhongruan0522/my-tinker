@@ -146,7 +146,7 @@ Body`)
         // A final quoted description can look correct after recovery; require strict success.
         { caseName: 'quoted description', tail: 'description: "quoted desc"', description: 'quoted desc' },
         // An ignored flow mapping must not silently send supported fields through recovery.
-        { caseName: 'flow mapping', tail: 'openclaw: {"k": "v"}' },
+        { caseName: 'flow mapping', tail: 'extra: {"k": "v"}' },
         // A final flow sequence must preserve its elements without recovery.
         { caseName: 'flow sequence', tail: 'tags: [Read, Grep]', tags: ['Read', 'Grep'] },
         // Plain descriptions must not retain gray-matter's terminal CR.

@@ -8,7 +8,7 @@ export interface IconDisplayConfig {
 export type IconDisplayContext = 'marketplace' | 'provider-list'
 
 export const SETTINGS_LIST_ICON_FRAME_CLASS = 'shrink-0 rounded-md border border-border-subtle'
-export const SETTINGS_LIST_TILE_RADIUS = 5
+const SETTINGS_LIST_TILE_RADIUS = 5
 
 const defaultIcon: IconDisplayConfig = { scale: 1.2 }
 

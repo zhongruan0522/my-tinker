@@ -47,6 +47,8 @@ describe('ProviderService.create — endpoint config overrides', () => {
   const dbh = setupTestDatabase()
 
   it.each([
+    { providerId: 'claude-code', presetProviderId: undefined },
+    { providerId: 'claude-code-copy', presetProviderId: 'claude-code' },
     { providerId: 'github', presetProviderId: undefined },
     { providerId: 'github-copy', presetProviderId: 'github' },
     { providerId: 'yi', presetProviderId: undefined },

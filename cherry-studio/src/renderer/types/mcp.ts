@@ -229,7 +229,6 @@ export const McpConfigSchema = z.object({
 // 数据校验用类型，McpServerType 复用于 McpServer
 
 export type McpServerType = z.infer<typeof McpServerTypeSchema>
-export type McpServerConfig = z.infer<typeof McpServerConfigSchema>
 export type McpServersMap = z.infer<typeof McpServersMapSchema>
 export type McpConfig = z.infer<typeof McpConfigSchema>
 /**

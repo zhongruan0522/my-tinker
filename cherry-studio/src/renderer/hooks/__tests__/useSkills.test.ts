@@ -8,8 +8,6 @@ const refetchMock = vi.hoisted(() => vi.fn())
 const installSkillMock = vi.hoisted(() => vi.fn())
 const installSkillFromZipMock = vi.hoisted(() => vi.fn())
 const installSkillFromDirectoryMock = vi.hoisted(() => vi.fn())
-const discoverSystemSkillsMock = vi.hoisted(() => vi.fn())
-const importSystemSkillMock = vi.hoisted(() => vi.fn())
 const skillMocks = vi.hoisted(() => ({ request: vi.fn() }))
 
 vi.mock('@data/hooks/useDataApi', () => ({
@@ -29,10 +27,6 @@ function stubSkillRoutes() {
         return installSkillFromZipMock(input)
       case 'skill.install_from_directory':
         return installSkillFromDirectoryMock(input)
-      case 'skill.discover_system':
-        return discoverSystemSkillsMock(input)
-      case 'skill.import_system':
-        return importSystemSkillMock(input)
       case 'skill.reconcile':
         // Fired by useReconcileSkillsOnOpen when a skill view mounts; irrelevant to these assertions.
         return Promise.resolve(undefined)
@@ -43,16 +37,10 @@ function stubSkillRoutes() {
 }
 
 import { toast } from '@renderer/services/toast'
-import type { InstalledSkill, SystemSkillCandidate } from '@shared/types/skill'
+import type { InstalledSkill } from '@shared/types/skill'
 
 import { SKILL_SEARCH_FAILED_ERROR } from '../../utils/skillSearch'
-import {
-  useInstalledSkills,
-  useReconcileSkillsOnOpen,
-  useSkillInstall,
-  useSkillSearch,
-  useSystemSkills
-} from '../useSkills'
+import { useInstalledSkills, useReconcileSkillsOnOpen, useSkillInstall, useSkillSearch } from '../useSkills'
 
 function createSkill(overrides: Partial<InstalledSkill> = {}): InstalledSkill {
   return {
@@ -68,7 +56,6 @@ function createSkill(overrides: Partial<InstalledSkill> = {}): InstalledSkill {
     sourceTags: [],
     contentHash: 'hash-1',
     isGlobalEnabled: true,
-    mirrorEnabled: true,
     createdAt: '2024-01-01T00:00:00.000Z',
     updatedAt: '2024-01-01T00:00:00.000Z',
     ...overrides
@@ -266,78 +253,6 @@ describe('useSkillInstall', () => {
       await expect(result.current.installFromDirectory('/tmp/bad-dir')).rejects.toThrow('directory failed')
     })
     expect(toast.error).not.toHaveBeenCalled()
-  })
-})
-
-describe('useSystemSkills', () => {
-  const candidate: SystemSkillCandidate = {
-    id: 'candidate-1',
-    name: 'System Skill',
-    description: 'Installed by Codex',
-    filename: 'system-skill',
-    directoryPath: '/home/test/.codex/skills/system-skill',
-    placements: [
-      {
-        sourceId: 'codex',
-        sourceName: 'Codex',
-        directoryPath: '/home/test/.codex/skills/system-skill'
-      }
-    ],
-    status: 'available'
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-    invalidateMock.mockResolvedValue(undefined)
-    discoverSystemSkillsMock.mockResolvedValue([candidate])
-    importSystemSkillMock.mockResolvedValue(
-      createSkill({
-        id: 'system-skill-id',
-        name: candidate.name,
-        folderName: candidate.filename,
-        source: 'system',
-        sourceUrl: 'file:///home/test/.codex/skills/system-skill',
-        namespace: 'codex'
-      })
-    )
-    stubSkillRoutes()
-  })
-
-  it('discovers system skills', async () => {
-    const { result } = renderHook(() => useSystemSkills())
-
-    await waitFor(() => expect(result.current.loading).toBe(false))
-
-    expect(result.current.skills).toEqual([candidate])
-    expect(skillMocks.request).toHaveBeenCalledWith('skill.discover_system', {})
-  })
-
-  it('imports a system skill', async () => {
-    const { result } = renderHook(() => useSystemSkills())
-    await waitFor(() => expect(result.current.skills).toEqual([candidate]))
-
-    await act(async () => {
-      const installed = await result.current.importSkill(candidate)
-      expect(installed?.id).toBe('system-skill-id')
-    })
-
-    expect(skillMocks.request).toHaveBeenCalledWith('skill.import_system', {
-      directoryPath: candidate.directoryPath
-    })
-    expect(invalidateMock).toHaveBeenCalledWith('/skills')
-  })
-
-  it('does not re-import an already imported system skill', async () => {
-    const registered = { ...candidate, status: 'registered' as const, registeredSkillId: 'system-skill-id' }
-    discoverSystemSkillsMock.mockResolvedValue([registered])
-    const { result } = renderHook(() => useSystemSkills())
-    await waitFor(() => expect(result.current.skills).toEqual([registered]))
-
-    await act(async () => {
-      await expect(result.current.importSkill(registered)).resolves.toBeNull()
-    })
-
-    expect(importSystemSkillMock).not.toHaveBeenCalled()
   })
 })
 

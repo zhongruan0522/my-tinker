@@ -218,22 +218,20 @@ describe('owned application debug bridge', () => {
       evaluateCdpExpressionMock.mockResolvedValue({
         home: homeDirectory,
         temp: join(homeDirectory, 'temp'),
-        appData: join(homeDirectory, 'AppData'),
-        claude: join(homeDirectory, '.claude'),
-        codex: join(homeDirectory, '.codex')
+        appData: join(homeDirectory, 'AppData')
       })
       await expect(assertOwnedAppIsolation(record, homeDirectory)).resolves.toBeUndefined()
     }
   )
 
-  it.each(['home', 'temp', 'appData', 'claude', 'codex'])(
+  it.each(['home', 'temp', 'appData'])(
     'rejects a reused instance whose %s path still points outside the test profile',
     async (key) => {
       const record = ownedApp('windows')
       mainInspector()
       const homeDirectory = join(process.cwd(), 'isolated-profile', 'home')
       evaluateCdpExpressionMock.mockResolvedValue({
-        ...Object.fromEntries(['home', 'temp', 'appData', 'claude', 'codex'].map((key) => [key, homeDirectory])),
+        ...Object.fromEntries(['home', 'temp', 'appData'].map((key) => [key, homeDirectory])),
         [key]: join(process.cwd(), 'personal-home')
       })
       await expect(assertOwnedAppIsolation(record, homeDirectory)).rejects.toThrow(`Regression ${key} directory`)

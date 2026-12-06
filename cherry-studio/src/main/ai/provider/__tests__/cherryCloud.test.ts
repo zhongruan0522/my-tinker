@@ -28,7 +28,7 @@ describe('Cherry Cloud provider transport', () => {
     mocks.syncEntitledModelsIfStale.mockResolvedValue({
       entitledModelIds: [MODEL_ID],
       freeModelIds: [MODEL_ID],
-      availableModelIds: { agent: [MODEL_ID], general: [MODEL_ID] },
+      availableModelIds: { general: [MODEL_ID] },
       quotaExhaustedModelIds: []
     })
   })
@@ -121,7 +121,7 @@ describe('Cherry Cloud provider transport', () => {
     mocks.syncEntitledModelsIfStale.mockResolvedValueOnce({
       entitledModelIds: [],
       freeModelIds: [],
-      availableModelIds: { agent: [], general: [] },
+      availableModelIds: { general: [] },
       quotaExhaustedModelIds: []
     })
 
@@ -139,7 +139,7 @@ describe('Cherry Cloud provider transport', () => {
     mocks.syncEntitledModelsIfStale.mockResolvedValueOnce({
       entitledModelIds: [MODEL_ID],
       freeModelIds: [MODEL_ID],
-      availableModelIds: { agent: [], general: [MODEL_ID] },
+      availableModelIds: { general: [MODEL_ID] },
       quotaExhaustedModelIds: [MODEL_ID]
     })
     const refusal = { error: { code: 'QUOTA_EXHAUSTED', type: 'quota_error', message: 'Cherry Plus quota is used up' } }
@@ -172,7 +172,7 @@ describe('Cherry Cloud provider transport', () => {
       mocks.syncEntitledModelsIfStale.mockResolvedValue({
         entitledModelIds: [],
         freeModelIds: [],
-        availableModelIds: { agent: [], general: [] },
+        availableModelIds: { general: [] },
         quotaExhaustedModelIds: []
       })
       const config = buildCherryCloudProviderConfig(ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS, undefined, MODEL_ID)

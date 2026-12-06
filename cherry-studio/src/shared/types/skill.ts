@@ -151,8 +151,6 @@ export const InstalledSkillSchema = z.object({
   sourceTags: z.array(z.string()).default([]),
   contentHash: z.string(),
   isGlobalEnabled: z.boolean(),
-  /** Whether the skill is projected into ~/.agents/skills for external agents. */
-  mirrorEnabled: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 })
@@ -198,35 +196,7 @@ export interface SkillInstallFromDirectoryOptions {
   directoryPath: string
 }
 
-export interface SkillImportSystemOptions {
-  directoryPath: string
-}
-
 export type SkillResult<T> = { success: true; data: T } | { success: false; error: unknown }
 
-// ============================================================================
-// System skill directory metadata (CLI skill roots such as .claude/skills)
-// ============================================================================
-
-export interface SystemSkillPlacement {
-  sourceId: string
-  sourceName: string
-  directoryPath: string
-}
-
-export type SystemSkillStatus = 'available' | 'registered' | 'conflict'
-
-/** A skill found in a known system-level CLI skill directory. */
-export interface SystemSkillCandidate {
-  id: string
-  name: string
-  description?: string
-  filename: string
-  directoryPath: string
-  placements: SystemSkillPlacement[]
-  status: SystemSkillStatus
-  registeredSkillId?: string
-}
-
 /** Installed catalog entry enriched by the filesystem-owned skill workflow. */
-export type SkillCatalogEntry = InstalledSkill & { scope: 'system' | 'builtin' | 'local' }
+export type SkillCatalogEntry = InstalledSkill & { scope: 'builtin' | 'local' }

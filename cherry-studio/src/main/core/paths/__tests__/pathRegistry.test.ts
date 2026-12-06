@@ -42,24 +42,6 @@ afterEach(() => {
 })
 
 describe('buildPathRegistry', () => {
-  it('resolves WorkBuddy storage without creating it or using CodeBuddy configuration', () => {
-    const previous = process.env.WORKBUDDY_CONFIG_DIR
-    const previousCodeBuddy = process.env.CODEBUDDY_CONFIG_DIR
-    try {
-      delete process.env.WORKBUDDY_CONFIG_DIR
-      process.env.CODEBUDDY_CONFIG_DIR = '/unrelated-codebuddy'
-      expect(buildPathRegistry()['external.workbuddy.home']).toBe(path.join(os.homedir(), '.workbuddy'))
-      process.env.WORKBUDDY_CONFIG_DIR = '/selected-workbuddy'
-      expect(buildPathRegistry()['external.workbuddy.home']).toBe('/selected-workbuddy')
-      expect(shouldAutoEnsure('external.workbuddy.home')).toBe(false)
-    } finally {
-      if (previous === undefined) delete process.env.WORKBUDDY_CONFIG_DIR
-      else process.env.WORKBUDDY_CONFIG_DIR = previous
-      if (previousCodeBuddy === undefined) delete process.env.CODEBUDDY_CONFIG_DIR
-      else process.env.CODEBUDDY_CONFIG_DIR = previousCodeBuddy
-    }
-  })
-
   it.each(['darwin', 'win32', 'linux'] as const)(
     'locates the %s addon in target-specific unpackable resources',
     (platform) => {
@@ -79,9 +61,6 @@ describe('buildPathRegistry', () => {
     }
   )
 
-  it('leaves managed ACP materialization to the installation owner', () => {
-    expect(shouldAutoEnsure('feature.acp.agents')).toBe(false)
-  })
   it.each(['feature.pdfjs.cmaps', 'feature.pdfjs.standard_fonts'] as const)(
     'reads %s from the extraResources directory electron-builder ships',
     (key) => {
@@ -145,29 +124,6 @@ describe('buildPathRegistry', () => {
     expect(registry['feature.cherry_account.credentials_file']).toBe(
       path.join('/mock/userData', 'Credentials', 'cherry-account.json')
     )
-  })
-
-  it('keeps the Claude config under the Agents data directory', () => {
-    const registry = buildPathRegistry()
-    const claudeRoot = path.join('/mock/userData', 'Data', 'Agents', '.claude')
-
-    expect(registry['feature.agents.claude.root']).toBe(claudeRoot)
-    expect(registry['feature.agents.claude.skills']).toBe(path.join(claudeRoot, 'skills'))
-  })
-
-  it('keeps external skill exports under the user home without creating the shared directory', () => {
-    const registry = buildPathRegistry()
-    expect(registry['external.agents.skills']).toBe(path.join(registry['sys.home'], '.agents', 'skills'))
-    expect(shouldAutoEnsure('external.agents.skills')).toBe(false)
-  })
-
-  it('keeps conditional Code Mate skill templates in read-only app resources', () => {
-    const registry = buildPathRegistry()
-
-    expect(registry['feature.code_cli.skills.builtin']).toBe(
-      path.join(registry['app.root.resources'], 'code-cli-skills')
-    )
-    expect(shouldAutoEnsure('feature.code_cli.skills.builtin')).toBe(false)
   })
 
   it('keeps utility-process entry bundles read-only under the app root', () => {
@@ -236,20 +192,11 @@ describe('buildPathRegistry', () => {
     expect(shouldAutoEnsure('v1.trace')).toBe(false)
   })
 
-  it('keeps the old CLI install root cleanup-only', () => {
-    const registry = buildPathRegistry()
-
-    expect(registry['v1.cli.install']).toBe(path.join(registry['cherry.home'], 'install'))
-    expect(shouldAutoEnsure('v1.cli.install')).toBe(false)
-  })
-
-  it('keeps the root database and Claude config cleanup-only', () => {
+  it('keeps the root database cleanup-only', () => {
     const registry = buildPathRegistry()
 
     expect(registry['v1.database.file']).toBe(path.join('/mock/userData', 'cherrystudio.sqlite'))
-    expect(registry['v1.agents.claude']).toBe(path.join('/mock/userData', '.claude'))
     expect(shouldAutoEnsure('v1.database.file')).toBe(false)
-    expect(shouldAutoEnsure('v1.agents.claude')).toBe(false)
   })
 
   it('falls back when Electron cannot resolve an optional user system path', () => {
@@ -307,42 +254,6 @@ describe('buildPathRegistry', () => {
       vi.restoreAllMocks()
       vi.unstubAllEnvs()
     }
-  })
-
-  it('uses the shared user-owned DeepSeek Harness home', () => {
-    const registry = buildPathRegistry()
-    expect(registry['external.deepseek_harness.config']).toBe(path.join(os.homedir(), '.dsh'))
-  })
-
-  it('registers the platform-native default Hermes home as external data', () => {
-    const registry = buildPathRegistry()
-    const windowsBase = process.env.LOCALAPPDATA?.trim() || path.join(os.homedir(), 'AppData', 'Local')
-    const expected =
-      process.platform === 'win32' ? path.join(windowsBase, 'hermes') : path.join(os.homedir(), '.hermes')
-
-    expect(registry['external.hermes.default_home']).toBe(expected)
-    expect(shouldAutoEnsure('external.hermes.default_home')).toBe(false)
-  })
-
-  it('isolates the managed DeepSeek Harness workspace from the user home', () => {
-    const registry = buildPathRegistry()
-    expect(registry['feature.deepseek_harness.workspace']).toBe(
-      path.join('/mock/userData', 'Data', 'DeepSeekHarness', 'Workspace')
-    )
-    expect(shouldAutoEnsure('feature.deepseek_harness.workspace')).toBe(true)
-  })
-
-  it('keeps Antigravity session data in a Cherry-owned isolated directory', () => {
-    const registry = buildPathRegistry()
-
-    expect(registry['feature.cli.antigravity.root']).toBe(path.join('/mock/userData', 'Data', 'CodeCli', 'Antigravity'))
-    expect(shouldAutoEnsure('feature.cli.antigravity.root')).toBe(true)
-    // The settings file must sit under the dir handed to the CLI as `--gemini_dir`,
-    // in the fixed `antigravity-cli/` subdir the binary itself resolves.
-    expect(registry['feature.cli.antigravity.settings.file']).toBe(
-      path.join(registry['feature.cli.antigravity.root'], 'antigravity-cli', 'settings.json')
-    )
-    expect(shouldAutoEnsure('feature.cli.antigravity.settings.file')).toBe(true)
   })
 })
 
@@ -453,8 +364,8 @@ describe('pathRegistry.shouldAutoEnsure', () => {
   })
 
   describe('external.* prefix — never auto-ensure (third-party tool dirs)', () => {
-    it('returns false for external.openclaw.config', () => {
-      expect(shouldAutoEnsure('external.openclaw.config')).toBe(false)
+    it('returns false for external.grok.version_file', () => {
+      expect(shouldAutoEnsure('external.grok.version_file')).toBe(false)
     })
 
     it('returns false for the new external.obsidian.config_file key', () => {

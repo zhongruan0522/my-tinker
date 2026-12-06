@@ -329,6 +329,13 @@
       "when": 1796483088800,
       "tag": "0046_remove_mini_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1796551339513,
+      "tag": "0047_remove_code_mate",
+      "breakpoints": true
     }
   ],
   "version": "7"

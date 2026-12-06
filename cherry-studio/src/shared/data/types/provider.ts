@@ -283,17 +283,17 @@ export const ProviderSchema = z.object({
   /** Provider-native (server-executed) built-in tools resolved from the registry. */
   serverTools: z.array(ServerToolConfigSchema).optional(),
   /**
-   * Which credential kinds this provider accepts (`'api-key'` / `'oauth'` /
-   * `'external-cli'`) — a set, since a provider can offer more than one (CherryIN
+   * Which credential kinds this provider accepts (`'api-key'` / `'oauth'`)
+   * — a set, since a provider can offer more than one (CherryIN
    * takes both a user key and an OAuth login). Carried from the registry; absent
    * ⇒ `['api-key']`. "Login-based" is the derived `!includes('api-key')`. See
    * {@link isLoginBasedProvider}.
    */
-  authMethods: z.array(z.enum(['api-key', 'oauth', 'external-cli'])).optional(),
+  authMethods: z.array(z.enum(['api-key', 'oauth'])).optional(),
   /**
    * Registry capability: the provider serves requests without any credential
    * (local server — ollama / lmstudio / gpustack / ovms), so the missing-API-key
-   * guards (model sync, painting/OpenClaw gating) skip the key check. Carried
+   * guards (model sync, painting gating) skip the key check. Carried
    * from the registry; absent ⇒ false.
    */
   authOptional: z.boolean().optional(),

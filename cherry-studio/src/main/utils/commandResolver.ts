@@ -14,7 +14,7 @@ import { getPathFromEnvironment, getShellEnv } from './shellEnv'
 /**
  * Resolution for arbitrary executables in the user's environment — locating
  * commands (npx, uvx, git, …) in the captured shell env, with Windows-specific
- * fallbacks (PATH/PATHEXT lookup, mise) and Git Bash discovery. Distinct from
+ * fallbacks (PATH/PATHEXT lookup, mise). Distinct from
  * `binaryResolver.ts`, which resolves Cherry's own managed binaries.
  */
 
@@ -439,7 +439,7 @@ export async function findExecutableInEnv(
 
 /**
  * Common Git installation root directories on Windows
- * Used by findExecutable() (git special case) and findGitBash() to check fallback paths
+ * Used by findExecutable()'s git special case to check fallback paths
  */
 function getCommonGitRoots(): string[] {
   return [
@@ -447,129 +447,4 @@ function getCommonGitRoots(): string[] {
     path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Git'),
     ...(process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, 'Programs', 'Git')] : [])
   ]
-}
-
-/**
- * Find Git Bash (bash.exe) on Windows
- * @param customPath - Optional custom path from config
- * @returns Full path to bash.exe or null if not found
- */
-export function findGitBash(customPath?: string | null): string | null {
-  // Git Bash is Windows-only
-  if (!isWin) {
-    return null
-  }
-
-  // 1. Check custom path from config first
-  if (customPath) {
-    const validated = validateGitBashPath(customPath)
-    if (validated) {
-      logger.debug('Using custom Git Bash path from config', { path: validated })
-      return validated
-    }
-    logger.warn('Custom Git Bash path provided but invalid', { path: customPath })
-  }
-
-  // 2. Check environment variable override
-  const envOverride = process.env.CLAUDE_CODE_GIT_BASH_PATH
-  if (envOverride) {
-    const validated = validateGitBashPath(envOverride)
-    if (validated) {
-      logger.debug('Using CLAUDE_CODE_GIT_BASH_PATH override for bash.exe', { path: validated })
-      return validated
-    }
-    logger.warn('CLAUDE_CODE_GIT_BASH_PATH provided but path is invalid', { path: envOverride })
-  }
-
-  // 3. Find git.exe via findExecutable (checks PATH + common Git install paths)
-  const gitPath = findExecutable('git')
-  if (gitPath) {
-    // Derive bash.exe from git.exe location
-    // Different Git installations have different directory structures
-    const possibleBashPaths = [
-      path.join(gitPath, '..', '..', 'bin', 'bash.exe'), // Standard Git: git.exe at Git/cmd/ -> navigate up 2 levels -> then bin/bash.exe
-      path.join(gitPath, '..', 'bash.exe'), // Portable Git: git.exe at Git/bin/ -> bash.exe in same directory
-      path.join(gitPath, '..', '..', 'usr', 'bin', 'bash.exe') // MSYS2 Git: git.exe at msys64/usr/bin/ -> navigate up 2 levels -> then usr/bin/bash.exe
-    ]
-
-    for (const bashPath of possibleBashPaths) {
-      const resolvedBashPath = path.resolve(bashPath)
-      if (fs.existsSync(resolvedBashPath)) {
-        logger.debug('Found bash.exe via git.exe path derivation', { path: resolvedBashPath })
-        return resolvedBashPath
-      }
-    }
-
-    logger.debug('bash.exe not found at expected locations relative to git.exe', {
-      gitPath,
-      checkedPaths: possibleBashPaths.map((p) => path.resolve(p))
-    })
-  }
-
-  // 4. Fallback: check common Git installation paths directly
-  for (const root of getCommonGitRoots()) {
-    const fullPath = path.join(root, 'bin', 'bash.exe')
-    if (fs.existsSync(fullPath)) {
-      logger.debug('Found bash.exe at common path', { path: fullPath })
-      return fullPath
-    }
-  }
-
-  logger.debug('bash.exe not found - checked git derivation and common paths')
-  return null
-}
-
-export function validateGitBashPath(customPath?: string | null): string | null {
-  if (!customPath) {
-    return null
-  }
-
-  const resolved = path.resolve(customPath)
-
-  if (!fs.existsSync(resolved)) {
-    logger.warn('Custom Git Bash path does not exist', { path: resolved })
-    return null
-  }
-
-  const executableName = path.basename(resolved).toLowerCase()
-  if (executableName !== 'bash.exe') {
-    logger.warn('Custom Git Bash path is not bash.exe', { path: resolved })
-    return null
-  }
-
-  logger.debug('Validated custom Git Bash path', { path: resolved })
-  return resolved
-}
-
-/**
- * Resolve the Git Bash (bash.exe) path for the Claude Code runtime on Windows.
- * Pure in-process discovery — not persisted (Git Bash has no UI/IPC surface, so
- * there is no user-configured value to store; the env var is the manual override).
- *
- * Precedence order:
- * 1. CLAUDE_CODE_GIT_BASH_PATH environment variable (runtime override)
- * 2. Auto-discovery via findGitBash
- */
-export function autoDiscoverGitBash(): string | null {
-  if (!isWin) {
-    return null
-  }
-
-  // 1. Check environment variable override first (highest priority)
-  const envOverride = process.env.CLAUDE_CODE_GIT_BASH_PATH
-  if (envOverride) {
-    const validated = validateGitBashPath(envOverride)
-    if (validated) {
-      logger.debug('Using CLAUDE_CODE_GIT_BASH_PATH override', { path: validated })
-      return validated
-    }
-    logger.warn('CLAUDE_CODE_GIT_BASH_PATH provided but path is invalid', { path: envOverride })
-  }
-
-  // 2. Auto-discovery
-  const discoveredPath = findGitBash()
-  if (discoveredPath) {
-    logger.debug('Auto-discovered Git Bash path', { path: discoveredPath })
-  }
-  return discoveredPath
 }

@@ -1171,7 +1171,6 @@ export class CherryCloudService extends BaseService {
           .map((model) => createUniqueModelId(CHERRY_CLOUD_PROVIDER_ID, model.id))
       )
     ]
-    const agentModelIds: CherryCloudModelSyncResult['availableModelIds']['agent'] = []
     const generalModelIds: CherryCloudModelSyncResult['availableModelIds']['general'] = []
     const freeModelIds: CherryCloudModelSyncResult['freeModelIds'] = []
     for (const model of models) {
@@ -1184,7 +1183,6 @@ export class CherryCloudService extends BaseService {
         freeModelIds.push(uniqueModelId)
       }
       const features = new Set(model.available_features)
-      if (features.has('agent')) agentModelIds.push(uniqueModelId)
       if (features.has('chat') && features.has('translate')) {
         generalModelIds.push(uniqueModelId)
       } else if (features.has('chat') || features.has('translate')) {
@@ -1199,10 +1197,7 @@ export class CherryCloudService extends BaseService {
     return {
       entitledModelIds: models.map((model) => createUniqueModelId(CHERRY_CLOUD_PROVIDER_ID, model.id)),
       freeModelIds: [...new Set(freeModelIds)],
-      availableModelIds: {
-        agent: [...new Set(agentModelIds)],
-        general: [...new Set(generalModelIds)]
-      },
+      availableModelIds: { general: [...new Set(generalModelIds)] },
       quotaExhaustedModelIds,
       amdActivationRequiredModels: lockedAmdModels.map(toModelPreview),
       signInRequiredModels: signInRequiredModels.map(toModelPreview),

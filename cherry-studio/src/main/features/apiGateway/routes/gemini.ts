@@ -2,7 +2,6 @@ import { bearer } from '@elysia/bearer'
 import { Elysia } from 'elysia'
 
 import { application } from '@application'
-import { normalizeAntigravityModelPath } from '@cherrystudio/agent-runtime-antigravity-acp/terminal'
 import { isReservedGeminiGatewayModelId, stripGeminiGatewayModelSuffix } from '@shared/utils/apiGateway'
 
 import { googleEnvelope } from '../errors'
@@ -11,6 +10,7 @@ import { authorizeApiRequest, authorizeCredentialScope, type GatewaySurface } fr
 import { DOC_DESCRIPTIONS, DOC_TAGS } from '../openapiDocs'
 import { processMessage } from '../proxyStream'
 import { estimateGeminiRequestTokens } from '../tokens/estimateGeminiRequestTokens'
+import { normalizeAntigravityModelPath } from './antigravityModelPath'
 import { GeminiGenerateContentBodySchema } from './schemas'
 
 /** Generation methods the gateway serves under `/v1beta/models/{model}:{method}`. */

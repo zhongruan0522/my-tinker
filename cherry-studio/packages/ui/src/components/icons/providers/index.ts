@@ -3,8 +3,8 @@
  * Each icon supports: <Icon /> (auto light/dark), <Icon variant="light" />, <Icon variant="dark" />, <Icon.Avatar />, Icon.colorPrimary
  * Do not edit manually
  *
- * Generated at: 2026-11-14T13:47:05.390Z
- * Total icons: 175
+ * Generated at: 2026-12-06T09:01:31.398Z
+ * Total icons: 173
  */
 export { Ai302Icon as Ai302 } from './302ai'
 export { MinTop3Icon as MinTop3 } from './3min-top'
@@ -36,7 +36,6 @@ export { CanvaIcon as Canva } from './canva/canva'
 export { CephalonIcon as Cephalon } from './cephalon'
 export { CerebrasIcon as Cerebras } from './cerebras'
 export { CherryinIcon as Cherryin } from './cherryin'
-export { ClaudeCodeIcon as ClaudeCode } from './claude-code'
 export { CloudflareIcon as Cloudflare } from './cloudflare'
 export { CohereIcon as Cohere } from './cohere'
 export { ComfyuiIcon as Comfyui } from './comfyui/comfyui'
@@ -123,7 +122,6 @@ export { OcoolaiIcon as Ocoolai } from './ocoolai'
 export { OllamaIcon as Ollama } from './ollama'
 export { OmlxIcon as Omlx } from './omlx/omlx'
 export { OpenaiIcon as Openai } from './openai'
-export { OpenclawIcon as Openclaw } from './openclaw'
 export { OpenCodeGoIcon as OpenCodeGo } from './opencode'
 export { OpenrouterIcon as Openrouter } from './openrouter'
 export { PaddleocrIcon as Paddleocr } from './paddleocr'

@@ -71,7 +71,6 @@ export function useResourceCatalogController(
   const [assistantLibraryOpen, setAssistantLibraryOpen] = useState(false)
   const [skillImportOpen, setSkillImportOpen] = useState(false)
   const [skillMarketplaceOpen, setSkillMarketplaceOpen] = useState(false)
-  const [systemSkillOpen, setSystemSkillOpen] = useState(false)
 
   const isAssistantLibrary = resourceType === 'assistant'
 
@@ -320,7 +319,6 @@ export function useResourceCatalogController(
       onExportAssistants: () => handleAssistantExportOpenChange(true),
       onOpenAssistantLibrary: isAssistantLibrary ? () => setAssistantLibraryOpen(true) : undefined,
       onOpenSkillMarketplace: () => setSkillMarketplaceOpen(true),
-      onOpenSystemSkills: () => setSystemSkillOpen(true),
       groups: scopedGroups,
       activeGroupId,
       onGroupFilter: setActiveGroupId,
@@ -345,14 +343,12 @@ export function useResourceCatalogController(
       editDialogTarget,
       skillImportOpen,
       skillMarketplaceOpen,
-      systemSkillOpen,
       setAssistantImportOpen,
       setAssistantLibraryOpen,
       setDeleteConfirm,
       setEditDialogTarget,
       setSkillImportOpen,
       setSkillMarketplaceOpen,
-      setSystemSkillOpen,
       handleCreateDialogOpenChange,
       handleSubmitCreateResource
     }

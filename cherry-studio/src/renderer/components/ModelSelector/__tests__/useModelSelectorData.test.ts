@@ -317,25 +317,6 @@ describe('useModelSelectorData', () => {
     expect(result.current.resolvedSelectedModelIds).toEqual([first.id, other.id])
   })
 
-  it('hides Agent-only providers generally and includes them when explicitly requested', () => {
-    wireDeps({
-      providers: [makeProvider('openai'), makeProvider('claude-code', { authMethods: ['external-cli'] })],
-      models: [makeModel('gpt-4', 'openai'), makeModel('claude-sonnet', 'claude-code')]
-    })
-
-    const general = renderHook(() => useModelSelectorData({ searchText: '' }))
-    expect(general.result.current.modelItems.map((item) => item.modelId)).toEqual(['openai::gpt-4'])
-    general.unmount()
-
-    const agent = renderHook(() => useModelSelectorData({ searchText: '', includeAgentOnlyModels: true }))
-
-    expect(agent.result.current.modelItems.map((item) => item.modelId).sort()).toEqual([
-      'claude-code::claude-sonnet',
-      'openai::gpt-4'
-    ])
-    expect(mockUseModels).toHaveBeenLastCalledWith({ enabled: true }, { fetchEnabled: true })
-  })
-
   it('applies the caller filter before deriving available tags', () => {
     wireDeps({
       providers: [makeProvider('openai')],

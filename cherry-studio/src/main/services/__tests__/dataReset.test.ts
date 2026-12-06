@@ -68,7 +68,6 @@ const DEFAULT_LISTING = [
   'cache.json',
   'version.log',
   'restore-journal.json',
-  '.claude',
   '.copilot_token',
   'config.json',
   'window-state.json',
@@ -90,7 +89,7 @@ const DEFAULT_LISTING = [
   'tesseract',
   // kept — unknown provenance (old-build debris, user files)
   'migration_temp',
-  '.pi',
+  '.user-tool',
   'holiday-photos',
   // User file with a database-like name
   'cherrystudio.sqlite-personal-backup',
@@ -109,7 +108,6 @@ const EXPECTED_WIPED = [
   'cache.json',
   'version.log',
   'restore-journal.json',
-  '.claude',
   '.copilot_token',
   'config.json',
   'window-state.json',
@@ -131,7 +129,7 @@ const EXPECTED_KEPT = [
   'Toolchain',
   'tesseract',
   'migration_temp',
-  '.pi',
+  '.user-tool',
   'holiday-photos',
   'cherrystudio.sqlite-personal-backup',
   'data-reset.pending.json'
@@ -165,7 +163,6 @@ function stubApplication(userData: string = USER_DATA, opts: { throwOnUserData?:
     if (key === 'app.temp') return APP_TEMP
     if (key === 'feature.data_reset.marker_file') return `${userData}/data-reset.pending.json`
     if (key === 'app.database.file') return `${userData}/Data/cherrystudio.sqlite`
-    if (key === 'feature.agents.claude.root') return `${userData}/Data/Agents/.claude`
     if (key === 'feature.version_log.file') return `${userData}/version.log`
     if (key === 'feature.provider_registry.override') return `${userData}/Runtime/provider-registry-override`
     return '/mock/unknown'

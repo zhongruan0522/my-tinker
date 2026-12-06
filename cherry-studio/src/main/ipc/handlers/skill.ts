@@ -92,11 +92,6 @@ export const skillHandlers: IpcHandlersFor<typeof skillRequestSchemas> = {
   'skill.install': ({ installSource }) =>
     toSkillResult(() => skillService.install({ installSource }), 'Failed to install skill'),
   'skill.uninstall': ({ skillId }) => toSkillResult(() => skillService.uninstall(skillId), 'Failed to uninstall skill'),
-  'skill.set_mirror_enabled': async ({ skillId, mirrorEnabled }) => {
-    const updated = await skillService.setMirrorEnabled(skillId, mirrorEnabled)
-    if (!updated) throw new Error(`Skill not found: ${skillId}`)
-    return updated
-  },
   'skill.install_from_zip': ({ zipFilePath }) =>
     toSkillResult(
       () => skillService.installFromZip({ zipFilePath }),
@@ -109,11 +104,9 @@ export const skillHandlers: IpcHandlersFor<typeof skillRequestSchemas> = {
       'Failed to install skill from directory',
       (error) => describeLocalImportFailure(error, 'directory')
     ),
-  'skill.list_catalog': (query) => skillService.listCatalog(query),
-  'skill.reconcile': (input) => {
-    if ('externalExportsOnly' in input) return skillService.syncExternalExports()
-    return input.skillId ? skillService.reconcileSkill(input.skillId) : skillService.reconcileSkills()
-  },
+  'skill.list_catalog': async (query) => skillService.listCatalog(query),
+  'skill.reconcile': (input) =>
+    input.skillId ? skillService.reconcileSkill(input.skillId) : skillService.reconcileSkills(),
   'skill.remote.check': ({ skillId }) => skillService.checkRemoteUpdate(skillId),
   'skill.remote.apply': async (options) => {
     try {
@@ -123,8 +116,6 @@ export const skillHandlers: IpcHandlersFor<typeof skillRequestSchemas> = {
       throw error
     }
   },
-  'skill.discover_system': () => skillService.discoverSystem(),
-  'skill.import_system': ({ directoryPath }) => skillService.importSystem({ directoryPath }),
   'skill.folder.open': async ({ skillId }, { senderId }) => {
     if (!senderId) throw new Error('Skill folders can only be opened from a managed window')
 

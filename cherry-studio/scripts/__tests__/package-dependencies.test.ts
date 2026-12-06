@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
+import type { createAmazonBedrock as CreateAmazonBedrock } from '@ai-sdk/amazon-bedrock'
 import { describe, expect, it } from 'vitest'
 
 const projectRoot = path.resolve(import.meta.dirname, '../..')
@@ -12,16 +13,14 @@ const { PnpmNodeModulesCollector } = builderRequire(
 )
 const { TmpDir } = builderRequire('temp-file')
 const { satisfies } = builderRequire('semver')
+// The Bedrock provider resolves from the application module that imports it, so the test
+// exercises the dependency tree that the packaged application bundles.
+const applicationRequire = createRequire(path.join(projectRoot, 'src/main/ai/provider/extensions.ts'))
+const { createAmazonBedrock } = applicationRequire('@ai-sdk/amazon-bedrock') as {
+  createAmazonBedrock: typeof CreateAmazonBedrock
+}
 
 type CollectedModule = { name: string; version: string; dir: string; dependencies?: CollectedModule[] }
-
-function packageRequire(name: string, from: NodeJS.Require): NodeJS.Require {
-  const directory = from.resolve
-    .paths(name)
-    ?.find((directory) => existsSync(path.join(directory, name, 'package.json')))
-  if (!directory) throw new Error(`Missing dependency: ${name}`)
-  return createRequire(realpathSync(path.join(directory, name, 'package.json')))
-}
 
 async function collectProductionModules(): Promise<CollectedModule[]> {
   const temporaryDirectory = new TmpDir()
@@ -43,9 +42,7 @@ async function collectProductionModules(): Promise<CollectedModule[]> {
   }
 }
 
-const piRequire = packageRequire('@earendil-works/pi-ai', require)
-
-describe('packaged Smithy dependencies', () => {
+describe('packaged AWS dependencies', () => {
   it('preserves S3 request signing and response decoding for backups', async () => {
     const { S3Client, ListBucketsCommand } = require('@aws-sdk/client-s3')
     let authorization = ''
@@ -76,63 +73,35 @@ describe('packaged Smithy dependencies', () => {
     }
   })
 
-  it('collects one compatible Smithy core for all production consumers', async () => {
-    const modules = await collectProductionModules()
-    const cores = modules.filter((node) => node.name === '@smithy/core')
-    expect(cores).toHaveLength(1)
-    let consumers = 0
-    for (const node of modules) {
-      const manifest = JSON.parse(readFileSync(path.join(node.dir, 'package.json'), 'utf8'))
-      const range = manifest.dependencies?.['@smithy/core']
-      if (!range) continue
-      consumers++
-      expect(satisfies(cores[0].version, range), `${node.name}: ${range}`).toBe(true)
-    }
-    expect(consumers).toBeGreaterThan(0)
-  }, 60_000)
-
-  it.each([['Pi', piRequire]] as const)(
-    'signs and decodes a Bedrock request through the %s dependency tree',
-    async (_name, runtimeRequire) => {
-      const { BedrockRuntimeClient, ConverseCommand } = runtimeRequire('@aws-sdk/client-bedrock-runtime')
-      const requests: { headers: Record<string, string>; body: string }[] = []
-      const client = new BedrockRuntimeClient({
-        region: 'us-east-1',
-        credentials: { accessKeyId: 'test-access-key', secretAccessKey: 'test-secret-key' },
-        requestHandler: {
-          handle: async (request: { headers: Record<string, string>; body: string }) => {
-            requests.push(request)
-            return {
-              response: {
-                statusCode: 200,
-                headers: { 'content-type': 'application/json' },
-                body: new TextEncoder().encode(
-                  JSON.stringify({
-                    output: { message: { role: 'assistant', content: [{ text: 'packaging verified' }] } },
-                    stopReason: 'end_turn',
-                    usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 },
-                    metrics: { latencyMs: 1 }
-                  })
-                )
-              }
-            }
-          }
-        }
-      })
-      try {
-        const response = await client.send(
-          new ConverseCommand({ modelId: 'test-model', messages: [{ role: 'user', content: [{ text: 'hello' }] }] })
+  it('signs and decodes a Bedrock request through the dependency tree of the application', async () => {
+    const requests: { headers: Headers; body: string }[] = []
+    const model = createAmazonBedrock({
+      region: 'us-east-1',
+      accessKeyId: 'test-access-key',
+      secretAccessKey: 'test-secret-key',
+      fetch: async (input, init) => {
+        const request = new Request(input, init)
+        requests.push({ headers: request.headers, body: await request.text() })
+        return new Response(
+          JSON.stringify({
+            output: { message: { role: 'assistant', content: [{ text: 'packaging verified' }] } },
+            stopReason: 'end_turn',
+            usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 },
+            metrics: { latencyMs: 1 }
+          }),
+          { headers: { 'content-type': 'application/json' } }
         )
-        expect(response.output.message.content).toEqual([{ text: 'packaging verified' }])
-        expect(response.usage.totalTokens).toBe(6)
-        expect(requests).toHaveLength(1)
-        expect(JSON.parse(requests[0].body).messages).toEqual([{ role: 'user', content: [{ text: 'hello' }] }])
-        expect(requests[0].headers.authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=test-access-key\//)
-      } finally {
-        client.destroy()
       }
-    }
-  )
+    })('test-model')
+    const { content, usage } = await model.doGenerate({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }]
+    })
+    expect(content).toEqual([{ type: 'text', text: 'packaging verified' }])
+    expect(usage).toMatchObject({ inputTokens: { total: 4 }, outputTokens: { total: 2 } })
+    expect(requests).toHaveLength(1)
+    expect(JSON.parse(requests[0].body).messages).toEqual([{ role: 'user', content: [{ text: 'hello' }] }])
+    expect(requests[0].headers.get('authorization')).toMatch(/^AWS4-HMAC-SHA256 Credential=test-access-key\//)
+  })
 })
 
 describe('packaged production dependency closure', () => {

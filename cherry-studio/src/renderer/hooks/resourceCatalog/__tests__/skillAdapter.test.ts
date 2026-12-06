@@ -34,20 +34,6 @@ function renderHook<T>(callback: () => T) {
 }
 
 describe('skillAdapter mutations', () => {
-  it('returns native mirror mutation data and preserves IPC errors without unwrapping', async () => {
-    const updated = { id: 'skill-1', mirrorEnabled: false }
-    skillMocks.request.mockResolvedValueOnce(updated)
-    const { result } = renderHook(() => useSkillMutationsById('skill-1'))
-    await act(async () => {
-      await expect(result.current.setMirrorEnabled(false)).resolves.toEqual(updated)
-    })
-    const error = Object.assign(new Error('export denied'), { code: 'PERMISSION_DENIED' })
-    skillMocks.request.mockRejectedValueOnce(error)
-    await act(async () => {
-      await expect(result.current.setMirrorEnabled(true)).rejects.toBe(error)
-    })
-  })
-
   beforeEach(() => {
     vi.clearAllMocks()
     invalidateMock.mockResolvedValue(undefined)
@@ -135,19 +121,19 @@ describe('skillAdapter reconcile-on-open', () => {
     const { result } = renderHook(() => skillAdapter.useList({ enabled: true }))
     await waitFor(() => expect(result.current.data).toEqual([]))
     skillMocks.request.mockImplementation(async (route) =>
-      route === 'skill.list_catalog' ? [{ id: 'new-skill', scope: 'system' }] : undefined
+      route === 'skill.list_catalog' ? [{ id: 'new-skill', scope: 'builtin' }] : undefined
     )
     const listener = vi.mocked(useDataChange).mock.calls.at(-1)?.[1]
     await act(async () => {
       listener?.([])
     })
-    await waitFor(() => expect(result.current.data).toEqual([{ id: 'new-skill', scope: 'system' }]))
+    await waitFor(() => expect(result.current.data).toEqual([{ id: 'new-skill', scope: 'builtin' }]))
   })
 
   it('refreshes the IPC catalog after uninstall even without a database event', async () => {
     let removed = false
     skillMocks.request.mockImplementation(async (route) => {
-      if (route === 'skill.list_catalog') return removed ? [] : [{ id: 'skill-1', scope: 'system' }]
+      if (route === 'skill.list_catalog') return removed ? [] : [{ id: 'skill-1', scope: 'builtin' }]
       if (route === 'skill.uninstall') {
         removed = true
         return { success: true }

@@ -100,16 +100,10 @@ state, user data, and logs from developer instances. Launches disable occluded-w
 backgrounding so Playwright actionability checks keep receiving animation frames.
 Profile-root startup also explicitly sets Electron's temporary directory before freezing
 the path registry, because setting `TMPDIR` alone does not isolate that API on macOS.
-Both branch and installer launches give the child a profile-owned home, Claude config
-directory, Codex home, and temporary directory. Windows AppData directories are created there too. Code Mate
-configuration writes therefore use the isolated profile's credentials
-and settings rather than the developer's CLI configuration. Before each UI connection,
-the controller verifies the owned process's home, temporary and CLI configuration paths
-and Windows AppData path. It rejects an older running instance whose paths escape the profile.
-
-For OpenClaw coverage, put the pinned Node.js directory first on PATH.
-Cherry Studio discovers system CLIs from the registry PATH, so check the Node version and execute
-`openclaw config schema` using that same PATH before launching the application.
+Both branch and installer launches give the child a profile-owned home, configuration
+directory, and temporary directory. Windows AppData directories are created there too. Before each UI connection,
+the controller verifies the owned process's home and temporary paths and its Windows AppData path. It rejects an
+older running instance whose paths escape the profile.
 
 Each phase calls `run-phase`; the controller intersects it with the selected task and returns immediately
 for unselected phases. A failed phase remains failed; later phases still run so their results are collected.

@@ -342,8 +342,7 @@ describe('buildAgentParams provider resolution', () => {
     it.each([
       { fastMode: true, supported: true, transport: 'openai-priority', custom: true, expected: 'fast' },
       { fastMode: false, supported: true, transport: 'openai-priority', custom: true, expected: 'auto' },
-      { fastMode: true, supported: false, transport: 'openai-priority', custom: false, expected: undefined },
-      { fastMode: true, supported: true, transport: 'claude-code', custom: false, expected: undefined }
+      { fastMode: true, supported: false, transport: 'openai-priority', custom: false, expected: undefined }
     ] as const)('delivers the selected tier for %j', async ({ fastMode, supported, transport, custom, expected }) => {
       let sentBody: Record<string, unknown> | undefined
       resolveProviderAiSdkConfigMock.mockResolvedValue({

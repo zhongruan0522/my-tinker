@@ -49,8 +49,8 @@ export const useApiGateway = () => {
 
   // Resolves `true` only when Main confirms the server is listening (its IPC `start()` succeeds
   // after the server binds). Returns `false` on the loading no-op, an unsuccessful IPC result, or a
-  // thrown error, so callers that gate on a running gateway (e.g. the code-CLI gateway provider) can
-  // tell a real start from a swallowed failure instead of trusting a stale persisted key.
+  // thrown error, so callers that gate on a running gateway can tell a real start from a swallowed
+  // failure instead of trusting a stale persisted key.
   const startApiGateway = useCallback(async (): Promise<boolean> => {
     if (apiGatewayLoading) return false
     setApiGatewayLoading(true)

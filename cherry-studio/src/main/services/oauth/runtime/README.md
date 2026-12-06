@@ -81,8 +81,7 @@ provider also touches:
 2. **Auth-kind flag** — tag the provider's `authMethods` in the shipped registry
    (`packages/provider-registry/data/providers.json`); login-based UI gating
    (`isLoginBasedProvider`, the generic api-key panel suppression) derives from
-   it — `['oauth']` / `['external-cli']` are login-based, anything including
-   `'api-key'` is not.
+   it — `['oauth']` is login-based, anything including `'api-key'` is not.
 3. **Settings UI** — an entry in `providerSpecificSettingsRegistry.tsx`. Loopback
    providers reuse the shared `LoginOauthPanel` (pass `i18nNs`, `showAccountId`);
    CherryIN retains its bespoke panel for API keys and balance.

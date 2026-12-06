@@ -21,22 +21,22 @@ describe('useOpenTransientWebPage', () => {
 
     act(() =>
       result.current({
-        id: 'openclaw-dashboard',
-        title: 'OpenClaw',
-        url: 'http://127.0.0.1:18790',
-        icon: 'cli:openclaw'
+        id: 'user-guide',
+        title: 'User Guide',
+        url: 'https://example.com/guide',
+        icon: 'https://example.com/guide.png'
       })
     )
 
-    expect(mockCacheService.getShared('web_page.transient_descriptor.openclaw-dashboard')).toEqual({
-      title: 'OpenClaw',
-      url: 'http://127.0.0.1:18790',
-      icon: 'cli:openclaw'
+    expect(mockCacheService.getShared('web_page.transient_descriptor.user-guide')).toEqual({
+      title: 'User Guide',
+      url: 'https://example.com/guide',
+      icon: 'https://example.com/guide.png'
     })
     expect(mocks.openTab).toHaveBeenCalledOnce()
-    expect(mocks.openTab).toHaveBeenCalledWith('/app/web/openclaw-dashboard', {
-      title: 'OpenClaw',
-      icon: 'cli:openclaw',
+    expect(mocks.openTab).toHaveBeenCalledWith('/app/web/user-guide', {
+      title: 'User Guide',
+      icon: 'https://example.com/guide.png',
       metadata: { transientWebPage: true }
     })
   })
@@ -60,20 +60,20 @@ describe('useOpenTransientWebPage', () => {
 
   it('publishes the current address whenever a page is opened again', () => {
     const { result } = renderHook(useOpenTransientWebPage)
-    const page = { id: 'hermes-dashboard', title: 'Hermes', url: 'http://127.0.0.1:49152' }
+    const page = { id: 'release-notes', title: 'Release notes', url: 'https://example.com/releases?v=1' }
 
     act(() => result.current(page))
-    act(() => result.current({ ...page, url: 'http://127.0.0.1:49153' }))
+    act(() => result.current({ ...page, url: 'https://example.com/releases?v=2' }))
 
-    expect(mockCacheService.getShared('web_page.transient_descriptor.hermes-dashboard')).toEqual({
-      title: 'Hermes',
-      url: 'http://127.0.0.1:49153',
+    expect(mockCacheService.getShared('web_page.transient_descriptor.release-notes')).toEqual({
+      title: 'Release notes',
+      url: 'https://example.com/releases?v=2',
       icon: undefined
     })
     // The same route without `forceNew`: the tabs provider focuses the tab that already shows the page.
     expect(mocks.openTab.mock.calls).toEqual([
-      ['/app/web/hermes-dashboard', expect.anything()],
-      ['/app/web/hermes-dashboard', expect.anything()]
+      ['/app/web/release-notes', expect.anything()],
+      ['/app/web/release-notes', expect.anything()]
     ])
     expect(mocks.openTab.mock.calls.every(([, options]) => options.forceNew === undefined)).toBe(true)
   })
@@ -81,18 +81,15 @@ describe('useOpenTransientWebPage', () => {
   it('opens each page under its own route', () => {
     const { result } = renderHook(useOpenTransientWebPage)
 
-    act(() => result.current({ id: 'codebuddy-web', title: 'CodeBuddy Code', url: 'http://127.0.0.1:4000' }))
-    act(() => result.current({ id: 'local-agent-web-kilo', title: 'Kilo', url: 'http://127.0.0.1:4001' }))
+    act(() => result.current({ id: 'user-guide', title: 'User Guide', url: 'https://example.com/guide' }))
+    act(() => result.current({ id: 's3-help', title: 'S3 Help', url: 'https://example.com/s3' }))
 
-    expect(mocks.openTab.mock.calls.map(([route]) => route)).toEqual([
-      '/app/web/codebuddy-web',
-      '/app/web/local-agent-web-kilo'
-    ])
-    expect(mockCacheService.getShared('web_page.transient_descriptor.codebuddy-web')).toMatchObject({
-      url: 'http://127.0.0.1:4000'
+    expect(mocks.openTab.mock.calls.map(([route]) => route)).toEqual(['/app/web/user-guide', '/app/web/s3-help'])
+    expect(mockCacheService.getShared('web_page.transient_descriptor.user-guide')).toMatchObject({
+      url: 'https://example.com/guide'
     })
-    expect(mockCacheService.getShared('web_page.transient_descriptor.local-agent-web-kilo')).toMatchObject({
-      url: 'http://127.0.0.1:4001'
+    expect(mockCacheService.getShared('web_page.transient_descriptor.s3-help')).toMatchObject({
+      url: 'https://example.com/s3'
     })
   })
 

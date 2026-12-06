@@ -595,13 +595,13 @@ describe('Sentry log reporting', () => {
   it('captures structured crashes without a stack and keeps expected SDK failures local', async () => {
     setConsent(true)
     const logger = loggerService.withContext('Runtime')
-    logger.error('Output limit', new Error('limit'), {
+    logger.error('Provider key missing', new Error('key'), {
       failure: {
-        source: 'sdk',
+        source: 'environment',
         kind: 'expected',
-        reason: 'output_limit',
+        reason: 'auth',
         outcome: 'failed',
-        runtime: 'pi'
+        runtime: 'ai-sdk'
       }
     })
     logger.error('Renderer exited', {

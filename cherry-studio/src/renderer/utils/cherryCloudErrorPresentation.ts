@@ -1,5 +1,5 @@
 import type { SerializedError } from '@renderer/types/error'
-import { getSafeProviderErrorMessage, stripClaudeCodeRejectionPrefix } from '@shared/ai/providerError'
+import { getSafeProviderErrorMessage } from '@shared/ai/providerError'
 import { CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import type { ErrorCategory } from '@shared/utils/errorCategory'
 
@@ -12,10 +12,9 @@ export function getCherryCloudErrorPresentation(
   category: ErrorCategory
 ): { quota: boolean; text: string } {
   if (providerId !== CHERRY_CLOUD_PROVIDER_ID) return { quota: false, text: '' }
-  const text = stripClaudeCodeRejectionPrefix(
+  const text =
     providerErrorText(error) ||
-      getSafeProviderErrorMessage({ responseBody: error?.message?.replace(/^\s*\d{3}:\s*/, '') })
-  )
+    getSafeProviderErrorMessage({ responseBody: error?.message?.replace(/^\s*\d{3}:\s*/, '') })
   return {
     quota: category === 'quota',
     text

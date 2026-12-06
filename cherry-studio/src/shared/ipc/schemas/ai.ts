@@ -1,18 +1,7 @@
 import type { EmbeddingModelUsage, LanguageModelUsage, ModelMessage } from 'ai'
 import * as z from 'zod'
 
-import type { RuntimeAccountResult } from '@cherrystudio/agent-runtime'
 import { imageParamsSchema } from '@cherrystudio/provider-registry'
-import {
-  LocalAgentAccountSchema,
-  LocalAgentConfigurationSchema,
-  LocalAgentInstallResultSchema,
-  LocalAgentModelCatalogSchema,
-  LocalAgentUninstallResultSchema,
-  LocalAgentUninstallComponentSchema,
-  LocalAgentCheckResultSchema,
-  type LocalAgentDetection
-} from '@shared/ai/localAgent'
 import type { ProjectionNotification, MessageProjectionView, ProjectionTarget } from '@shared/ai/messageProjection'
 import { ProfileStartersSchema } from '@shared/ai/profileStarters'
 import type {
@@ -37,15 +26,8 @@ import {
 } from '@shared/data/types/model'
 import { TopicSchema } from '@shared/data/types/topic'
 import { ReasoningEffortOptionSchema } from '@shared/types/aiSdk'
-import { AbsoluteFilePathSchema } from '@shared/types/file'
-import {
-  LOCAL_AGENT_WEB_UI_IDS,
-  type ManagedToolStatusState,
-  type CodeBuddyWebUiStatus
-} from '@shared/types/managedTool'
 
 import { defineRoute } from '../define'
-const localAgentRequestConfigSchema = LocalAgentConfigurationSchema
 
 /**
  * AI IPC schemas — `AiService`'s non-streaming model operations (text/embedding/image
@@ -335,96 +317,6 @@ export const aiRequestSchemas = {
     ]) satisfies z.ZodType<AiToolApprovalRespondResponse>
   }),
 
-  'ai.local_agents.detect': defineRoute({ input: z.object({}), output: z.custom<LocalAgentDetection[]>() }),
-  'ai.local_agents.web_start': defineRoute({
-    input: localAgentRequestConfigSchema,
-    output: z.custom<ManagedToolStatusState>()
-  }),
-  'ai.local_agents.web_stop': defineRoute({
-    input: z.object({ presetId: z.enum(LOCAL_AGENT_WEB_UI_IDS) }),
-    output: z.void()
-  }),
-  'ai.codebuddy_web.status': defineRoute({ input: z.void(), output: z.custom<CodeBuddyWebUiStatus>() }),
-  'ai.codebuddy_web.start': defineRoute({
-    input: localAgentRequestConfigSchema,
-    output: z.custom<CodeBuddyWebUiStatus>()
-  }),
-  'ai.codebuddy_web.stop': defineRoute({ input: z.void(), output: z.void() }),
-  'ai.local_agents.uninstall_components': defineRoute({
-    input: z.object({ presetId: z.string().min(1), expectedPath: z.string().min(1) }),
-    output: z.array(LocalAgentUninstallComponentSchema)
-  }),
-  'ai.local_agents.uninstall': defineRoute({
-    input: z.object({
-      presetId: z.string().min(1),
-      expectedPath: z.string().min(1),
-      expectedComponents: z.array(LocalAgentUninstallComponentSchema).min(1)
-    }),
-    output: LocalAgentUninstallResultSchema
-  }),
-  'ai.local_agents.version': defineRoute({
-    input: z.object({ presetId: z.string().min(1), latest: z.boolean() }),
-    output: z.object({ current: z.string().optional(), latest: z.string().optional(), canUpgrade: z.boolean() })
-  }),
-  'ai.local_agents.install': defineRoute({
-    input: z.object({
-      presetId: z.string().min(1),
-      targetVersion: z.string().optional(),
-      systemOnly: z.boolean().optional()
-    }),
-    output: LocalAgentInstallResultSchema
-  }),
-  'ai.local_agents.read_account': defineRoute({
-    input: localAgentRequestConfigSchema,
-    output: z.discriminatedUnion('status', [
-      z.object({
-        status: z.literal('signed-in'),
-        account: z
-          .object({
-            id: z.string().optional(),
-            email: z.string().optional(),
-            displayName: z.string().optional(),
-            workspace: z.object({ id: z.string().optional(), name: z.string().optional() }).optional()
-          })
-          .optional()
-      }),
-      z.object({ status: z.enum(['signed-out', 'unknown', 'unsupported']) })
-    ]) satisfies z.ZodType<RuntimeAccountResult>
-  }),
-  'ai.local_agents.authenticate': defineRoute({
-    input: z.strictObject({
-      requestId: z.uuid(),
-      config: LocalAgentConfigurationSchema,
-      methodId: z.string().min(1),
-      secret: z.string().min(1).optional(),
-      provider: z
-        .string()
-        .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/)
-        .optional()
-    }),
-    output: LocalAgentAccountSchema.optional()
-  }),
-  'ai.local_agents.cancel_auth': defineRoute({ input: z.strictObject({ requestId: z.uuid() }), output: z.void() }),
-  'ai.local_agents.respond_auth_consent': defineRoute({
-    input: z.strictObject({ requestId: z.uuid(), promptId: z.uuid(), decision: z.enum(['accept', 'decline']) }),
-    output: z.void()
-  }),
-  'ai.local_agents.models': defineRoute({ input: localAgentRequestConfigSchema, output: LocalAgentModelCatalogSchema }),
-  'ai.local_agents.open_terminal': defineRoute({
-    input: localAgentRequestConfigSchema.extend({
-      login: z
-        .union([z.boolean(), z.strictObject({ provider: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/) })])
-        .optional(),
-      directory: AbsoluteFilePathSchema.optional(),
-      terminal: z.string().optional()
-    }),
-    output: z.object({ success: z.boolean(), message: z.string().optional() })
-  }),
-  'ai.local_agents.check': defineRoute({
-    input: localAgentRequestConfigSchema,
-    output: LocalAgentCheckResultSchema
-  }),
-
   'ai.temporary_topic.create': defineRoute({ input: CreateTopicSchema, output: TopicSchema }),
   'ai.temporary_topic.delete': defineRoute({ input: z.strictObject({ id: z.string().min(1) }), output: z.void() }),
   'ai.temporary_topic.persist': defineRoute({ input: z.strictObject({ id: z.string().min(1) }), output: z.void() })
@@ -437,8 +329,6 @@ export const aiRequestSchemas = {
  * its coalescing/liveness intact — it does not `broadcast`.
  */
 export type AiEventSchemas = {
-  'ai.local_agents.auth_prompt': { requestId: string; url?: string; code?: string }
-  'ai.local_agents.auth_consent': { requestId: string; promptId: string; prompt?: { url: string; message: string } }
   'ai.projection.changed': { subscriptionId: string; update: ProjectionNotification }
   'ai.stream.chunk': StreamChunkPayload
   'ai.stream.done': StreamDonePayload

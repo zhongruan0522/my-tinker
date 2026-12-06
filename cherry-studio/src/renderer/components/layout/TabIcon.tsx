@@ -2,16 +2,15 @@ import { Globe } from 'lucide-react'
 import { type FC, useState } from 'react'
 
 import { Avatar, AvatarFallback, AvatarImage, EmojiIcon } from '@cherrystudio/ui'
-import { LocalAgentIcon } from '@renderer/components/icons/LocalAgentIcon'
 import { cn } from '@renderer/utils/style'
-import { TAB_ICON_CLI_PREFIX, TAB_ICON_EMOJI_PREFIX } from '@renderer/utils/tabIcons'
+import { TAB_ICON_EMOJI_PREFIX } from '@renderer/utils/tabIcons'
 import { TRANSIENT_WEB_PAGE_ROUTE_PREFIX } from '@renderer/utils/transientWebPage'
 
 import type { Tab } from '../../hooks/tab'
 import { getTabIcon } from './tabIcons'
 
 /**
- * Renders a tab's icon: a per-entity emoji, a CLI avatar, an image url, or —
+ * Renders a tab's icon: a per-entity emoji, an image url, or —
  * when no icon is set — the route's default glyph.
  * Shared by the main tab strip (AppShellTabBar) and the sub-window title bar.
  */
@@ -30,9 +29,6 @@ export const TabIcon: FC<{ tab: Tab; size: number; className?: string }> = ({ ta
         </AvatarFallback>
       </Avatar>
     )
-  }
-  if (icon?.startsWith(TAB_ICON_CLI_PREFIX)) {
-    return <LocalAgentIcon cliId={icon.slice(TAB_ICON_CLI_PREFIX.length)} size={size} className={className} />
   }
   if (icon) {
     // Per-entity emoji (the chat assistant's avatar), stored as `emoji:<glyph>`.

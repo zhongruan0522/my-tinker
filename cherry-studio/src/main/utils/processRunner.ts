@@ -1,6 +1,5 @@
 import { type ChildProcess, execFile, spawn, type SpawnOptions } from 'child_process'
 import path from 'path'
-import { promisify } from 'util'
 
 import crossSpawn from 'cross-spawn'
 
@@ -9,8 +8,6 @@ import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
 
 import { getShellEnv } from './shellEnv'
-
-const execFileAsync = promisify(execFile)
 
 /**
  * Process execution helpers — spawning child processes with proper Windows
@@ -122,59 +119,6 @@ export function killProcessTree(child: ChildProcess): void {
   child.kill()
 }
 
-/**
- * Signal a spawned child's whole process tree, awaiting the signal's delivery.
- *
- * Unlike `killProcessTree` (fire-and-forget SIGTERM), this awaits `taskkill` so a
- * caller can pair it with `waitForProcessExit` for graceful-then-forced escalation.
- * `force=false` sends SIGTERM / `taskkill /T`; `force=true` sends SIGKILL /
- * `taskkill /T /F`. Best-effort: a graceful failure against a still-live tree is
- * logged (`label` names the owner in the warning) and a forced failure rethrows;
- * POSIX signals the negative PID (the detached child's process group) and swallows
- * ESRCH (the group is already gone).
- */
-export async function terminateProcessTree(child: ChildProcess, force: boolean, label: string): Promise<void> {
-  if (!child.pid) return
-  if (isWin) {
-    const args = ['/PID', String(child.pid), '/T', ...(force ? ['/F'] : [])]
-    await execFileAsync('taskkill', args, { windowsHide: true }).catch((error) => {
-      if (child.exitCode !== null || child.signalCode !== null) return
-      if (force) throw error
-      logger.warn(`Failed to gracefully stop the managed ${label} process tree`, error as Error)
-    })
-    return
-  }
-
-  try {
-    process.kill(-child.pid, force ? 'SIGKILL' : 'SIGTERM')
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (code === 'ESRCH') return
-    if (code === 'EPERM' && (await waitForProcessExit(child, 1000))) return
-    throw error
-  }
-}
-
-/** Resolve true once the child exits within `timeoutMs` (or has already exited); false on timeout. */
-export function waitForProcessExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
-  return new Promise((resolve) => {
-    const timeout = setTimeout(() => {
-      child.off('exit', onClose)
-      child.off('close', onClose)
-      resolve(false)
-    }, timeoutMs)
-    const onClose = () => {
-      clearTimeout(timeout)
-      child.off('exit', onClose)
-      child.off('close', onClose)
-      resolve(true)
-    }
-    child.once('exit', onClose)
-    child.once('close', onClose)
-  })
-}
-
 /** Rejection of `executeCommand` when output passes `maxOutputBytes`; the command has been killed. */
 export class CommandOutputLimitError extends Error {
   constructor(maxOutputBytes: number) {
@@ -184,7 +128,7 @@ export class CommandOutputLimitError extends Error {
 }
 
 /** Rejection of `executeCommand` when the command ran to completion with a non-zero exit code. */
-export class CommandFailedError extends Error {
+class CommandFailedError extends Error {
   readonly code: number
   readonly stdout: string
   readonly stderr: string
@@ -209,12 +153,8 @@ export async function executeCommand(
   options?: {
     /** Capture and return stdout (default: true) */
     capture?: boolean
-    /** Include stderr in captured output on success. */
-    includeStderr?: boolean
     /** Environment variables (defaults to getShellEnv()) */
     env?: NodeJS.ProcessEnv
-    /** Input to send before closing stdin. */
-    stdin?: string
     /** Maximum combined stdout/stderr bytes before the command is terminated */
     maxOutputBytes?: number
     /** Timeout in milliseconds */
@@ -272,16 +212,10 @@ export async function executeCommand(
         reject(outputLimitError)
       } else if (code === 0) {
         if (options?.capture === false) resolve('')
-        else if (options?.includeStderr && stderr) resolve(stdout ? `${stdout}\n${stderr}` : stderr)
         else resolve(stdout)
       } else {
         reject(new CommandFailedError(code ?? -1, stdout, stderr))
       }
     })
-
-    if (options?.stdin !== undefined) {
-      child.stdin?.once('error', reject)
-      child.stdin?.end(options.stdin)
-    }
   })
 }

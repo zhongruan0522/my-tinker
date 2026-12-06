@@ -7,8 +7,7 @@ import type { BinaryApplication, BinaryToolSnapshot } from '@shared/types/binary
  *
  * Centralizes the rules every management surface needs — which availability
  * source carries a version, which path to show, and whether a managed update
- * exists — so the Dependencies page and the Code CLI page cannot drift in how
- * they interpret a snapshot.
+ * exists — so every surface that shows a snapshot reads it the same way.
  */
 export interface InterpretedBinarySnapshot {
   source: BinaryToolSnapshot['availability']['source']

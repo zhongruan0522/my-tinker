@@ -140,11 +140,9 @@ export function createProfileEnvironment(paths: RunPaths, profile: TestProfile):
           LOCALAPPDATA: join(homeDirectory, 'AppData', 'Local')
         }
       : {}
-  const cliDirectories = ['.claude', '.codex', '.config', '.hermes', join('AppData', 'Local')].map((name) =>
-    join(homeDirectory, name)
-  )
+  const configDirectories = ['.config', join('AppData', 'Local')].map((name) => join(homeDirectory, name))
   const npmCache = join(paths.private, 'npm-cache')
-  for (const directory of [...Object.values(windowsDirectories), ...cliDirectories, npmCache])
+  for (const directory of [...Object.values(windowsDirectories), ...configDirectories, npmCache])
     mkdirSync(directory, { recursive: true })
   if (process.platform === 'win32') {
     for (const directory of windowsShellDirectories(homeDirectory)) mkdirSync(directory, { recursive: true })
@@ -159,10 +157,7 @@ export function createProfileEnvironment(paths: RunPaths, profile: TestProfile):
     TMPDIR: tempDirectory,
     // Chromium on macOS resolves its temporary directory from NSTemporaryDirectory or this override, not TMPDIR.
     MAC_CHROMIUM_TMPDIR: tempDirectory,
-    CLAUDE_CONFIG_DIR: join(homeDirectory, '.claude'),
-    CODEX_HOME: join(homeDirectory, '.codex'),
     XDG_CONFIG_HOME: join(homeDirectory, '.config'),
-    HERMES_HOME: join(homeDirectory, '.hermes'),
     NPM_CONFIG_CACHE: npmCache,
     npm_config_cache: npmCache,
     LOCALAPPDATA: join(homeDirectory, 'AppData', 'Local')

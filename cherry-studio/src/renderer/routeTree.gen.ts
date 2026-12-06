@@ -14,7 +14,6 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as AppApiGatewayRouteImport } from './routes/app/api-gateway'
 import { Route as AppBrowserRouteImport } from './routes/app/browser'
 import { Route as AppChatRouteImport } from './routes/app/chat'
-import { Route as AppCodeRouteImport } from './routes/app/code'
 import { Route as AppFilePreviewRouteImport } from './routes/app/file-preview'
 import { Route as AppFilesRouteImport } from './routes/app/files'
 import { Route as AppKnowledgeRouteImport } from './routes/app/knowledge'
@@ -35,7 +34,6 @@ import { Route as SettingsDependenciesRouteImport } from './routes/settings/depe
 import { Route as SettingsDeviceConnectionsRouteImport } from './routes/settings/device-connections'
 import { Route as SettingsFileProcessingRouteImport } from './routes/settings/file-processing'
 import { Route as SettingsGeneralRouteImport } from './routes/settings/general'
-import { Route as SettingsLocalAgentsRouteImport } from './routes/settings/local-agents'
 import { Route as SettingsLocalModelsRouteImport } from './routes/settings/local-models'
 import { Route as SettingsMcpRouteImport } from './routes/settings/mcp'
 import { Route as SettingsModelRouteImport } from './routes/settings/model'
@@ -92,11 +90,6 @@ const AppBrowserRoute = AppBrowserRouteImport.update({
 const AppChatRoute = AppChatRouteImport.update({
   id: '/chat',
   path: '/chat',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCodeRoute = AppCodeRouteImport.update({
-  id: '/code',
-  path: '/code',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFilePreviewRoute = AppFilePreviewRouteImport.update({
@@ -198,11 +191,6 @@ const SettingsFileProcessingRoute = SettingsFileProcessingRouteImport.update({
 const SettingsGeneralRoute = SettingsGeneralRouteImport.update({
   id: '/general',
   path: '/general',
-  getParentRoute: () => SettingsRoute,
-} as any)
-const SettingsLocalAgentsRoute = SettingsLocalAgentsRouteImport.update({
-  id: '/local-agents',
-  path: '/local-agents',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsLocalModelsRoute = SettingsLocalModelsRouteImport.update({
@@ -374,7 +362,6 @@ export interface FileRoutesByFullPath {
   '/app/api-gateway': typeof AppApiGatewayRoute
   '/app/browser': typeof AppBrowserRoute
   '/app/chat': typeof AppChatRoute
-  '/app/code': typeof AppCodeRoute
   '/app/file-preview': typeof AppFilePreviewRoute
   '/app/files': typeof AppFilesRoute
   '/app/knowledge': typeof AppKnowledgeRoute
@@ -394,7 +381,6 @@ export interface FileRoutesByFullPath {
   '/settings/device-connections': typeof SettingsDeviceConnectionsRoute
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
-  '/settings/local-agents': typeof SettingsLocalAgentsRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
   '/settings/mcp': typeof SettingsMcpRouteWithChildren
   '/settings/model': typeof SettingsModelRoute
@@ -434,7 +420,6 @@ export interface FileRoutesByTo {
   '/app/api-gateway': typeof AppApiGatewayRoute
   '/app/browser': typeof AppBrowserRoute
   '/app/chat': typeof AppChatRoute
-  '/app/code': typeof AppCodeRoute
   '/app/file-preview': typeof AppFilePreviewRoute
   '/app/files': typeof AppFilesRoute
   '/app/knowledge': typeof AppKnowledgeRoute
@@ -454,7 +439,6 @@ export interface FileRoutesByTo {
   '/settings/device-connections': typeof SettingsDeviceConnectionsRoute
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
-  '/settings/local-agents': typeof SettingsLocalAgentsRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
   '/settings/model': typeof SettingsModelRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
@@ -494,7 +478,6 @@ export interface FileRoutesById {
   '/app/api-gateway': typeof AppApiGatewayRoute
   '/app/browser': typeof AppBrowserRoute
   '/app/chat': typeof AppChatRoute
-  '/app/code': typeof AppCodeRoute
   '/app/file-preview': typeof AppFilePreviewRoute
   '/app/files': typeof AppFilesRoute
   '/app/knowledge': typeof AppKnowledgeRoute
@@ -514,7 +497,6 @@ export interface FileRoutesById {
   '/settings/device-connections': typeof SettingsDeviceConnectionsRoute
   '/settings/file-processing': typeof SettingsFileProcessingRoute
   '/settings/general': typeof SettingsGeneralRoute
-  '/settings/local-agents': typeof SettingsLocalAgentsRoute
   '/settings/local-models': typeof SettingsLocalModelsRoute
   '/settings/mcp': typeof SettingsMcpRouteWithChildren
   '/settings/model': typeof SettingsModelRoute
@@ -557,7 +539,6 @@ export interface FileRouteTypes {
     | '/app/api-gateway'
     | '/app/browser'
     | '/app/chat'
-    | '/app/code'
     | '/app/file-preview'
     | '/app/files'
     | '/app/knowledge'
@@ -577,7 +558,6 @@ export interface FileRouteTypes {
     | '/settings/device-connections'
     | '/settings/file-processing'
     | '/settings/general'
-    | '/settings/local-agents'
     | '/settings/local-models'
     | '/settings/mcp'
     | '/settings/model'
@@ -617,7 +597,6 @@ export interface FileRouteTypes {
     | '/app/api-gateway'
     | '/app/browser'
     | '/app/chat'
-    | '/app/code'
     | '/app/file-preview'
     | '/app/files'
     | '/app/knowledge'
@@ -637,7 +616,6 @@ export interface FileRouteTypes {
     | '/settings/device-connections'
     | '/settings/file-processing'
     | '/settings/general'
-    | '/settings/local-agents'
     | '/settings/local-models'
     | '/settings/model'
     | '/settings/notifications'
@@ -676,7 +654,6 @@ export interface FileRouteTypes {
     | '/app/api-gateway'
     | '/app/browser'
     | '/app/chat'
-    | '/app/code'
     | '/app/file-preview'
     | '/app/files'
     | '/app/knowledge'
@@ -696,7 +673,6 @@ export interface FileRouteTypes {
     | '/settings/device-connections'
     | '/settings/file-processing'
     | '/settings/general'
-    | '/settings/local-agents'
     | '/settings/local-models'
     | '/settings/mcp'
     | '/settings/model'
@@ -772,13 +748,6 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/app/chat'
       preLoaderRoute: typeof AppChatRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/app/code': {
-      id: '/app/code'
-      path: '/code'
-      fullPath: '/app/code'
-      preLoaderRoute: typeof AppCodeRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/file-preview': {
@@ -919,13 +888,6 @@ declare module '@tanstack/react-router' {
       path: '/general'
       fullPath: '/settings/general'
       preLoaderRoute: typeof SettingsGeneralRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/local-agents': {
-      id: '/settings/local-agents'
-      path: '/local-agents'
-      fullPath: '/settings/local-agents'
-      preLoaderRoute: typeof SettingsLocalAgentsRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/local-models': {
@@ -1159,7 +1121,6 @@ interface AppRouteChildren {
   AppApiGatewayRoute: typeof AppApiGatewayRoute
   AppBrowserRoute: typeof AppBrowserRoute
   AppChatRoute: typeof AppChatRoute
-  AppCodeRoute: typeof AppCodeRoute
   AppFilePreviewRoute: typeof AppFilePreviewRoute
   AppFilesRoute: typeof AppFilesRoute
   AppKnowledgeRoute: typeof AppKnowledgeRoute
@@ -1177,7 +1138,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppApiGatewayRoute: AppApiGatewayRoute,
   AppBrowserRoute: AppBrowserRoute,
   AppChatRoute: AppChatRoute,
-  AppCodeRoute: AppCodeRoute,
   AppFilePreviewRoute: AppFilePreviewRoute,
   AppFilesRoute: AppFilesRoute,
   AppKnowledgeRoute: AppKnowledgeRoute,
@@ -1245,7 +1205,6 @@ interface SettingsRouteChildren {
   SettingsDeviceConnectionsRoute: typeof SettingsDeviceConnectionsRoute
   SettingsFileProcessingRoute: typeof SettingsFileProcessingRoute
   SettingsGeneralRoute: typeof SettingsGeneralRoute
-  SettingsLocalAgentsRoute: typeof SettingsLocalAgentsRoute
   SettingsLocalModelsRoute: typeof SettingsLocalModelsRoute
   SettingsMcpRoute: typeof SettingsMcpRouteWithChildren
   SettingsModelRoute: typeof SettingsModelRoute
@@ -1280,7 +1239,6 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsDeviceConnectionsRoute: SettingsDeviceConnectionsRoute,
   SettingsFileProcessingRoute: SettingsFileProcessingRoute,
   SettingsGeneralRoute: SettingsGeneralRoute,
-  SettingsLocalAgentsRoute: SettingsLocalAgentsRoute,
   SettingsLocalModelsRoute: SettingsLocalModelsRoute,
   SettingsMcpRoute: SettingsMcpRouteWithChildren,
   SettingsModelRoute: SettingsModelRoute,

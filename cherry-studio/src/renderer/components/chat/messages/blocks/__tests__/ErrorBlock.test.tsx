@@ -11,11 +11,6 @@ import type { SerializedError } from '@renderer/types/error'
 import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
 import { createLocalError } from '@shared/utils/localError'
 
-import {
-  createClaudeCodeProcessDiagnostics,
-  createClaudeCodeProcessExitError,
-  recordClaudeCodeProcessExit
-} from '../../../../../../main/ai/runtime/claudeCode/processExitDiagnostics'
 // Exercise the desktop serializer before rendering the error card.
 import { serializeError } from '../../../../../../main/ai/utils/serializeError'
 import { useMessageErrorActions } from '../../hooks/useMessageErrorActions'
@@ -110,18 +105,6 @@ const message: MessageListItem = {
     name: 'GPT Test',
     provider: 'openai'
   }
-}
-
-function makeClaudeCodeExitError(
-  code: number | null,
-  signal: NodeJS.Signals | null = null,
-  stderrTail = ''
-): SerializedError {
-  const diagnostics = createClaudeCodeProcessDiagnostics('diagnostic-ref')
-  recordClaudeCodeProcessExit(diagnostics, code, signal, stderrTail)
-  return JSON.parse(
-    JSON.stringify(serializeError(createClaudeCodeProcessExitError(new Error('original'), diagnostics)))
-  )
 }
 
 describe('ErrorBlock', () => {
@@ -337,32 +320,6 @@ required service tier.`
     expect(diagnoseMessageError).not.toHaveBeenCalled()
   })
 
-  it('renders actionable Claude Code session-bus guidance without AI diagnosis', () => {
-    const diagnoseMessageError = vi.fn().mockResolvedValue('AI summary')
-    mocks.actions = { diagnoseMessageError }
-    mocks.translations = new Map(Object.entries(enUS))
-    mocks.i18nKeys.add('error.claude_code_session_bus_missing')
-    mocks.i18nKeys.add('error.claude_code_session_bus_missing_detail')
-
-    const { container } = render(
-      <ErrorBlock
-        partId="message-1-part-0"
-        error={{
-          name: 'ClaudeCodeSessionBusUnavailableError',
-          message: 'Claude Code requires an active Linux session bus',
-          stack: null,
-          i18nKey: 'claude_code_session_bus_missing',
-          detailI18nKey: 'claude_code_session_bus_missing_detail'
-        }}
-        message={message}
-      />
-    )
-
-    expect(container).toHaveTextContent(enUS['error.claude_code_session_bus_missing'])
-    expect(container).toHaveTextContent(enUS['error.claude_code_session_bus_missing_detail'])
-    expect(diagnoseMessageError).not.toHaveBeenCalled()
-  })
-
   it('hides mutation and detail affordances when capabilities are unavailable', () => {
     render(
       <ErrorBlock partId="message-1-part-0" error={{ name: 'Error', message: 'boom', stack: null }} message={message} />
@@ -409,7 +366,6 @@ required service tier.`
   const planText = '套餐「Cherry Plus」额度已耗尽或不足以完成本次请求，建议 30天8小时59分钟57秒后重试。'
   it.each([
     ['its JSON body', JSON.stringify({ message: planText, type: 'rate_limit_error', code: 'rate_limit_exceeded' })],
-    ['a rejected-request status line', `API Error: Request rejected (429) · ${planText}`],
     ['the last attempt of a retried request', 'Failed after 3 attempts. Last error: Too Many Requests'],
     ['a numeric status prefix', `429: ${JSON.stringify({ message: planText, type: 'rate_limit_error' })}`]
   ])('shows only the Cherry AI plan wording from %s, without a settings shortcut', (_case, body) => {
@@ -587,29 +543,6 @@ required service tier.`
     expect(screen.getByText(enUS['error.http.402'], { exact: false })).toBeVisible()
   })
 
-  it('offers provider settings recovery when Claude Code reports that the session is not logged in', () => {
-    const navigateErrorTarget = vi.fn()
-    mocks.actions = { navigateErrorTarget }
-
-    render(
-      <ErrorBlock
-        partId="message-1-part-0"
-        error={{
-          name: 'ClaudeCodeResultError',
-          message: 'Not logged in \u00b7 Please run /login',
-          stack: null,
-          cause: null,
-          errors: ['Not logged in \u00b7 Please run /login']
-        }}
-        message={message}
-      />
-    )
-
-    expect(screen.getByText('error.diagnosis.auth')).toBeInTheDocument()
-    fireEvent.click(screen.getByText(GO_TO_SETTINGS_LABEL))
-    expect(navigateErrorTarget).toHaveBeenCalledWith('/settings/provider?id=openai')
-  })
-
   it('uses structured provider data when classifying an error', () => {
     render(
       <ErrorBlock
@@ -677,106 +610,6 @@ required service tier.`
 
     expect(screen.getByText(/Request body too large/)).toBeInTheDocument()
     expect(screen.queryByText(/<html>/)).not.toBeInTheDocument()
-  })
-
-  it.each([
-    { code: 134, signal: null, status: 'code 134' },
-    { code: null, signal: 'SIGABRT', status: 'signal SIGABRT' }
-  ] as const)('attributes an unresolved Claude Code exit in the heading ($status)', ({ code, signal, status }) => {
-    const diagnoseMessageError = vi.fn()
-    mocks.actions = { diagnoseMessageError }
-    mocks.translations = new Map(Object.entries(enUS))
-    const sentinel = 'PRIVATE_UNRECOGNIZED_STDERR_24938'
-    const error = makeClaudeCodeExitError(code, signal, `opaque debris ${sentinel}`)
-
-    const { container } = render(<ErrorBlock partId="part-1" error={error} message={message} />)
-
-    expect(
-      screen.getByText(
-        `Claude Code ${signal ? 'stopped' : 'exited'} unexpectedly (${status}). Diagnostic reference: diagnostic-ref`
-      )
-    ).toBeVisible()
-    expect(screen.queryByText(enUS['error.diagnosis.unknown'])).not.toBeInTheDocument()
-    expect(screen.getAllByText(/Diagnostic reference: diagnostic-ref/)).toHaveLength(1)
-    expect(JSON.stringify(error)).not.toContain(sentinel)
-    expect(container).not.toHaveTextContent(sentinel)
-    expect(screen.queryByText(error.message!)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: AI_DIAGNOSIS_LABEL })).not.toBeInTheDocument()
-    expect(diagnoseMessageError).not.toHaveBeenCalled()
-  })
-
-  it('keeps the auth heading, exit description and provider settings recovery for a recognised Claude Code exit', async () => {
-    const user = userEvent.setup()
-    const diagnoseMessageError = vi.fn()
-    const navigateErrorTarget = vi.fn()
-    mocks.actions = { diagnoseMessageError, navigateErrorTarget }
-    mocks.translations = new Map(Object.entries(enUS))
-
-    render(
-      <ErrorBlock partId="part-1" error={makeClaudeCodeExitError(1, null, 'Authentication failed')} message={message} />
-    )
-
-    expect(screen.getByText(enUS['error.diagnosis.auth'])).toBeVisible()
-    expect(
-      screen.getByText('Claude Code exited unexpectedly (code 1). Diagnostic reference: diagnostic-ref')
-    ).toBeVisible()
-    await user.click(screen.getByRole('button', { name: GO_TO_SETTINGS_LABEL }))
-    expect(navigateErrorTarget).toHaveBeenCalledWith('/settings/provider?id=openai')
-    expect(diagnoseMessageError).not.toHaveBeenCalled()
-  })
-
-  it('keeps the generic heading for a legacy unknown Claude Code exit without a reference', () => {
-    const error = makeClaudeCodeExitError(134)
-    delete error.diagnosticReference
-
-    render(<ErrorBlock partId="part-1" error={error} message={message} />)
-
-    expect(screen.getByText('error.diagnosis.unknown')).toBeVisible()
-    expect(screen.getByText('Claude Code process exited with code 134')).toBeVisible()
-    expect(screen.queryByText(/Diagnostic reference:/)).not.toBeInTheDocument()
-  })
-
-  it('does not treat an unknown exit category as a Claude Code diagnostic', async () => {
-    const diagnoseMessageError = vi.fn().mockResolvedValue('diagnosed')
-    mocks.actions = { diagnoseMessageError }
-
-    render(
-      <ErrorBlock
-        partId="message-1-part-0"
-        error={{
-          name: 'ClaudeCodeProcessExitError',
-          message: 'Opaque process failure',
-          stack: null,
-          claudeCodeExitCategory: 'future-category'
-        }}
-        message={message}
-      />
-    )
-
-    expect(screen.queryByText('error.claude_code_exit.start')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: AI_DIAGNOSIS_LABEL }))
-    expect(await screen.findByText('diagnosed')).toBeInTheDocument()
-  })
-
-  it('does not promise a diagnostic reference the payload never carried', () => {
-    mocks.actions = { diagnoseMessageError: vi.fn() }
-
-    render(
-      <ErrorBlock
-        partId="message-1-part-0"
-        error={{
-          name: 'ClaudeCodeProcessExitError',
-          message: 'Claude Code process exited with code 1',
-          stack: null,
-          claudeCodeExitCategory: 'auth',
-          processExitCode: 1
-        }}
-        message={message}
-      />
-    )
-
-    expect(screen.queryByText('error.claude_code_exit.code')).toBeNull()
-    expect(screen.getByText('error.diagnosis.auth')).toBeInTheDocument()
   })
 
   it('ignores non-serializable provider data when classifying an error', () => {
@@ -903,7 +736,7 @@ required service tier.`
     expect(screen.queryByRole('button', { name: GO_TO_SETTINGS_LABEL })).not.toBeInTheDocument()
   })
 
-  it('shows a Claude SDK request failure with its original error and provider settings', async () => {
+  it('shows a provider request failure with its original error and provider settings', async () => {
     const user = userEvent.setup()
     const navigateErrorTarget = vi.fn()
     const diagnoseMessageError = vi.fn().mockResolvedValue('AI summary')
@@ -914,7 +747,7 @@ required service tier.`
       <ErrorBlock
         partId="message-1-part-0"
         error={{
-          name: 'ClaudeCodeResultError',
+          name: 'APICallError',
           message: 'API Error: 400 Provider returned error',
           stack: null,
           statusCode: 400
@@ -940,7 +773,7 @@ required service tier.`
       <ErrorBlock
         partId="message-1-part-0"
         error={{
-          name: 'ClaudeCodeResultError',
+          name: 'APICallError',
           message:
             'API Error: 400 {"code":"11-128","message":"Illegal API invocation from an unapproved channel","type":"error","error":{"code":"11-128","type":"invalid_request_error","message":"Illegal API invocation from an unapproved channel"}}',
           stack: null,
@@ -1105,7 +938,7 @@ required service tier.`
   ])('shows configuration guidance without inventing a model for %s', (errorMessage) => {
     const navigateErrorTarget = vi.fn()
     mocks.actions = { navigateErrorTarget }
-    mocks.translations.set('code.select_provider_model', enUS['code.select_provider_model'])
+    mocks.translations.set('message.error.select_provider_model', enUS['message.error.select_provider_model'])
     mocks.translations.set('error.diagnosis.model_unavailable', enUS['error.diagnosis.model_unavailable'])
 
     render(
@@ -1116,7 +949,7 @@ required service tier.`
       />
     )
 
-    expect(screen.getByText(enUS['code.select_provider_model'])).toBeInTheDocument()
+    expect(screen.getByText(enUS['message.error.select_provider_model'])).toBeInTheDocument()
     expect(screen.queryByText(/Model not no longer/)).toBeNull()
     expect(screen.queryByText(errorMessage)).toBeNull()
     expect(screen.queryByText('error.diagnosis.bad_request')).toBeNull()

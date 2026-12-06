@@ -7,7 +7,6 @@ import { pathToFileURL } from 'node:url'
 
 import { setupTestDatabase } from '@test-helpers/db'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
-import Database from 'better-sqlite3'
 import { eq } from 'drizzle-orm'
 import { net } from 'electron'
 import JSZip from 'jszip'
@@ -78,7 +77,6 @@ vi.mock('../skillArchive', async (importOriginal) => {
 import { getMarketplaceSkill, listMarketplaceSkills } from '../cherrySkillMarketplace'
 // Namespaced so the local `createTempDir` test helper cannot shadow the module export.
 import * as skillArchive from '../skillArchive'
-import * as skillExportPolicy from '../skillExportPolicy'
 import { SkillImportError } from '../SkillImportError'
 import { SkillInstaller } from '../SkillInstaller'
 import * as skillPaths from '../skillPaths'
@@ -159,340 +157,6 @@ describe('SkillService', () => {
     ])
   }
 
-  describe('external export preference', () => {
-    let root: string
-    let storage: string
-    let mirror: string
-    let external: string
-    let service: SkillService
-
-    beforeEach(async () => {
-      const parser = await vi.importActual<typeof MarkdownParserModule>('@main/utils/markdownParser')
-      vi.mocked(findSkillMdPath).mockImplementation(parser.findSkillMdPath)
-      root = await createTempDir('external-skill-')
-      storage = path.join(root, 'storage')
-      mirror = path.join(root, 'mirror')
-      external = path.join(root, 'external')
-      vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
-        const base =
-          key === 'feature.agents.skills'
-            ? storage
-            : key === 'feature.agents.claude.skills'
-              ? mirror
-              : key === 'external.agents.skills'
-                ? external
-                : path.join(root, key)
-        return filename ? path.join(base, filename) : base
-      })
-      for (const name of ['skill-one', 'skill-two']) {
-        await fs.promises.mkdir(path.join(storage, name), { recursive: true })
-        await fs.promises.writeFile(path.join(storage, name, 'SKILL.md'), '# Skill')
-      }
-      await dbh.db.insert(agentGlobalSkillTable).values([
-        {
-          id: SKILL_ID_1,
-          name: 'One',
-          folderName: 'skill-one',
-          source: 'local',
-          contentHash: 'hash-one',
-          mirrorEnabled: true
-        },
-        {
-          id: SKILL_ID_2,
-          name: 'Two',
-          folderName: 'skill-two',
-          source: 'local',
-          contentHash: 'hash-two',
-          mirrorEnabled: false
-        }
-      ])
-      service = new SkillService()
-    })
-    afterEach(() => {
-      vi.mocked(findSkillMdPath).mockReset()
-      vi.mocked(application.getPath).mockRestore()
-    })
-
-    async function seedExportSkill(folderName: string, source: 'builtin' | 'local' = 'builtin', mirrorEnabled = true) {
-      const dir = path.join(storage, folderName)
-      await fs.promises.mkdir(dir, { recursive: true })
-      await fs.promises.writeFile(path.join(dir, 'SKILL.md'), '# Trusted skill')
-      const contentHash = await service['computeBuiltinDirectoryHash'](dir)
-      return agentGlobalSkillService.insert({ name: folderName, folderName, source, contentHash, mirrorEnabled })
-    }
-
-    it.each(skillExportPolicy.CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS)(
-      'keeps trusted %s internally and saves enabled without an external export',
-      async (name) => {
-        MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        const skill = await seedExportSkill(name, 'builtin', false)
-        await expect(service.setMirrorEnabled(skill.id, true)).resolves.toMatchObject({ mirrorEnabled: true })
-        await service.syncExternalExports()
-        await expect(fs.promises.lstat(path.join(external, name))).rejects.toMatchObject({ code: 'ENOENT' })
-        for (const base of [storage, mirror]) {
-          expect(await fs.promises.readFile(path.join(base, name, 'SKILL.md'), 'utf8')).toBe('# Trusted skill')
-        }
-        expect(agentGlobalSkillService.getById(skill.id)?.mirrorEnabled).toBe(true)
-      }
-    )
-
-    it.each(['find-skills', 'office-transform', 'skill-creator', 'user-skill', 'cherry-browser'])(
-      'exports and toggles shareable %s',
-      async (name) => {
-        MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        const source = ['user-skill', 'cherry-browser'].includes(name) ? 'local' : 'builtin'
-        const skill = await seedExportSkill(name, source)
-        await service.linkMirror(name)
-        expect(await fs.promises.readFile(path.join(external, name, 'SKILL.md'), 'utf8')).toBe('# Trusted skill')
-        await service.setMirrorEnabled(skill.id, false)
-        await expect(fs.promises.lstat(path.join(external, name))).rejects.toMatchObject({ code: 'ENOENT' })
-        await service.setMirrorEnabled(skill.id, true)
-        expect(await fs.promises.readFile(path.join(external, name, 'SKILL.md'), 'utf8')).toBe('# Trusted skill')
-      }
-    )
-
-    it('removes legacy runtime-only exports idempotently while keeping internal mirrors', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await fs.promises.mkdir(external, { recursive: true })
-      for (const name of skillExportPolicy.CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS) {
-        await seedExportSkill(name)
-        await service.linkMirror(name)
-        await fs.promises.symlink(path.join(mirror, name), path.join(external, name), isWin ? 'junction' : 'dir')
-      }
-      for (let attempt = 0; attempt < 2; attempt++) {
-        await service.reconcileSkills()
-        expect(agentGlobalSkillService.getById(SKILL_ID_1)).toMatchObject({
-          folderName: 'skill-one',
-          source: 'local',
-          mirrorEnabled: true
-        })
-        expect(agentGlobalSkillService.getById(SKILL_ID_2)).toMatchObject({
-          folderName: 'skill-two',
-          source: 'local',
-          mirrorEnabled: false
-        })
-        for (const name of ['skill-one', 'skill-two']) {
-          expect(await fs.promises.readFile(path.join(mirror, name, 'SKILL.md'), 'utf8')).toBe('# Skill')
-        }
-        expect((await fs.promises.lstat(path.join(external, 'skill-one'))).isSymbolicLink()).toBe(true)
-        await expect(fs.promises.lstat(path.join(external, 'skill-two'))).rejects.toMatchObject({ code: 'ENOENT' })
-        for (const name of skillExportPolicy.CHERRY_RUNTIME_ONLY_BUILTIN_SKILLS) {
-          await expect(fs.promises.lstat(path.join(external, name))).rejects.toMatchObject({ code: 'ENOENT' })
-          expect(await fs.promises.readFile(path.join(mirror, name, 'SKILL.md'), 'utf8')).toBe('# Trusted skill')
-        }
-      }
-    })
-
-    it.each(['file', 'directory', 'link'])(
-      'preserves a user %s at a runtime-only export without conflicts',
-      async (kind) => {
-        MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        const skill = await seedExportSkill('cherry-browser')
-        await fs.promises.mkdir(external, { recursive: true })
-        const target = path.join(external, 'cherry-browser')
-        if (kind === 'file') await fs.promises.writeFile(target, 'user file')
-        if (kind === 'directory') {
-          await fs.promises.mkdir(target)
-          await fs.promises.writeFile(path.join(target, 'keep'), 'user directory')
-        }
-        if (kind === 'link') await fs.promises.symlink(root, target, isWin ? 'junction' : 'dir')
-        await service.reconcileSkills()
-        await expect(service.setMirrorEnabled(skill.id, true)).resolves.toMatchObject({ mirrorEnabled: true })
-        if (kind === 'file') expect(await fs.promises.readFile(target, 'utf8')).toBe('user file')
-        if (kind === 'directory')
-          expect(await fs.promises.readFile(path.join(target, 'keep'), 'utf8')).toBe('user directory')
-        if (kind === 'link') expect(path.resolve(await fs.promises.readlink(target))).toBe(path.resolve(root))
-      }
-    )
-
-    it('cleans legacy and broken exports on app disable and restores only shareable skills', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      const builtin = await seedExportSkill('cherry-browser')
-      await service.syncExternalExports()
-      await fs.promises.symlink(
-        path.join(mirror, 'cherry-browser'),
-        path.join(external, 'cherry-browser'),
-        isWin ? 'junction' : 'dir'
-      )
-      await fs.promises.symlink(path.join(mirror, 'orphan'), path.join(external, 'orphan'), isWin ? 'junction' : 'dir')
-      await fs.promises.writeFile(path.join(external, 'user-file'), 'keep')
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-      await service.syncExternalExports()
-      for (const name of ['skill-one', 'cherry-browser', 'orphan']) {
-        await expect(fs.promises.lstat(path.join(external, name))).rejects.toMatchObject({ code: 'ENOENT' })
-      }
-      expect(agentGlobalSkillService.getById(SKILL_ID_1)?.mirrorEnabled).toBe(true)
-      expect(agentGlobalSkillService.getById(SKILL_ID_2)?.mirrorEnabled).toBe(false)
-      expect(agentGlobalSkillService.getById(builtin.id)?.mirrorEnabled).toBe(true)
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await service.syncExternalExports()
-      expect((await fs.promises.lstat(path.join(external, 'skill-one'))).isSymbolicLink()).toBe(true)
-      await expect(fs.promises.lstat(path.join(external, 'cherry-browser'))).rejects.toMatchObject({ code: 'ENOENT' })
-      expect(await fs.promises.readFile(path.join(external, 'user-file'), 'utf8')).toBe('keep')
-    })
-
-    it.each(['catalog', 'policy'])('disabled cleanup bypasses a throwing %s dependency', async (dependency) => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      const spy =
-        dependency === 'catalog'
-          ? vi.spyOn(agentGlobalSkillService, 'getByFolderName')
-          : vi.spyOn(skillExportPolicy, 'isSkillExternallyExportable')
-      spy.mockImplementation(() => {
-        throw new Error('must not evaluate eligibility')
-      })
-      try {
-        await service['setExportEnabled']('skill-one', false)
-        await expect(fs.promises.lstat(external)).rejects.toMatchObject({ code: 'ENOENT' })
-        await fs.promises.mkdir(external)
-        await fs.promises.symlink(
-          path.join(mirror, 'skill-one'),
-          path.join(external, 'skill-one'),
-          isWin ? 'junction' : 'dir'
-        )
-        await service['setExportEnabled']('skill-one', false)
-        await expect(fs.promises.lstat(path.join(external, 'skill-one'))).rejects.toMatchObject({ code: 'ENOENT' })
-      } finally {
-        spy.mockRestore()
-      }
-    })
-
-    it('does not export a missing catalog row and still removes its owned link', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await service['setExportEnabled']('missing', true)
-      await expect(fs.promises.lstat(external)).rejects.toMatchObject({ code: 'ENOENT' })
-      await fs.promises.mkdir(external)
-      await fs.promises.symlink(
-        path.join(mirror, 'missing'),
-        path.join(external, 'missing'),
-        isWin ? 'junction' : 'dir'
-      )
-      await service['setExportEnabled']('missing', true)
-      await expect(fs.promises.lstat(path.join(external, 'missing'))).rejects.toMatchObject({ code: 'ENOENT' })
-    })
-
-    it.each([true, false])(
-      'keeps runtime-only exports absent after a database failure (previous: %s)',
-      async (previous) => {
-        MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        const skill = await seedExportSkill('cherry-browser', 'builtin', previous)
-        await service.linkMirror(skill.folderName)
-        const competingConnection = new Database(dbh.sqlite.name)
-        dbh.sqlite.pragma('busy_timeout = 0')
-        competingConnection.exec('BEGIN IMMEDIATE')
-        try {
-          await expect(service.setMirrorEnabled(skill.id, !previous)).rejects.toThrow('database is locked')
-          expect(agentGlobalSkillService.getById(skill.id)?.mirrorEnabled).toBe(previous)
-          await expect(fs.promises.lstat(path.join(external, skill.folderName))).rejects.toMatchObject({
-            code: 'ENOENT'
-          })
-          expect(await fs.promises.readFile(path.join(mirror, skill.folderName, 'SKILL.md'), 'utf8')).toBe(
-            '# Trusted skill'
-          )
-        } finally {
-          competingConnection.exec('ROLLBACK')
-          competingConnection.close()
-          dbh.sqlite.pragma('busy_timeout = 5000')
-        }
-      }
-    )
-
-    it('keeps the internal mirror without exporting by default', async () => {
-      await service.linkMirror('skill-one')
-      await expect(fs.promises.readFile(path.join(mirror, 'skill-one', 'SKILL.md'), 'utf8')).resolves.toBe('# Skill')
-      await expect(fs.promises.lstat(path.join(external, 'skill-one'))).rejects.toMatchObject({ code: 'ENOENT' })
-    })
-
-    it('preserves per-skill choices while disabling exports and restores only enabled skills', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await service.syncExternalExports()
-      expect((await fs.promises.lstat(path.join(external, 'skill-one'))).isSymbolicLink()).toBe(true)
-      await expect(fs.promises.lstat(path.join(external, 'skill-two'))).rejects.toMatchObject({ code: 'ENOENT' })
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-      await service.syncExternalExports()
-      await expect(fs.promises.lstat(path.join(external, 'skill-one'))).rejects.toMatchObject({ code: 'ENOENT' })
-      expect(agentGlobalSkillService.getById(SKILL_ID_1)?.mirrorEnabled).toBe(true)
-      expect(agentGlobalSkillService.getById(SKILL_ID_2)?.mirrorEnabled).toBe(false)
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await service.syncExternalExports()
-      expect((await fs.promises.lstat(path.join(external, 'skill-one'))).isSymbolicLink()).toBe(true)
-      await expect(fs.promises.lstat(path.join(external, 'skill-two'))).rejects.toMatchObject({ code: 'ENOENT' })
-    })
-
-    it('removes owned orphan and broken links while preserving user entries', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-      await fs.promises.mkdir(external, { recursive: true })
-      await fs.promises.symlink(path.join(mirror, 'orphan'), path.join(external, 'orphan'), 'dir')
-      await fs.promises.writeFile(path.join(external, 'skill-one'), 'user file')
-      await fs.promises.mkdir(path.join(external, 'skill-two'))
-      await fs.promises.symlink(root, path.join(external, 'user-link'), 'dir')
-      await service.syncExternalExports()
-      await expect(service.setMirrorEnabled(SKILL_ID_1, true)).resolves.toMatchObject({ mirrorEnabled: true })
-      await expect(fs.promises.lstat(path.join(external, 'orphan'))).rejects.toMatchObject({ code: 'ENOENT' })
-      expect(await fs.promises.readFile(path.join(external, 'skill-one'), 'utf8')).toBe('user file')
-      expect((await fs.promises.stat(path.join(external, 'skill-two'))).isDirectory()).toBe(true)
-      expect(await fs.promises.readlink(path.join(external, 'user-link'))).toBe(root)
-    })
-
-    it('does not create an export root when disabled and permits saving an enabled choice', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-      await service.syncExternalExports()
-      await service.setMirrorEnabled(SKILL_ID_2, true)
-      expect(agentGlobalSkillService.getById(SKILL_ID_2)?.mirrorEnabled).toBe(true)
-      await expect(fs.promises.lstat(external)).rejects.toMatchObject({ code: 'ENOENT' })
-    })
-
-    it('installs a new skill without exporting while disabled and exports it after re-enabling', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-      const sourceDir = path.join(root, 'skill-three')
-      await fs.promises.mkdir(sourceDir)
-      await fs.promises.writeFile(path.join(sourceDir, 'SKILL.md'), '# Skill three')
-      const parser = await vi.importActual<typeof MarkdownParserModule>('@main/utils/markdownParser')
-      vi.mocked(parseSkillMetadata).mockImplementationOnce(parser.parseSkillMetadata)
-      vi.mocked(findSkillMdPath).mockImplementation(parser.findSkillMdPath)
-
-      try {
-        const installed = await service['installSkillDir'](sourceDir, 'local', pathToFileURL(sourceDir).href)
-
-        expect(installed.folderName).toBe('skill-three')
-      } finally {
-        vi.mocked(findSkillMdPath).mockReset()
-        vi.mocked(parseSkillMetadata).mockReset()
-      }
-      expect(await fs.promises.readdir(storage)).toContain('skill-three')
-      await expect(fs.promises.lstat(path.join(mirror, 'skill-three'))).resolves.toBeDefined()
-      const target = path.join(external, 'skill-three')
-      await expect(fs.promises.lstat(target)).rejects.toMatchObject({ code: 'ENOENT' })
-      await expect(fs.promises.lstat(external)).rejects.toMatchObject({ code: 'ENOENT' })
-
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await service.syncExternalExports()
-
-      expect((await fs.promises.lstat(target)).isSymbolicLink()).toBe(true)
-      expect(path.resolve(path.dirname(target), await fs.promises.readlink(target))).toBe(
-        path.join(mirror, 'skill-three')
-      )
-    })
-
-    it('continues pruning other links when one unlink fails and reports the failure', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-      await fs.promises.mkdir(external, { recursive: true })
-      const bad = path.join(external, 'bad')
-      const good = path.join(external, 'good')
-      await fs.promises.symlink(path.join(mirror, 'bad'), bad, 'dir')
-      await fs.promises.symlink(path.join(mirror, 'good'), good, 'dir')
-      const unlink = fs.promises.unlink.bind(fs.promises)
-      const spy = vi
-        .spyOn(fs.promises, 'unlink')
-        .mockImplementation((target) => (target === bad ? Promise.reject(new Error('denied')) : unlink(target)))
-      try {
-        await expect(service.syncExternalExports()).rejects.toThrow(/1.*denied/)
-        await expect(fs.promises.lstat(good)).rejects.toMatchObject({ code: 'ENOENT' })
-      } finally {
-        spy.mockRestore()
-      }
-    })
-  })
-
   describe('exportArchive', () => {
     afterEach(() => vi.mocked(findSkillMdPath).mockReset())
 
@@ -557,10 +221,7 @@ describe('SkillService', () => {
         return fs.promises.mkdtemp(path.join(root, 'zip-install-'))
       })
       vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
-        const base = path.join(
-          root,
-          key === 'external.agents.skills' ? 'exports' : key === 'feature.agents.skills' ? 'library' : 'mirror'
-        )
+        const base = key === 'feature.agents.skills' ? path.join(root, 'library') : path.join(root, key)
         return filename ? path.join(base, filename) : base
       })
     })
@@ -661,46 +322,25 @@ describe('SkillService', () => {
   })
 
   describe('catalog scopes', () => {
-    it('uses physical directories for registered skills with no source URL and excludes junction targets outside system roots', async () => {
+    it('classifies registered skills by the catalog source that owns them and filters the catalog by search', async () => {
       await seedSkills()
       await dbh.db
         .update(agentGlobalSkillTable)
         .set({ source: 'local', sourceUrl: null })
         .where(eq(agentGlobalSkillTable.id, SKILL_ID_1))
-      const root = await createTempDir('skill-scopes-')
-      const globalRoot = path.join(root, 'global')
-      const project = path.join(root, 'project')
-      const projectSkill = path.join(project, '.agents', 'skills', 'skill-two')
-      await fs.promises.mkdir(path.join(globalRoot, 'skill-one'), { recursive: true })
-      await fs.promises.mkdir(path.join(globalRoot, 'unregistered'), { recursive: true })
-      await fs.promises.mkdir(projectSkill, { recursive: true })
-      await fs.promises.symlink(projectSkill, path.join(globalRoot, 'skill-two'), 'junction')
-      const getPathSpy = vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
-        const base = key === 'feature.agents.skills' ? globalRoot : root
-        return filename ? path.join(base, filename) : base
-      })
-      try {
-        const service = new SkillService()
-        expect(await service.listCatalog()).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ id: SKILL_ID_1, scope: 'system' }),
-            expect.objectContaining({ id: SKILL_ID_2, scope: 'local' }),
-            expect.objectContaining({ id: SKILL_ID_BUILTIN, scope: 'builtin' })
-          ])
-        )
-        expect(await service.listCatalog()).toHaveLength(3)
-        const filtered = await skillHandlers['skill.list_catalog']({ search: 'skill-two' }, {} as never)
-        expect(filtered).toHaveLength(1)
-        expect(filtered[0]).toMatchObject({ id: SKILL_ID_2, scope: 'local' })
-        const realpathSpy = vi.spyOn(fs.promises, 'realpath').mockRejectedValue(new Error('unavailable filesystem'))
-        try {
-          expect(await dataSkillHandlers['/skills'].GET({ query: {} })).toHaveLength(3)
-        } finally {
-          realpathSpy.mockRestore()
-        }
-      } finally {
-        getPathSpy.mockRestore()
-      }
+      const service = new SkillService()
+      expect(await service.listCatalog()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: SKILL_ID_1, scope: 'local' }),
+          expect.objectContaining({ id: SKILL_ID_2, scope: 'local' }),
+          expect.objectContaining({ id: SKILL_ID_BUILTIN, scope: 'builtin' })
+        ])
+      )
+      expect(await service.listCatalog()).toHaveLength(3)
+      const filtered = await skillHandlers['skill.list_catalog']({ search: 'skill-two' }, {} as never)
+      expect(filtered).toHaveLength(1)
+      expect(filtered[0]).toMatchObject({ id: SKILL_ID_2, scope: 'local' })
+      expect(await dataSkillHandlers['/skills'].GET({ query: {} })).toHaveLength(3)
     })
   })
 
@@ -799,195 +439,6 @@ describe('SkillService', () => {
     })
   })
 
-  describe('system skills', () => {
-    let skillService: SkillService
-    let home: string
-    let dataSkillsRoot: string
-    let mirrorRoot: string
-    let sourceSkillDir: string
-    let restoreGetPath = () => {}
-
-    beforeEach(async () => {
-      skillService = new SkillService()
-      home = await createTempDir('skill-system-home-')
-      dataSkillsRoot = path.join(home, 'app-data', 'Skills')
-      mirrorRoot = path.join(home, 'app-data', '.claude', 'skills')
-      sourceSkillDir = path.join(home, '.codex', 'skills', 'large-skill')
-      await fs.promises.mkdir(dataSkillsRoot, { recursive: true })
-      await fs.promises.mkdir(mirrorRoot, { recursive: true })
-      await fs.promises.mkdir(sourceSkillDir, { recursive: true })
-      await fs.promises.writeFile(path.join(sourceSkillDir, 'SKILL.md'), '# Large skill')
-
-      const getPathSpy = vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
-        const roots: Record<string, string> = {
-          'sys.home': home,
-          'feature.agents.skills': dataSkillsRoot,
-          'feature.agents.claude.skills': mirrorRoot
-        }
-        const root = roots[key] ?? path.join(home, 'mock', key)
-        return filename ? path.join(root, filename) : root
-      })
-      restoreGetPath = () => getPathSpy.mockRestore()
-
-      vi.mocked(parseSkillMetadata).mockResolvedValue({
-        sourcePath: 'large-skill',
-        filename: 'large-skill',
-        name: 'Large Skill',
-        description: 'Lives outside Cherry',
-        category: 'skills',
-        version: '1.0.0',
-        size: 0,
-        contentHash: 'system-hash'
-      })
-      vi.mocked(findAllSkillDirectories).mockImplementation(async (directoryPath) =>
-        directoryPath === path.join(home, '.codex', 'skills')
-          ? [{ folderPath: sourceSkillDir, sourcePath: 'large-skill' }]
-          : []
-      )
-      vi.mocked(findSkillMdPath).mockImplementation(async (directoryPath) => path.join(directoryPath, 'SKILL.md'))
-    })
-
-    afterEach(() => {
-      restoreGetPath()
-      vi.mocked(parseSkillMetadata).mockReset()
-      vi.mocked(findAllSkillDirectories).mockReset()
-      vi.mocked(findAllSkillDirectories).mockResolvedValue([])
-      vi.mocked(findSkillMdPath).mockReset()
-    })
-
-    it('discovers direct children of known system roots without calculating directory size', async () => {
-      const result = await skillService.discoverSystem()
-
-      expect(result).toEqual([
-        expect.objectContaining({
-          name: 'Large Skill',
-          filename: 'large-skill',
-          directoryPath: await fs.promises.realpath(sourceSkillDir),
-          status: 'available',
-          placements: [expect.objectContaining({ sourceId: 'codex', sourceName: 'Codex' })]
-        })
-      ])
-    })
-
-    it('discovers skills recursively under known system roots', async () => {
-      const agentsSkillsRoot = path.join(home, '.agents', 'skills')
-      const nestedSkillDir = path.join(agentsSkillsRoot, 'github', 'github-pr-workflow')
-      await fs.promises.mkdir(nestedSkillDir, { recursive: true })
-      await fs.promises.writeFile(path.join(nestedSkillDir, 'SKILL.md'), '# GitHub PR workflow')
-      vi.mocked(findAllSkillDirectories).mockImplementation(async (directoryPath) =>
-        directoryPath === agentsSkillsRoot
-          ? [{ folderPath: nestedSkillDir, sourcePath: path.join('github', 'github-pr-workflow') }]
-          : []
-      )
-      vi.mocked(parseSkillMetadata).mockResolvedValue({
-        sourcePath: path.join('github', 'github-pr-workflow'),
-        filename: 'github-pr-workflow',
-        name: 'GitHub PR Workflow',
-        description: 'Nested system skill',
-        category: 'skills',
-        version: '1.0.0',
-        size: 0,
-        contentHash: 'nested-system-hash'
-      })
-
-      const result = await skillService.discoverSystem()
-
-      expect(result).toEqual([
-        expect.objectContaining({
-          name: 'GitHub PR Workflow',
-          filename: 'github-pr-workflow',
-          directoryPath: await fs.promises.realpath(nestedSkillDir),
-          status: 'available',
-          placements: [expect.objectContaining({ sourceId: 'agents', sourceName: 'Agent Skills' })]
-        })
-      ])
-    })
-
-    it.each(['builtin', 'copied'])('excludes exported %s skills while preserving user-owned links', async (kind) => {
-      const exportsRoot = path.join(home, '.agents', 'skills')
-      const managedCopy = path.join(mirrorRoot, `${kind}-skill`)
-      const exportedSkill = path.join(exportsRoot, `${kind}-skill`)
-      const userLink = path.join(exportsRoot, 'user-skill')
-      const canonicalSkill = path.join(dataSkillsRoot, 'canonical-skill')
-      const canonicalLink = path.join(exportsRoot, 'canonical-skill')
-      await fs.promises.mkdir(managedCopy, { recursive: true })
-      await fs.promises.mkdir(canonicalSkill, { recursive: true })
-      await fs.promises.mkdir(exportsRoot, { recursive: true })
-      await fs.promises.symlink(managedCopy, exportedSkill, 'junction')
-      await fs.promises.symlink(canonicalSkill, canonicalLink, 'junction')
-      await fs.promises.symlink(sourceSkillDir, userLink, 'junction')
-      vi.mocked(findAllSkillDirectories).mockImplementation(async (directoryPath) =>
-        directoryPath === exportsRoot
-          ? [exportedSkill, canonicalLink, userLink].map((folderPath) => ({
-              folderPath,
-              sourcePath: path.basename(folderPath)
-            }))
-          : []
-      )
-
-      const result = await skillService.discoverSystem()
-
-      expect(result).toEqual([
-        expect.objectContaining({
-          directoryPath: await fs.promises.realpath(sourceSkillDir),
-          status: 'available',
-          placements: [expect.objectContaining({ directoryPath: userLink })]
-        })
-      ])
-    })
-
-    it('imports a system skill into the managed library', async () => {
-      const result = await skillService.importSystem({ directoryPath: sourceSkillDir })
-
-      expect(result).toMatchObject({
-        name: 'Large Skill',
-        source: 'system',
-        sourceUrl: expect.stringMatching(/^file:/),
-        namespace: 'codex',
-        version: '1.0.0',
-        isGlobalEnabled: true
-      })
-      await expect(fs.promises.readFile(path.join(dataSkillsRoot, 'large-skill', 'SKILL.md'), 'utf-8')).resolves.toBe(
-        '# Large skill'
-      )
-      expect((await fs.promises.lstat(path.join(dataSkillsRoot, 'large-skill'))).isSymbolicLink()).toBe(false)
-      const mirrored = path.join(mirrorRoot, 'large-skill')
-      const managed = path.join(dataSkillsRoot, 'large-skill')
-      expect((await fs.promises.lstat(mirrored)).isSymbolicLink()).toBe(!isWin)
-      if (isWin) {
-        await expect(fs.promises.readFile(path.join(mirrored, 'SKILL.md'), 'utf-8')).resolves.toBe('# Large skill')
-      } else {
-        expect(path.normalize(await fs.promises.realpath(mirrored))).toBe(
-          path.normalize(await fs.promises.realpath(managed))
-        )
-      }
-      expect(path.normalize(skillService.getInstalledSkillDirectory(result))).toBe(path.normalize(managed))
-    })
-
-    it('does not overwrite the editable managed copy when the system skill is already imported', async () => {
-      const imported = await skillService.importSystem({ directoryPath: sourceSkillDir })
-      const managedSkillFile = path.join(dataSkillsRoot, 'large-skill', 'SKILL.md')
-      await fs.promises.writeFile(managedSkillFile, '# Managed edit')
-
-      await expect(skillService.importSystem({ directoryPath: sourceSkillDir })).rejects.toThrow(
-        'System skill is already imported: large-skill'
-      )
-      await expect(fs.promises.readFile(managedSkillFile, 'utf-8')).resolves.toBe('# Managed edit')
-      await expect(skillService.getById(imported.id)).resolves.toMatchObject({ id: imported.id })
-    })
-
-    it('uninstalls the managed copy without deleting the system source directory', async () => {
-      const registered = await skillService.importSystem({ directoryPath: sourceSkillDir })
-      const uninstallSpy = vi.spyOn(skillService['installer'], 'uninstall')
-
-      await skillService.uninstall(registered.id)
-
-      expect(uninstallSpy).toHaveBeenCalledWith(path.join(dataSkillsRoot, 'large-skill'))
-      await expect(fs.promises.access(path.join(sourceSkillDir, 'SKILL.md'))).resolves.toBeUndefined()
-      await expect(fs.promises.access(path.join(dataSkillsRoot, 'large-skill'))).rejects.toThrow()
-      await expect(fs.promises.access(path.join(mirrorRoot, 'large-skill'))).rejects.toThrow()
-    })
-  })
   describe('uninstall', () => {
     it('throws when skill does not exist', async () => {
       const skillService = new SkillService()
@@ -1168,14 +619,8 @@ describe('SkillService', () => {
     it('updates the same skill when switching between blob and explicit raw branch URLs', async () => {
       const root = await createTempDir('github-reinstall-')
       const dataSkillsRoot = path.join(root, 'Data', 'Skills')
-      const mirrorRoot = path.join(root, '.claude', 'skills')
       const getPathSpy = vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
-        const base =
-          key === 'feature.agents.skills'
-            ? dataSkillsRoot
-            : key === 'external.agents.skills'
-              ? path.join(root, '.agents', 'skills')
-              : mirrorRoot
+        const base = key === 'feature.agents.skills' ? dataSkillsRoot : path.join(root, key)
         return filename ? path.join(base, filename) : base
       })
       vi.mocked(parseSkillMetadata).mockResolvedValue({
@@ -2121,17 +1566,13 @@ describe('SkillService', () => {
       const root = await createTempDir('builtin-skill-')
       const sourceRoot = path.join(root, 'resources')
       const storageRoot = path.join(root, 'Data', 'Skills')
-      const mirrorRoot = path.join(root, '.claude', 'skills')
       sourcePath = path.join(sourceRoot, FOLDER_NAME)
       destPath = path.join(storageRoot, FOLDER_NAME)
       await fs.promises.mkdir(sourcePath, { recursive: true })
-      await fs.promises.mkdir(mirrorRoot, { recursive: true })
       await fs.promises.writeFile(path.join(sourcePath, 'SKILL.md'), '# Builtin')
       vi.mocked(findSkillMdPath).mockImplementation(async (directory) => path.join(directory, 'SKILL.md'))
       const spy = vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
         if (key === 'feature.agents.skills') return filename ? path.join(storageRoot, filename) : storageRoot
-        if (key === 'external.agents.skills') return path.join(path.dirname(mirrorRoot), '.agents', 'skills')
-        if (key === 'feature.agents.claude.skills') return filename ? path.join(mirrorRoot, filename) : mirrorRoot
         return filename ? `/mock/${key}/${filename}` : `/mock/${key}`
       })
       restoreGetPath = () => spy.mockRestore()
@@ -2188,40 +1629,6 @@ describe('SkillService', () => {
       expect(rows[0]?.contentHash).toBe(contentHash)
     })
 
-    it('records conditional builtin ownership and preserves it across updates', async () => {
-      const skillService = new SkillService()
-
-      await skillService.syncBuiltinSkill(FOLDER_NAME, sourcePath, APP_VERSION, 'code-cli:test')
-      const initial = await skillService.getByFolderName(FOLDER_NAME)
-      await fs.promises.writeFile(path.join(sourcePath, 'SKILL.md'), '# Updated Builtin')
-      await skillService.syncBuiltinSkill(FOLDER_NAME, sourcePath, APP_VERSION, 'code-cli:test')
-      const updated = await skillService.getByFolderName(FOLDER_NAME)
-
-      expect(updated).toMatchObject({ id: initial?.id, namespace: 'code-cli:test', source: 'builtin' })
-    })
-
-    it('refuses to replace a builtin owned by another namespace', async () => {
-      const skillService = new SkillService()
-      await skillService.syncBuiltinSkill(FOLDER_NAME, sourcePath, APP_VERSION, 'code-cli:first')
-
-      await expect(
-        skillService.syncBuiltinSkill(FOLDER_NAME, sourcePath, APP_VERSION, 'code-cli:second')
-      ).rejects.toThrow(/belongs to builtin namespace/)
-    })
-
-    it('only uninstalls a conditional builtin for its owning namespace', async () => {
-      const skillService = new SkillService()
-      await skillService.syncBuiltinSkill(FOLDER_NAME, sourcePath, APP_VERSION, 'code-cli:test')
-
-      await expect(skillService.uninstallBuiltinSkill(FOLDER_NAME, 'code-cli:other')).rejects.toThrow(
-        /not owned by builtin namespace/
-      )
-      await expect(skillService.getByFolderName(FOLDER_NAME)).resolves.not.toBeNull()
-
-      await expect(skillService.uninstallBuiltinSkill(FOLDER_NAME, 'code-cli:test')).resolves.toBe(true)
-      await expect(skillService.getByFolderName(FOLDER_NAME)).resolves.toBeNull()
-    })
-
     it('rejects a cross-source builtin collision before overwriting user content', async () => {
       const skillService = new SkillService()
       await fs.promises.mkdir(destPath, { recursive: true })
@@ -2240,7 +1647,6 @@ describe('SkillService', () => {
         /refusing to overwrite/
       )
 
-      await expect(skillService.uninstallBuiltinSkill(FOLDER_NAME, 'code-cli:test')).rejects.toThrow(/not owned/)
       expect(installSpy).not.toHaveBeenCalled()
       await expect(fs.promises.readFile(path.join(destPath, 'SKILL.md'), 'utf-8')).resolves.toBe('# User Authored')
       const [row] = await dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.id, SKILL_ID_1))
@@ -2484,19 +1890,16 @@ describe('SkillService', () => {
     })
   })
 
-  describe('skill mirror', () => {
+  describe('skill library', () => {
     let skillService: SkillService
     let dataSkillsRoot: string
-    let mirrorRoot: string
     let restoreGetPath = () => {}
 
     beforeEach(async () => {
       skillService = new SkillService()
-      const root = await createTempDir('skill-mirror-')
+      const root = await createTempDir('skill-library-')
       dataSkillsRoot = path.join(root, 'Data', 'Skills')
-      mirrorRoot = path.join(root, '.claude', 'skills')
       await fs.promises.mkdir(dataSkillsRoot, { recursive: true })
-      await fs.promises.mkdir(mirrorRoot, { recursive: true })
       vi.mocked(findSkillMdPath).mockImplementation(async (directory) => {
         for (const filename of ['SKILL.md', 'skill.md']) {
           const candidate = path.join(directory, filename)
@@ -2511,8 +1914,6 @@ describe('SkillService', () => {
       })
       const spy = vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
         if (key === 'feature.agents.skills') return filename ? path.join(dataSkillsRoot, filename) : dataSkillsRoot
-        if (key === 'external.agents.skills') return path.join(path.dirname(mirrorRoot), '.agents', 'skills')
-        if (key === 'feature.agents.claude.skills') return filename ? path.join(mirrorRoot, filename) : mirrorRoot
         return filename ? `/mock/${key}/${filename}` : `/mock/${key}`
       })
       restoreGetPath = () => spy.mockRestore()
@@ -2529,17 +1930,6 @@ describe('SkillService', () => {
       await fs.promises.writeFile(path.join(dir, 'SKILL.md'), body)
       return dir
     }
-
-    it('linkMirror mirrors a library skill into the Claude config dir; unlinkMirror removes it', async () => {
-      await writeLibrarySkill('pdf')
-
-      await skillService.linkMirror('pdf')
-      await expect(fs.promises.access(path.join(mirrorRoot, 'pdf', 'SKILL.md'))).resolves.toBeUndefined()
-      expect((await fs.promises.lstat(path.join(mirrorRoot, 'pdf'))).isSymbolicLink()).toBe(!isWin)
-
-      await skillService.unlinkMirror('pdf')
-      await expect(fs.promises.access(path.join(mirrorRoot, 'pdf'))).rejects.toThrow()
-    })
 
     it.each(['direct path', 'junction'])('reimports an adopted library skill using its %s', async (location) => {
       const descriptor = '---\nname: gsap-core\ndescription: Animation notes\n---\n# GSAP'
@@ -2608,346 +1998,17 @@ describe('SkillService', () => {
       }
     })
 
-    it('linkMirror replaces a broken mirror symlink', async () => {
-      await writeLibrarySkill('pdf')
-      if (isWin) {
-        await fs.promises.mkdir(path.join(mirrorRoot, 'pdf'), { recursive: true })
-      } else {
-        await fs.promises.symlink(path.join(dataSkillsRoot, 'missing'), path.join(mirrorRoot, 'pdf'), 'dir')
-      }
-
-      await skillService.linkMirror('pdf')
-
-      await expect(fs.promises.access(path.join(mirrorRoot, 'pdf', 'SKILL.md'))).resolves.toBeUndefined()
-      const mirrored = path.join(mirrorRoot, 'pdf')
-      const managed = path.join(dataSkillsRoot, 'pdf')
-      expect((await fs.promises.lstat(mirrored)).isSymbolicLink()).toBe(!isWin)
-      if (isWin) {
-        await expect(fs.promises.readFile(path.join(mirrored, 'SKILL.md'), 'utf-8')).resolves.toBe(
-          await fs.promises.readFile(path.join(managed, 'SKILL.md'), 'utf-8')
-        )
-      } else {
-        expect(path.normalize(await fs.promises.realpath(mirrored))).toBe(
-          path.normalize(await fs.promises.realpath(managed))
-        )
-      }
-    })
-
-    it('linkMirror removes a stale mirror when the library descriptor is missing', async () => {
-      await fs.promises.mkdir(path.join(mirrorRoot, 'ghost'), { recursive: true })
-      await fs.promises.writeFile(path.join(mirrorRoot, 'ghost', 'SKILL.md'), '# stale')
-      const warnSpy = vi.spyOn(loggerService.withContext('SkillService'), 'warn').mockImplementation(() => undefined)
-      try {
-        await skillService.linkMirror('ghost')
-
-        await expect(fs.promises.access(path.join(mirrorRoot, 'ghost'))).rejects.toThrow()
-      } finally {
-        warnSpy.mockRestore()
-      }
-    })
-
-    it('setMirrorEnabled controls external export without removing internal Claude discovery', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await writeLibrarySkill('skill-one')
-      await dbh.db.insert(agentGlobalSkillTable).values({
-        id: SKILL_ID_1,
-        name: 'skill-one',
-        folderName: 'skill-one',
-        source: 'marketplace',
-        contentHash: 'a',
-        isEnabled: false
-      })
-
-      // The per-skill export is enabled before the toggle.
-      await skillService.linkMirror('skill-one')
-      await expect(fs.promises.access(path.join(mirrorRoot, 'skill-one', 'SKILL.md'))).resolves.toBeUndefined()
-      const exported = path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-one')
-      await expect(fs.promises.readFile(path.join(exported, 'SKILL.md'), 'utf-8')).resolves.toBe('# Skill')
-
-      const disabled = await skillService.setMirrorEnabled(SKILL_ID_1, false)
-      expect(disabled?.mirrorEnabled).toBe(false)
-      await expect(fs.promises.access(path.join(mirrorRoot, 'skill-one', 'SKILL.md'))).resolves.toBeUndefined()
-      await expect(
-        fs.promises.lstat(path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-one'))
-      ).rejects.toMatchObject({ code: 'ENOENT' })
-      expect(agentGlobalSkillService.getByFolderName('skill-one')?.mirrorEnabled).toBe(false)
-
-      const enabled = await skillService.setMirrorEnabled(SKILL_ID_1, true)
-      expect(enabled?.mirrorEnabled).toBe(true)
-      await expect(fs.promises.readFile(path.join(exported, 'SKILL.md'), 'utf-8')).resolves.toBe('# Skill')
-      await expect(fs.promises.access(path.join(mirrorRoot, 'skill-one', 'SKILL.md'))).resolves.toBeUndefined()
-    })
-
-    it.each([true, false])('restores export after a database exception (previously enabled: %s)', async (previous) => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await writeLibrarySkill('skill-one')
-      await dbh.db.insert(agentGlobalSkillTable).values({
-        id: SKILL_ID_1,
-        name: 'skill-one',
-        folderName: 'skill-one',
-        source: 'marketplace',
-        contentHash: 'a',
-        mirrorEnabled: previous
-      })
-      await skillService.linkMirror('skill-one')
-      const competingConnection = new Database(dbh.sqlite.name)
-      dbh.sqlite.pragma('busy_timeout = 0')
-      competingConnection.exec('BEGIN IMMEDIATE')
-      try {
-        await expect(skillService.setMirrorEnabled(SKILL_ID_1, !previous)).rejects.toThrow('database is locked')
-        const exported = path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-one')
-        if (previous) {
-          await expect(fs.promises.readFile(path.join(exported, 'SKILL.md'), 'utf-8')).resolves.toBe('# Skill')
-        } else {
-          await expect(fs.promises.lstat(exported)).rejects.toMatchObject({ code: 'ENOENT' })
-        }
-        expect(agentGlobalSkillService.getById(SKILL_ID_1)?.mirrorEnabled).toBe(previous)
-        await expect(fs.promises.readFile(path.join(mirrorRoot, 'skill-one', 'SKILL.md'), 'utf-8')).resolves.toBe(
-          '# Skill'
-        )
-      } finally {
-        competingConnection.exec('ROLLBACK')
-        competingConnection.close()
-        dbh.sqlite.pragma('busy_timeout = 5000')
-      }
-    })
-
-    it('preserves user-owned external skill directories on enable, disable and uninstall', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      await writeLibrarySkill('skill-one')
-      await dbh.db.insert(agentGlobalSkillTable).values({
-        id: SKILL_ID_1,
-        name: 'skill-one',
-        folderName: 'skill-one',
-        source: 'marketplace',
-        contentHash: 'a',
-        mirrorEnabled: false
-      })
-      const userSkill = path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-one')
-      await fs.promises.mkdir(userSkill, { recursive: true })
-      await fs.promises.writeFile(path.join(userSkill, 'SKILL.md'), '# User skill')
-      await expect(skillService.setMirrorEnabled(SKILL_ID_1, true)).rejects.toThrow('conflicts')
-      expect(agentGlobalSkillService.getById(SKILL_ID_1)?.mirrorEnabled).toBe(false)
-      await skillService.setMirrorEnabled(SKILL_ID_1, false)
-      await skillService.uninstall(SKILL_ID_1)
-      await expect(fs.promises.readFile(path.join(userSkill, 'SKILL.md'), 'utf-8')).resolves.toBe('# User skill')
-    })
-
-    it.each([false, true])(
-      'compensates a missing database row and reports restoration failures: %s',
-      async (failRestore) => {
-        MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        await writeLibrarySkill('skill-one')
-        await dbh.db.insert(agentGlobalSkillTable).values({
-          id: SKILL_ID_1,
-          name: 'skill-one',
-          folderName: 'skill-one',
-          source: 'marketplace',
-          contentHash: 'a',
-          mirrorEnabled: false
-        })
-        await skillService.linkMirror('skill-one')
-        const writeSpy = vi.spyOn(agentGlobalSkillService, 'updateMirrorEnabled').mockReturnValue(null)
-        const unlinkSpy = failRestore
-          ? vi.spyOn(fs.promises, 'unlink').mockRejectedValue(new Error('restore denied'))
-          : null
-        try {
-          const result = skillService.setMirrorEnabled(SKILL_ID_1, true)
-          if (failRestore) {
-            const error = await result.catch((error: unknown) => error)
-            expect(error).toBeInstanceOf(AggregateError)
-            expect((error as AggregateError).errors.map((cause: Error) => cause.message)).toEqual([
-              'Failed to persist mirror toggle for skill: skill-one',
-              'restore denied'
-            ])
-          } else {
-            await expect(result).rejects.toThrow('Failed to persist')
-            await expect(
-              fs.promises.lstat(path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-one'))
-            ).rejects.toMatchObject({ code: 'ENOENT' })
-          }
-          expect(agentGlobalSkillService.getById(SKILL_ID_1)?.mirrorEnabled).toBe(false)
-        } finally {
-          writeSpy.mockRestore()
-          unlinkSpy?.mockRestore()
-        }
-      }
-    )
-
-    it('setMirrorEnabled leaves the database untouched when the filesystem projection fails', async () => {
-      await writeLibrarySkill('skill-one')
-      await dbh.db.insert(agentGlobalSkillTable).values({
-        id: SKILL_ID_1,
-        name: 'skill-one',
-        folderName: 'skill-one',
-        source: 'marketplace',
-        contentHash: 'a',
-        isEnabled: false,
-        mirrorEnabled: false
-      })
-      await fs.promises.rm(path.join(dataSkillsRoot, 'skill-one', 'SKILL.md'))
-
-      await expect(skillService.setMirrorEnabled(SKILL_ID_1, true)).rejects.toThrow()
-
-      expect(agentGlobalSkillService.getByFolderName('skill-one')?.mirrorEnabled).toBe(false)
-    })
-
-    it('reports export conflicts for installs and reinstalls while preserving both skill directories', async () => {
-      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-      const source = await createTempDir('skill-export-conflict-')
-      await fs.promises.writeFile(path.join(source, 'SKILL.md'), '# installed internally')
-      vi.mocked(parseSkillMetadata).mockResolvedValue(skillMeta('skill-one'))
-      const userSkill = path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-one')
-      await fs.promises.mkdir(userSkill, { recursive: true })
-      await fs.promises.writeFile(path.join(userSkill, 'SKILL.md'), '# user skill')
-
-      for (let attempt = 0; attempt < 2; attempt++) {
-        await expect(skillService.installFromDirectory({ directoryPath: source })).rejects.toThrow('conflicts')
-        await expect(fs.promises.readFile(path.join(userSkill, 'SKILL.md'), 'utf-8')).resolves.toBe('# user skill')
-        await expect(fs.promises.readFile(path.join(mirrorRoot, 'skill-one', 'SKILL.md'), 'utf-8')).resolves.toBe(
-          '# installed internally'
-        )
-      }
-      const installed = agentGlobalSkillService.getByFolderName('skill-one')!
-      await skillService.setMirrorEnabled(installed.id, false)
-      await expect(skillService.installFromDirectory({ directoryPath: source })).resolves.toMatchObject({
-        mirrorEnabled: false
-      })
-    })
-
-    it('syncBuiltinSkill honors a persisted mirror opt-out', async () => {
-      vi.mocked(findSkillMdPath).mockImplementation(async (directory) => path.join(directory, 'SKILL.md'))
-      vi.mocked(parseSkillMetadata).mockResolvedValue(skillMeta('skill-creator'))
-      const builtinDir = await writeLibrarySkill('skill-creator', '# trusted')
-      const trustedHash = await skillService['computeBuiltinDirectoryHash'](builtinDir)
-      await dbh.db.insert(agentGlobalSkillTable).values({
-        id: SKILL_ID_BUILTIN,
-        name: 'skill-creator',
-        folderName: 'skill-creator',
-        source: 'builtin',
-        contentHash: trustedHash,
-        isEnabled: false,
-        mirrorEnabled: false
-      })
-
-      // a mirror left behind by the default-on first install
-      await skillService.linkMirror('skill-creator')
-      await expect(fs.promises.access(path.join(mirrorRoot, 'skill-creator'))).resolves.toBeUndefined()
-
-      // returns filesUpdated (library copy refreshed), independent of the mirror state
-      expect(await skillService.syncBuiltinSkill('skill-creator', builtinDir, '1.0.0', null)).toBe(true)
-      expect(agentGlobalSkillService.getByFolderName('skill-creator')?.mirrorEnabled).toBe(false)
-      await expect(fs.promises.readFile(path.join(mirrorRoot, 'skill-creator', 'SKILL.md'), 'utf-8')).resolves.toBe(
-        '# trusted'
-      )
-      await expect(
-        fs.promises.lstat(path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-creator'))
-      ).rejects.toMatchObject({ code: 'ENOENT' })
-
-      const exported = path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-creator')
-      await fs.promises.mkdir(path.dirname(exported), { recursive: true })
-      await fs.promises.symlink(path.join(mirrorRoot, 'skill-creator'), exported, isWin ? 'junction' : 'dir')
-      await fs.promises.rm(path.join(mirrorRoot, 'skill-creator'), { recursive: true, force: true })
-      expect(await skillService.syncBuiltinSkill('skill-creator', builtinDir, '1.0.0', null)).toBe(false)
-      await expect(fs.promises.readFile(path.join(mirrorRoot, 'skill-creator', 'SKILL.md'), 'utf-8')).resolves.toBe(
-        '# trusted'
-      )
-      await expect(fs.promises.lstat(exported)).rejects.toMatchObject({ code: 'ENOENT' })
-    })
-
-    it('reconcileSkills preserves internal discovery for skills opted out of external export', async () => {
-      vi.mocked(parseSkillMetadata).mockReset()
-      await writeLibrarySkill('skill-one')
-      await dbh.db.insert(agentGlobalSkillTable).values({
-        id: SKILL_ID_1,
-        name: 'skill-one',
-        folderName: 'skill-one',
-        source: 'marketplace',
-        contentHash: 'a',
-        isEnabled: false,
-        mirrorEnabled: false
-      })
-
-      // a mirror left behind by an earlier default-on install flow
-      await skillService.linkMirror('skill-one')
-      await expect(fs.promises.access(path.join(mirrorRoot, 'skill-one'))).resolves.toBeUndefined()
-
-      await skillService.reconcileSkills()
-
-      await expect(fs.promises.access(path.join(mirrorRoot, 'skill-one', 'SKILL.md'))).resolves.toBeUndefined()
-      await expect(
-        fs.promises.lstat(path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-one'))
-      ).rejects.toMatchObject({ code: 'ENOENT' })
-    })
-
-    it('uninstall removes the library, internal discovery and owned external export', async () => {
+    it('uninstall removes the catalog row and the library directory', async () => {
       await seedSkills()
       await writeLibrarySkill('skill-one')
-      await skillService.linkMirror('skill-one')
 
       await skillService.uninstall(SKILL_ID_1)
 
       expect(agentGlobalSkillService.getById(SKILL_ID_1)).toBeNull()
-      for (const root of [dataSkillsRoot, mirrorRoot, path.join(path.dirname(mirrorRoot), '.agents', 'skills')]) {
-        await expect(fs.promises.lstat(path.join(root, 'skill-one'))).rejects.toMatchObject({ code: 'ENOENT' })
-      }
+      await expect(fs.promises.lstat(path.join(dataSkillsRoot, 'skill-one'))).rejects.toMatchObject({
+        code: 'ENOENT'
+      })
     })
-
-    it.each(['internal', 'export'])(
-      'reports partial uninstall and independently removes the other projection when %s cleanup fails',
-      async (stage) => {
-        MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-        const library = await writeLibrarySkill('managed')
-        const contentHash = await skillService['computeBuiltinDirectoryHash'](library)
-        await dbh.db.insert(agentGlobalSkillTable).values({
-          id: SKILL_ID_1,
-          name: 'managed',
-          folderName: 'managed',
-          source: 'builtin',
-          contentHash
-        })
-        await skillService.linkMirror('managed')
-        const internal = path.join(mirrorRoot, 'managed')
-        const exported = path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'managed')
-        const actualRm = fs.promises.rm
-        const actualUnlink = fs.promises.unlink
-        const rmSpy = vi.spyOn(fs.promises, 'rm').mockImplementation(async (target, options) => {
-          if (stage === 'internal' && path.resolve(String(target)) === path.resolve(internal)) {
-            throw Object.assign(new Error('internal mirror locked'), { code: 'EPERM' })
-          }
-          return actualRm(target, options)
-        })
-        const unlinkSpy = vi.spyOn(fs.promises, 'unlink').mockImplementation(async (target) => {
-          if (stage === 'export' && path.resolve(String(target)) === path.resolve(exported)) {
-            throw Object.assign(new Error('export locked'), { code: 'EPERM' })
-          }
-          return actualUnlink(target)
-        })
-        try {
-          await expect(skillService.uninstall(SKILL_ID_1)).rejects.toThrow('Failed to remove skill mirrors')
-          expect(agentGlobalSkillService.getById(SKILL_ID_1)).not.toBeNull()
-          await expect(fs.promises.readFile(path.join(library, 'SKILL.md'), 'utf-8')).resolves.toBe('# Skill')
-          if (stage === 'internal') {
-            await expect(fs.promises.lstat(exported)).rejects.toMatchObject({ code: 'ENOENT' })
-            await expect(fs.promises.readFile(path.join(internal, 'SKILL.md'), 'utf-8')).resolves.toBe('# Skill')
-          } else {
-            await expect(fs.promises.lstat(internal)).rejects.toMatchObject({ code: 'ENOENT' })
-            await expect(fs.promises.lstat(exported)).resolves.toBeDefined()
-            await expect(fs.promises.readFile(path.join(exported, 'SKILL.md'), 'utf-8')).rejects.toMatchObject({
-              code: 'ENOENT'
-            })
-          }
-        } finally {
-          rmSpy.mockRestore()
-          unlinkSpy.mockRestore()
-        }
-        await skillService.uninstall(SKILL_ID_1)
-        expect(agentGlobalSkillService.getById(SKILL_ID_1)).toBeNull()
-        await expect(fs.promises.lstat(exported)).rejects.toMatchObject({ code: 'ENOENT' })
-        await expect(fs.promises.lstat(internal)).rejects.toMatchObject({ code: 'ENOENT' })
-        await expect(fs.promises.lstat(library)).rejects.toMatchObject({ code: 'ENOENT' })
-      }
-    )
 
     it('persists and updates the SKILL.md version when reinstalling the same origin', async () => {
       const sourceDir = await createTempDir('versioned-skill-')
@@ -2984,9 +2045,9 @@ describe('SkillService', () => {
       } as unknown as Awaited<ReturnType<typeof parseSkillMetadata>>
     }
 
-    it('reconcileSkills heals mirrors, prunes non-builtin skills whose files are gone, keeps builtins', async () => {
+    it('reconcileSkills prunes non-builtin skills whose files are gone and keeps builtins', async () => {
       vi.mocked(parseSkillMetadata).mockReset()
-      // skill-one: files present → mirrored, kept. gone: no files, marketplace → pruned.
+      // skill-one: files present → kept. gone: no files, marketplace → pruned.
       // builtin-gone: no files but builtin → kept (installBuiltinSkills owns builtins).
       await writeLibrarySkill('skill-one')
       await dbh.db.insert(agentGlobalSkillTable).values([
@@ -3011,10 +2072,6 @@ describe('SkillService', () => {
 
       await skillService.reconcileSkills()
 
-      // plugin bridge manifest written
-
-      // heal: skill-one mirrored
-      await expect(fs.promises.access(path.join(mirrorRoot, 'skill-one', 'SKILL.md'))).resolves.toBeUndefined()
       // prune: non-builtin 'gone' removed
       expect(
         await dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.folderName, 'gone'))
@@ -3043,7 +2100,42 @@ describe('SkillService', () => {
       expect(rows[0]?.version).toBe('3.0.0')
       expect(rows[0]?.isEnabled).toBe(true)
       await expect(fs.promises.access(path.join(authored, 'SKILL.md'))).resolves.toBeUndefined()
-      expect((await fs.promises.lstat(path.join(mirrorRoot, 'new-skill'))).isSymbolicLink()).toBe(!isWin)
+    })
+
+    it('reconcileSkills leaves a built-in copy without a catalog row on disk and out of the catalog', async () => {
+      vi.mocked(parseSkillMetadata).mockResolvedValue(skillMeta('bundled-copy', { name: 'Bundled Copy' }))
+      const dir = await writeLibrarySkill('bundled-copy', '# bundled')
+      await fs.promises.writeFile(path.join(dir, '.version'), '1.2.3')
+      const infoSpy = vi.spyOn(loggerService.withContext('SkillService'), 'info').mockImplementation(() => undefined)
+      try {
+        await skillService.reconcileSkills()
+        expect(infoSpy).toHaveBeenCalledWith('Skipped a built-in copy without a catalog row', {
+          folderName: 'bundled-copy'
+        })
+      } finally {
+        infoSpy.mockRestore()
+      }
+
+      expect(await dbh.db.select().from(agentGlobalSkillTable)).toHaveLength(0)
+      expect(vi.mocked(parseSkillMetadata)).not.toHaveBeenCalled()
+      expect((await fs.promises.readdir(dir)).sort()).toEqual(['.version', 'SKILL.md'])
+      await expect(fs.promises.readFile(path.join(dir, 'SKILL.md'), 'utf8')).resolves.toBe('# bundled')
+      await expect(fs.promises.readFile(path.join(dir, '.version'), 'utf8')).resolves.toBe('1.2.3')
+    })
+
+    it('reconcileSkills fails when the built-in marker of a library folder cannot be read', async () => {
+      await writeLibrarySkill('unreadable-marker')
+      const access = fs.promises.access.bind(fs.promises)
+      const marker = path.join(dataSkillsRoot, 'unreadable-marker', '.version')
+      const accessSpy = vi.spyOn(fs.promises, 'access').mockImplementation(async (target, mode) => {
+        if (target === marker) throw Object.assign(new Error('input/output error'), { code: 'EIO' })
+        return access(target, mode)
+      })
+      try {
+        await expect(skillService.reconcileSkills()).rejects.toMatchObject({ code: 'EIO' })
+      } finally {
+        accessSpy.mockRestore()
+      }
     })
 
     it('treats different local directories as different install origins', async () => {
@@ -3063,23 +2155,6 @@ describe('SkillService', () => {
       await expect(fs.promises.readFile(path.join(dataSkillsRoot, 'same-name', 'SKILL.md'), 'utf-8')).resolves.toBe(
         '# first'
       )
-    })
-
-    it('reconcileSkills removes an unknown real directory from the app-owned mirror', async () => {
-      vi.mocked(parseSkillMetadata).mockReset()
-      // Windows mirrors are real directory copies, so unknown real directories must be removed just
-      // like stale POSIX symlinks. The canonical library is the only writable source of truth.
-      const dropped = path.join(mirrorRoot, 'dropped')
-      await fs.promises.mkdir(dropped, { recursive: true })
-      await fs.promises.writeFile(path.join(dropped, 'SKILL.md'), '# dropped')
-
-      await skillService.reconcileSkills()
-
-      expect(
-        await dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.folderName, 'dropped'))
-      ).toHaveLength(0)
-      await expect(fs.promises.access(path.join(mirrorRoot, 'dropped'))).rejects.toThrow()
-      await expect(fs.promises.access(path.join(dataSkillsRoot, 'dropped'))).rejects.toThrow()
     })
 
     it('reconcileSkills does not prune the catalog when the library root is unreadable', async () => {
@@ -3132,7 +2207,7 @@ describe('SkillService', () => {
       }
     })
 
-    it('reconcileSkills normalizes a lowercase skill.md and still mirrors + adopts it', async () => {
+    it('reconcileSkills normalizes a lowercase skill.md and adopts it', async () => {
       vi.mocked(parseSkillMetadata).mockResolvedValue(skillMeta('lower', { name: 'Lower' }))
       // Author wrote a lowercase descriptor (only distinguishable on case-sensitive filesystems).
       const dir = path.join(dataSkillsRoot, 'lower')
@@ -3147,8 +2222,6 @@ describe('SkillService', () => {
       expect(
         await dbh.db.select().from(agentGlobalSkillTable).where(eq(agentGlobalSkillTable.folderName, 'lower'))
       ).toHaveLength(1)
-      // mirrored — would be skipped if the mirror only recognized uppercase SKILL.md
-      await expect(fs.promises.access(path.join(mirrorRoot, 'lower', 'SKILL.md'))).resolves.toBeUndefined()
     })
 
     it('reconcileSkills keeps a row when the folder exists but its descriptor is gone (ENOENT window)', async () => {
@@ -3256,8 +2329,6 @@ describe('SkillService', () => {
           (row) => row.folderName.toLowerCase() === 'case-skill'
         )
       ).toHaveLength(0)
-      await expect(fs.promises.lstat(path.join(mirrorRoot, 'Case-Skill'))).rejects.toThrow()
-      await expect(fs.promises.lstat(path.join(mirrorRoot, 'case-skill'))).rejects.toThrow()
     })
 
     it('reconcileSkills isolates historical case-colliding catalog rows without aborting later repairs', async () => {
@@ -3294,21 +2365,11 @@ describe('SkillService', () => {
       const rows = await dbh.db.select().from(agentGlobalSkillTable)
       expect(rows.filter((row) => row.folderName.toLowerCase() === 'foo')).toHaveLength(2)
       expect(rows.some((row) => row.folderName === 'gone')).toBe(false)
-      await expect(fs.promises.access(path.join(mirrorRoot, 'Foo'))).rejects.toThrow()
-      await expect(fs.promises.access(path.join(mirrorRoot, 'foo'))).rejects.toThrow()
     })
 
-    it('copies complete builtin content and quarantines later modifications', async () => {
+    it('reconcileSkills keeps a locally modified builtin owned by the bundled source', async () => {
       vi.mocked(findSkillMdPath).mockImplementation(async (directory) => path.join(directory, 'SKILL.md'))
       const builtinDir = await writeLibrarySkill('skill-creator', '# trusted')
-      await Promise.all([
-        fs.promises.mkdir(path.join(builtinDir, 'agents')),
-        fs.promises.mkdir(path.join(builtinDir, 'scripts'))
-      ])
-      await Promise.all([
-        fs.promises.writeFile(path.join(builtinDir, 'agents', 'reviewer.md'), '# Reviewer'),
-        fs.promises.writeFile(path.join(builtinDir, 'scripts', 'run.sh'), '#!/bin/sh')
-      ])
       const trustedHash = await skillService['computeBuiltinDirectoryHash'](builtinDir)
       await dbh.db.insert(agentGlobalSkillTable).values({
         id: SKILL_ID_BUILTIN,
@@ -3318,14 +2379,6 @@ describe('SkillService', () => {
         contentHash: trustedHash,
         isEnabled: false
       })
-      await skillService.linkMirror('skill-creator')
-      expect((await fs.promises.lstat(path.join(mirrorRoot, 'skill-creator'))).isSymbolicLink()).toBe(false)
-      await expect(
-        fs.promises.readFile(path.join(mirrorRoot, 'skill-creator', 'agents', 'reviewer.md'), 'utf-8')
-      ).resolves.toBe('# Reviewer')
-      await expect(
-        fs.promises.readFile(path.join(mirrorRoot, 'skill-creator', 'scripts', 'run.sh'), 'utf-8')
-      ).resolves.toBe('#!/bin/sh')
       await fs.promises.writeFile(path.join(builtinDir, 'SKILL.md'), '# modified locally')
 
       await skillService.reconcileSkills()
@@ -3336,10 +2389,6 @@ describe('SkillService', () => {
         .where(eq(agentGlobalSkillTable.id, SKILL_ID_BUILTIN))
       expect(row?.contentHash).toBe(trustedHash)
       expect(row?.source).toBe('builtin')
-      await expect(fs.promises.lstat(path.join(mirrorRoot, 'skill-creator'))).rejects.toMatchObject({ code: 'ENOENT' })
-      await expect(
-        fs.promises.lstat(path.join(path.dirname(mirrorRoot), '.agents', 'skills', 'skill-creator'))
-      ).rejects.toMatchObject({ code: 'ENOENT' })
     })
 
     it('rejects a case-colliding local install instead of overwriting a builtin', async () => {

@@ -127,13 +127,7 @@ function providerErrorCodes(value: unknown, decodeDepth = 0): string {
     .join('\n')
 }
 
-const CLAUDE_CODE_REJECTION_PREFIX = /^API Error: Request rejected \(\d{3}\) \u00b7 /
 const HTTP_STATUS_JSON_PREFIX = /^(?:API Error:\s*[45]\d{2}\s+|[45]\d{2}:\s*)/i
-
-/** Drops the `API Error: Request rejected (429) · ` prefix Claude Code puts before a provider's own rejection text. */
-export function stripClaudeCodeRejectionPrefix(text: string): string {
-  return text.replace(CLAUDE_CODE_REJECTION_PREFIX, '')
-}
 
 // Claude Code formats HTTP rejections as `API Error: 400 {"error":{"message":"..."}}`;
 // extract the safe provider message instead of dropping the whole string as a container.

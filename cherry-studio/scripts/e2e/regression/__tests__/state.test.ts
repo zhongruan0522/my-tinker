@@ -50,17 +50,17 @@ describe('Playwright run state', () => {
       platform: 'macos',
       ref: 'main',
       runner: 'macos-latest',
-      task: 'code-cli'
+      task: 'paintings'
     })
     const completed = updatePhase(
-      completeE2eCase(run, 'CODE-01', 'passed', 'CLI launch verified'),
-      'codeTools',
+      completeE2eCase(run, 'MP-91', 'passed', 'Prompt templates verified'),
+      'images',
       'passed'
     )
     const historical = JSON.parse(
       JSON.stringify({
         ...completed,
-        metadata: { ...completed.metadata, task: 'codeTools' }
+        metadata: { ...completed.metadata, task: 'images' }
       })
     ) as RegressionRun
     expect(getRunVerdict(historical)).toBe('mock_pass')
@@ -124,7 +124,7 @@ describe('Playwright run state', () => {
 
   it('marks platform-scoped cases as not applicable instead of failing a Windows run', () => {
     vi.spyOn(regressionCases, 'supportsPlatform').mockImplementation(
-      (id, platform) => id !== 'CODE-01' || platform !== 'windows'
+      (id, platform) => id !== 'MP-91' || platform !== 'windows'
     )
     const run = createRun({
       appVersion: 'development',
@@ -137,7 +137,7 @@ describe('Playwright run state', () => {
       task: 'all'
     })
 
-    expect(run.cases['CODE-01']).toMatchObject({
+    expect(run.cases['MP-91']).toMatchObject({
       status: 'not_applicable',
       summary: 'Not supported on windows'
     })
@@ -155,7 +155,7 @@ describe('Playwright run state', () => {
         platform: 'windows',
         ref: 'main',
         runner: 'windows-2022',
-        task: 'code-cli'
+        task: 'paintings'
       })
     )
 

@@ -11,18 +11,8 @@ it('restricts the installed live writers and selectors while permitting recovery
   const root = fileURLToPath(new URL('../../../', import.meta.url))
   const directory = mkdtempSync(join(tmpdir(), 'cherry-projection-lint-'))
   const files = {
-    'packages/agent-runtime/src/observation.ts':
-      'class Feed { publishPart(e) { return this.helper(e) } helper(e) { return this.message(e.ref.id) } recover() { return this.snapshot } } export { Feed }',
-    'packages/agent-runtime/src/stagePartUpdate.ts': 'export { history as accepted } from "./coldHelper"',
-    'packages/agent-runtime-pi/src/runtimeProjection.ts': 'export class Pi { delta() { return this.feed.snapshot } }',
-    'packages/agent-runtime-claude-code/src/projection.ts':
-      'export class Claude { partial() { return this.readMessage() } }',
-    'packages/agent-runtime-pi-durable/src/projection.ts':
-      'export class Durable { updatePreviewParts() { return this.feed.messageIds } }',
-    'packages/agent-runtime-claude-code/src/observation.ts':
-      'export class ClaudeFeed { publish() { return this.snapshot } }',
     'src/main/ai/streamManager/TopicMessageProjection.ts':
-      'export class Topic { accumulate() { return this.owner.readMessage() } }',
+      'export class Topic { accumulate() { return this.owner.readMessage() } recover() { return this.snapshot } }',
     'src/renderer/hooks/useHistoryRowUpdates.ts': 'export function update(row) { return row.mutate() }',
     'src/renderer/hooks/useHistoryReplies.ts':
       'import { useConversationHistoryQuery as reload } from "./useConversationHistoryQuery"; export { reload }',
@@ -54,7 +44,7 @@ it('restricts the installed live writers and selectors while permitting recovery
     expect(missing.some((d) => d.message.includes('AddressedProcessHistory'))).toBe(true)
     const restricted = diagnostics.filter((d) => !missing.includes(d))
     expect(restricted.map((d) => d.filename).sort()).toEqual(Object.keys(files).sort())
-    expect(restricted.filter((d) => d.code.includes('addressed-writes'))).toHaveLength(8)
+    expect(restricted.filter((d) => d.code.includes('addressed-writes'))).toHaveLength(3)
     expect(result.status).toBe(1)
   } finally {
     rmSync(directory, { force: true, recursive: true })

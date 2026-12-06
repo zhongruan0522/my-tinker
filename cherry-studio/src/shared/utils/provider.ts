@@ -39,13 +39,6 @@ export function isOllamaProvider(provider: Pick<Provider, 'id' | 'presetProvider
   )
 }
 
-/**
- * Ollama's local server does not validate credentials, but the SDKs backing
- * Claude Code and OpenCode still require a non-empty auth token string — used
- * as a stand-in wherever an Ollama provider has no configured API key.
- */
-export const OLLAMA_PLACEHOLDER_AUTH_TOKEN = 'ollama'
-
 // `&& !iam-gcp` excludes Vertex, which the seeder gives the same
 // google-generate-content endpoint as Gemini.
 export function isGeminiProvider(provider: Provider): boolean {
@@ -151,8 +144,8 @@ export function isProviderSupportAuth(provider: Pick<Provider, 'id'>): boolean {
 }
 
 /**
- * Login-based providers authenticate via a sign-in flow (CLI login / hosted
- * OAuth) and accept no user API key, so the generic API-key/host UI is
+ * Login-based providers authenticate via a hosted OAuth sign-in flow
+ * and accept no user API key, so the generic API-key/host UI is
  * suppressed and their sign-in panel renders through the provider registry
  * instead. Derived from the provider's `authMethods` (registry capability):
  * login-based ⇔ it declares methods and none is `'api-key'`. Absent ⇒ default
@@ -162,26 +155,6 @@ export function isProviderSupportAuth(provider: Pick<Provider, 'id'>): boolean {
 export function isLoginBasedProvider(provider: Pick<Provider, 'authMethods'>): boolean {
   const methods = provider.authMethods
   return methods !== undefined && methods.length > 0 && !methods.includes('api-key')
-}
-
-/**
- * External-CLI providers (e.g. Claude Code) reuse a CLI's own stored login and
- * hold no app-side credential, so they cannot serve a normal chat/generation
- * request: they are surfaced only to pickers that include agent-only models
- * (hidden from chat selectors, rejected as a topic-naming model). Capability-derived from `authMethods`, not
- * keyed to a specific provider id, so a second such provider is covered for free.
- */
-export function isExternalCliProvider(provider: Pick<Provider, 'authMethods'>): boolean {
-  return provider.authMethods?.includes('external-cli') ?? false
-}
-
-/**
- * Agent-only providers are surfaced only to pickers that include agent-only models
- * — never to general chat selectors or the public gateway catalog. External-CLI
- * providers have no app-side credential, so their models cannot be used by in-app chat.
- */
-export function isAgentOnlyProvider(provider: Pick<Provider, 'authMethods'>): boolean {
-  return isExternalCliProvider(provider)
 }
 
 export function isAnthropicSupportedProvider(provider: Provider): boolean {
@@ -519,14 +492,4 @@ export function isSupportAnthropicPromptCacheProvider(provider: Provider): boole
     provider.id === 'openrouter' ||
     isAzureOpenAIProvider(provider)
   )
-}
-
-/**
- * Sanitize a provider display name for use in config file keys / launch args.
- * Shared by the renderer (writes CLI config files) and main (assembles the
- * matching launch command) — they must agree on the exact same output.
- */
-export function sanitizeProviderName(name: string, fallback: string): string {
-  const sanitized = name.replace(/[^a-zA-Z0-9_\s.-]/g, '').replace(/\s+/g, '-')
-  return sanitized || fallback
 }

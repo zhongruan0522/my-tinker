@@ -4,8 +4,8 @@
  *
  * Bulk component lookup — ordinary icon rendering uses loaders.ts instead
  *
- * Generated at: 2026-11-14T13:47:05.564Z
- * Total icons: 175
+ * Generated at: 2026-12-06T09:01:33.287Z
+ * Total icons: 173
  */
 import { type CompoundIcon } from '../types'
 import { MinTop3Icon } from './3min-top'
@@ -38,7 +38,6 @@ import { CanvaIcon } from './canva/canva'
 import { CephalonIcon } from './cephalon'
 import { CerebrasIcon } from './cerebras'
 import { CherryinIcon } from './cherryin'
-import { ClaudeCodeIcon } from './claude-code'
 import { CloudflareIcon } from './cloudflare'
 import { CohereIcon } from './cohere'
 import { ComfyuiIcon } from './comfyui/comfyui'
@@ -126,7 +125,6 @@ import { OcoolaiIcon } from './ocoolai'
 import { OllamaIcon } from './ollama'
 import { OmlxIcon } from './omlx/omlx'
 import { OpenaiIcon } from './openai'
-import { OpenclawIcon } from './openclaw'
 import { OpenCodeGoIcon } from './opencode'
 import { OpenrouterIcon } from './openrouter'
 import { PaddleocrIcon } from './paddleocr'
@@ -216,7 +214,6 @@ export const PROVIDER_ICON_CATALOG = {
   cephalon: CephalonIcon,
   cerebras: CerebrasIcon,
   cherryin: CherryinIcon,
-  'claude-code': ClaudeCodeIcon,
   cloudflare: CloudflareIcon,
   cohere: CohereIcon,
   comfyui: ComfyuiIcon,
@@ -303,7 +300,6 @@ export const PROVIDER_ICON_CATALOG = {
   ollama: OllamaIcon,
   omlx: OmlxIcon,
   openai: OpenaiIcon,
-  openclaw: OpenclawIcon,
   opencode: OpenCodeGoIcon,
   openrouter: OpenrouterIcon,
   paddleocr: PaddleocrIcon,

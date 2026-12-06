@@ -167,7 +167,7 @@ export function CherryCloudModelSelector(props: CherryCloudModelSelectorProps) {
       ? []
       : offers.flatMap(({ kind, offer, modelId, tags: capabilityTags }) => {
           const owned = models.some(
-            (model) => model.id === modelId && !isModelHidden(model, false) && (filter?.(model, provider) ?? true)
+            (model) => model.id === modelId && !isModelHidden(model) && (filter?.(model, provider) ?? true)
           )
           if (owned) return []
           const row = lockedRows[kind]

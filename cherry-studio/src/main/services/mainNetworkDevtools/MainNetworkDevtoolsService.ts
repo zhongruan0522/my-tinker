@@ -138,10 +138,8 @@ export function describeHttpRequest(source: 'http' | 'https', args: unknown[]): 
  * JavaScript runtime (`fetch`, Electron `net.fetch`, and Node `http`/`https`).
  *
  * Known limitations: traffic emitted by native binaries or child processes is
- * not visible to these in-process monkey patches. In particular, requests made by the
- * Code Mate CLIs run in their own executables and therefore do not appear in this panel.
- * Node `http`/`https` response bodies
- * are intentionally skipped to avoid changing stream consumption behavior.
+ * not visible to these in-process monkey patches. Node `http`/`https` response
+ * bodies are intentionally skipped to avoid changing stream consumption behavior.
  */
 @Injectable('MainNetworkDevtoolsService')
 @ServicePhase(Phase.Background)

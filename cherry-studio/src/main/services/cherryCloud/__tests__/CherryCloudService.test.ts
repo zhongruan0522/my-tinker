@@ -606,10 +606,7 @@ describe('CherryCloudService', () => {
       expect(result).toMatchObject({
         entitledModelIds: ['cherryai-subscription::guest-model'],
         freeModelIds: ['cherryai-subscription::guest-model'],
-        availableModelIds: {
-          agent: ['cherryai-subscription::guest-model'],
-          general: ['cherryai-subscription::guest-model']
-        }
+        availableModelIds: { general: ['cherryai-subscription::guest-model'] }
       })
       expect(result.signInRequiredModels.map((model) => model.id)).toEqual(['member-model'])
       expect(result.catalogModelIds).toEqual([
@@ -1267,10 +1264,7 @@ describe('CherryCloudService', () => {
     await expect(service['syncEntitledModels']()).resolves.toEqual({
       entitledModelIds: ['cherryai-subscription::deepseek-free', 'cherryai-subscription::deepseek-go'],
       freeModelIds: ['cherryai-subscription::deepseek-free'],
-      availableModelIds: {
-        agent: ['cherryai-subscription::deepseek-free', 'cherryai-subscription::deepseek-go'],
-        general: ['cherryai-subscription::deepseek-go']
-      },
+      availableModelIds: { general: ['cherryai-subscription::deepseek-go'] },
       quotaExhaustedModelIds: ['cherryai-subscription::deepseek-free'],
       amdActivationRequiredModels: [],
       signInRequiredModels: [],
@@ -1321,7 +1315,7 @@ describe('CherryCloudService', () => {
     }
   })
 
-  it('offers a model outside Work only when the server grants chat and translate together', async () => {
+  it('offers a model only when the server grants chat and translate together', async () => {
     const service = await createSignedInService()
     const catalogModel = (id: string, available_features: string[]) => ({
       ...cloudModelCatalog.data[1],
@@ -1348,10 +1342,7 @@ describe('CherryCloudService', () => {
     )
 
     await expect(service['syncEntitledModels']()).resolves.toMatchObject({
-      availableModelIds: {
-        agent: ['cherryai-subscription::chat-only', 'cherryai-subscription::cli-only'],
-        general: ['cherryai-subscription::general']
-      }
+      availableModelIds: { general: ['cherryai-subscription::general'] }
     })
   })
 
@@ -1519,10 +1510,7 @@ describe('CherryCloudService', () => {
     await expect(service['syncEntitledModels']()).resolves.toEqual({
       entitledModelIds: ['cherryai-subscription::deepseek-free'],
       freeModelIds: ['cherryai-subscription::deepseek-free'],
-      availableModelIds: {
-        agent: ['cherryai-subscription::deepseek-free'],
-        general: []
-      },
+      availableModelIds: { general: [] },
       quotaExhaustedModelIds: [],
       amdActivationRequiredModels: [],
       signInRequiredModels: [],
@@ -1553,7 +1541,7 @@ describe('CherryCloudService', () => {
     await expect(service['syncEntitledModels']()).resolves.toEqual({
       entitledModelIds: ['cherryai-subscription::amd/linked'],
       freeModelIds: ['cherryai-subscription::amd/linked'],
-      availableModelIds: { agent: [], general: ['cherryai-subscription::amd/linked'] },
+      availableModelIds: { general: ['cherryai-subscription::amd/linked'] },
       quotaExhaustedModelIds: [],
       amdActivationRequiredModels: [
         {
@@ -1620,7 +1608,7 @@ describe('CherryCloudService', () => {
     await expect(service.syncEntitledModelsIfStale()).resolves.toEqual({
       entitledModelIds: [],
       freeModelIds: [],
-      availableModelIds: { agent: [], general: [] },
+      availableModelIds: { general: [] },
       quotaExhaustedModelIds: [],
       amdActivationRequiredModels: [],
       signInRequiredModels: [],
@@ -1657,10 +1645,7 @@ describe('CherryCloudService', () => {
       await expect(service.syncEntitledModelsIfStale()).resolves.toEqual({
         entitledModelIds: ['cherryai-subscription::deepseek-free', 'cherryai-subscription::deepseek-go'],
         freeModelIds: ['cherryai-subscription::deepseek-free'],
-        availableModelIds: {
-          agent: ['cherryai-subscription::deepseek-free', 'cherryai-subscription::deepseek-go'],
-          general: ['cherryai-subscription::deepseek-go']
-        },
+        availableModelIds: { general: ['cherryai-subscription::deepseek-go'] },
         quotaExhaustedModelIds: ['cherryai-subscription::deepseek-free'],
         amdActivationRequiredModels: [],
         signInRequiredModels: [],

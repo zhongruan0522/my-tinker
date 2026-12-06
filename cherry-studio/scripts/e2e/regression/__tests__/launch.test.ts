@@ -28,7 +28,7 @@ it.each(['macos', 'windows'] as const)(
     ensureRunDirectories(paths)
     vi.stubEnv('CS_DEV_PROFILE_ROOT', '/unrelated/developer-profile')
     vi.stubEnv('npm_config_cache', '/unrelated/npm-cache')
-    for (const key of ['HOME', 'USERPROFILE', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'APPDATA', 'LOCALAPPDATA']) {
+    for (const key of ['HOME', 'USERPROFILE', 'XDG_CONFIG_HOME', 'APPDATA', 'LOCALAPPDATA']) {
       vi.stubEnv(key, `/unrelated/developer-${key}`)
     }
     let launched = false
@@ -80,8 +80,6 @@ it.each(['macos', 'windows'] as const)(
       expect(options.env.TMP).toBe(join(isolatedHome, 'temp'))
       expect(options.env.TMPDIR).toBe(join(isolatedHome, 'temp'))
       expect(existsSync(options.env.TEMP)).toBe(true)
-      expect(options.env.CLAUDE_CONFIG_DIR).toBe(join(isolatedHome, '.claude'))
-      expect(options.env.CODEX_HOME).toBe(join(isolatedHome, '.codex'))
       expect(options.env.NPM_CONFIG_CACHE).toBe(join(paths.private, 'npm-cache'))
       expect(options.env.npm_config_cache).toBe(join(paths.private, 'npm-cache'))
       expect(existsSync(options.env.npm_config_cache)).toBe(true)
@@ -93,22 +91,15 @@ it.each(['macos', 'windows'] as const)(
         expect(existsSync(options.env.LOCALAPPDATA)).toBe(true)
       }
       expect(options.cwd).toBe(directory)
-      expect(process.env.CODEX_HOME).toBe('/unrelated/developer-CODEX_HOME')
+      expect(process.env.XDG_CONFIG_HOME).toBe('/unrelated/developer-XDG_CONFIG_HOME')
       expect(process.env.USERPROFILE).toBe('/unrelated/developer-USERPROFILE')
       expect(process.env.npm_config_cache).toBe('/unrelated/npm-cache')
       expect(options.env.CS_DEV_USER_DATA_SUFFIX).toBe('Regression-prepared-authenticated')
-      // The app writes CLI provider config against `sys.home`; it must point into the run directory
-      // so CLI provider configuration cannot rewrite the machine owner's real credentials.
+      // The profile keeps every XDG configuration inside the run directory instead of the machine
+      // owner's configuration directory.
       expect(options.env.XDG_CONFIG_HOME).toBe(join(isolatedHome, '.config'))
-      expect(options.env.HERMES_HOME).toBe(join(isolatedHome, '.hermes'))
       expect(options.env.LOCALAPPDATA).toBe(join(isolatedHome, 'AppData', 'Local'))
-      for (const directory of [
-        options.env.CODEX_HOME,
-        options.env.CLAUDE_CONFIG_DIR,
-        options.env.XDG_CONFIG_HOME,
-        options.env.HERMES_HOME,
-        options.env.LOCALAPPDATA
-      ]) {
+      for (const directory of [options.env.XDG_CONFIG_HOME, options.env.LOCALAPPDATA]) {
         expect(existsSync(directory)).toBe(true)
       }
       expect(record).toMatchObject({
@@ -164,8 +155,7 @@ it('starts Windows installers with both owned inspector and renderer CDP ports',
       TEMP: join(isolatedHome, 'temp'),
       TMP: join(isolatedHome, 'temp'),
       TMPDIR: join(isolatedHome, 'temp'),
-      CLAUDE_CONFIG_DIR: join(isolatedHome, '.claude'),
-      CODEX_HOME: join(isolatedHome, '.codex')
+      XDG_CONFIG_HOME: join(isolatedHome, '.config')
     })
     expect(spawn.mock.calls[0][1]).toEqual([
       '--inspect=9229',

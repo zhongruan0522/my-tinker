@@ -3,7 +3,7 @@ export interface FailureFacts {
   kind: 'defect' | 'reliability' | 'expected' | 'unknown'
   reason: string
   outcome: 'retrying' | 'recovered' | 'failed' | 'cancelled'
-  runtime?: 'claude-code' | 'pi' | 'ai-sdk'
+  runtime?: 'ai-sdk'
 }
 
 export interface ErrorObservation {

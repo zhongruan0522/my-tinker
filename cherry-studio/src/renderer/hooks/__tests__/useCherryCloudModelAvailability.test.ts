@@ -111,7 +111,7 @@ function snapshot(overrides: Partial<CherryCloudModelSyncResult> = {}): CherryCl
   return {
     entitledModelIds: [],
     freeModelIds: [],
-    availableModelIds: { agent: [], general: [] },
+    availableModelIds: { general: [] },
     quotaExhaustedModelIds: [],
     amdActivationRequiredModels: [],
     signInRequiredModels: [],
@@ -157,50 +157,29 @@ describe('useCherryCloudModelAvailability', () => {
 
     await waitFor(() => expect(result.current.availabilityError).toEqual(failure))
     expect(result.current.isAvailabilityReady).toBe(false)
-    expect(result.current.isModelHidden(cloud('deepseek-go'), true)).toBe(true)
+    expect(result.current.isModelHidden(cloud('deepseek-go'))).toBe(true)
   })
 
   it('hides Cloud models until the first snapshot arrives', () => {
     mocks.ipcRequest.mockReturnValue(new Promise(() => undefined))
     const { result } = renderHook(() => useCherryCloudModelAvailability(), { wrapper: wrapper() })
 
-    expect(result.current.isModelHidden(cloud('deepseek-go'), true)).toBe(true)
-    expect(result.current.isModelHidden(cloud('deepseek-go'), false)).toBe(true)
-    expect(result.current.isModelHidden(regular, false)).toBe(false)
-  })
-
-  it('shows an agent-only model only when agent-only models are included, and a shared model everywhere', async () => {
-    const agentOnly = cloud('work-only')
-    const shared = cloud('shared')
-    mocks.ipcRequest.mockResolvedValue(
-      snapshot({
-        entitledModelIds: [agentOnly.id, shared.id],
-        availableModelIds: { agent: [agentOnly.id, shared.id], general: [shared.id] }
-      })
-    )
-    const { result } = renderHook(() => useCherryCloudModelAvailability(), { wrapper: wrapper() })
-
-    await waitFor(() => expect(result.current.isModelHidden(shared, false)).toBe(false))
-    expect(result.current.isModelHidden(agentOnly, true)).toBe(false)
-    expect(result.current.isModelHidden(agentOnly, false)).toBe(true)
-    expect(result.current.isModelHidden(shared, true)).toBe(false)
+    expect(result.current.isModelHidden(cloud('deepseek-go'))).toBe(true)
+    expect(result.current.isModelHidden(cloud('deepseek-go'))).toBe(true)
+    expect(result.current.isModelHidden(regular)).toBe(false)
   })
 
   it('disables exhausted models and describes free and quota status', async () => {
-    const agentOnlyFree = cloud('work-only-free')
     const sharedFree = cloud('shared-free')
     const exhaustedFree = cloud('exhausted-free')
     const exhaustedPaid = cloud('exhausted-paid')
     const paid = cloud('paid')
-    const all = [agentOnlyFree, sharedFree, exhaustedFree, exhaustedPaid, paid].map((item) => item.id)
+    const all = [sharedFree.id, exhaustedFree.id, exhaustedPaid.id, paid.id]
     mocks.ipcRequest.mockResolvedValue(
       snapshot({
         entitledModelIds: all,
-        freeModelIds: [agentOnlyFree.id, sharedFree.id, exhaustedFree.id],
-        availableModelIds: {
-          agent: all,
-          general: [sharedFree.id, exhaustedFree.id, exhaustedPaid.id, paid.id]
-        },
+        freeModelIds: [sharedFree.id, exhaustedFree.id],
+        availableModelIds: { general: all },
         quotaExhaustedModelIds: [exhaustedFree.id, exhaustedPaid.id]
       })
     )
@@ -209,7 +188,6 @@ describe('useCherryCloudModelAvailability', () => {
     await waitFor(() => expect(result.current.isModelUnavailable(exhaustedFree)).toBe(true))
     expect(result.current.isModelUnavailable(exhaustedPaid)).toBe(true)
     expect(result.current.isModelUnavailable(paid)).toBe(false)
-    expect(result.current.getModelDescription(agentOnlyFree)).toBe('models.detail.limited_time_free_agent_only')
     expect(result.current.getModelDescription(sharedFree)).toBe('models.detail.limited_time_free')
     expect(result.current.getModelDescription(exhaustedFree)).toBe('models.detail.free_quota_exhausted')
     expect(result.current.getModelDescription(exhaustedPaid)).toBe('models.detail.quota_exhausted')
@@ -218,37 +196,32 @@ describe('useCherryCloudModelAvailability', () => {
   })
 
   it('locks a Cloud model only once a snapshot says this module cannot use it', async () => {
-    const agentOnly = cloud('work-only')
+    const locked = cloud('locked')
     const pending = Promise.withResolvers<CherryCloudModelSyncResult>()
     mocks.ipcRequest.mockReturnValueOnce(pending.promise)
     const { result } = renderHook(() => useCherryCloudModelAvailability(), { wrapper: wrapper() })
 
-    expect(result.current.isModelLocked(agentOnly, true)).toBe(false)
-    pending.resolve(
-      snapshot({ entitledModelIds: [agentOnly.id], availableModelIds: { agent: [agentOnly.id], general: [] } })
-    )
+    expect(result.current.isModelLocked(locked)).toBe(false)
+    pending.resolve(snapshot({ entitledModelIds: [locked.id], availableModelIds: { general: [] } }))
 
-    await waitFor(() => expect(result.current.isModelLocked(agentOnly, false)).toBe(true))
-    expect(result.current.isModelLocked(agentOnly, true)).toBe(false)
-    expect(result.current.isModelLocked(regular, false)).toBe(false)
+    await waitFor(() => expect(result.current.isModelLocked(locked)).toBe(true))
+    expect(result.current.isModelLocked(regular)).toBe(false)
   })
 
   it('does not lock a model while a sign-in still waits for its snapshot', async () => {
     const shared = cloud('shared')
     mocks.ipcRequest.mockResolvedValueOnce(snapshot())
     const { result } = renderHook(() => useCherryCloudModelAvailability(), { wrapper: wrapper() })
-    await waitFor(() => expect(result.current.isModelLocked(shared, true)).toBe(true))
+    await waitFor(() => expect(result.current.isModelLocked(shared)).toBe(true))
 
     const signedIn = Promise.withResolvers<CherryCloudModelSyncResult>()
     mocks.ipcRequest.mockReturnValueOnce(signedIn.promise)
     act(() => mocks.statusChanged?.())
 
-    await waitFor(() => expect(result.current.isModelLocked(shared, true)).toBe(false))
-    signedIn.resolve(
-      snapshot({ entitledModelIds: [shared.id], availableModelIds: { agent: [shared.id], general: [shared.id] } })
-    )
+    await waitFor(() => expect(result.current.isModelLocked(shared)).toBe(false))
+    signedIn.resolve(snapshot({ entitledModelIds: [shared.id], availableModelIds: { general: [shared.id] } }))
     await waitFor(() => expect(mocks.ipcRequest).toHaveBeenCalledTimes(2))
-    expect(result.current.isModelLocked(shared, true)).toBe(false)
+    expect(result.current.isModelLocked(shared)).toBe(false)
   })
 
   it('does not synchronize while disabled', async () => {
@@ -262,7 +235,7 @@ describe('useCherryCloudModelAvailability', () => {
     const shared = cloud('shared')
     const signedIn = snapshot({
       entitledModelIds: [shared.id],
-      availableModelIds: { agent: [shared.id], general: [shared.id] }
+      availableModelIds: { general: [shared.id] }
     })
     mocks.ipcRequest.mockResolvedValueOnce(signedIn)
     const cachedWrapper = wrapper()
@@ -274,7 +247,7 @@ describe('useCherryCloudModelAvailability', () => {
     act(() => mocks.statusChanged?.())
     await waitFor(() => expect(mocks.ipcRequest).toHaveBeenCalledTimes(2))
     expect(result.current.isAvailabilityReady).toBe(false)
-    expect(result.current.isModelHidden(shared, false)).toBe(true)
+    expect(result.current.isModelHidden(shared)).toBe(true)
 
     // A second consumer of the shared SWR cache must not mistake the reset
     // placeholder for a completed empty server snapshot either.
@@ -293,19 +266,19 @@ describe('useCherryCloudModelAvailability', () => {
     await waitFor(() => expect(result.current.isAvailabilityReady).toBe(true))
     expect(result.current.availabilityError).toBeUndefined()
     expect(second.result.current.isAvailabilityReady).toBe(true)
-    expect(result.current.isModelHidden(shared, false)).toBe(true)
+    expect(result.current.isModelHidden(shared)).toBe(true)
   })
 
   it('hides models again when an older sign-in refresh finishes after sign out', async () => {
     const shared = cloud('shared')
     const signedIn = snapshot({
       entitledModelIds: [shared.id],
-      availableModelIds: { agent: [shared.id], general: [shared.id] }
+      availableModelIds: { general: [shared.id] }
     })
     mocks.ipcRequest.mockResolvedValue(signedIn)
     const pendingRefresh = Promise.withResolvers<CherryCloudModelSyncResult>()
     const { result } = renderHook(() => useCherryCloudModelAvailability(), { wrapper: wrapper() })
-    await waitFor(() => expect(result.current.isModelHidden(shared, false)).toBe(false))
+    await waitFor(() => expect(result.current.isModelHidden(shared)).toBe(false))
 
     mocks.ipcRequest.mockImplementationOnce(() => pendingRefresh.promise)
     act(() => mocks.statusChanged?.())
@@ -314,6 +287,6 @@ describe('useCherryCloudModelAvailability', () => {
     act(() => mocks.statusChanged?.())
     pendingRefresh.resolve(signedIn)
 
-    await waitFor(() => expect(result.current.isModelHidden(shared, false)).toBe(true))
+    await waitFor(() => expect(result.current.isModelHidden(shared)).toBe(true))
   })
 })

@@ -22,31 +22,6 @@ function includesFile(filename: string, patterns = config.files): boolean {
 }
 
 describe('packaged dependency contents', () => {
-  it.each(['node_modules', 'node_modules/consumer/node_modules'])(
-    "excludes the SDK's per-platform Claude binaries under %s while preserving its JavaScript",
-    (modules) => {
-      for (const target of [
-        'darwin-arm64',
-        'darwin-x64',
-        'linux-arm64',
-        'linux-x64',
-        'linux-arm64-musl',
-        'linux-x64-musl',
-        'win32-arm64',
-        'win32-x64'
-      ]) {
-        const root = `${modules}/@anthropic-ai/claude-agent-sdk-${target}`
-        for (const file of ['package.json', target.startsWith('win32') ? 'claude.exe' : 'claude']) {
-          expect(includesFile(`${root}/${file}`), `${root}/${file}`).toBe(false)
-        }
-      }
-      for (const file of ['package.json', 'sdk.mjs']) {
-        const sdkFile = `${modules}/@anthropic-ai/claude-agent-sdk/${file}`
-        expect(includesFile(sdkFile), sdkFile).toBe(true)
-      }
-    }
-  )
-
   it.each([
     ['darwin', 'arm64'],
     ['darwin', 'x64'],
@@ -114,10 +89,7 @@ describe('packaged dependency contents', () => {
   })
 
   it('excludes dependency documentation images without removing runtime assets or source JS', () => {
-    for (const file of [
-      'node_modules/selection-hook/docs/images/selection-hook.gif',
-      'node_modules/@earendil-works/pi-coding-agent/docs/images/exy.png'
-    ]) {
+    for (const file of ['node_modules/selection-hook/docs/images/selection-hook.gif']) {
       expect(includesFile(file), file).toBe(false)
     }
     for (const file of ['resources/data/painting-templates/images/anime-companion.webp']) {
@@ -129,7 +101,6 @@ describe('packaged dependency contents', () => {
     for (const file of [
       'node_modules/mammoth/lib/index.js',
       'node_modules/selection-hook/index.js',
-      'node_modules/@earendil-works/pi-coding-agent/dist/index.js',
       'node_modules/onnxruntime-node/dist/index.js',
       'node_modules/sherpa-onnx-node/sherpa-onnx.js',
       // tesseract.js defaults to the LSTM_ONLY OEM and picks the SIMD build wherever wasm SIMD exists.

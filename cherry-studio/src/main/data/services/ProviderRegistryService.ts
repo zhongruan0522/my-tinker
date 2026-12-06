@@ -95,7 +95,7 @@ export interface ProviderDisplayMetadata {
   /** Registry-owned opt-in for incomplete API model lists. */
   supplementModelsFromRegistry?: boolean
   /** Registry capability: accepted credential kinds (default `['api-key']`). */
-  authMethods?: ('api-key' | 'oauth' | 'external-cli')[]
+  authMethods?: ('api-key' | 'oauth')[]
   /** Registry capability: serves requests without any credential (default false). */
   authOptional?: boolean
   /** Registry capability: provider-native tools served by this host. */

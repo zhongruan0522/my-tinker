@@ -31,7 +31,7 @@ export type ProviderEdition = z.infer<typeof ProviderEditionSchema>
  * Ark's `fast`), so a new vendor never has to expand this enum: enum expansion
  * is a breaking wire change, an optional field is not.
  */
-export const FastModeTransportSchema = z.enum(['openai-priority', 'claude-code'])
+export const FastModeTransportSchema = z.enum(['openai-priority'])
 
 export const ServiceTierSelectionSchema = z.enum(['standard', 'auto', 'fast', 'flex'])
 
@@ -245,19 +245,16 @@ export const ProviderConfigSchema = z
      * login). Members:
      * - `'api-key'` — user-entered key (the api-key/host inputs).
      * - `'oauth'` — app-managed OAuth session the app holds and refreshes.
-     * - `'external-cli'` — credential lives in an external CLI's store and only
-     *   works through that CLI's runtime (e.g. `claude-code`); drives env
-     *   stripping and chat-picker hiding.
      *
      * Absent ⇒ the default `['api-key']`. "Login-based" (suppress the api-key
      * inputs) is the derived `!includes('api-key')`, not a value of its own.
      */
-    authMethods: looseArray(z.enum(['api-key', 'oauth', 'external-cli'])).optional(),
+    authMethods: looseArray(z.enum(['api-key', 'oauth'])).optional(),
     /**
      * The provider serves requests without any credential — a local server
      * (ollama / lmstudio / gpustack / ovms) reachable over a baseUrl with no API
-     * key or login. Drives the "no API key required" guards: model sync, painting
-     * and OpenClaw gating skip the missing-key check. Distinct from login-based
+     * key or login. Drives the "no API key required" guards: model sync and
+     * painting gating skip the missing-key check. Distinct from login-based
      * (`authMethods` without `'api-key'`), which also suppresses the host UI — a
      * local provider still needs its baseUrl input. Defaults false.
      */

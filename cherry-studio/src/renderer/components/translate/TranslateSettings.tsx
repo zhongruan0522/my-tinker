@@ -484,7 +484,9 @@ const CustomLanguageList: FC = () => {
       data-ui="translate.custom-languages"
       actions={
         customLanguages.length > 0 && (
-          <span className="text-xs text-foreground-tertiary">{t('code.count', { count: customLanguages.length })}</span>
+          <span className="text-xs text-foreground-tertiary">
+            {t('translate.settings.count', { count: customLanguages.length })}
+          </span>
         )
       }>
       <div className="flex flex-col gap-1">

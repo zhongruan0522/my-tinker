@@ -5,8 +5,7 @@ import {
   type InstalledSkill,
   type SkillCatalogEntry,
   SkillRemoteUpdateCheckSchema,
-  type SkillResult,
-  type SystemSkillCandidate
+  type SkillResult
 } from '@shared/types/skill'
 import type {
   SkillSubscriptionSource,
@@ -20,7 +19,7 @@ import { defineRoute } from '../define'
 import { uint8ArraySchema } from './common'
 
 /**
- * Global-skills IPC schemas — install/uninstall/list of `.claude/skills` entries (a
+ * Global-skills IPC schemas — install/uninstall/list of the skill files under `Data/Skills` (a
  * filesystem-scoped concern, orthogonal to the SQLite-backed DataApi `/skills`).
  *
  * Legacy install/list routes keep the `SkillResult<T>` envelope: the handler catches and returns
@@ -75,10 +74,6 @@ export const skillRequestSchemas = {
     input: z.object({ skillId: z.string() }),
     output: z.custom<SkillResult<void>>()
   }),
-  'skill.set_mirror_enabled': defineRoute({
-    input: z.object({ skillId: z.string(), mirrorEnabled: z.boolean() }),
-    output: z.custom<InstalledSkill>()
-  }),
   'skill.install_from_zip': defineRoute({
     input: z.object({ zipFilePath: z.string() }),
     output: z.custom<SkillResult<InstalledSkill>>()
@@ -92,10 +87,7 @@ export const skillRequestSchemas = {
     output: z.custom<SkillCatalogEntry[]>()
   }),
   'skill.reconcile': defineRoute({
-    input: z.union([
-      z.strictObject({ skillId: z.string().min(1).optional() }),
-      z.strictObject({ externalExportsOnly: z.literal(true) })
-    ]),
+    input: z.strictObject({ skillId: z.string().min(1).optional() }),
     output: z.custom<void>()
   }),
   'skill.remote.check': defineRoute({
@@ -108,14 +100,6 @@ export const skillRequestSchemas = {
       revision: z.string().min(1),
       overwriteLocalChanges: z.boolean()
     }),
-    output: z.custom<InstalledSkill>()
-  }),
-  'skill.discover_system': defineRoute({
-    input: z.object({}),
-    output: z.custom<SystemSkillCandidate[]>()
-  }),
-  'skill.import_system': defineRoute({
-    input: z.object({ directoryPath: z.string().min(1) }),
     output: z.custom<InstalledSkill>()
   }),
   'skill.folder.open': defineRoute({

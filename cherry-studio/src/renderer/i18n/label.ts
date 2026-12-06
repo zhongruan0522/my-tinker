@@ -31,7 +31,6 @@ const providerKeyMap = {
   burncloud: 'provider.burncloud',
   cherryai: 'provider.cherryai',
   cherryin: 'provider.cherryin',
-  'claude-code': 'provider.claude-code',
   copilot: 'provider.copilot',
   dashscope: 'provider.dashscope',
   deepseek: 'provider.deepseek',
@@ -170,7 +169,6 @@ export const getRestoreProgressLabelKey = (key: string): string => {
 }
 
 const titleKeyMap = {
-  code: 'title.code',
   files: 'title.files',
   home: 'title.home',
   knowledge: 'title.knowledge',
@@ -203,9 +201,8 @@ const sidebarIconKeyMap = {
   translate: 'translate.title',
   knowledge: 'knowledge.title',
   files: 'files.title',
-  code_tools: 'code.title',
   notes: 'notes.title',
-  api_gateway: 'code.api_gateway.title'
+  api_gateway: 'apiGateway.title'
 } as const
 
 export const getSidebarIconLabelKey = (key: string): string => {
@@ -222,7 +219,6 @@ const sidebarFavoriteKeyMap = {
   translate: 'translate.title',
   knowledge: 'knowledge.title',
   files: 'files.title',
-  code_tools: 'code.title',
   notes: 'notes.title'
 } as const
 export const getSidebarFavoriteLabelKey = (key: string): string => {

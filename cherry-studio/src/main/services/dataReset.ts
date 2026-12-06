@@ -39,7 +39,6 @@ export const USER_DATA_WIPE = [
   'restore-journal.json',
   'restore-staging',
   'restore-session',
-  '.claude',
   '.copilot_token',
   'config.json',
   'window-state.json',

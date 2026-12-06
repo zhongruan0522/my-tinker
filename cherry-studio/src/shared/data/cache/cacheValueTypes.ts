@@ -1,6 +1,5 @@
 import type { UpdateInfo } from 'builder-util-runtime'
 
-import type { LocalAgentModelCatalog } from '@shared/ai/localAgent'
 import type { DoctorState } from '@shared/types/doctor'
 import type { AbsoluteFilePath, FileType } from '@shared/types/file'
 import type { McpTool } from '@shared/types/mcp'
@@ -109,8 +108,6 @@ export type TranslatingState =
       abortKey: null
     }
 
-export type OpenClawGatewayStatus = 'stopped' | 'starting' | 'running' | 'error'
-
 /**
  * Saved scroll position for a chat topic message list.
  *
@@ -210,20 +207,15 @@ export type WindowBoundsState = {
 
 /**
  * What a transient web page tab shows: a page opened for the current session only (a
- * tool's web UI, a help page). It is published under `web_page.transient_descriptor.<id>`
+ * help page). It is published under `web_page.transient_descriptor.<id>`
  * so every window can host the tab.
  */
 export type TransientWebPage = {
   title: string
   url: string
-  /** The tab icon descriptor: an image URL, or a CLI avatar written as `cli:<id>`. */
+  /** The tab icon descriptor: an image URL. */
   icon?: string
 }
 
 /** System Doctor run state; see `@shared/types/doctor`. */
 export type CacheDoctorState = DoctorState
-
-export interface LocalAgentModelCacheEntry {
-  catalog: LocalAgentModelCatalog
-  updatedAt: number
-}

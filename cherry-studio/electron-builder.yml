@@ -21,7 +21,6 @@ protocols:
       - cherrystudio
 files:
   - "**/*"
-  - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**" # bundle the SDK's JavaScript only, not its per-platform CLI binaries
   - "!**/{.vscode,.yarn,.yarn-lock,.github,.cursorrules,.prettierrc}"
   - "!electron.vite.config.{js,ts,mjs,cjs}}"
   - "!electron-builder.*.config.cjs"
@@ -63,7 +62,7 @@ files:
   - "!**/{LICENSE,license,LICENSE.*,*.LICENSE.txt,NOTICE.txt,README.md,readme.md,CHANGELOG.md}"
   - "!node_modules/mammoth/{mammoth.browser.js,mammoth.browser.min.js}"
   - "!**/node_modules/better-sqlite3/{bin,build,deps,src}/**"
-  - "!**/node_modules/{selection-hook,@earendil-works/pi-coding-agent}/docs/**"
+  - "!**/node_modules/selection-hook/docs/**"
   # node-gyp-build prefers build/Release over prebuilds/, so ship the prebuilds and drop the
   # host-arch rebuild — a cross-built arm64 package would otherwise load the x86-64 binary (#20530).
   - "!node_modules/selection-hook/build/**"
@@ -84,22 +83,18 @@ asarUnpack:
   - resources/**
   - "!resources/devtools/**"
   - "**/*.{metal,exp,lib}"
-  - "node_modules/@cursor/sdk-*/**" # Cursor locates platform executables by package path.
   - "node_modules/@img/sharp-*/**"
   - "node_modules/sharp/**"
   - "node_modules/@img/colour/**"
   - "node_modules/detect-libc/**"
   - "node_modules/semver/**"
   - "node_modules/yaml/**"
-  - "node_modules/@silvia-odwyer/photon-node/**" # pi SDK WASM dep: photon_rs.js does fs.readFileSync(__dirname/photon_rs_bg.wasm)
   - "node_modules/@aiany/sqlite-vec-*/**" # sqlite-vec extension (.dylib/.so/.dll) is dlopen'd at runtime — must live on disk
   - "node_modules/@node-rs/xxhash-*/**" # native N-API binary must be unpacked for runtime loading
   - "node_modules/@firecrawl/anydoc-*/**" # native N-API binary must be unpacked for runtime loading
   - "node_modules/node-screenshots-*/**" # native N-API binary must be unpacked for runtime loading
   - "node_modules/node-mac-permissions/**" # native N-API binary must be unpacked for runtime loading
 extraResources:
-  - from: "out/pi-acp"
-    to: "pi-acp"
   - from: "packages/ui/licenses"
     to: "licenses/ui"
   - from: "src/main/ai/voice/localAdapters/NOTICE.txt"
@@ -270,7 +265,6 @@ releaseInfo:
     - [Files] Remote-access attachments are cleared when a remote session disconnects without sending, and authenticated remote sessions are reaped after a sixty-second receive idle.
     - [Preview] Offline PlantUML previews honor diagram background colors and built-in icons, no longer hang after switching views when a diagram references unbundled standard-library includes, and multi-page diagrams show every page.
     - [Preview] Mermaid previews ignore obsolete worker replies when the diagram or rendering options change, and Graphviz previews use theme-aware defaults and render braces in quoted graph names and leading comments.
-    - [Skills] External skill exports now default to off on upgrade without a saved setting.
     - [MCP] Connected servers that do not implement resource template discovery no longer show a false start-failure dialog, servers whose probe gets no response fall back to the legacy handshake, and the built-in memory server no longer loses entities after a failed save or overwrites a corrupted file.
     - [Backup] Restore failures are shown readably in a dialog, and the S3 restore picker shows its empty message in the app language.
     - [Errors] Request-body buffer limit and "payload is too large" rejections get request-size guidance, timeouts are no longer reported as provider HTTP errors, oMLX prefill memory rejections suggest shortening the conversation or a smaller model, low credit balance rejections are recognized, and AI error diagnosis runs on demand with your default model.
@@ -278,7 +272,6 @@ releaseInfo:
     - [Errors] Windows MCP launches no longer fail when a captured environment variable contains NUL bytes.
     - [Usage] Request entries no longer show 0 rows when sorted by cost, filtering by clicking chart data points is restored, and an open dashboard includes the new day after midnight.
     - [Conversations] Dropping a topic onto its own group header keeps it in place.
-    - [Code CLI] Code CLI launches on Linux by detecting common terminal emulators instead of failing with `spawn xterm ENOENT`, and keeps local CLI availability when version lookup is offline with a detection retry instead of a misleading installation action.
     - [Quick Assistant] A dedicated drag area above chat messages keeps the window movable without interfering with text selection.
     - [Gateway] Statusless context-window overflow errors map to HTTP 400 instead of HTTP 500, so retries no longer storm.
     - [Providers] The provider list filter supports keyboard navigation and announces the active filter to screen readers.
@@ -293,7 +286,7 @@ releaseInfo:
     - [Feedback] Problem reports omit chat history by default; select the option to include the last 24 hours of the affected conversation.
     - [Privacy] Updated desktop privacy policy disclosures and consent version. (action required: review the updated privacy policy if data collection is enabled.)
     - [Models] The model service list filter explains what its tabs group by, and the model selector can pin or unpin the CherryAI group.
-    - [UI] Fixed tooltip and sidebar selection flicker and made CodeMate icons consistent, including Codex dark mode.
+    - [UI] Fixed tooltip and sidebar selection flicker.
     - [Files] File type icons are consistent across the Files library, composer, and message attachments.
     - [Diagnostics] A new Doctor check reports unreadable provider registry files and whether the built-in or downloaded catalog is in use.
     - [Settings] Settings search tolerates accents, case, and full-width characters, and composers focus their input when you switch conversations or tabs.
@@ -355,7 +348,6 @@ releaseInfo:
     - [文件] 远程会话未发送即断开时会清除桌面端残留的附件，认证会话在接收空闲六十秒后被回收。
     - [预览] 离线 PlantUML 预览会遵循图表背景色并支持内置图标，引用未打包标准库 include 时切换视图不再卡住，多页图表可显示每一页。
     - [预览] 图表或渲染选项变化时，Mermaid 预览会忽略过期的 worker 结果；Graphviz 预览使用主题默认配色，并可正确处理带引号的图名中的花括号和开头的注释。
-    - [技能] 无已保存设置时，外部技能导出在升级后默认关闭。
     - [MCP] 未实现资源模板发现的服务在连接后不再误报启动失败；探测无响应的服务会回退到旧版握手；内置记忆服务器在保存失败后不再丢失实体，也不会覆盖损坏的记忆文件。
     - [备份] 恢复失败会在对话框中清晰显示，S3 恢复文件选择器的空提示会使用应用语言。
     - [错误] 请求体缓冲区上限和「payload 过大」拒绝会给出请求大小提示；超时不再被报告为服务商 HTTP 错误；oMLX 预填充内存拒绝会建议缩短对话或改用更小的模型；低余额拒绝会被识别；AI 错误诊断会按需使用你的默认模型运行。
@@ -363,7 +355,6 @@ releaseInfo:
     - [错误] 当捕获的环境变量包含 NUL 字节时，Windows 上的 MCP 启动不再失败。
     - [用量] 按费用排序时请求记录不再显示为空，点击图表数据点筛选请求列表已恢复，打开中的统计页会在跨天后包含新一天的数据。
     - [会话] 将话题拖到它自己的分组标题上时，话题会保持原位。
-    - [代码 CLI] 在 Linux 上会检测常见的终端模拟器来启动 Code CLI，而不再因 `spawn xterm ENOENT` 失败；版本查询离线时会保留本地 CLI 可用状态，并提供重新检测，而不是误导性的安装操作。
     - [快捷助手] 在聊天消息上方恢复专用拖动区域，窗口可移动且不影响文本选择。
     - [网关] 无状态码的上下文窗口溢出错误会映射为 HTTP 400 而不是 HTTP 500，避免反复重试。
     - [服务商] 服务商列表筛选支持键盘操作，并向屏幕阅读器播报当前筛选项。
@@ -378,7 +369,7 @@ releaseInfo:
     - [反馈] 问题反馈默认不包含聊天记录；可选择包含受影响对话最近 24 小时的记录。
     - [隐私] 更新桌面端隐私政策说明和同意版本。（需要操作：如已启用数据收集，请查看更新后的隐私政策。）
     - [模型] 模型服务列表筛选会说明各标签的分组方式，模型选择器可固定或取消固定 CherryAI 分组。
-    - [界面] 修复提示气泡和侧边栏选中闪烁，并统一 CodeMate 图标（包括 Codex 深色模式）。
+    - [界面] 修复提示气泡和侧边栏选中闪烁。
     - [文件] 文件类型图标在文件库、输入框和消息附件中保持一致。
     - [诊断] 新增 Doctor 检查，报告无法读取的服务商注册表文件，以及当前使用的是内置还是下载的目录。
     - [设置] 设置搜索可忽略重音、大小写和全角字符差异；切换会话或标签页时，输入框会自动获得焦点。

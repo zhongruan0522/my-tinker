@@ -37,10 +37,7 @@ function getRecoveryTime(plans: CherryCloudAccountPlans | undefined, cloudModelI
 }
 
 /** Whether the composer's Cherry Cloud model cannot be used right now, and what the user can do about it. */
-export function useCherryCloudQuotaExhaustion(
-  model: Model | undefined,
-  includeAgentOnlyModels = false
-): CherryCloudQuotaExhaustion | null {
+export function useCherryCloudQuotaExhaustion(model: Model | undefined): CherryCloudQuotaExhaustion | null {
   const isCloudModel = Boolean(model && isManagedCherryCloudModel(model.providerId))
   const {
     isModelFree,
@@ -51,7 +48,7 @@ export function useCherryCloudQuotaExhaustion(
     availabilityFreshness,
     availabilityError
   } = useCherryCloudModelAvailability(isCloudModel)
-  const locked = Boolean(model && isCloudModel && isModelLocked(model, includeAgentOnlyModels))
+  const locked = Boolean(model && isCloudModel && isModelLocked(model))
   const exhausted = Boolean(model && isCloudModel && !locked && isModelUnavailable(model))
   const { session, plansQuery, activePaid, upcomingPaid, isPlansReady, plansFreshness } =
     useCherryCloudPlans(isCloudModel)

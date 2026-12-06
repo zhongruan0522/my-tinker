@@ -34,21 +34,11 @@ const LEGACY_LIBRARY_PINNED_TAB: Tab = {
   isPinned: true
 }
 
-const PINNED_OPENCLAW_TAB: Tab = {
-  id: 'openclaw',
+const PINNED_NOTES_TAB: Tab = {
+  id: 'notes',
   type: 'route',
-  url: '/app/openclaw',
-  title: 'OpenClaw',
-  lastAccessTime: 0,
-  isDormant: false,
-  isPinned: true
-}
-
-const PINNED_CODE_TAB: Tab = {
-  id: 'code',
-  type: 'route',
-  url: '/app/code',
-  title: 'Code',
+  url: '/app/notes',
+  title: 'Notes',
   lastAccessTime: 0,
   isDormant: false,
   isPinned: true
@@ -417,9 +407,9 @@ function TransientWebPagePinner() {
   useEffect(() => {
     if (didOpenRef.current) return
     didOpenRef.current = true
-    openTab('/app/web/openclaw-dashboard', {
+    openTab('/app/web/user-guide', {
       id: 'transient-web-page',
-      title: 'OpenClaw',
+      title: 'User Guide',
       metadata: { transientWebPage: true },
       forceNew: true
     })
@@ -660,29 +650,6 @@ describe('TabsProvider', () => {
     expect(persisted).toEqual([{ ...PINNED_FILES_TAB, isDormant: true }])
   })
 
-  // Reviewer B7: OpenClaw's sidebar entry + /app/openclaw route were removed (folded into Code), so a
-  // persisted OpenClaw pin must be redirected to /app/code on restore instead of resurrecting a dead
-  // route — and the reconciled list written back to the cache.
-  it('redirects a persisted OpenClaw pinned tab to the Code page on restore', async () => {
-    pinnedTabsValue = [PINNED_OPENCLAW_TAB, PINNED_FILES_TAB]
-
-    render(
-      <TabsProvider initialDefaultTab={HOME_TAB}>
-        <TabSnapshot />
-      </TabsProvider>
-    )
-
-    expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/code,/app/files,/app/chat')
-    const persisted = setPinnedTabsMock.mock.calls.reduce<Tab[]>(
-      (current, [action]) => (typeof action === 'function' ? action(current) : action),
-      pinnedTabsValue
-    )
-    expect(persisted).toEqual([
-      { ...PINNED_OPENCLAW_TAB, url: '/app/code', title: '/app/code', isDormant: true },
-      { ...PINNED_FILES_TAB, isDormant: true }
-    ])
-  })
-
   it('closes active and adjacent tabs atomically when closing a batch', async () => {
     render(
       <TabsProvider initialDefaultTab={HOME_TAB}>
@@ -880,24 +847,24 @@ describe('TabsProvider', () => {
 
 describe('TabsProvider session restore', () => {
   it('does not restore a transient web page tab', async () => {
-    const codeTab: Tab = {
-      id: 'code',
+    const notesTab: Tab = {
+      id: 'notes',
       type: 'route',
-      url: '/app/code',
-      title: 'Code',
+      url: '/app/notes',
+      title: 'Notes',
       lastAccessTime: 1,
       isDormant: false
     }
     const transientWebPageTab: Tab = {
-      id: 'openclaw-dashboard',
+      id: 'user-guide',
       type: 'route',
-      url: '/app/web/openclaw-dashboard',
-      title: 'OpenClaw',
+      url: '/app/web/user-guide',
+      title: 'User Guide',
       metadata: { transientWebPage: true },
       lastAccessTime: 2,
       isDormant: false
     }
-    normalTabsValue = [codeTab, transientWebPageTab]
+    normalTabsValue = [notesTab, transientWebPageTab]
     activeTabIdValue = transientWebPageTab.id
 
     render(
@@ -906,42 +873,79 @@ describe('TabsProvider session restore', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(codeTab.id))
+    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(notesTab.id))
     expect(screen.getByTestId('session-ids')).not.toHaveTextContent(transientWebPageTab.id)
   })
 
-  it.each(['/app/library', '/app/mini-app', '/app/mini-app/deepseek'])(
-    'does not restore a tab of a retired route: %s',
-    async (url) => {
-      const codeTab: Tab = {
-        id: 'code',
+  it.each([
+    '/app/library',
+    '/app/mini-app',
+    '/app/mini-app/deepseek',
+    '/app/code',
+    '/app/code?tool=pi',
+    '/app/openclaw',
+    '/settings/local-agents',
+    '/settings/local-agents?id=codex'
+  ])('does not restore a tab of a retired route: %s', async (url) => {
+    // A stored pin that is already in its restored (dormant) state owes no reconciliation on mount,
+    // so these rows leave the pinned feedback budget to the tests that follow.
+    pinnedTabsValue = [{ ...PINNED_FILES_TAB, isDormant: true }]
+    const notesTab: Tab = {
+      id: 'notes',
+      type: 'route',
+      url: '/app/notes',
+      title: 'Notes',
+      lastAccessTime: 1,
+      isDormant: false
+    }
+    const retiredTab: Tab = {
+      id: 'retired',
+      type: 'route',
+      url,
+      title: 'Retired',
+      lastAccessTime: 2,
+      isDormant: false
+    }
+    normalTabsValue = [retiredTab, notesTab]
+    activeTabIdValue = retiredTab.id
+
+    render(
+      <TabsProvider initialDefaultTab={null}>
+        <SessionInspector />
+      </TabsProvider>
+    )
+
+    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(notesTab.id))
+    expect(screen.getByTestId('session-ids')).not.toHaveTextContent(retiredTab.id)
+  })
+
+  it('drops a stored icon descriptor of the form cli:<id> when tabs are restored', async () => {
+    function IconInspector() {
+      const { tabs } = useTabsContext()
+      return <div data-testid="session-icons">{tabs.map((tab) => `${tab.id}=${tab.icon ?? ''}`).join(',')}</div>
+    }
+    pinnedTabsValue = [{ ...PINNED_FILES_TAB, icon: 'cli:claude-code' }]
+    normalTabsValue = [
+      {
+        id: 'notes',
         type: 'route',
-        url: '/app/code',
-        title: 'Code',
+        url: '/app/notes',
+        title: 'Notes',
+        icon: 'cli:pi',
         lastAccessTime: 1,
         isDormant: false
       }
-      const retiredTab: Tab = {
-        id: 'retired',
-        type: 'route',
-        url,
-        title: 'Retired',
-        lastAccessTime: 2,
-        isDormant: false
-      }
-      normalTabsValue = [retiredTab, codeTab]
-      activeTabIdValue = retiredTab.id
+    ]
+    activeTabIdValue = 'notes'
 
-      render(
-        <TabsProvider initialDefaultTab={null}>
-          <SessionInspector />
-        </TabsProvider>
-      )
+    render(
+      <TabsProvider initialDefaultTab={null}>
+        <IconInspector />
+      </TabsProvider>
+    )
 
-      await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(codeTab.id))
-      expect(screen.getByTestId('session-ids')).not.toHaveTextContent(retiredTab.id)
-    }
-  )
+    await waitFor(() => expect(screen.getByTestId('session-icons')).toHaveTextContent('files=,notes='))
+  })
 
   it('restores the persisted session and keeps only the active tab awake', async () => {
     const tabA: Tab = { id: 'a', type: 'route', url: '/app/chat', title: '', lastAccessTime: 1, isDormant: false }
@@ -1074,7 +1078,7 @@ describe('migratePinnedTabs', () => {
     const transientWebPageTab: Tab = {
       ...PINNED_FILES_TAB,
       id: 'transient-web-page',
-      url: '/app/web/openclaw-dashboard',
+      url: '/app/web/user-guide',
       metadata: { transientWebPage: true }
     }
 
@@ -1083,34 +1087,21 @@ describe('migratePinnedTabs', () => {
     expect(tabs).toEqual([PINNED_FILES_TAB])
   })
 
-  it('redirects an OpenClaw pin to the Code page and flags the change', () => {
-    const { tabs, changed } = migratePinnedTabs([PINNED_OPENCLAW_TAB, PINNED_FILES_TAB])
+  it.each([
+    '/app/library?resourceType=assistant',
+    '/app/mini-app',
+    '/app/mini-app/deepseek',
+    '/app/code',
+    '/app/openclaw',
+    '/settings/local-agents?id=codex'
+  ])('drops pins of retired routes: %s', (url) => {
+    const { tabs, changed } = migratePinnedTabs([{ ...PINNED_FILES_TAB, id: 'retired', url }, PINNED_FILES_TAB])
     expect(changed).toBe(true)
-    expect(tabs).toEqual([{ ...PINNED_OPENCLAW_TAB, url: '/app/code', title: '/app/code' }, PINNED_FILES_TAB])
+    expect(tabs).toEqual([PINNED_FILES_TAB])
   })
-
-  it('drops the OpenClaw pin instead of duplicating an existing Code pin', () => {
-    const { tabs, changed } = migratePinnedTabs([PINNED_CODE_TAB, PINNED_OPENCLAW_TAB])
-    expect(changed).toBe(true)
-    expect(tabs).toEqual([PINNED_CODE_TAB])
-  })
-
-  it('collapses two OpenClaw pins into a single Code pin', () => {
-    const { tabs } = migratePinnedTabs([PINNED_OPENCLAW_TAB, { ...PINNED_OPENCLAW_TAB, id: 'openclaw2' }])
-    expect(tabs).toEqual([{ ...PINNED_OPENCLAW_TAB, url: '/app/code', title: '/app/code' }])
-  })
-
-  it.each(['/app/library?resourceType=assistant', '/app/mini-app', '/app/mini-app/deepseek'])(
-    'drops pins of retired routes: %s',
-    (url) => {
-      const { tabs, changed } = migratePinnedTabs([{ ...PINNED_FILES_TAB, id: 'retired', url }, PINNED_FILES_TAB])
-      expect(changed).toBe(true)
-      expect(tabs).toEqual([PINNED_FILES_TAB])
-    }
-  )
 
   it('is a no-op when nothing needs migrating', () => {
-    const input = [PINNED_FILES_TAB, PINNED_CODE_TAB]
+    const input = [PINNED_FILES_TAB, PINNED_NOTES_TAB]
     const { tabs, changed } = migratePinnedTabs(input)
     expect(changed).toBe(false)
     expect(tabs).toEqual(input)

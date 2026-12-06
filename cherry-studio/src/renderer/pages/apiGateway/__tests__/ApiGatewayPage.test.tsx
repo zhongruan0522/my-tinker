@@ -32,7 +32,7 @@ describe('ApiGatewayPage', () => {
     expect(screen.getAllByRole('main')).toHaveLength(1)
     expect(container.querySelector('[data-ui~="api-gateway.view"]')).toBeInTheDocument()
     expect(container.querySelector('[data-ui~="api-gateway.panel"]')).toBeInTheDocument()
-    expect(screen.getByText(en['code.api_gateway.title'])).toBeInTheDocument()
+    expect(screen.getByText(en['apiGateway.title'])).toBeInTheDocument()
     expect(screen.getByText(en['apiGateway.status.stopped'])).toBeInTheDocument()
     expect(screen.getByRole('button', { name: en['apiGateway.actions.start'] })).toBeInTheDocument()
   })

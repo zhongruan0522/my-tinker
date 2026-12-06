@@ -55,11 +55,9 @@ function hibernateTab(tab: Tab, hibernatedIds: ReadonlySet<string>): Tab {
 }
 
 // Routes no longer served — their orphaned tabs are dropped when a session is restored.
-const RETIRED_ROUTE_PATHS = ['/app/library', '/app/mini-app']
-// OpenClaw was folded into the Code page (its sidebar entry + `/app/openclaw` route were removed),
-// so an already-persisted OpenClaw pin is redirected here rather than restoring to a dead route.
-const LEGACY_OPENCLAW_ROUTE_PATH = '/app/openclaw'
-const CODE_ROUTE_PATH = '/app/code'
+const RETIRED_ROUTE_PATHS = ['/app/library', '/app/mini-app', '/app/code', '/app/openclaw', '/settings/local-agents']
+// Icon descriptors that name no icon of the application: a stored tab that carries one is restored without an icon.
+const RETIRED_TAB_ICON_PREFIX = 'cli:'
 
 function routePathOfTab(tab: Tab): string | null {
   if (tab.type !== 'route') return null
@@ -76,27 +74,21 @@ function isUnrestorableTab(tab: Tab): boolean {
   return isTransientWebPageTab(tab) || isRetiredRouteTab(tab)
 }
 
+function dropRetiredTabIcon(tab: Tab): Tab {
+  return tab.icon?.startsWith(RETIRED_TAB_ICON_PREFIX) ? { ...tab, icon: undefined } : tab
+}
+
 /**
- * Reconcile persisted pinned tabs against routes that have since been removed or relocated: drop
- * pins of retired routes outright, and redirect `/app/openclaw` pins to `/app/code` (deduping so the
- * redirect never produces a second Code pin). `changed` is true when anything was dropped or
- * rewritten, signalling the caller to write the reconciled list back to the persistent cache.
+ * Reconcile persisted pinned tabs against routes that have since been removed: drop pins of
+ * retired routes. `changed` is true when anything was dropped, signalling the caller to write the
+ * reconciled list back to the persistent cache.
  */
 export function migratePinnedTabs(pinnedTabs: Tab[]): { tabs: Tab[]; changed: boolean } {
-  let hasCodePin = pinnedTabs.some((tab) => routePathOfTab(tab) === CODE_ROUTE_PATH)
   const tabs: Tab[] = []
   let changed = false
   for (const tab of pinnedTabs) {
     if (isUnrestorableTab(tab)) {
       changed = true
-      continue
-    }
-    const path = routePathOfTab(tab)
-    if (path === LEGACY_OPENCLAW_ROUTE_PATH) {
-      changed = true
-      if (hasCodePin) continue // a Code pin already exists — drop rather than duplicate it
-      hasCodePin = true
-      tabs.push({ ...tab, url: CODE_ROUTE_PATH, title: getDefaultRouteTitle(CODE_ROUTE_PATH) })
       continue
     }
     tabs.push(tab)
@@ -126,7 +118,7 @@ export function repairPinnedTabs(raw: unknown, normalTabs: readonly Tab[]): Pinn
     tab.isPinned = true
     if ('isDormant' in tab && typeof tab.isDormant !== 'boolean') tab.isDormant = true
     if (typeof tab.lastAccessTime !== 'number' || !Number.isFinite(tab.lastAccessTime)) delete tab.lastAccessTime
-    if (typeof tab.icon !== 'string') delete tab.icon
+    if (typeof tab.icon !== 'string' || tab.icon.startsWith(RETIRED_TAB_ICON_PREFIX)) delete tab.icon
     if (typeof tab.iconFallback !== 'string') delete tab.iconFallback
     if ('metadata' in tab && !isPlainObject(tab.metadata)) delete tab.metadata
     if ('savedState' in tab) {
@@ -194,7 +186,7 @@ function computeInitialSession(params: {
   persistedActiveTabId: string
 }): InitialSession {
   const { includePinnedTabs, initialDefaultTab, pinnedTabs, persistedNormalTabs, persistedActiveTabId } = params
-  const restorableNormalTabs = persistedNormalTabs.filter((tab) => !isUnrestorableTab(tab))
+  const restorableNormalTabs = persistedNormalTabs.filter((tab) => !isUnrestorableTab(tab)).map(dropRetiredTabIcon)
 
   const freshSession: InitialSession = {
     normalTabs:
@@ -289,7 +281,7 @@ export function TabsProvider({
       includePinnedTabs,
       initialDefaultTab,
       // Check the active-pinned tab against the migrated set that actually renders, not the raw
-      // persisted pins — a pin dropped/redirected by migratePinnedTabs must not resolve as active.
+      // persisted pins — a pin dropped by migratePinnedTabs must not resolve as active.
       pinnedTabs: initialPins,
       persistedNormalTabs: persistedNormalTabs ?? [],
       persistedActiveTabId: persistedActiveTabId ?? ''

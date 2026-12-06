@@ -9,7 +9,6 @@ import { getSearchMatchScore } from '@renderer/utils/model'
 import { isProviderSettingsListVisibleProvider } from '@renderer/utils/providerSettings'
 import { isUniqueModelId, type Model, parseUniqueModelId } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
-import { isExternalCliProvider } from '@shared/utils/provider'
 
 import { MODEL_SELECTOR_TAGS, type ModelSelectorTag, useModelTagFilter } from './filters'
 import { resolveSelectedModelIds } from './selection'
@@ -68,7 +67,6 @@ function sortProvidersByPriority(providers: Provider[], prioritizedProviderIds: 
 
 export function useModelSelectorData({
   enabled = true,
-  includeAgentOnlyModels = false,
   selectedModelIds = [],
   maxSelectedCount,
   searchText,
@@ -125,10 +123,6 @@ export function useModelSelectorData({
     [filter]
   )
 
-  const agentOnlyProviderIds = useMemo(() => {
-    return new Set(providers.filter(isExternalCliProvider).map((provider) => provider.id))
-  }, [providers])
-
   const sortedProviders = useMemo(
     () => sortProvidersByPriority(providers, prioritizedProviderIds),
     [prioritizedProviderIds, providers]
@@ -146,10 +140,6 @@ export function useModelSelectorData({
         continue
       }
 
-      if (!includeAgentOnlyModels && agentOnlyProviderIds.has(model.providerId)) {
-        continue
-      }
-
       const existingModels = grouped.get(model.providerId)
       if (existingModels) {
         existingModels.push(model)
@@ -159,7 +149,7 @@ export function useModelSelectorData({
     }
 
     return grouped
-  }, [agentOnlyProviderIds, baseModelFilter, includeAgentOnlyModels, models, sortedProviders])
+  }, [baseModelFilter, models, sortedProviders])
 
   const availableTags = useMemo(() => {
     const providerIds = new Set(sortedProviders.map((provider) => provider.id))

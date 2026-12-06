@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next'
 import { AlertTriangle, ChevronRight, X } from 'lucide-react'
 import React, { useCallback, useMemo, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -15,11 +14,8 @@ import { formatErrorMessageWithPrefix, providerErrorText } from '@renderer/utils
 import {
   classifyError,
   type ErrorCategory,
-  getClaudeCodeExitCategory,
-  getClaudeCodeExitInfo,
   getLocalModelResolutionFailure,
-  getProviderAuthenticationFailure,
-  isUnattributedClaudeCodeExit
+  getProviderAuthenticationFailure
 } from '@renderer/utils/errorClassifier'
 
 import { useMessageListActions } from '../MessageListProvider'
@@ -41,22 +37,11 @@ const ErrorBlock: React.FC<Props> = ({ partId, error, message }) => {
   return <MessageErrorInfo partId={partId} error={error} message={message} />
 }
 
-function getClaudeCodeExitMessage(error: Props['error'], t: TFunction): string | undefined {
-  const exit = getClaudeCodeExitInfo(error)
-  if (!exit) return undefined
-  const { reference, exitCode, exitSignal } = exit
-  if (exitCode !== undefined) return t('error.claude_code_exit.code', { code: exitCode, reference })
-  if (exitSignal !== undefined) return t('error.claude_code_exit.signal', { signal: exitSignal, reference })
-  return t('error.claude_code_exit.start', { reference })
-}
-
 const ErrorMessage: React.FC<{ error: Props['error']; category: ErrorCategory }> = ({ error, category }) => {
   const { t, i18n } = useTranslation()
   const { navigateToRoute } = useMessageListActions()
 
-  if (getProviderAuthenticationFailure(error) || isUnattributedClaudeCodeExit(error)) return null
-  const claudeCodeExitMessage = getClaudeCodeExitMessage(error, t)
-  if (claudeCodeExitMessage !== undefined) return claudeCodeExitMessage
+  if (getProviderAuthenticationFailure(error)) return null
 
   const i18nKey = error && 'i18nKey' in error ? `error.${(error as Record<string, unknown>).i18nKey}` : ''
   const errorKey = `error.${error?.message}`
@@ -151,7 +136,6 @@ const MessageErrorInfo: React.FC<{
   const errorMessage = error?.message ?? undefined
   const errorProviderId = (error as Record<string, unknown> | undefined)?.providerId as string | undefined
   const errorI18nKey = (error as Record<string, unknown> | undefined)?.i18nKey
-  const claudeCodeExitCategory = getClaudeCodeExitCategory(error)
   const appOwnedErrorKey = typeof errorI18nKey === 'string' ? `error.${errorI18nKey}` : ''
   const hasAppOwnedI18nKey = appOwnedErrorKey !== '' && i18n.exists(appOwnedErrorKey)
 
@@ -173,12 +157,11 @@ const MessageErrorInfo: React.FC<{
     if (localModelFailure) {
       const { providerId: failedProviderId, modelId } = localModelFailure
       if (!modelId && failedProviderId) return t('error.diagnosis.provider_unavailable', { provider: failedProviderId })
-      if (!modelId) return t('code.select_provider_model')
+      if (!modelId) return t('message.error.select_provider_model')
       return t('error.diagnosis.model_unavailable', {
         model: failedProviderId ? `${failedProviderId}/${modelId}` : modelId
       })
     }
-    if (isUnattributedClaudeCodeExit(error)) return getClaudeCodeExitMessage(error, t)
     return t(classification.i18nKey, providerId ? { provider: t(getProviderLabelKey(providerId)) } : undefined)
   }, [
     cherryCloudQuotaRejection,
@@ -193,7 +176,6 @@ const MessageErrorInfo: React.FC<{
 
   const canDiagnose =
     dataCollectionEnabled &&
-    claudeCodeExitCategory === undefined &&
     !hasAppOwnedI18nKey &&
     classification.category === 'unknown' &&
     !!errorMessage &&

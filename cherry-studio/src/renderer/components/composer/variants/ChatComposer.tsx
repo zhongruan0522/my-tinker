@@ -901,11 +901,11 @@ const ChatComposerInner = ({
   const missingAssistantMessage = hasMissingPersistedAssistant ? selectAssistantMessage : undefined
   const missingModelMessage =
     assistant && isModelMissing && !selectedModelForMissingAssistantDefault && !isMentionedModelSelectorLocked
-      ? t('code.model_required')
+      ? t('message.error.model_required')
       : undefined
   const missingSelectedModelMessage =
     useMentionedModelSelector && !isMentionedModelSelectorLocked && mentionedModelSelectorValue.length === 0
-      ? t('code.model_required')
+      ? t('message.error.model_required')
       : undefined
   const quotaExhaustion = useCherryCloudQuotaExhaustion(effectiveSubmittedModel)
   const quotaBlocksSend = !!quotaExhaustion && quotaExhaustion.reason !== 'unknown'
@@ -1732,7 +1732,7 @@ const ChatComposerInner = ({
       }
 
       if (!runtimeModel && !selectedModelForMissingAssistantDefault && !selectedModelForUnlinkedHome) {
-        toast.error(t('code.model_required'))
+        toast.error(t('message.error.model_required'))
         return
       }
 

@@ -1,5 +1,4 @@
-import { MockUsePreferenceUtils } from '@test-mocks/renderer/usePreference'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +23,6 @@ const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
   search: {} as Record<string, unknown>,
   uninstallSkill: vi.fn(),
-  setMirrorEnabled: vi.fn(),
   updateGlobalEnabled: vi.fn()
 }))
 
@@ -41,7 +39,6 @@ vi.mock('@renderer/hooks/resourceCatalog', () => ({
   useSkillMutationsById: () => ({
     isUpdating: false,
     uninstallSkill: mocks.uninstallSkill,
-    setMirrorEnabled: mocks.setMirrorEnabled,
     updateGlobalEnabled: mocks.updateGlobalEnabled
   })
 }))
@@ -87,14 +84,7 @@ vi.mock('@renderer/services/toast', () => ({ toast: { error: vi.fn(), info: vi.f
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     i18n: { language: 'en-US', resolvedLanguage: 'en-US' },
-    t: (key: string) =>
-      (
-        ({
-          'settings.skills.externalAgents': 'Available to external agents',
-          'settings.skills.externalAgentsDescription':
-            'Export this skill to ~/.agents/skills for use by external agents.'
-        }) as Record<string, string>
-      )[key] ?? key
+    t: (key: string) => key
   })
 }))
 vi.mock('@cherrystudio/ui', async (importOriginal) => ({
@@ -158,8 +148,6 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => ({
   Switch: (await importOriginal<typeof CherryUiModule>()).Switch
 }))
 
-import { toast } from '@renderer/services/toast'
-
 import { SkillDetails } from '../SkillDetails'
 
 function createSkill(overrides: Partial<InstalledSkill> = {}): InstalledSkill {
@@ -176,7 +164,6 @@ function createSkill(overrides: Partial<InstalledSkill> = {}): InstalledSkill {
     sourceTags: ['writing'],
     contentHash: 'hash',
     isGlobalEnabled: true,
-    mirrorEnabled: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-02T00:00:00.000Z',
     ...overrides
@@ -186,7 +173,6 @@ function createSkill(overrides: Partial<InstalledSkill> = {}): InstalledSkill {
 describe('SkillDetails', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    MockUsePreferenceUtils.resetMocks()
     mocks.query = { data: createSkill(), error: undefined, isLoading: false }
     mocks.search = {}
     mocks.folder = {
@@ -195,22 +181,9 @@ describe('SkillDetails', () => {
       isLoading: false
     }
     mocks.uninstallSkill.mockResolvedValue(undefined)
-    mocks.setMirrorEnabled.mockResolvedValue(createSkill({ mirrorEnabled: false }))
     mocks.updateGlobalEnabled.mockResolvedValue(undefined)
     mocks.flushBrowser.mockResolvedValue(undefined)
     mocks.refetch.mockResolvedValue(undefined)
-  })
-
-  it('prevents per-skill export changes while the app-wide switch is off', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('agent.skills.external_export.enabled', false)
-    render(<SkillDetails skillId="skill-1" />)
-    await userEvent.setup().click(screen.getByRole('button', { name: 'common.more' }))
-    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Available to external agents' })
-    expect(toggle).toHaveAttribute('aria-disabled', 'true')
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByText('settings.skills.externalExportOverridden')).toBeInTheDocument()
-    fireEvent.click(toggle)
-    expect(mocks.setMirrorEnabled).not.toHaveBeenCalled()
   })
 
   it('renders loading and not-found states without constructing a file browser', () => {
@@ -260,52 +233,6 @@ describe('SkillDetails', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'library.action.uninstall' }))
     await waitFor(() => expect(mocks.uninstallSkill).toHaveBeenCalledOnce())
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/settings/skills', search: { scope: undefined } })
-  })
-
-  it('keeps export changes pending until saved, then displays the refreshed preference', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-    const user = userEvent.setup()
-    let complete!: (skill: InstalledSkill) => void
-    mocks.setMirrorEnabled.mockReturnValueOnce(
-      new Promise<InstalledSkill>((resolve) => {
-        complete = resolve
-      })
-    )
-    const view = render(<SkillDetails skillId="skill-1" />)
-    expect(screen.getByRole('switch', { name: 'settings.skills.globalToggle' })).toBeChecked()
-    expect(screen.queryByRole('menuitemcheckbox')).not.toBeInTheDocument()
-    expect(screen.queryByText('Available to external agents')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'common.more' }))
-    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Available to external agents' })
-    expect(toggle).toHaveAccessibleDescription('Export this skill to ~/.agents/skills for use by external agents.')
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-disabled', 'true')
-    expect(toggle).toHaveAttribute('aria-checked', 'true')
-
-    await act(async () => {
-      mocks.query.data = createSkill({ mirrorEnabled: false })
-      complete(mocks.query.data)
-    })
-    view.rerender(<SkillDetails skillId="skill-1" />)
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
-    expect(toggle).not.toHaveAttribute('aria-disabled', 'true')
-    expect(mocks.refetch).toHaveBeenCalled()
-  })
-
-  it('preserves the export preference after failure and allows retry', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
-    const user = userEvent.setup()
-    mocks.setMirrorEnabled.mockRejectedValueOnce(new Error('export conflict'))
-    render(<SkillDetails skillId="skill-1" />)
-    await user.click(screen.getByRole('button', { name: 'common.more' }))
-    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Available to external agents' })
-    await user.click(toggle)
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('settings.skills.mirrorToggleFailed'))
-    expect(toggle).toHaveAttribute('aria-checked', 'true')
-    expect(toggle).not.toHaveAttribute('aria-disabled', 'true')
-    await user.click(toggle)
-    await waitFor(() => expect(mocks.refetch).toHaveBeenCalled())
-    expect(toggle).not.toHaveAttribute('aria-disabled', 'true')
   })
 
   it('returns to the list from the header', () => {

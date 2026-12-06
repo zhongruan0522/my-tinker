@@ -181,9 +181,9 @@ describe('sidebar conversation navigation', () => {
     if (change === 'unmount') unmount()
     else {
       if (change === 'switch') {
-        state.tabs = [...state.tabs, { id: 'other', type: 'route', url: '/app/code', title: 'Code' }]
+        state.tabs = [...state.tabs, { id: 'other', type: 'route', url: '/app/notes', title: 'Notes' }]
         state.activeTabId = 'other'
-      } else tabs.updateTab('current', { url: '/app/code' })
+      } else tabs.updateTab('current', { url: '/app/notes' })
       rerender()
     }
     await act(async () => {
@@ -192,7 +192,9 @@ describe('sidebar conversation navigation', () => {
     })
     expect(state.activeTabId).toBe(change === 'switch' ? 'other' : 'current')
     expect(state.tabs).toHaveLength(change === 'switch' ? 2 : 1)
-    expect(state.tabs.find((tab) => tab.id === 'current')?.url).toBe(change === 'navigate' ? '/app/code' : '/app/files')
+    expect(state.tabs.find((tab) => tab.id === 'current')?.url).toBe(
+      change === 'navigate' ? '/app/notes' : '/app/files'
+    )
     MockDataApiUtils.resetMocks()
   })
 
@@ -276,8 +278,8 @@ describe('sidebar conversation navigation', () => {
       {
         id: 'web-page',
         type: 'route',
-        url: '/app/web/openclaw-dashboard',
-        title: 'OpenClaw',
+        url: '/app/web/user-guide',
+        title: 'User Guide',
         metadata: { transientWebPage: true }
       },
       { id: 'sibling', type: 'route', url: '/app/translate', title: 'Translate' }
@@ -301,7 +303,7 @@ describe('sidebar conversation navigation', () => {
     ]
   ] as const)('focuses the open tab for %s', async (providerId, resourceId, url) => {
     const { context, state } = statefulTabContext([
-      { id: 'current', type: 'route', url: '/app/code', title: 'Code' },
+      { id: 'current', type: 'route', url: '/app/notes', title: 'Notes' },
       { id: 'open', type: 'route', url, title: 'Open' }
     ])
 
@@ -321,28 +323,6 @@ describe('sidebar conversation navigation', () => {
     expect(state.activeTabId).toBe('current')
     expect(state.tabs).toHaveLength(1)
     expect(state.tabs[0]).toMatchObject({ url: '/app/knowledge?baseId=one', title: 'KB' })
-  })
-
-  it.each([
-    ['core.app', 'code_tools', '/settings/local-agents'],
-    ['core.code-cli', 'pi', '/settings/local-agents?tool=pi'],
-    ['core.local-agent', 'cursor', '/settings/local-agents?id=cursor']
-  ])('opens %s in settings without replacing the current workspace', async (providerId, resourceId, expectedUrl) => {
-    const { context, state } = statefulTabContext([{ id: 'current', type: 'route', url: '/app/files', title: 'Files' }])
-    const routes: string[] = []
-    const onRoute = (event: Event) => {
-      event.preventDefault()
-      routes.push((event as CustomEvent<{ path: string }>).detail.path)
-    }
-    window.addEventListener('cherry:open-main-route', onRoute)
-    try {
-      await activateShortcut(context, providerId, resourceId)
-      expect(routes).toEqual([expectedUrl])
-      expect(state.activeTabId).toBe('current')
-      expect(state.tabs).toEqual([{ id: 'current', type: 'route', url: '/app/files', title: 'Files' }])
-    } finally {
-      window.removeEventListener('cherry:open-main-route', onRoute)
-    }
   })
 
   it('keeps an already-active matching topic tab when an earlier duplicate exists', async () => {

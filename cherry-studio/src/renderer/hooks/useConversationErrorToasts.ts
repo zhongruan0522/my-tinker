@@ -218,8 +218,7 @@ export function useConversationErrorToasts(scopeKey: string, actions: RecoveryAc
       attempt.userMessageId ??= event.userMessageId
       const error = event.message.parts.findLast((part) => part.type === 'data-error')?.data
       // A runtime failure can finish with no structured error part; the trailing
-      // text then carries the only detail (for example "Claude Code open:
-      // native-storage-unavailable"). Surface it instead of the generic stream
+      // text then carries the only detail. Surface it instead of the generic stream
       // diagnosis, which misreads local failures as network interruptions.
       const errorDetail = event.message.parts.findLast((part) => part.type === 'text' && part.text.trim() !== '')
       attempt.result = {

@@ -2,11 +2,7 @@ import { ResourceCreateWizard } from '@renderer/components/resourceCatalog/dialo
 import { ResourceEditDialogHost } from '@renderer/components/resourceCatalog/dialogs/edit'
 import { ExportAssistantsDialog } from '@renderer/components/resourceCatalog/dialogs/export/ExportAssistantsDialog'
 import { ImportAssistantDialog } from '@renderer/components/resourceCatalog/dialogs/import'
-import {
-  ImportSkillDialog,
-  SkillMarketplaceDialog,
-  SystemSkillDialog
-} from '@renderer/components/resourceCatalog/dialogs/skill'
+import { ImportSkillDialog, SkillMarketplaceDialog } from '@renderer/components/resourceCatalog/dialogs/skill'
 import type { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import type { ResourceType } from '@renderer/types/resourceCatalog'
 import { isNonChatModel } from '@shared/utils/model'
@@ -53,9 +49,6 @@ export function ResourceCatalogDialogs({
       ) : null}
       <ImportSkillDialog open={dialogs.skillImportOpen} onOpenChange={dialogs.setSkillImportOpen} />
       <SkillMarketplaceDialog open={dialogs.skillMarketplaceOpen} onOpenChange={dialogs.setSkillMarketplaceOpen} />
-      {resourceType === 'skill' ? (
-        <SystemSkillDialog open={dialogs.systemSkillOpen} onOpenChange={dialogs.setSystemSkillOpen} />
-      ) : null}
       <ResourceCreateWizard
         open={dialogs.createDialogOpen}
         isSubmitting={dialogs.creatingResource}
