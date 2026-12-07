@@ -21,7 +21,6 @@ import {
   chooseNativeFile,
   chooseNativeFiles,
   dismissNativeMessageBox,
-  readWindowsPrintDialog,
   saveNativeFile,
   saveNativeFileKeepingName,
   setMacNotificationCenterOpen,
@@ -87,7 +86,7 @@ const nativePlatform = process.platform === 'darwin' ? 'macos' : 'windows'
 const dialogModes =
   process.platform === 'darwin'
     ? (['file', 'multiple', 'directory', 'save', 'save-suggested', 'save-hidden'] as const)
-    : (['file', 'multiple', 'directory', 'save', 'save-suggested', 'print', 'message-box'] as const)
+    : (['file', 'multiple', 'directory', 'save', 'save-suggested', 'message-box'] as const)
 
 // Verify Electron's returned paths after actual native selection and filename commit.
 it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(dialogModes)(
@@ -112,11 +111,9 @@ it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(dialogModes)(
       const dialogCall =
         mode === 'message-box'
           ? `{ response: dialog.showMessageBoxSync({ type: 'info', title: 'Manual Restart Required', message: 'Owned restart fixture', buttons: ['OK'] }) }`
-          : mode === 'print'
-            ? 'await new Promise(resolve => window.webContents.print({}, (success, failureReason) => resolve({ success, failureReason })))'
-            : isSave
-              ? `await dialog.showSaveDialog(${nativePlatform === 'windows' ? 'window, ' : ''}${JSON.stringify({ defaultPath: join(paths.profiles, 'suggested.txt'), ...(mode === 'save' || mode === 'save-hidden' ? { filters: [{ name: 'Text', extensions: ['txt'] }] } : {}) })})`
-              : `await dialog.showOpenDialog(${nativePlatform === 'windows' ? 'window, ' : ''}{ properties: ${JSON.stringify(mode === 'directory' ? ['openDirectory'] : mode === 'multiple' ? ['openFile', 'multiSelections'] : ['openFile'])} })`
+          : isSave
+            ? `await dialog.showSaveDialog(${nativePlatform === 'windows' ? 'window, ' : ''}${JSON.stringify({ defaultPath: join(paths.profiles, 'suggested.txt'), ...(mode === 'save' || mode === 'save-hidden' ? { filters: [{ name: 'Text', extensions: ['txt'] }] } : {}) })})`
+            : `await dialog.showOpenDialog(${nativePlatform === 'windows' ? 'window, ' : ''}{ properties: ${JSON.stringify(mode === 'directory' ? ['openDirectory'] : mode === 'multiple' ? ['openFile', 'multiSelections'] : ['openFile'])} })`
       const resultPath = join(paths.private, 'result.json')
       const readyPath = join(paths.private, 'ready')
       writeFileSync(
@@ -184,9 +181,6 @@ it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(dialogModes)(
       else if (mode === 'save-suggested') {
         const outcome = await saveNativeFileKeepingName(nativePlatform, paths, saved, true)
         expect(realpathSync.native(outcome.filePath)).toBe(realpathSync.native(join(paths.private, 'suggested.txt')))
-      } else if (mode === 'print') {
-        await expect.poll(() => readWindowsPrintDialog(paths)).toContain('Cancel')
-        await dismissNativeMessageBox(nativePlatform, paths, 'Print', 'Cancel')
       } else if (mode === 'message-box') {
         await dismissNativeMessageBox(nativePlatform, paths, 'Manual Restart Required')
       } else chooseNativeFile(nativePlatform, paths, mode === 'directory' ? folder : inputs[0])
@@ -201,9 +195,6 @@ it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(dialogModes)(
             button: expect.objectContaining({ name: 'OK', processId: child.pid, enabled: true, buttonMatches: true })
           })
         )
-      } else if (mode === 'print') {
-        expect(result.success).toBe(false)
-        expect(result.failureReason).toMatch(/cancel/i)
       } else if (isSave) {
         expect(result.canceled).toBe(false)
         const expected = mode === 'save-suggested' ? join(paths.private, 'suggested.txt') : saved

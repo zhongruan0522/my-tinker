@@ -11,9 +11,8 @@ import { visit } from 'unist-util-visit'
  * extends a bare URL through any following non-whitespace run unless it is entirely strippable
  * punctuation, so `**https://a.com/x**（中文）` keeps `**（中文）` inside the href — bold lost,
  * link dead. GitHub's own renderer behaves identically (verified against api.github.com/markdown),
- * so this is a deliberate deviation from spec behavior: we re-pair the emphasis the way marked —
- * the Notes editor engine — does, because model output hits this shape often enough that a dead
- * link outweighs spec conformance.
+ * so this is a deliberate deviation from spec behavior: we re-pair the emphasis the way marked does,
+ * because model output hits this shape often enough that a dead link outweighs spec conformance.
  *
  * Two gates keep explicit syntax safe: the link must originate from a literal autolink (link and
  * label share their first source character; angle/explicit links include their delimiter in the

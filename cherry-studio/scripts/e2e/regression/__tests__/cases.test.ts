@@ -21,14 +21,13 @@ describe('regression execution plan', () => {
   it('selects only the requested task within its workflow phase', () => {
     expect(selectCases('translation-settings', 'translation').map(({ id }) => id)).toEqual(['MP-86'])
     expect(selectCases('knowledge-smoke', 'knowledge').map(({ id }) => id)).toEqual(['K-01'])
-    expect(selectCases('notes', 'modelsAndAssistants')).toEqual([])
-    expect(selectCases('notes', 'basicFeatures').map(({ id }) => id)).toEqual(['N-01'])
+    expect(selectCases('marketplace-smoke', 'modelsAndAssistants')).toEqual([])
+    expect(selectCases('marketplace-smoke', 'basicFeatures').map(({ id }) => id)).toEqual(['MARKET-01'])
     expect(() => getCase('missing')).toThrow('Unknown regression case')
   })
 
   it.each([
-    ['notes', ['N-01', 'MP-11', 'MP-74', 'MP-75', 'MP-76', 'MP-77', 'MP-78', 'MP-79']],
-    ['knowledge', ['K-01', 'MP-59', 'MP-60', 'MP-61', 'MP-62', 'MP-63', 'MP-64', 'MP-65', 'MP-66', 'MP-67']],
+    ['knowledge', ['K-01', 'MP-59', 'MP-60', 'MP-61', 'MP-62', 'MP-64', 'MP-65', 'MP-66', 'MP-67']],
     ['paintings', ['MP-91']],
     ['translation', ['T-01', 'T-02', 'MP-81', 'MP-82', 'MP-83', 'MP-85', 'MP-86']]
   ] as const)('includes existing scenarios as well as case-library scenarios in %s', (task, ids) => {
@@ -36,8 +35,6 @@ describe('regression execution plan', () => {
   })
 
   it.each([
-    ['notes-smoke', ['N-01']],
-    ['notes-export', ['MP-11']],
     ['customize-shortcuts', ['MP-109']],
     ['knowledge-smoke', ['K-01']],
     ['marketplace-smoke', ['MARKET-01']],
@@ -45,7 +42,6 @@ describe('regression execution plan', () => {
     ['chat-web-tools', ['MP-10', 'MP-35']],
     ['message-token-details', ['MP-39']],
     ['code-block-toolbar', ['MP-40']],
-    ['note-knowledge-export', ['MP-79']],
     ['message-input-settings', ['MP-107']],
     ['file-library-upload', ['MP-68']],
     ['file-library-preview', ['MP-70']],
@@ -74,7 +70,7 @@ describe('regression execution plan', () => {
     expect(missingCapabilities('C-02', { desktopAutomation: { available: false } })).toEqual(['desktopAutomation'])
     expect(missingCapabilities('C-02', {})).toEqual(['desktopAutomation'])
     expect(missingCapabilities('C-02', { desktopAutomation: { available: true } })).toEqual([])
-    expect(missingCapabilities('N-01', {})).toEqual([])
+    expect(missingCapabilities('MARKET-01', {})).toEqual([])
     expect(
       missingCapabilities('MP-09', {
         desktopAutomation: { available: true },
@@ -93,12 +89,10 @@ describe('regression execution plan', () => {
 
 it.each([
   'all',
-  'notes',
-  'notes-smoke',
   'knowledge',
   'native-recovery',
   'custom-provider-chat,polish-prompts,browser-recovery',
-  'notes-smoke,startup-smoke,notes-smoke'
+  'startup-smoke,marketplace-smoke,marketplace-smoke'
 ] as const)('discovers the selected %s cases through Playwright without matching another task prefix', (task) => {
   const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-enumeration-'))
   try {

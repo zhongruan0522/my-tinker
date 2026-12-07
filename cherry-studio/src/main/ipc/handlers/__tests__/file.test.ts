@@ -20,7 +20,6 @@ const {
   readChunkByPathMock,
   safeOpenMock,
   showPathInFolderMock,
-  validateNotesDirectoryMock,
   writeIfUnchangedByPathMock
 } = vi.hoisted(() => ({
   appGetMock: vi.fn(),
@@ -33,11 +32,9 @@ const {
   readChunkByPathMock: vi.fn(),
   safeOpenMock: vi.fn(),
   showPathInFolderMock: vi.fn(),
-  validateNotesDirectoryMock: vi.fn(),
   writeIfUnchangedByPathMock: vi.fn()
 }))
 vi.mock('@application', () => ({ application: { get: appGetMock } }))
-vi.mock('@main/services/notesDirectory', () => ({ validateNotesDirectory: validateNotesDirectoryMock }))
 vi.mock('@main/utils/file', async (importOriginal) => ({
   ...(await importOriginal<typeof FileUtilsModule>()),
   copyNew: copyNewMock
@@ -126,8 +123,7 @@ const fileManager = {
 const directoryTreeManager = {
   create: vi.fn(),
   activateTree: vi.fn(),
-  dispose: vi.fn(),
-  rename: vi.fn()
+  dispose: vi.fn()
 }
 
 const senderWebContents = { id: 7 }
@@ -509,15 +505,6 @@ describe('fileHandlers', () => {
     expect(fileManager.showInFolder).not.toHaveBeenCalled()
   })
 
-  it('validates Notes directories through the typed file route', async () => {
-    validateNotesDirectoryMock.mockReturnValueOnce(true)
-
-    await expect(fileHandlers['file.validate_notes_directory']('/tmp/notes' as AbsoluteFilePath, ctx)).resolves.toBe(
-      true
-    )
-    expect(validateNotesDirectoryMock).toHaveBeenCalledWith('/tmp/notes')
-  })
-
   it('dispatches range reads for entry and path handles through file.read', async () => {
     const entryResult = { content: new Uint8Array([1, 2, 3]), mime: 'application/pdf', version }
     const pathResult = { content: new Uint8Array([4, 5]), mime: 'application/pdf', version }
@@ -596,40 +583,25 @@ describe('fileHandlers', () => {
     expect((error as IpcError).code).toBe(fileErrorCodes.DIRECTORY_TREE_STOPPED)
   })
 
-  it('delegates activate / dispose / rename with the caller as the claimed owner', async () => {
+  it('delegates activate / dispose with the caller as the claimed owner', async () => {
     directoryTreeManager.activateTree.mockReturnValueOnce(true)
-    directoryTreeManager.rename.mockReturnValueOnce(true)
 
     await expect(fileHandlers['file.tree.activate']({ treeId: 't-1', revision: 3 }, windowCtx)).resolves.toBe(true)
     await expect(fileHandlers['file.tree.dispose']({ treeId: 't-1' }, windowCtx)).resolves.toBeUndefined()
-    await expect(
-      fileHandlers['file.tree.rename'](
-        { treeId: 't-1', oldPath: '/tmp/a.md' as AbsoluteFilePath, newName: 'b.md' },
-        windowCtx
-      )
-    ).resolves.toBe(true)
 
     // The manager compares this id against the consumer's owner, so a treeId alone
     // does not authorize anything.
     expect(directoryTreeManager.activateTree).toHaveBeenCalledWith('t-1', 3, senderWebContents.id)
     expect(directoryTreeManager.dispose).toHaveBeenCalledWith('t-1', senderWebContents.id)
-    expect(directoryTreeManager.rename).toHaveBeenCalledWith('t-1', '/tmp/a.md', 'b.md', senderWebContents.id)
   })
 
   it('refuses tree follow-ups from a sender that is not a managed window', async () => {
     await expect(fileHandlers['file.tree.activate']({ treeId: 't-1', revision: 3 }, ctx)).resolves.toBe(false)
-    await expect(
-      fileHandlers['file.tree.rename'](
-        { treeId: 't-1', oldPath: '/tmp/a.md' as AbsoluteFilePath, newName: 'b.md' },
-        ctx
-      )
-    ).resolves.toBe(false)
     await expect(fileHandlers['file.tree.dispose']({ treeId: 't-1' }, ctx)).resolves.toBeUndefined()
 
     // No claimed owner means no way to authorize, so nothing reaches the manager —
     // notably `dispose` must not fall through to the unauthenticated internal path.
     expect(directoryTreeManager.activateTree).not.toHaveBeenCalled()
-    expect(directoryTreeManager.rename).not.toHaveBeenCalled()
     expect(directoryTreeManager.dispose).not.toHaveBeenCalled()
   })
 })

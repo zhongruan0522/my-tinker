@@ -11,7 +11,6 @@ import assistantsIcon from '@renderer/assets/images/apps/launchpad-assistants.sv
 import filesIcon from '@renderer/assets/images/apps/launchpad-files.svg'
 import knowledgeIcon from '@renderer/assets/images/apps/launchpad-knowledge.svg'
 import marketplaceIcon from '@renderer/assets/images/apps/launchpad-marketplace.svg'
-import notesIcon from '@renderer/assets/images/apps/launchpad-notes.svg'
 import paintingsIcon from '@renderer/assets/images/apps/launchpad-paintings.svg'
 import translateIcon from '@renderer/assets/images/apps/launchpad-translate.svg'
 import { CommandContextMenu, type CommandContextMenuExtraItem } from '@renderer/components/command'
@@ -38,7 +37,6 @@ const APP_ICON_SOURCES: Record<SidebarAppId, string> = {
   translate: translateIcon,
   knowledge: knowledgeIcon,
   files: filesIcon,
-  notes: notesIcon,
   api_gateway: apiGatewayIcon
 }
 

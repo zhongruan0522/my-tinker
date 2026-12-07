@@ -102,35 +102,6 @@ export const WINDOW_TYPE_REGISTRY: Partial<Record<WindowType, WindowTypeMetadata
     }
   },
 
-  // Hidden one-shot print surface. PrintService owns loading generated paper HTML
-  // and closes the window after print / PDF export.
-  [WindowType.Print]: {
-    type: WindowType.Print,
-    lifecycle: 'default',
-    htmlPath: '',
-    preload: '',
-    showMode: 'manual',
-    windowOptions: {
-      skipTaskbar: true,
-      autoHideMenuBar: true,
-      frame: false,
-      resizable: false,
-      minimizable: false,
-      maximizable: false,
-      fullscreenable: false,
-      webPreferences: {
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        webSecurity: false
-      }
-    },
-    behavior: {
-      // Hidden helper window: do not bring the macOS Dock icon back in tray mode.
-      macShowInDock: false
-    }
-  },
-
   // Hidden CDP browser surface for the built-in @cherry/browser MCP server.
   // CdpBrowserController owns content (tab BrowserViews + tab bar), show timing,
   // and close; the per-mode session partition (persist:default / private) is

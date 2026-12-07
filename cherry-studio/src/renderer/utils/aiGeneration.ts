@@ -1,6 +1,6 @@
 /**
  * Renderer helpers that call the AI (`ai.text.generate`) to produce short text:
- * generic text generation plus topic/note auto-naming. Stateless request/response.
+ * generic text generation plus topic auto-naming. Stateless request/response.
  * Every request passes `reasoningEffort: 'none'`: short throwaway output never
  * benefits from provider-default thinking, which only adds latency and tokens.
  */
@@ -11,13 +11,12 @@ import { preferenceService } from '@data/PreferenceService'
 import { loggerService } from '@logger'
 import i18n from '@renderer/i18n/resolver'
 import { ipcApi } from '@renderer/ipc'
-import type { Assistant } from '@renderer/types/assistant'
 import type { ExportableMessage } from '@renderer/types/messageExport'
 import { getErrorMessage } from '@renderer/utils/error'
 import { purifyMarkdownImages } from '@renderer/utils/markdownLight'
 import { getNamingTextContent } from '@renderer/utils/message/find'
 import { readDefaultModel, readQuickModel } from '@renderer/utils/model'
-import { normalizeGeneratedNoteName, removeSpecialCharactersForTopicName } from '@renderer/utils/naming'
+import { removeSpecialCharactersForTopicName } from '@renderer/utils/naming'
 import { replacePromptVariables } from '@renderer/utils/prompt'
 import { containsSupportedVariables } from '@shared/ai/promptVariables'
 import type { Model } from '@shared/data/types/model'
@@ -68,41 +67,6 @@ export async function fetchMessagesSummary({
     return result ? { text: result } : { text: null, error: i18n.t('error.no_response') }
   } catch (error: unknown) {
     return { text: null, error: getErrorMessage(error) }
-  }
-}
-
-export async function fetchNoteSummary({
-  content
-}: {
-  content: string
-  assistant?: Assistant
-}): Promise<string | null> {
-  let prompt = i18n.t('prompts.note_title')
-  // Note summarisation always uses the quick-assistant model. The optional
-  // assistant parameter was a v1 escape hatch (read assistant.model); in v2 the
-  // assistant has no embedded model, so we go straight to the user's quick
-  // model preference.
-  const model = (await readQuickModel()) ?? (await readDefaultModel())
-  if (!model) return null
-
-  if (prompt && containsSupportedVariables(prompt)) {
-    prompt = await replacePromptVariables(prompt, model.name)
-  }
-
-  // only 2000 chars, no images
-  const purifiedContent = purifyMarkdownImages(content.substring(0, 2000))
-
-  try {
-    const { text } = await ipcApi.request('ai.text.generate', {
-      uniqueModelId: model.id,
-      utilityTask: true,
-      reasoningEffort: 'none',
-      system: prompt,
-      prompt: purifiedContent
-    })
-    return normalizeGeneratedNoteName(text)
-  } catch (error: any) {
-    return null
   }
 }
 

@@ -15,8 +15,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ObsidianProcessingMethod, PopupContainer } from '@renderer/components/ObsidianExportDialog'
 import i18n from '@renderer/i18n/resolver'
+import type { MessageExportView } from '@renderer/types/messageExport'
 
 const body = '# Body\n\nHello from the chat.'
+const message: MessageExportView = {
+  id: 'message-1',
+  role: 'user',
+  topicId: 'topic-1',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  status: 'success',
+  parts: [{ type: 'text', text: body }]
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -57,7 +66,7 @@ const openExport = async (title: string, tags: string, processingMethod: WriteMo
       processingMethod={processingMethod}
       open
       resolve={vi.fn()}
-      rawContent={body}
+      message={message}
     />
   )
 
@@ -170,7 +179,7 @@ describe('ObsidianExportDialog front matter', () => {
 
     expect(note.data.title).toBe('Meeting: sprint planning')
     expect(note.data.tags).toEqual(['work', 'notes'])
-    expect(note.content.trim()).toBe(body)
+    expect(note.content.trim()).toBe(`## 🧑‍💻 User\n\n${body}`)
   })
 
   it('keeps a title starting with "#" instead of turning it into a YAML comment', async () => {

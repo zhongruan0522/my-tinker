@@ -30,7 +30,6 @@ import { EMBEDDING_PROVIDER, ensureEmbeddingProvider, ensureKnowledgeBase, knowl
 import { ensureCustomChatProvider, selectVisibleModel } from '../helpers/models'
 import { dismissOnboarding, selectSidebarApp } from '../helpers/navigation'
 import { closeSettings } from '../helpers/settings'
-import { knowledgeNotes } from '../scenarios/knowledgeNotes'
 import { knowledgeSourceConflicts } from '../scenarios/knowledgeSourceConflicts'
 import { knowledgeSourceOperations } from '../scenarios/knowledgeSourceOperations'
 import { renameMoveDeleteKnowledge } from '../scenarios/renameMoveDeleteKnowledge'
@@ -783,10 +782,6 @@ test(...caseDefinition('MP-62'), async ({ app, mainWindow: page }, testInfo) => 
   } finally {
     await page.evaluate((baseId) => window.api.ipcApi.request('knowledge.delete_base', { baseId }), base.id)
   }
-})
-
-test(...caseDefinition('MP-63'), async ({ app, mainWindow }, testInfo) => {
-  await knowledgeNotes(app, mainWindow, testInfo)
 })
 
 test(...caseDefinition('MP-64'), async ({ app, mainWindow }, testInfo) => {

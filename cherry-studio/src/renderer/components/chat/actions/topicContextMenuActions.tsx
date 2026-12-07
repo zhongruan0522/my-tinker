@@ -9,7 +9,6 @@ import {
   FileText,
   Image,
   MoveRight,
-  NotebookPen,
   PanelLeft,
   PinIcon,
   PinOffIcon,
@@ -82,7 +81,6 @@ export interface TopicActionContext {
   onPinTopic: TopicMenuHandler
   onToggleSidebar?: TopicMenuHandler
   onSaveToKnowledge: TopicMenuHandler
-  onSaveToNotes: TopicMenuHandler
   onSetPanePosition?: (position: TopicTabPosition) => void | Promise<void>
   onStartRename: TopicMenuHandler
   panePosition?: TopicTabPosition
@@ -188,11 +186,6 @@ topicActionRegistry.registerCommand({
 topicActionRegistry.registerCommand({
   id: 'topic.clear-messages',
   run: ({ onClearMessages, topic }) => onClearMessages(topic)
-})
-
-topicActionRegistry.registerCommand({
-  id: 'topic.save-notes',
-  run: ({ onSaveToNotes, topic }) => onSaveToNotes(topic)
 })
 
 topicActionRegistry.registerCommand({
@@ -394,22 +387,12 @@ topicActionRegistry.registerAction({
 })
 
 topicActionRegistry.registerAction({
-  id: 'topic.save-notes',
-  commandId: 'topic.save-notes',
-  label: ({ t }) => t('notes.save'),
-  icon: () => <NotebookPen size={14} />,
-  group: 'share',
-  order: 50,
-  surface: 'menu'
-})
-
-topicActionRegistry.registerAction({
   id: 'topic.save-knowledge',
   commandId: 'topic.save-knowledge',
   label: ({ t }) => t('chat.save.topic.knowledge.menu_title'),
   icon: () => <Database size={14} />,
   group: 'share',
-  order: 60,
+  order: 50,
   surface: 'menu'
 })
 
@@ -418,7 +401,7 @@ topicActionRegistry.registerAction({
   label: ({ t }) => t('chat.topics.export.title'),
   icon: () => <UploadIcon size={14} />,
   group: 'share',
-  order: 70,
+  order: 60,
   surface: 'menu',
   availability: (context) => ({ visible: hasExportOption(context) }),
   children: [
@@ -502,7 +485,7 @@ topicActionRegistry.registerAction({
   label: ({ t }) => t('chat.topics.copy.title'),
   icon: () => <Copy size={14} />,
   group: 'share',
-  order: 80,
+  order: 70,
   surface: 'menu',
   children: [
     {

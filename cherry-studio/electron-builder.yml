@@ -234,9 +234,8 @@ releaseInfo:
     - [Code Viewer] Fold nested JSON objects and arrays and follow indentation guides in Trace and other code viewers.
     - [Providers] Deep-link provider import lets you edit the provider ID, choose merge or replace when the ID already exists, and shows where the API key will be sent; merge is the default and no longer overwrites an existing endpoint.
     - [Gateway] Open Unified Gateway from Launchpad, copy API URLs and Model IDs for third-party clients, and use keyless local model calls and authenticated LAN sharing, with a redesigned icon and consistent naming across entry points.
-    - [Cherry AI] Without signing in to Cherry AI, the built-in free Qwen model now powers helper features: topic and note naming, translation and language detection, AI error diagnosis, conversation starters, prompt polish, and assistant auto-configure. Chatting with Qwen still requires signing in.
+    - [Cherry AI] Without signing in to Cherry AI, the built-in free Qwen model now powers helper features: topic naming, translation and language detection, AI error diagnosis, conversation starters, prompt polish, and assistant auto-configure. Chatting with Qwen still requires signing in.
     - [PlantUML] PlantUML diagrams render locally without sending their source to a remote server, and a pager shows every page of multi-page diagrams. Diagrams that relied on remote includes need those definitions inlined.
-    - [Selection Assistant] Save both the selected text and the generated result to Notes with one click.
     - [App] Added Korean (ko-KR) language support.
 
     🐛 Bug Fixes
@@ -255,7 +254,6 @@ releaseInfo:
     - [Chat] Context size is estimated from the outgoing request, avoiding inflated estimates and early compression after server-side tool use.
     - [Chat] The message navigation rail is no longer hidden behind the input box, the Ask Question composer shows an emphasized Next button when options are selected, and tooltips stay closed after a menu restores focus.
     - [Markdown] Equation numbers no longer overlap display formulas, code blocks no longer draw operator ligatures, and wide formulas scroll horizontally in side-by-side replies.
-    - [Notes] Pasted images stay visible after reopening notes when the image path contains spaces or Markdown punctuation.
     - [Files] File renames no longer submit twice when focus moves after Enter, and cancelled edits stay cancelled.
     - [Files] Inline HTML previews no longer jump in height when CSS decoration overflows the content, and extremely wide or tall SVG previews no longer render blank.
     - [Files] Fixed XLSX preview totals and chart points when worksheet references differ in capitalization, and cells that depend on an unavailable formula now show the formula instead of a misleading number.
@@ -317,9 +315,8 @@ releaseInfo:
     - [代码查看器] 在 Trace 等代码查看器中可折叠嵌套的 JSON 对象和数组，并显示缩进参考线。
     - [服务商] 深度链接导入服务商时可编辑服务商 ID、在 ID 已存在时选择合并或替换，并显示 API 密钥将发送到哪里；默认合并，且不再覆盖已有端点。
     - [网关] 可从启动台打开统一网关，复制供第三方客户端使用的 API 地址和模型 ID，并使用无需密钥的本地模型调用和需认证的局域网共享；图标和两个入口的命名与布局也已统一。
-    - [Cherry AI] 未登录 Cherry AI 时，内置免费 Qwen 模型现在可为辅助功能提供支持：话题与笔记命名、翻译与语言检测、AI 错误诊断、开场问题、提示词润色和助手自动配置。与 Qwen 对话仍需登录。
+    - [Cherry AI] 未登录 Cherry AI 时，内置免费 Qwen 模型现在可为辅助功能提供支持：话题命名、翻译与语言检测、AI 错误诊断、开场问题、提示词润色和助手自动配置。与 Qwen 对话仍需登录。
     - [PlantUML] PlantUML 图表在本地渲染，不再将源码发送到远程服务器；多页图表可通过分页器查看每一页。依赖远程 include 的图表需要把相关定义内联到源码中。
-    - [划词助手] 一键将选中文本和生成结果同时保存到笔记。
     - [应用] 新增韩语（ko-KR）支持。
 
     🐛 问题修复
@@ -338,7 +335,6 @@ releaseInfo:
     - [对话] 上下文大小改为根据发出的请求估算，避免服务端工具调用后估值偏高和过早压缩。
     - [对话] 消息导航栏不再被输入框遮挡，Ask Question 输入组件在选中选项后会显示强调的「下一步」按钮，菜单重新获得焦点后提示气泡保持关闭。
     - [Markdown] 公式编号不再与行间公式重叠，代码块不再显示连字符号，并排回复中的宽公式可横向滚动。
-    - [笔记] 图片路径包含空格或 Markdown 标点时，粘贴的图片在重新打开笔记后仍可见。
     - [文件] 按 Enter 后移动焦点时文件重命名不再重复提交，取消的编辑保持取消。
     - [文件] 当 CSS 装饰溢出内容时，内嵌 HTML 预览不再跳动，极宽或极高的 SVG 预览不再空白。
     - [文件] 当工作表引用大小写不一致时，XLSX 预览的合计和图表数据点不再出错；依赖不可用公式结果的单元格会显示公式，而不是误导性的数字。

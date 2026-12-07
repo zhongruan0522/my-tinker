@@ -45,11 +45,10 @@ base, verify recall, restart the application, then query the persisted base and
 verify the answer and citations. It imports the fixtures only once. The `knowledge`
 module task also includes the implemented knowledge case-library scenarios.
 
-### Web tools, estimated cost, and note recall
+### Web tools and estimated cost
 
 - `MP-10` and `MP-35` declare `function-call` on their test models so Chat can enable client-side web tools. `MP-10` checks the DuckDuckGo settings and runs a live lookup. `MP-35` supplies a dated bulletin over loopback through the Tavily adapter and fetches `https://example.com/` through the public URL fetch adapter. In mock mode, the model sends `web_fetch` a `urls` array and uses the title, content, and citation ID returned by each tool.
 - `MP-39` checks the `Estimated` label and the exact USD amount separately in the matching Usage row, alongside the token count, time to first token, and generation speed.
-- `MP-79` exports a real note, waits for BM25 indexing, and checks retrieval through both the knowledge API and Chat. The mock model recognizes the recall prompt with the composer’s appended knowledge-base context, searches the case-owned base, and quotes the marker and citation ID from the retrieved note. Re-exporting the note must create a second ready source while preserving the first.
 
 ### Code preview, settings, and file library
 
@@ -84,9 +83,9 @@ native activation and disabled-category suppression. `native-settings` selects t
 categories, search the built-in MCP catalog, and open server management. MCP server creation
 and persistence continue to run in `everything-mcp`, reached through Marketplace's Manage MCP action.
 
-The run's task selection controls which cases execute. Use `--task notes` for all
-implemented Notes cases, including those in other phases, or `--task notes-smoke` for
-the create-and-save flow. Do not narrow an all-task run manually and then treat it as
+The run's task selection controls which cases execute. Use `--task knowledge` for all
+implemented knowledge cases, or `--task knowledge-smoke` for the create-and-index
+persistence flow. Do not narrow an all-task run manually and then treat it as
 a full pass.
 
 ## Local streaming failure regression
@@ -139,10 +138,6 @@ alone can also match the hidden prewarmed SubWindow and produce a false empty-pa
 
 ## Configuration and evidence
 
-MP-77 verifies PDF text/fonts, DOCX text and table structure, native PDF preview,
-print preview, and empty-note export errors. Editing documents in a third-party
-word processor is outside this application's regression contract.
-
 Windows MP-90 opens the exported image in Microsoft Edge with a run-owned profile under `private/`, checks its decoded dimensions, and closes that browser. Edge must be installed on the host. MP-82 runs the document-drop flow on both platforms.
 
 `translation-settings` selects only MP-86. The case uses pinned aiMock responses for
@@ -159,7 +154,7 @@ Use the testing rules in [`AGENTS.md`](../../../AGENTS.md#testing). Keep local u
 
 ## Desktop platform coverage
 
-All registered regression cases participate on both macOS and Windows, including the marketplace navigation smoke case. The additional 23 cases in [draft #23868](https://github.com/CherryHQ/cherry-studio/pull/23868) are deferred and are not part of this layer's coverage. Platform-specific subflows use the actual desktop integration: TextEdit or Notepad, native file and print dialogs, native notification and tray menus. macOS permission prompts and transparent window controls are checked only where the product exposes them; shared settings, execution, persistence and cleanup assertions still run on Windows.
+All registered regression cases participate on both macOS and Windows, including the marketplace navigation smoke case. The additional 23 cases in [draft #23868](https://github.com/CherryHQ/cherry-studio/pull/23868) are deferred and are not part of this layer's coverage. Platform-specific subflows use the actual desktop integration: TextEdit or Notepad, native file dialogs, native notification and tray menus. macOS permission prompts and transparent window controls are checked only where the product exposes them; shared settings, execution, persistence and cleanup assertions still run on Windows.
 
 Windows single-instance checks use Restart Manager's [resource-user query](https://learn.microsoft.com/en-us/windows/win32/api/_rstmgr/) to verify SQLite file owners. The probe never calls shutdown or restart APIs.
 
@@ -175,8 +170,7 @@ A passing implemented flow does not cover capabilities absent from the current p
 | MP-48 | Window-local draft recovery across topic switches and clearing after send | Process-restart recovery is outside the documented composer memory-cache contract |
 | MP-69 | File categories, counts and clearing filters | Filename search and result highlighting |
 | MP-72 | Not registered: the product has no library-file reference entry point | Referencing an existing library file from the composer |
-| MP-74 | Draft persistence and external-edit conflict handling | An explicit Saved status indicator |
-| MP-82 | Document import, size limit, translation and Notes export control | Source character counter, Markdown save-as and translated-file naming |
+| MP-82 | Document import, size limit and translation | Source character counter, Markdown save-as and translated-file naming |
 | MP-90 | Preview zoom, pan, rotation and saving the original image | Image upscaling or enhancement |
 | MP-107 | Shortcut configuration, paste-as-file, delete confirmation and settings persistence | Live token counting in the draft composer |
 | MP-115 | Backup archive creation and backup-manager visibility | Native notification delivery |

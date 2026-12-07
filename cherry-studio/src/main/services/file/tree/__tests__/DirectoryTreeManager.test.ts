@@ -160,24 +160,4 @@ describe.skipIf(!ripgrepAvailable)('DirectoryTreeManager integration', () => {
     expect(added2?.revision).toBe(created2.revision + 1)
     expect(added1?.event).toEqual(added2?.event)
   })
-
-  it('applies an explicit rename to the real builder and emits it to every consumer', async () => {
-    await writeFile(path.join(tmp, 'old.md'), 'x')
-    const sender1 = makeSender(1)
-    const sender2 = makeSender(2)
-
-    const created1 = await registry.create(owned(sender1), tmp, undefined)
-    const created2 = await registry.create(owned(sender2), tmp, undefined)
-    expect(registry.activateTree(created1.treeId, created1.revision, sender1.id)).toBe(true)
-    expect(registry.activateTree(created2.treeId, created2.revision, sender2.id)).toBe(true)
-
-    expect(registry.rename(created1.treeId, path.join(tmp, 'old.md'), 'new.md', sender1.id)).toBe(true)
-
-    // Both consumers see the renamed mutation (shared builder fan-out).
-    const renamed1 = sender1.sentMutations.find((p) => p.event.type === 'renamed')
-    const renamed2 = sender2.sentMutations.find((p) => p.event.type === 'renamed')
-    expect(renamed1?.treeId).toBe(created1.treeId)
-    expect(renamed2?.treeId).toBe(created2.treeId)
-    expect(renamed1?.event).toMatchObject({ newPath: `${tmp.replace(/\\/g, '/')}/new.md`, basename: 'new.md' })
-  })
 })

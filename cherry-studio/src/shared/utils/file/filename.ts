@@ -1,5 +1,5 @@
 /**
- * Filename validation + sanitization — pure-string utilities usable from both
+ * Filename predicates + sanitization — pure-string utilities usable from both
  * main and renderer.
  *
  * Two layers, deliberately separated:
@@ -8,33 +8,26 @@
  *   exist on that filesystem? Ask this about a path you ALREADY HAVE (a scanned
  *   file, a stored row, a cross-platform migration check). `@shared/utils/file/pathSpec`
  *   builds on these.
- * - **Convention** — `validateFileName`: should we let a user CREATE this name?
- *   Spec rules plus judgement calls, notably macOS's `:`, which is a Finder
- *   display convention and not a filesystem limit (`touch 'a:b.txt'` works).
+ * - **Production** — `sanitizeFilename`: turns a proposed name into one that can
+ *   be written on Windows, macOS and Linux alike. It applies the spec rules plus
+ *   judgement calls, notably macOS's `:`, which is a Finder display convention
+ *   and not a filesystem limit (`touch 'a:b.txt'` works).
  *
  * Conflating the two silently rejects real files: a macOS file honestly named
- * `a:b.txt` is legal on disk and must not fail a shape check just because the
- * UI would refuse to create it.
+ * `a:b.txt` is legal on disk and must not fail a shape check just because
+ * `sanitizeFilename` would rewrite it.
  *
  * Platform notes:
  * - Windows: rejects `< > : " / \ | ? *` and reserved names (CON / PRN /
  *   AUX / NUL / COM1-9 / LPT1-9), plus filenames ending in `.` or space.
- * - macOS: additionally rejects `:` — convention only, see above.
+ * - macOS: `sanitizeFilename` also replaces `:` — convention only, see above.
  * - Linux / other Unix: additionally rejects `/`.
  * - All platforms: rejects empty strings and embedded `NUL` (`\0`) characters.
- * - Length (> 255) is refused by the CONVENTION layer only; see
+ * - Length (> 255) is honoured by `sanitizeFilename` alone; see
  *   {@link FILE_NAME_MAX_LENGTH} for why the spec predicates leave it out.
- *
- * The legacy implementation lived in `legacyFile.ts:400` (validate) and
- * `legacyFile.ts:473` (sanitize); their behaviour is preserved verbatim.
- * `checkName` is intentionally NOT moved here because it logs through the
- * main-process `loggerService`; that helper stays in `legacyFile.ts` until a
- * shared logging surface lands.
  */
 
 import { clampSurrogateBoundary } from '@shared/utils/text'
-
-export type ValidateFileNameResult = { valid: true } | { valid: false; error: string }
 
 /**
  * Filesystem limit, in UTF-16 code units.
@@ -45,8 +38,8 @@ export type ValidateFileNameResult = { valid: true } | { valid: false; error: st
  * names that current code accepts, which needs its own assessment.
  *
  * Best-effort, and used only where a name is being PRODUCED
- * (`sanitizeFilename` truncates) or PRE-FLIGHTED (`validateFileName` warns). The
- * spec predicates below deliberately do NOT apply it.
+ * (`sanitizeFilename` truncates). The spec predicates below deliberately do NOT
+ * apply it.
  *
  * The line those predicates draw is namespace vs capacity:
  *
@@ -72,10 +65,9 @@ export const FILE_NAME_MAX_LENGTH = 255
 /**
  * Characters Windows forbids anywhere in a filename. Includes both separators.
  *
- * Deliberately excludes the control range, which Windows also forbids: this
- * constant backs `validateFileName`'s user-facing message, and that message
- * enumerates these nine characters literally. {@link WINDOWS_CONTROL_CHARS}
- * carries the rest.
+ * Deliberately excludes the control range, which Windows also forbids:
+ * {@link WINDOWS_CONTROL_CHARS} carries the rest, and the Windows predicate
+ * tests the two separately.
  */
 const WINDOWS_INVALID_CHARS = /[<>:"/\\|?*]/
 
@@ -98,19 +90,17 @@ const WINDOWS_RESERVED_NAMES = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i
  * else (`:`, `\`, `<`, trailing dots and spaces, `CON`) is an ordinary
  * character sequence.
  *
- * macOS and Linux agree on all of that: the `:` rule in `validateFileName` is a
- * Finder display convention, not a filesystem rule, so it lives there and not
- * here. They do NOT agree on `NAME_MAX` — bytes on ext4, UTF-16 units on APFS —
- * which is why this predicate is the two platforms' shared subset and says
- * nothing about length ({@link FILE_NAME_MAX_LENGTH} explains why no layer here
- * can). Splitting into per-OS predicates would not fix that: the limit is a
+ * macOS and Linux agree on all of that: `sanitizeFilename` replaces `:` as a
+ * Finder display convention, not as a filesystem rule, so that is not a
+ * predicate here. They do NOT agree on `NAME_MAX` — bytes on ext4, UTF-16 units
+ * on APFS — which is why this predicate is the two platforms' shared subset and
+ * says nothing about length ({@link FILE_NAME_MAX_LENGTH} explains why no layer
+ * here can). Splitting into per-OS predicates would not fix that: the limit is a
  * property of the mounted volume, not of the OS.
  *
- * This is the SPEC half — "could this name exist on disk" — as opposed to the
- * CONVENTION half in `validateFileName`, which additionally refuses names that
- * are legal but a bad idea to create. Consumers validating an EXISTING path
- * (migration checks, path-shape schemas) want this one; UI validating a name a
- * user is about to type wants `validateFileName`.
+ * This is the SPEC half — "could this name exist on disk". Consumers validating
+ * an EXISTING path (migration checks, path-shape schemas) want this one; a name
+ * that is being produced for writing goes through `sanitizeFilename`.
  */
 export function isValidPosixFileName(name: string): boolean {
   return name.length > 0 && !name.includes('\0') && !name.includes('/')
@@ -141,64 +131,6 @@ export function isValidWindowsFileName(name: string): boolean {
     !name.endsWith('.') &&
     !name.endsWith(' ')
   )
-}
-
-/**
- * Validate a filename against the host platform's rules, for a name about to be
- * CREATED — spec rules plus conventions (see {@link isValidPosixFileName}).
- *
- * Pass an explicit `platform` to validate against a different OS than the
- * runtime — used by tests and by the migration path that has to honour the
- * source OS's filename conventions.
- *
- * Kept as its own control flow rather than delegating to the predicates above,
- * because each branch returns a distinct user-facing message; the predicates and
- * this function share the RULE definitions, not the checks.
- */
-export function validateFileName(
-  fileName: string,
-  platform: NodeJS.Platform = process.platform
-): ValidateFileNameResult {
-  if (!fileName) {
-    return { valid: false, error: 'File name cannot be empty' }
-  }
-
-  if (fileName.length === 0 || fileName.length > FILE_NAME_MAX_LENGTH) {
-    return { valid: false, error: 'File name length must be between 1 and 255 characters' }
-  }
-
-  if (fileName.includes('\0')) {
-    return { valid: false, error: 'File name cannot contain null characters.' }
-  }
-
-  if (platform === 'win32') {
-    if (WINDOWS_CONTROL_CHARS.test(fileName)) {
-      return { valid: false, error: 'File name cannot contain ASCII control characters.' }
-    }
-    if (WINDOWS_INVALID_CHARS.test(fileName)) {
-      return { valid: false, error: 'File name contains characters not supported by Windows: < > : " / \\ | ? *' }
-    }
-    if (WINDOWS_RESERVED_NAMES.test(fileName)) {
-      return { valid: false, error: 'File name is a Windows reserved name.' }
-    }
-    if (fileName.endsWith('.') || fileName.endsWith(' ')) {
-      return { valid: false, error: 'File name cannot end with a dot or a space' }
-    }
-  }
-
-  if (platform !== 'win32') {
-    if (fileName.includes('/')) {
-      return { valid: false, error: 'File name cannot contain slashes /' }
-    }
-  }
-
-  if (platform === 'darwin') {
-    if (fileName.includes(':')) {
-      return { valid: false, error: 'macOS filenames cannot contain a colon :' }
-    }
-  }
-
-  return { valid: true }
 }
 
 /**

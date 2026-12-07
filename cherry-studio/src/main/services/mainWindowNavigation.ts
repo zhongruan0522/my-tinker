@@ -22,9 +22,6 @@ export const ALLOWED_ROUTE_PREFIXES = [
   '/paintings',
   '/translate',
   '/files',
-  '/notes',
-  '/apps',
-  '/code',
   '/launchpad'
 ]
 

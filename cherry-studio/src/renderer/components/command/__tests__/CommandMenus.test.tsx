@@ -522,7 +522,7 @@ describe('CommandContextMenu', () => {
   it('prevents the close focus-restore when focus is held outside the menu', () => {
     preferenceValues['menu.presentation_mode'] = 'cherry'
     renderMenu({
-      extraItems: [{ type: 'item', id: 'notes.rename', label: 'Rename', onSelect: vi.fn() }],
+      extraItems: [{ type: 'item', id: 'file.rename', label: 'Rename', onSelect: vi.fn() }],
       location: 'webcontents.context'
     })
     render(<input aria-label="external-target" />)
@@ -539,7 +539,7 @@ describe('CommandContextMenu', () => {
   it('keeps the default close focus-restore when focus stays inside the menu', () => {
     preferenceValues['menu.presentation_mode'] = 'cherry'
     renderMenu({
-      extraItems: [{ type: 'item', id: 'notes.rename', label: 'Rename', onSelect: vi.fn() }],
+      extraItems: [{ type: 'item', id: 'file.rename', label: 'Rename', onSelect: vi.fn() }],
       location: 'webcontents.context'
     })
     screen.getByRole('button', { name: 'Rename' }).focus()

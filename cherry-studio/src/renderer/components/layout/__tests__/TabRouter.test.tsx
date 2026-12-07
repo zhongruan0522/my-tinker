@@ -46,13 +46,13 @@ vi.mock('@renderer/routeTree.gen', async () => {
     )
   }
   const root = createRootRoute()
-  const routes = ['/a', '/b', '/app/chat', '/app/notes', '/app/web/$pageId'].map((path) =>
+  const routes = ['/a', '/b', '/app/chat', '/app/files', '/app/web/$pageId'].map((path) =>
     createRoute({
       getParentRoute: () => root,
       path,
       component: Page,
       validateSearch: (search) => search,
-      beforeLoad: () => (path === '/app/notes' ? knobs.pending : undefined)
+      beforeLoad: () => (path === '/app/files' ? knobs.pending : undefined)
     })
   )
   return { routeTree: root.addChildren(routes) }
@@ -340,13 +340,13 @@ describe('TabRouter', () => {
       resolve = done
     })
 
-    rerender(<TabRouter tab={tab('route-tab', '/app/notes')} isActive onUrlChange={() => {}} />)
+    rerender(<TabRouter tab={tab('route-tab', '/app/files')} isActive onUrlChange={() => {}} />)
 
     expect(screen.getByTestId('tab-route-transition-cover')).toHaveClass('bg-card')
     expect(screen.queryByText('Loading destination')).not.toBeInTheDocument()
 
     await act(async () => resolve())
     await waitFor(() => expect(screen.queryByTestId('tab-route-transition-cover')).not.toBeInTheDocument())
-    expect(screen.getByTestId('router-provider')).toHaveAttribute('data-router-url', '/app/notes')
+    expect(screen.getByTestId('router-provider')).toHaveAttribute('data-router-url', '/app/files')
   })
 })

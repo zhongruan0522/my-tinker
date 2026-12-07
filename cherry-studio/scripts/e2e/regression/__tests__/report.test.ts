@@ -79,9 +79,9 @@ describe('regression report gate', () => {
           platform,
           ref: 'test',
           runner: platform,
-          task: 'notes-smoke'
+          task: 'marketplace-smoke'
         })
-        const completed = completeE2eCase(run, 'N-01', index === 0 ? macosStatus : windowsStatus, 'Case finished')
+        const completed = completeE2eCase(run, 'MARKET-01', index === 0 ? macosStatus : windowsStatus, 'Case finished')
         return finalizeRun(updatePhase(completed, 'basicFeatures', 'passed'))
       })
       expect(aggregateRuns(runs).verdict).toBe(`mock_${expected}`)
@@ -106,7 +106,7 @@ describe('regression report gate', () => {
     expect(markdown).toContain('# Cherry Studio End-to-End Regression Report')
     expect(markdown).toContain('> **Overall verdict: ⛔ Mock tests blocked**')
     expect(markdown).toContain(
-      '| N-01 | Create and save a note | ⛔ Blocked | Task did not finish before the final report | 0 |'
+      '| MARKET-01 | Browse marketplace resources and open MCP management | ⛔ Blocked | Task did not finish before the final report | 0 |'
     )
     expect(markdown).toContain('Task did not finish before the final report')
     expect(markdown).not.toMatch(/[\u3400-\u9fff]/)
@@ -130,23 +130,25 @@ describe('regression report gate', () => {
       commitSha: 'sha',
       mode: 'branch',
       ref: 'main',
-      task: 'notes-smoke'
+      task: 'marketplace-smoke'
     } as const
     const macos = completeE2eCase(
       createRun({ ...metadata, platform: 'macos', runner: 'macos-latest' }),
-      'N-01',
+      'MARKET-01',
       'passed',
-      'Note saved successfully'
+      'Marketplace opened'
     )
     const windows = completeE2eCase(
       createRun({ ...metadata, platform: 'windows', runner: 'windows-2022' }),
-      'N-01',
+      'MARKET-01',
       'failed',
       'Save failed | File is read-only'
     )
     const markdown = renderAggregateMarkdown(aggregateRuns([windows, macos]))
-    expect(markdown).toContain('| N-01 | Create and save a note | ✅ Passed | ❌ Failed |')
-    expect(markdown).not.toContain('Note saved successfully')
+    expect(markdown).toContain(
+      '| MARKET-01 | Browse marketplace resources and open MCP management | ✅ Passed | ❌ Failed |'
+    )
+    expect(markdown).not.toContain('Marketplace opened')
     expect(markdown).not.toContain('Full results')
     expect(markdown).toContain('Save failed \\| File is read-only')
     expect(markdown).toContain('`index.html`')
@@ -154,7 +156,7 @@ describe('regression report gate', () => {
     expect(markdown).toContain('`evidence/windows`')
     expect(markdown).not.toContain('| K-01 |')
     expect(renderAggregateMarkdown(aggregateRuns([macos]))).toContain(
-      '| N-01 | Create and save a note | ✅ Passed | ⛔ Missing report |'
+      '| MARKET-01 | Browse marketplace resources and open MCP management | ✅ Passed | ⛔ Missing report |'
     )
   })
 
@@ -168,16 +170,16 @@ describe('regression report gate', () => {
         platform: 'macos',
         ref: 'main',
         runner: 'macos-latest',
-        task: 'notes-smoke'
+        task: 'marketplace-smoke'
       }),
-      'N-01',
+      'MARKET-01',
       'passed',
-      'Note saved successfully'
+      'Marketplace opened'
     )
     const phaseId = Object.keys(run.phases)[0]
     const passed = updatePhase(run, phaseId, 'passed')
     expect(renderAggregateMarkdown(aggregateRuns([passed]))).not.toContain('## Needs attention')
-    expect(renderMarkdown(passed)).toContain('| Task selection | `notes-smoke` |')
+    expect(renderMarkdown(passed)).toContain('| Task selection | `marketplace-smoke` |')
     const failed = updatePhase(passed, phaseId, 'failed', ['Executor exit code 1'])
     const markdown = renderAggregateMarkdown(aggregateRuns([failed]))
     expect(markdown).toContain(`| macOS | Phase ${phaseId} | ❌ Failed | Executor exit code 1 |`)
@@ -193,11 +195,11 @@ describe('regression report gate', () => {
       platform: 'windows',
       ref: 'main',
       runner: 'windows-2022',
-      task: 'notes-smoke'
+      task: 'marketplace-smoke'
     })
     const markdown = renderAggregateMarkdown(aggregateRuns([run]))
     expect(markdown).toContain('| Windows | 0 | 0 | 0 | 1 |')
-    expect(markdown).toContain('| Windows | N-01 | ⏳ Pending | Task incomplete |')
+    expect(markdown).toContain('| Windows | MARKET-01 | ⏳ Pending | Task incomplete |')
     expect(markdown).toContain('Overall verdict: ⛔ Mock tests blocked')
   })
 })

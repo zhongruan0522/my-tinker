@@ -94,9 +94,13 @@ describe('useDirectoryTree', () => {
   })
 
   it('keeps existing entries visible while reconnecting after another consumer refreshes', async () => {
-    mocks.create.mockResolvedValueOnce({ treeId: 'shared', revision: 0, snapshot: makeSnapshot('/notes', ['old.md']) })
+    mocks.create.mockResolvedValueOnce({
+      treeId: 'shared',
+      revision: 0,
+      snapshot: makeSnapshot('/skills/cherry-browser', ['old.md'])
+    })
     mocks.onMutation.mockReturnValue(() => {})
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
     await waitFor(() => expect(result.current.root?.hasChild('old.md')).toBe(true))
 
     const next = Promise.withResolvers<CreateTreeIpcResult>()
@@ -110,18 +114,18 @@ describe('useDirectoryTree', () => {
     expect(result.current.root?.hasChild('old.md')).toBe(true)
 
     await act(async () => {
-      next.resolve({ treeId: 'fresh', revision: 0, snapshot: makeSnapshot('/notes', []) })
+      next.resolve({ treeId: 'fresh', revision: 0, snapshot: makeSnapshot('/skills/cherry-browser', []) })
     })
     expect(result.current.treeId).toBe('fresh')
     expect(result.current.root?.hasChild('old.md')).toBe(false)
   })
 
   it('returns the initial snapshot once file.tree.create resolves', async () => {
-    const snapshot = makeSnapshot('/notes', ['a.md', 'b.md'])
+    const snapshot = makeSnapshot('/skills/cherry-browser', ['a.md', 'b.md'])
     mocks.create.mockResolvedValue({ treeId: 't-1', revision: 0, snapshot })
     mocks.onMutation.mockReturnValue(() => {})
 
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
 
     await waitFor(() => {
       expect(result.current.root).not.toBeNull()
@@ -133,7 +137,7 @@ describe('useDirectoryTree', () => {
   })
 
   it('applies added/removed mutations from the push stream', async () => {
-    const snapshot = makeSnapshot('/notes', ['existing.md'])
+    const snapshot = makeSnapshot('/skills/cherry-browser', ['existing.md'])
     mocks.create.mockResolvedValue({ treeId: 't-2', revision: 0, snapshot })
     let pushListener: ((payload: TreeMutationPushPayload) => void) | null = null
     mocks.onMutation.mockImplementation((cb) => {
@@ -143,7 +147,7 @@ describe('useDirectoryTree', () => {
       }
     })
 
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
 
     await waitFor(() => {
       expect(result.current.root).not.toBeNull()
@@ -154,69 +158,28 @@ describe('useDirectoryTree', () => {
     const addedEvent: TreeMutationEvent = {
       type: 'added',
       kind: 'file',
-      path: '/notes/new.md',
+      path: '/skills/cherry-browser/new.md',
       basename: 'new.md',
-      parentPath: '/notes'
+      parentPath: '/skills/cherry-browser'
     }
     act(() => {
       pushListener?.({ treeId: 't-2', revision: 1, event: addedEvent })
     })
     expect(result.current.root?.hasChild('new.md')).toBe(true)
 
-    const removedEvent: TreeMutationEvent = { type: 'removed', path: '/notes/existing.md' }
+    const removedEvent: TreeMutationEvent = { type: 'removed', path: '/skills/cherry-browser/existing.md' }
     act(() => {
       pushListener?.({ treeId: 't-2', revision: 2, event: removedEvent })
     })
     expect(result.current.root?.hasChild('existing.md')).toBe(false)
   })
 
-  it('applies a renamed mutation by mutating the existing node identity', async () => {
-    const snapshot = makeSnapshot('/notes', ['old.md'])
-    mocks.create.mockResolvedValue({ treeId: 't-rename', revision: 0, snapshot })
-    let pushListener: ((payload: TreeMutationPushPayload) => void) | null = null
-    mocks.onMutation.mockImplementation((cb) => {
-      pushListener = cb
-      return () => {
-        pushListener = null
-      }
-    })
-
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
-    await waitFor(() => {
-      expect(result.current.root).not.toBeNull()
-    })
-
-    const beforeNode = result.current.getNode('/notes/old.md')
-    expect(beforeNode).not.toBeNull()
-    expect(beforeNode?.basename).toBe('old.md')
-
-    const renamedEvent: TreeMutationEvent = {
-      type: 'renamed',
-      oldPath: '/notes/old.md',
-      newPath: '/notes/renamed.md',
-      basename: 'renamed.md'
-    }
-    act(() => {
-      pushListener?.({ treeId: 't-rename', revision: 1, event: renamedEvent })
-    })
-
-    // Identity preserved through the rename.
-    const afterNode = result.current.getNode('/notes/renamed.md')
-    expect(afterNode).toBe(beforeNode)
-    expect(afterNode?.path).toBe('/notes/renamed.md')
-    expect(afterNode?.basename).toBe('renamed.md')
-    // Old key gone from index + parent's _children.
-    expect(result.current.getNode('/notes/old.md')).toBeNull()
-    expect(result.current.root?.hasChild('old.md')).toBe(false)
-    expect(result.current.root?.hasChild('renamed.md')).toBe(true)
-  })
-
   it('releases an unused tree after the idle grace period', async () => {
-    mocks.create.mockResolvedValue({ treeId: 't-3', revision: 0, snapshot: makeSnapshot('/notes', []) })
+    mocks.create.mockResolvedValue({ treeId: 't-3', revision: 0, snapshot: makeSnapshot('/skills/cherry-browser', []) })
     const unsub = vi.fn()
     mocks.onMutation.mockReturnValue(unsub)
 
-    const { unmount, result } = renderHook(() => useDirectoryTree('/notes'))
+    const { unmount, result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
 
     await waitFor(() => {
       expect(result.current.root).not.toBeNull()
@@ -243,20 +206,24 @@ describe('useDirectoryTree', () => {
           resolveFirst = resolve
         })
     )
-    mocks.create.mockResolvedValueOnce({ treeId: 't-second', revision: 0, snapshot: makeSnapshot('/notes2', []) })
+    mocks.create.mockResolvedValueOnce({
+      treeId: 't-second',
+      revision: 0,
+      snapshot: makeSnapshot('/skills/second-skill', [])
+    })
     mocks.onMutation.mockReturnValue(() => {})
 
     const { rerender, result } = renderHook(({ root }: { root: string | undefined }) => useDirectoryTree(root), {
-      initialProps: { root: '/notes' }
+      initialProps: { root: '/skills/cherry-browser' }
     })
 
     // Swap rootPath while the first file.tree.create is still pending. The hook's
     // cleanup sets `cancelled=true`; once the first promise finally resolves it
     // must dispose the orphaned builder rather than swap it in.
-    rerender({ root: '/notes2' })
+    rerender({ root: '/skills/second-skill' })
 
     await act(async () => {
-      resolveFirst?.({ treeId: 't-first', revision: 0, snapshot: makeSnapshot('/notes', []) })
+      resolveFirst?.({ treeId: 't-first', revision: 0, snapshot: makeSnapshot('/skills/cherry-browser', []) })
     })
 
     await waitFor(() => {
@@ -269,7 +236,11 @@ describe('useDirectoryTree', () => {
   it('does not expose the previous root while the next root loads', async () => {
     let resolveSecond: ((value: CreateTreeIpcResult) => void) | null = null
     mocks.create
-      .mockResolvedValueOnce({ treeId: 't-first', revision: 0, snapshot: makeSnapshot('/notes', ['a.md']) })
+      .mockResolvedValueOnce({
+        treeId: 't-first',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['a.md'])
+      })
       .mockImplementationOnce(
         () =>
           new Promise<CreateTreeIpcResult>((resolve) => {
@@ -279,33 +250,37 @@ describe('useDirectoryTree', () => {
     mocks.onMutation.mockReturnValue(() => {})
 
     const { rerender, result } = renderHook(({ root }: { root: string }) => useDirectoryTree(root), {
-      initialProps: { root: '/notes' }
+      initialProps: { root: '/skills/cherry-browser' }
     })
     await waitFor(() => {
-      expect(result.current.root?.path).toBe('/notes')
+      expect(result.current.root?.path).toBe('/skills/cherry-browser')
     })
 
-    rerender({ root: '/notes2' })
+    rerender({ root: '/skills/second-skill' })
 
     expect(result.current.root).toBeNull()
     expect(result.current.treeId).toBeNull()
-    expect(result.current.getNode('/notes/a.md')).toBeNull()
+    expect(result.current.getNode('/skills/cherry-browser/a.md')).toBeNull()
     expect(result.current.isLoading).toBe(true)
 
     await act(async () => {
-      resolveSecond?.({ treeId: 't-second', revision: 0, snapshot: makeSnapshot('/notes2', []) })
+      resolveSecond?.({ treeId: 't-second', revision: 0, snapshot: makeSnapshot('/skills/second-skill', []) })
     })
     await waitFor(() => {
-      expect(result.current.root?.path).toBe('/notes2')
+      expect(result.current.root?.path).toBe('/skills/second-skill')
     })
     expect(result.current.root?.children).toEqual({})
   })
 
   it('does not retain the previous root when the next root fails to load', async () => {
-    const nextError = new Error('notes2 failed')
+    const nextError = new Error('second-skill failed')
     let resolveThird: ((value: CreateTreeIpcResult) => void) | null = null
     mocks.create
-      .mockResolvedValueOnce({ treeId: 't-first', revision: 0, snapshot: makeSnapshot('/notes', ['a.md']) })
+      .mockResolvedValueOnce({
+        treeId: 't-first',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['a.md'])
+      })
       .mockRejectedValueOnce(nextError)
       .mockImplementationOnce(
         () =>
@@ -316,22 +291,22 @@ describe('useDirectoryTree', () => {
     mocks.onMutation.mockReturnValue(() => {})
 
     const { rerender, result } = renderHook(({ root }: { root: string }) => useDirectoryTree(root), {
-      initialProps: { root: '/notes' }
+      initialProps: { root: '/skills/cherry-browser' }
     })
     await waitFor(() => {
-      expect(result.current.root?.path).toBe('/notes')
+      expect(result.current.root?.path).toBe('/skills/cherry-browser')
     })
 
-    rerender({ root: '/notes2' })
+    rerender({ root: '/skills/second-skill' })
 
     await waitFor(() => {
       expect(result.current.error).toBe(nextError)
     })
     expect(result.current.root).toBeNull()
     expect(result.current.treeId).toBeNull()
-    expect(result.current.getNode('/notes/a.md')).toBeNull()
+    expect(result.current.getNode('/skills/cherry-browser/a.md')).toBeNull()
 
-    rerender({ root: '/notes' })
+    rerender({ root: '/skills/cherry-browser' })
 
     expect(result.current.root).toBeNull()
     expect(result.current.treeId).toBeNull()
@@ -339,7 +314,7 @@ describe('useDirectoryTree', () => {
     expect(result.current.isLoading).toBe(true)
 
     await act(async () => {
-      resolveThird?.({ treeId: 't-third', revision: 0, snapshot: makeSnapshot('/notes', []) })
+      resolveThird?.({ treeId: 't-third', revision: 0, snapshot: makeSnapshot('/skills/cherry-browser', []) })
     })
     await waitFor(() => {
       expect(result.current.treeId).toBe('t-third')
@@ -356,7 +331,7 @@ describe('useDirectoryTree', () => {
     )
     mocks.onMutation.mockReturnValue(() => {})
 
-    const { unmount, result } = renderHook(() => useDirectoryTree('/notes'))
+    const { unmount, result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
     expect(result.current.isLoading).toBe(true)
 
     unmount()
@@ -374,8 +349,12 @@ describe('useDirectoryTree', () => {
   })
 
   it('reuses its resource through StrictMode cleanup and releases it after the real unmount', async () => {
-    mocks.create.mockResolvedValue({ treeId: 'strict-tree', revision: 0, snapshot: makeSnapshot('/notes', ['a.md']) })
-    const { result, unmount } = renderHook(() => useDirectoryTree('/notes'), { wrapper: StrictMode })
+    mocks.create.mockResolvedValue({
+      treeId: 'strict-tree',
+      revision: 0,
+      snapshot: makeSnapshot('/skills/cherry-browser', ['a.md'])
+    })
+    const { result, unmount } = renderHook(() => useDirectoryTree('/skills/cherry-browser'), { wrapper: StrictMode })
     await waitFor(() => expect(result.current.root?.hasChild('a.md')).toBe(true))
     expect(mocks.create).toHaveBeenCalledTimes(1)
     expect(mocks.dispose).not.toHaveBeenCalled()
@@ -385,7 +364,11 @@ describe('useDirectoryTree', () => {
   })
 
   it('updates the mirror while Activity suspends rendering and resumes without another scan', async () => {
-    mocks.create.mockResolvedValue({ treeId: 'activity-tree', revision: 0, snapshot: makeSnapshot('/notes', ['a.md']) })
+    mocks.create.mockResolvedValue({
+      treeId: 'activity-tree',
+      revision: 0,
+      snapshot: makeSnapshot('/skills/cherry-browser', ['a.md'])
+    })
     let publish: ((payload: TreeMutationPushPayload) => void) | undefined
     mocks.onMutation.mockImplementation((listener) => {
       publish = listener
@@ -394,7 +377,7 @@ describe('useDirectoryTree', () => {
       }
     })
     function Tree() {
-      const tree = useDirectoryTree('/notes')
+      const tree = useDirectoryTree('/skills/cherry-browser')
       return (
         <output>
           {tree.root
@@ -416,13 +399,24 @@ describe('useDirectoryTree', () => {
         <Tree />
       </Activity>
     )
-    act(() =>
+    act(() => {
       publish?.({
         treeId: 'activity-tree',
         revision: 1,
-        event: { type: 'renamed', oldPath: '/notes/a.md', newPath: '/notes/b.md', basename: 'b.md' }
+        event: { type: 'removed', path: '/skills/cherry-browser/a.md' }
       })
-    )
+      publish?.({
+        treeId: 'activity-tree',
+        revision: 2,
+        event: {
+          type: 'added',
+          kind: 'file',
+          path: '/skills/cherry-browser/b.md',
+          basename: 'b.md',
+          parentPath: '/skills/cherry-browser'
+        }
+      })
+    })
     expect(mocks.dispose).not.toHaveBeenCalled()
     view.rerender(
       <Activity mode="visible">
@@ -434,7 +428,11 @@ describe('useDirectoryTree', () => {
   })
 
   it('keeps the original idle deadline across hidden root changes and ignores the old root events', async () => {
-    mocks.create.mockResolvedValue({ treeId: 'old-root', revision: 0, snapshot: makeSnapshot('/notes', ['a.md']) })
+    mocks.create.mockResolvedValue({
+      treeId: 'old-root',
+      revision: 0,
+      snapshot: makeSnapshot('/skills/cherry-browser', ['a.md'])
+    })
     let publish: ((payload: TreeMutationPushPayload) => void) | undefined
     mocks.onMutation.mockImplementation((listener) => {
       publish = listener
@@ -449,24 +447,26 @@ describe('useDirectoryTree', () => {
     }
     const view = render(
       <Activity mode="visible">
-        <Tree root="/notes" />
+        <Tree root="/skills/cherry-browser" />
       </Activity>
     )
     await waitFor(() => expect(view.getByRole('status').textContent).toBe('old-root'))
     view.rerender(
       <Activity mode="hidden">
-        <Tree root="/notes" />
+        <Tree root="/skills/cherry-browser" />
       </Activity>
     )
     await act(() => vi.advanceTimersByTimeAsync(4_000))
     view.rerender(
       <Activity mode="hidden">
-        <Tree root="/notes2" />
+        <Tree root="/skills/second-skill" />
       </Activity>
     )
     await act(async () => {})
     expect(publish).toBeDefined()
-    act(() => publish?.({ treeId: 'old-root', revision: 1, event: { type: 'removed', path: '/notes/a.md' } }))
+    act(() =>
+      publish?.({ treeId: 'old-root', revision: 1, event: { type: 'removed', path: '/skills/cherry-browser/a.md' } })
+    )
     expect(onMutation).not.toHaveBeenCalled()
     await act(() => vi.advanceTimersByTimeAsync(4_000))
     view.rerender(
@@ -478,13 +478,21 @@ describe('useDirectoryTree', () => {
     await act(() => vi.advanceTimersByTimeAsync(2_000))
     expect(mocks.dispose).toHaveBeenCalledExactlyOnceWith('old-root')
     expect(publish).toBeUndefined()
-    expect(mocks.create).toHaveBeenCalledExactlyOnceWith('/notes', undefined)
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith('/skills/cherry-browser', undefined)
   })
 
   it('releases the hidden old root on early resume and exposes only the new root', async () => {
     mocks.create
-      .mockResolvedValueOnce({ treeId: 'old-root', revision: 0, snapshot: makeSnapshot('/notes', ['old.md']) })
-      .mockResolvedValueOnce({ treeId: 'new-root', revision: 0, snapshot: makeSnapshot('/notes2', ['new.md']) })
+      .mockResolvedValueOnce({
+        treeId: 'old-root',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['old.md'])
+      })
+      .mockResolvedValueOnce({
+        treeId: 'new-root',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/second-skill', ['new.md'])
+      })
     let publish: ((payload: TreeMutationPushPayload) => void) | undefined
     mocks.onMutation.mockImplementation((listener) => {
       publish = listener
@@ -499,44 +507,58 @@ describe('useDirectoryTree', () => {
     }
     const view = render(
       <Activity mode="visible">
-        <Tree root="/notes" />
+        <Tree root="/skills/cherry-browser" />
       </Activity>
     )
-    await waitFor(() => expect(view.getByRole('status').textContent).toBe('/notes'))
+    await waitFor(() => expect(view.getByRole('status').textContent).toBe('/skills/cherry-browser'))
     const oldPublish = publish
     view.rerender(
       <Activity mode="hidden">
-        <Tree root="/notes" />
+        <Tree root="/skills/cherry-browser" />
       </Activity>
     )
     await act(() => vi.advanceTimersByTimeAsync(1_000))
     view.rerender(
       <Activity mode="hidden">
-        <Tree root="/notes2" />
+        <Tree root="/skills/second-skill" />
       </Activity>
     )
     expect(mocks.dispose).not.toHaveBeenCalled()
     view.rerender(
       <Activity mode="visible">
-        <Tree root="/notes2" />
+        <Tree root="/skills/second-skill" />
       </Activity>
     )
-    await waitFor(() => expect(view.getByRole('status').textContent).toBe('/notes2/new.md'))
+    await waitFor(() => expect(view.getByRole('status').textContent).toBe('/skills/second-skill/new.md'))
     expect(mocks.dispose).toHaveBeenCalledExactlyOnceWith('old-root')
-    act(() => oldPublish?.({ treeId: 'old-root', revision: 1, event: { type: 'removed', path: '/notes/old.md' } }))
+    act(() =>
+      oldPublish?.({
+        treeId: 'old-root',
+        revision: 1,
+        event: { type: 'removed', path: '/skills/cherry-browser/old.md' }
+      })
+    )
     expect(onMutation).not.toHaveBeenCalled()
-    const event: TreeMutationEvent = { type: 'removed', path: '/notes2/new.md' }
+    const event: TreeMutationEvent = { type: 'removed', path: '/skills/second-skill/new.md' }
     act(() => publish?.({ treeId: 'new-root', revision: 1, event }))
     expect(onMutation).toHaveBeenCalledExactlyOnceWith(event)
-    expect(view.getByRole('status').textContent).toBe('/notes2')
+    expect(view.getByRole('status').textContent).toBe('/skills/second-skill')
   })
 
   it('takes a fresh snapshot after an inactive tree has released its watcher', async () => {
     mocks.create
-      .mockResolvedValueOnce({ treeId: 'old', revision: 0, snapshot: makeSnapshot('/notes', ['old.md']) })
-      .mockResolvedValueOnce({ treeId: 'fresh', revision: 0, snapshot: makeSnapshot('/notes', ['fresh.md']) })
+      .mockResolvedValueOnce({
+        treeId: 'old',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['old.md'])
+      })
+      .mockResolvedValueOnce({
+        treeId: 'fresh',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['fresh.md'])
+      })
     function Tree() {
-      const tree = useDirectoryTree('/notes')
+      const tree = useDirectoryTree('/skills/cherry-browser')
       return <output>{tree.treeId}</output>
     }
     const view = render(
@@ -561,7 +583,11 @@ describe('useDirectoryTree', () => {
   })
 
   it('ignores file.tree.mutation payloads whose treeId does not match', async () => {
-    mocks.create.mockResolvedValue({ treeId: 'live-tree', revision: 0, snapshot: makeSnapshot('/notes', ['a.md']) })
+    mocks.create.mockResolvedValue({
+      treeId: 'live-tree',
+      revision: 0,
+      snapshot: makeSnapshot('/skills/cherry-browser', ['a.md'])
+    })
     let pushListener: ((payload: TreeMutationPushPayload) => void) | null = null
     mocks.onMutation.mockImplementation((cb) => {
       pushListener = cb
@@ -570,7 +596,7 @@ describe('useDirectoryTree', () => {
       }
     })
 
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
     await waitFor(() => {
       expect(result.current.root).not.toBeNull()
     })
@@ -579,9 +605,9 @@ describe('useDirectoryTree', () => {
     const strayEvent: TreeMutationEvent = {
       type: 'added',
       kind: 'file',
-      path: '/notes/stray.md',
+      path: '/skills/cherry-browser/stray.md',
       basename: 'stray.md',
-      parentPath: '/notes'
+      parentPath: '/skills/cherry-browser'
     }
     act(() => {
       pushListener?.({ treeId: 'other-tree', revision: 1, event: strayEvent })
@@ -592,7 +618,11 @@ describe('useDirectoryTree', () => {
   })
 
   it('applies a mutation delivered during activation after the snapshot', async () => {
-    mocks.create.mockResolvedValue({ treeId: 't-handoff', revision: 4, snapshot: makeSnapshot('/notes', []) })
+    mocks.create.mockResolvedValue({
+      treeId: 't-handoff',
+      revision: 4,
+      snapshot: makeSnapshot('/skills/cherry-browser', [])
+    })
     let pushListener: ((payload: TreeMutationPushPayload) => void) | null = null
     mocks.onMutation.mockImplementation((cb) => {
       pushListener = cb
@@ -607,15 +637,15 @@ describe('useDirectoryTree', () => {
         event: {
           type: 'added',
           kind: 'file',
-          path: '/notes/generated.md',
+          path: '/skills/cherry-browser/generated.md',
           basename: 'generated.md',
-          parentPath: '/notes'
+          parentPath: '/skills/cherry-browser'
         }
       })
       return true
     })
 
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
 
     await waitFor(() => {
       expect(result.current.root?.hasChild('generated.md')).toBe(true)
@@ -628,15 +658,17 @@ describe('useDirectoryTree', () => {
     // which happens only after `activate` has flushed the buffered mutations — so
     // an external edit in that window would otherwise never reach it.
     const onMutation = vi.fn()
-    const updatedEvent: TreeMutationEvent = {
-      type: 'updated',
-      path: '/notes/watched.md',
-      stats: { mtime: 42, birthtime: 1 }
+    const addedEvent: TreeMutationEvent = {
+      type: 'added',
+      kind: 'file',
+      path: '/skills/cherry-browser/reference.md',
+      basename: 'reference.md',
+      parentPath: '/skills/cherry-browser'
     }
     mocks.create.mockResolvedValue({
       treeId: 't-side',
       revision: 7,
-      snapshot: makeSnapshot('/notes', ['watched.md'])
+      snapshot: makeSnapshot('/skills/cherry-browser', ['guide.md'])
     })
     let pushListener: ((payload: TreeMutationPushPayload) => void) | null = null
     mocks.onMutation.mockImplementation((cb) => {
@@ -646,21 +678,25 @@ describe('useDirectoryTree', () => {
       }
     })
     mocks.activate.mockImplementation(async () => {
-      pushListener?.({ treeId: 't-side', revision: 8, event: updatedEvent })
+      pushListener?.({ treeId: 't-side', revision: 8, event: addedEvent })
       return true
     })
 
-    const { result } = renderHook(() => useDirectoryTree('/notes', undefined, onMutation))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser', undefined, onMutation))
 
     await waitFor(() => {
       expect(result.current.treeId).toBe('t-side')
     })
-    expect(onMutation).toHaveBeenCalledWith(updatedEvent)
+    expect(onMutation).toHaveBeenCalledWith(addedEvent)
   })
 
   it('does not forward another tree’s mutations to the side-consumer callback', async () => {
     const onMutation = vi.fn()
-    mocks.create.mockResolvedValue({ treeId: 't-own', revision: 0, snapshot: makeSnapshot('/notes', []) })
+    mocks.create.mockResolvedValue({
+      treeId: 't-own',
+      revision: 0,
+      snapshot: makeSnapshot('/skills/cherry-browser', [])
+    })
     let pushListener: ((payload: TreeMutationPushPayload) => void) | null = null
     mocks.onMutation.mockImplementation((cb) => {
       pushListener = cb
@@ -669,7 +705,7 @@ describe('useDirectoryTree', () => {
       }
     })
 
-    const { result } = renderHook(() => useDirectoryTree('/notes', undefined, onMutation))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser', undefined, onMutation))
     await waitFor(() => {
       expect(result.current.root).not.toBeNull()
     })
@@ -678,7 +714,7 @@ describe('useDirectoryTree', () => {
       pushListener?.({
         treeId: 'other-tree',
         revision: 1,
-        event: { type: 'updated', path: '/notes/stray.md', stats: { mtime: 1, birthtime: 1 } }
+        event: { type: 'removed', path: '/skills/cherry-browser/stray.md' }
       })
     })
 
@@ -687,8 +723,12 @@ describe('useDirectoryTree', () => {
 
   it('recovers a forward revision gap with a new authoritative snapshot', async () => {
     mocks.create
-      .mockResolvedValueOnce({ treeId: 't-gap', revision: 2, snapshot: makeSnapshot('/notes', []) })
-      .mockResolvedValue({ treeId: 't-fresh', revision: 0, snapshot: makeSnapshot('/notes', ['fresh.md']) })
+      .mockResolvedValueOnce({ treeId: 't-gap', revision: 2, snapshot: makeSnapshot('/skills/cherry-browser', []) })
+      .mockResolvedValue({
+        treeId: 't-fresh',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['fresh.md'])
+      })
     let pushListener: ((payload: TreeMutationPushPayload) => void) | null = null
     mocks.onMutation.mockImplementation((cb) => {
       pushListener = cb
@@ -697,7 +737,7 @@ describe('useDirectoryTree', () => {
       }
     })
 
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
     await waitFor(() => {
       expect(result.current.root).not.toBeNull()
     })
@@ -709,30 +749,38 @@ describe('useDirectoryTree', () => {
         event: {
           type: 'added',
           kind: 'file',
-          path: '/notes/skipped.md',
+          path: '/skills/cherry-browser/skipped.md',
           basename: 'skipped.md',
-          parentPath: '/notes'
+          parentPath: '/skills/cherry-browser'
         }
       })
     })
 
-    await waitFor(() => expect(result.current.getNode('/notes/fresh.md')).not.toBeNull())
+    await waitFor(() => expect(result.current.getNode('/skills/cherry-browser/fresh.md')).not.toBeNull())
     expect(result.current.treeId).toBe('t-fresh')
     expect(result.current.error).toBeNull()
-    expect(result.current.getNode('/notes/skipped.md')).toBeNull()
+    expect(result.current.getNode('/skills/cherry-browser/skipped.md')).toBeNull()
   })
 
   it('retakes the handshake when main refuses activation, and publishes the fresh snapshot', async () => {
     vi.spyOn(loggerService, 'warn').mockImplementation(() => undefined)
     mocks.create
-      .mockResolvedValueOnce({ treeId: 't-refused', revision: 0, snapshot: makeSnapshot('/notes', ['stale.md']) })
-      .mockResolvedValueOnce({ treeId: 't-retry', revision: 3, snapshot: makeSnapshot('/notes', ['fresh.md']) })
+      .mockResolvedValueOnce({
+        treeId: 't-refused',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['stale.md'])
+      })
+      .mockResolvedValueOnce({
+        treeId: 't-retry',
+        revision: 3,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['fresh.md'])
+      })
     // Main dropped the first consumer (pending overflow) before it could activate.
     mocks.activate.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     const firstUnsub = vi.fn()
     mocks.onMutation.mockReturnValueOnce(firstUnsub).mockReturnValue(() => {})
 
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
 
     await waitFor(() => {
       expect(result.current.treeId).toBe('t-retry')
@@ -753,12 +801,12 @@ describe('useDirectoryTree', () => {
     mocks.create.mockImplementation(async () => ({
       treeId: 't-loop',
       revision: 0,
-      snapshot: makeSnapshot('/notes', [])
+      snapshot: makeSnapshot('/skills/cherry-browser', [])
     }))
     mocks.activate.mockResolvedValue(false)
     mocks.onMutation.mockReturnValue(() => {})
 
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
 
     await waitFor(() => {
       expect(result.current.error?.message).toContain('refused activation 3 times')
@@ -771,7 +819,11 @@ describe('useDirectoryTree', () => {
 
   it('does not publish the snapshot when the activation replay itself gapped', async () => {
     vi.spyOn(loggerService, 'error').mockImplementation(() => undefined)
-    mocks.create.mockResolvedValue({ treeId: 't-gap-activate', revision: 2, snapshot: makeSnapshot('/notes', []) })
+    mocks.create.mockResolvedValue({
+      treeId: 't-gap-activate',
+      revision: 2,
+      snapshot: makeSnapshot('/skills/cherry-browser', [])
+    })
     let pushListener: ((payload: TreeMutationPushPayload) => void) | null = null
     mocks.onMutation.mockImplementation((cb) => {
       pushListener = cb
@@ -786,12 +838,12 @@ describe('useDirectoryTree', () => {
       pushListener?.({
         treeId: 't-gap-activate',
         revision: 9,
-        event: { type: 'removed', path: '/notes/gone.md' }
+        event: { type: 'removed', path: '/skills/cherry-browser/gone.md' }
       })
       return true
     })
 
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
 
     await waitFor(() => {
       expect(result.current.error?.message).toContain('expected 3, received 9')
@@ -804,20 +856,28 @@ describe('useDirectoryTree', () => {
 
   it('ignores the old stream after recovering from a revision gap', async () => {
     mocks.create
-      .mockResolvedValueOnce({ treeId: 'old', revision: 0, snapshot: makeSnapshot('/notes', ['a.md']) })
-      .mockResolvedValue({ treeId: 'fresh', revision: 0, snapshot: makeSnapshot('/notes', ['fresh.md']) })
+      .mockResolvedValueOnce({ treeId: 'old', revision: 0, snapshot: makeSnapshot('/skills/cherry-browser', ['a.md']) })
+      .mockResolvedValue({
+        treeId: 'fresh',
+        revision: 0,
+        snapshot: makeSnapshot('/skills/cherry-browser', ['fresh.md'])
+      })
     let listener: ((payload: TreeMutationPushPayload) => void) | undefined
     mocks.onMutation.mockImplementation((callback) => {
       listener = callback
       return () => {}
     })
-    const { result } = renderHook(() => useDirectoryTree('/notes'))
+    const { result } = renderHook(() => useDirectoryTree('/skills/cherry-browser'))
     await waitFor(() => expect(result.current.treeId).toBe('old'))
     const obsolete = listener
-    act(() => obsolete?.({ treeId: 'old', revision: 2, event: { type: 'removed', path: '/notes/a.md' } }))
+    act(() =>
+      obsolete?.({ treeId: 'old', revision: 2, event: { type: 'removed', path: '/skills/cherry-browser/a.md' } })
+    )
     await waitFor(() => expect(result.current.treeId).toBe('fresh'))
-    act(() => obsolete?.({ treeId: 'old', revision: 3, event: { type: 'removed', path: '/notes/fresh.md' } }))
-    expect(result.current.getNode('/notes/fresh.md')).not.toBeNull()
+    act(() =>
+      obsolete?.({ treeId: 'old', revision: 3, event: { type: 'removed', path: '/skills/cherry-browser/fresh.md' } })
+    )
+    expect(result.current.getNode('/skills/cherry-browser/fresh.md')).not.toBeNull()
     expect(result.current.error).toBeNull()
   })
 })

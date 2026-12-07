@@ -157,14 +157,14 @@ describe.skipIf(!ripgrepAvailable)('listDirectory (list mode, no searchPattern)'
   it.each(['.cache', 'build'])(
     'lists files below an excluded ancestor %s while excluding matching children',
     async (ancestor) => {
-      const root = path.join(tmp, ancestor, 'notes')
+      const root = path.join(tmp, ancestor, 'skills')
       await mkdir(path.join(root, 'build'), { recursive: true })
-      await writeFile(path.join(root, 'visible-note.md'), 'saved note')
+      await writeFile(path.join(root, 'visible-skill.md'), 'saved skill')
       await writeFile(path.join(root, '.hidden.md'), 'hidden')
       await writeFile(path.join(root, 'build', 'generated.md'), 'generated')
 
       expect(await listDirectory(root, { includeDirectories: false })).toEqual([
-        path.join(root, 'visible-note.md').replace(/\\/g, '/')
+        path.join(root, 'visible-skill.md').replace(/\\/g, '/')
       ])
     }
   )
@@ -233,20 +233,20 @@ describe.skipIf(!ripgrepAvailable)('listDirectory (search mode, fuzzy + maxEntri
   })
 
   it('finds files below an excluded ancestor during fuzzy search', async () => {
-    const root = path.join(tmp, '.cache', 'notes')
+    const root = path.join(tmp, '.cache', 'skills')
     await mkdir(path.join(root, 'build'), { recursive: true })
-    await writeFile(path.join(root, 'target-note.md'), 'saved note')
-    await writeFile(path.join(root, '.hidden-target-note.md'), 'hidden note')
+    await writeFile(path.join(root, 'target-skill.md'), 'saved skill')
+    await writeFile(path.join(root, '.hidden-target-skill.md'), 'hidden skill')
     await writeFile(path.join(root, 'build', 'target-generated.md'), 'generated')
-    expect(await listDirectory(root, { includeDirectories: false, searchPattern: 'trgtn' })).toEqual([
-      path.join(root, 'target-note.md').replace(/\\/g, '/')
+    expect(await listDirectory(root, { includeDirectories: false, searchPattern: 'trgts' })).toEqual([
+      path.join(root, 'target-skill.md').replace(/\\/g, '/')
     ])
   })
 
   it('allows hidden fuzzy candidates only when explicitly requested', async () => {
-    const root = path.join(tmp, '.cache', 'notes')
+    const root = path.join(tmp, '.cache', 'skills')
     await mkdir(root, { recursive: true })
-    await writeFile(path.join(root, '.hidden-target.md'), 'hidden note')
+    await writeFile(path.join(root, '.hidden-target.md'), 'hidden skill')
 
     expect(
       await listDirectory(root, { includeDirectories: false, includeHidden: true, searchPattern: 'trgt' })
@@ -374,18 +374,18 @@ describe.skipIf(!ripgrepAvailable)('listDirectory (search mode, fuzzy + maxEntri
   })
 
   it('excludes matching directories from a file-only fuzzy search', async () => {
-    await mkdir(path.join(tmp, 'notes-folder'))
-    await writeFile(path.join(tmp, 'notes-file.md'), 'notes')
+    await mkdir(path.join(tmp, 'skills-folder'))
+    await writeFile(path.join(tmp, 'skills-file.md'), 'skills')
 
     const results = await listDirectoryEntries(tmp, {
       includeFiles: true,
       includeDirectories: false,
-      searchPattern: 'notes'
+      searchPattern: 'skills'
     })
 
     expect(results).toEqual([
       {
-        path: path.join(tmp, 'notes-file.md').replace(/\\/g, '/'),
+        path: path.join(tmp, 'skills-file.md').replace(/\\/g, '/'),
         isDirectory: false
       }
     ])

@@ -5,7 +5,6 @@ import type { FileProcessingTask } from '@shared/data/types/fileProcessing'
 import type { Currency } from '@shared/data/types/model'
 import type { CherryCloudPlanModel } from '@shared/ipc/schemas/cherryCloud'
 import type { AutoBackupEvent, AutoBackupType } from '@shared/types/backup'
-import type { AbsoluteFilePath } from '@shared/types/file'
 import type { MarketplaceSkillMember, SkillSubscriptionSnapshot } from '@shared/types/skillMarketplace'
 import type { StorageHealth } from '@shared/types/storageMonitor'
 
@@ -149,9 +148,6 @@ export type UseCacheSchema = {
   // Knowledge recall test query history (session-only)
   'knowledge.recall.search_queries': Record<string, string[]>
 
-  // Notes page state
-  'notes.active_file_path': AbsoluteFilePath | undefined
-
   // Topic management
   'topic.renaming': string[]
   'topic.newly_renamed': string[]
@@ -226,7 +222,6 @@ export const DefaultUseCache: UseCacheSchema = {
   'ui.window.chat.topic.expansion.time': [],
   'ui.window.chat.topic.expansion.assistant': null,
   'knowledge.recall.search_queries': {},
-  'notes.active_file_path': undefined,
 
   // Topic management
   'topic.renaming': [],

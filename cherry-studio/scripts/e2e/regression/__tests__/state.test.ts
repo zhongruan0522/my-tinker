@@ -33,11 +33,11 @@ describe('Playwright run state', () => {
       platform: 'macos',
       ref: 'main',
       runner: 'macos-latest',
-      task: 'notes'
+      task: 'paintings'
     })
-    expect(Object.keys(run.phases)).toEqual(['basicFeatures', 'notes'])
-    expect(run.cases['N-01'].status).toBe('pending')
-    expect(run.cases['MP-76'].status).toBe('pending')
+    expect(Object.keys(run.phases)).toEqual(['images'])
+    expect(run.cases['MP-91'].status).toBe('pending')
+    expect(run.cases['S-01'].status).toBe('not_applicable')
     expect(run.cases['MARKET-01'].status).toBe('not_applicable')
   })
 
@@ -118,7 +118,7 @@ describe('Playwright run state', () => {
     )
 
     expect(run.cases['S-01'].status).toBe('blocked')
-    expect(run.cases['N-01'].status).toBe('blocked')
+    expect(run.cases['MARKET-01'].status).toBe('blocked')
     expect(getRunVerdict(run)).toBe('mock_blocked')
   })
 
@@ -176,7 +176,7 @@ describe('Playwright run state', () => {
     })
 
     expect(run.cases['S-01'].status).toBe('pending')
-    expect(run.cases['N-01']).toMatchObject({
+    expect(run.cases['MARKET-01']).toMatchObject({
       status: 'not_applicable',
       summary: 'Not selected by task startup-smoke'
     })
@@ -202,7 +202,7 @@ describe('Playwright run state', () => {
 
     expect(() => recordSelection(run, 'startup', [])).toThrow('collected no cases')
     expect(() => recordSelection(run, 'startup', ['S-01', 'S-01'])).toThrow('collected duplicate cases')
-    expect(() => recordSelection(run, 'notes', ['S-01'])).toThrow('Unknown or unselected regression phase')
+    expect(() => recordSelection(run, 'images', ['S-01'])).toThrow('Unknown or unselected regression phase')
   })
 })
 

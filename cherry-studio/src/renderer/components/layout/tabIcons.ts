@@ -4,7 +4,6 @@ import {
   Globe,
   Languages,
   MessageCircle,
-  NotepadText,
   Palette,
   Rocket,
   ScanSearch,
@@ -33,7 +32,6 @@ export const ROUTE_ICONS: Record<string, IconComponent> = {
   '/app/knowledge': FileSearch,
   '/app/file-preview': ScanSearch,
   '/app/files': Folder,
-  '/app/notes': NotepadText,
   '/app/release-notes': Sparkles,
   '/settings': Settings
 }

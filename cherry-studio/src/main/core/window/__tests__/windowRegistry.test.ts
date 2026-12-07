@@ -216,17 +216,6 @@ describe('mergeWindowOptions', () => {
   })
 })
 
-describe('WINDOW_TYPE_REGISTRY Print window — domain-loaded print surface', () => {
-  it('leaves content loading and visibility to PrintService', () => {
-    const metadata = WINDOW_TYPE_REGISTRY[WindowType.Print]
-
-    expect(metadata).toBeDefined()
-    expect(metadata?.htmlPath).toBe('')
-    expect(metadata?.preload).toBe('')
-    expect(metadata?.showMode).toBe('manual')
-  })
-})
-
 // Regression guard for issue #18186: a warm-created standby SubWindow is always
 // resident (pooled + standbySize:1 + warmup:'eager'). If it does not opt out of
 // Dock contribution, windowContributesToDock() returns true for it and the Dock

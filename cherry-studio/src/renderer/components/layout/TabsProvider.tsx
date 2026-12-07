@@ -55,7 +55,14 @@ function hibernateTab(tab: Tab, hibernatedIds: ReadonlySet<string>): Tab {
 }
 
 // Routes no longer served — their orphaned tabs are dropped when a session is restored.
-const RETIRED_ROUTE_PATHS = ['/app/library', '/app/mini-app', '/app/code', '/app/openclaw', '/settings/local-agents']
+const RETIRED_ROUTE_PATHS = [
+  '/app/library',
+  '/app/mini-app',
+  '/app/code',
+  '/app/openclaw',
+  '/settings/local-agents',
+  '/app/notes'
+]
 // Icon descriptors that name no icon of the application: a stored tab that carries one is restored without an icon.
 const RETIRED_TAB_ICON_PREFIX = 'cli:'
 

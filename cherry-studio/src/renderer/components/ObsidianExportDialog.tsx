@@ -84,7 +84,6 @@ interface PopupContainerProps {
   message?: ExportableMessage
   messages?: ExportableMessage[]
   topic?: Topic
-  rawContent?: string
 }
 
 interface FormRowProps {
@@ -199,8 +198,7 @@ const PopupContainer: React.FC<PopupContainerProps> = ({
   resolve,
   message,
   messages,
-  topic,
-  rawContent
+  topic
 }) => {
   const [defaultObsidianVault] = usePreference('data.integration.obsidian.default_vault')
   const [properties, setProperties] = useState({
@@ -261,9 +259,7 @@ const PopupContainer: React.FC<PopupContainerProps> = ({
     setSubmitting(true)
     try {
       let markdown = ''
-      if (rawContent) {
-        markdown = rawContent
-      } else if (topic) {
+      if (topic) {
         markdown = await topicToMarkdown(topic, exportReasoning, undefined, undefined, undefined, true)
       } else if (messages && messages.length > 0) {
         markdown = await messagesToMarkdown(messages, exportReasoning, undefined, undefined, true)
@@ -483,11 +479,9 @@ const PopupContainer: React.FC<PopupContainerProps> = ({
               </Button>
             </div>
           </FormRow>
-          {!rawContent && (
-            <FormRow label={i18n.t('chat.topics.export.obsidian_reasoning')}>
-              <Switch checked={exportReasoning} onCheckedChange={setExportReasoning} />
-            </FormRow>
-          )}
+          <FormRow label={i18n.t('chat.topics.export.obsidian_reasoning')}>
+            <Switch checked={exportReasoning} onCheckedChange={setExportReasoning} />
+          </FormRow>
         </div>
         <DialogFooter className="shrink-0">
           <Button type="button" variant="outline" onClick={handleCancel}>

@@ -1497,8 +1497,7 @@ export default function ComposerSurfaceRuntime({
           if (handledByQuickPanel) return true
           return source.onKeyDown?.(props) ?? false
         },
-        onExit: (options) => {
-          source.onExit?.(options)
+        onExit: () => {
           const panelGeneration = quickPanelRef.current.getPanelGeneration()
 
           window.setTimeout(() => {

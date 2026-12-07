@@ -10,7 +10,7 @@ import { FileEditSessionContext, useFileEditSession } from '../useFileEditSessio
 
 const ipc = vi.hoisted(() => ({ request: vi.fn(), on: vi.fn(() => () => {}) }))
 vi.mock('@renderer/ipc', () => ({ ipcApi: ipc }))
-const handle = { kind: 'path', path: AbsoluteFilePathSchema.parse('/notes/A.md') } as const
+const handle = { kind: 'path', path: AbsoluteFilePathSchema.parse('/skills/A.md') } as const
 let manager: FileEditSessionManager
 let disk: Uint8Array
 let writes: Uint8Array[]
@@ -46,7 +46,7 @@ afterEach(() => {
 
 it('preserves BOM, CRLF and raw Markdown on untouched load and after an actual edit', async () => {
   disk = new TextEncoder().encode('\ufeff__base__\r\n')
-  const { result } = renderHook(() => useFileEditSession(handle, 'notes'), { wrapper })
+  const { result } = renderHook(() => useFileEditSession(handle, 'skill:test'), { wrapper })
   await waitFor(() => expect(result.current.status).toBe('ready'))
   expect(result.current.draft).toBe('__base__\n')
   await act(async () => result.current.flush())
@@ -75,7 +75,7 @@ it.each<[Uint8Array, string]>([
   [new TextEncoder().encode('a\r\nb\n'), 'mixed-line-endings']
 ])('blocks editing of unsupported text without blocking flush or discard', async (bytes, reason) => {
   disk = bytes
-  const { result } = renderHook(() => useFileEditSession(handle, 'notes'), { wrapper })
+  const { result } = renderHook(() => useFileEditSession(handle, 'skill:test'), { wrapper })
   await waitFor(() => expect(result.current.status).toBe('unsupported'))
   expect(result.current.unsupportedReason).toBe(reason)
   act(() => result.current.setDraft('replacement'))
@@ -88,7 +88,7 @@ it.each<[Uint8Array, string]>([
 })
 
 it('debounces real edits and rejects a callback captured before a document replacement', async () => {
-  const { result } = renderHook(() => useFileEditSession(handle, 'notes'), { wrapper })
+  const { result } = renderHook(() => useFileEditSession(handle, 'skill:test'), { wrapper })
   await waitFor(() => expect(result.current.status).toBe('ready'))
   vi.useFakeTimers()
   const oldEdit = result.current.setDraft

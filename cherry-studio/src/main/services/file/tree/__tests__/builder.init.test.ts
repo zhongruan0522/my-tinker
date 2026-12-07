@@ -26,6 +26,7 @@ function deferred<T>() {
 describe('createDirectoryTree initialization failure cleanup', () => {
   let root: string
   let pauseClose: boolean
+  let startupFailure: Error | undefined
   const watchers: Array<{
     ready: boolean
     closing: boolean
@@ -39,6 +40,7 @@ describe('createDirectoryTree initialization failure cleanup', () => {
   beforeEach(async () => {
     root = await mkdtemp(path.join(tmpdir(), 'cherry-tree-init-'))
     pauseClose = false
+    startupFailure = undefined
     watchers.length = 0
     scan.mockReset().mockResolvedValue([])
     const createWatcher = watcherModule.createDirectoryWatcher
@@ -60,6 +62,11 @@ describe('createDirectoryTree initialization failure cleanup', () => {
         cleanup: close
       }
       watchers.push(control)
+      if (startupFailure) {
+        // The watcher fails as soon as the observation subscribes to it, before it reports ready.
+        const failure = startupFailure
+        queueMicrotask(() => control.emit({ kind: 'error', error: failure }))
+      }
       vi.spyOn(watcher, 'onEvent').mockImplementation((listener) => {
         listeners.add(listener)
         const unsubscribe = subscribe((event) => {
@@ -94,7 +101,7 @@ describe('createDirectoryTree initialization failure cleanup', () => {
     pauseClose = true
     let settled = false
     const failure = new Error('initial scan failed')
-    const result = createDirectoryTree(root, { respectGitignore: false }).catch((error) => {
+    const result = createDirectoryTree(root).catch((error) => {
       settled = true
       return error
     })
@@ -112,7 +119,7 @@ describe('createDirectoryTree initialization failure cleanup', () => {
     const failure = new Error('scanner unavailable')
     scan.mockRejectedValue(failure)
     for (let attempt = 0; attempt < 3; attempt++) {
-      await expect(createDirectoryTree(root, { respectGitignore: false })).rejects.toBe(failure)
+      await expect(createDirectoryTree(root)).rejects.toBe(failure)
       expect(watchers.every((watcher) => watcher.closed && watcher.listeners.size === 0)).toBe(true)
     }
   })
@@ -121,7 +128,7 @@ describe('createDirectoryTree initialization failure cleanup', () => {
     const pendingScan = deferred<string[]>()
     scan.mockReturnValueOnce(pendingScan.promise)
     const failure = new Error('scan interrupted')
-    const result = createDirectoryTree(root, { respectGitignore: false }).catch((error) => error)
+    const result = createDirectoryTree(root).catch((error) => error)
     await vi.waitFor(() => expect(watchers[0]?.ready).toBe(true), { timeout: 4000 })
     watchers[0].emit({ kind: 'add', path: AbsoluteFilePathSchema.parse(path.join(root, 'queued.txt')) })
     pendingScan.reject(failure)
@@ -134,8 +141,8 @@ describe('createDirectoryTree initialization failure cleanup', () => {
     const pendingScan = deferred<string[]>()
     scan.mockReturnValueOnce(pendingScan.promise)
     const failure = new Error('watcher startup failed')
-    const result = createDirectoryTree(root, { respectGitignore: false }).catch((error) => error)
-    watchers[0].emit({ kind: 'error', error: failure })
+    startupFailure = failure
+    const result = createDirectoryTree(root).catch((error) => error)
     expect(await result).toBe(failure)
     expect(watchers[0].closed).toBe(true)
     expect(watchers[0].listeners.size).toBe(0)

@@ -43,7 +43,7 @@ const passthroughRenderList: NonNullable<FileTreeProps['renderList']> = ({ flat,
   <div data-testid="passthrough-list">{flat.map((_item, index) => renderItem(index))}</div>
 )
 
-describe('FileTree - read-only form (no callbacks)', () => {
+describe('FileTree', () => {
   it('renders rows without drag support', () => {
     render(<FileTree nodes={nodes} defaultExpandedIds={new Set(['root'])} renderList={passthroughRenderList} />)
     const rootRow = screen.getByText('Root').closest('[data-node-id="root"]')!
@@ -89,114 +89,6 @@ describe('FileTree - read-only form (no callbacks)', () => {
     render(<FileTree nodes={nodes} onSelectedChange={onSelectedChange} renderList={passthroughRenderList} />)
     await user.click(screen.getByText('Root'))
     expect(onSelectedChange).toHaveBeenCalledWith('root')
-  })
-})
-
-describe('FileTree - editable form (all callbacks)', () => {
-  it('renders rows as draggable when onMove is provided', () => {
-    render(
-      <FileTree
-        nodes={nodes}
-        defaultExpandedIds={new Set(['root'])}
-        onMove={() => {}}
-        renderList={passthroughRenderList}
-      />
-    )
-    const rootRow = screen.getByText('Root').closest('[data-node-id="root"]')!
-    expect(rootRow).toHaveAttribute('draggable', 'true')
-  })
-
-  it('renders the rename input and disables dragging only on that row', () => {
-    render(
-      <FileTree
-        nodes={nodes}
-        defaultExpandedIds={new Set(['root'])}
-        onMove={() => {}}
-        renameSlot={{
-          isRenaming: (n) => n.id === 'a',
-          inputProps: { value: 'A.md', onChange: () => {} }
-        }}
-        renderList={passthroughRenderList}
-      />
-    )
-    const input = screen.getByRole<HTMLInputElement>('textbox')
-    const renamedRow = input.closest('[data-node-id="a"]')!
-    const rootRow = screen.getByText('Root').closest('[data-node-id="root"]')!
-    expect(input.value).toBe('A.md')
-    expect(renamedRow).toHaveAttribute('draggable', 'false')
-    expect(rootRow).toHaveAttribute('draggable', 'true')
-  })
-
-  it('renders row extras without selecting or expanding their row', async () => {
-    const onSelectedChange = vi.fn()
-    const user = userEvent.setup()
-    render(
-      <FileTree
-        nodes={nodes}
-        defaultExpandedIds={new Set(['root'])}
-        onSelectedChange={onSelectedChange}
-        renderRowExtras={(n) => (
-          <button type="button" data-testid={`extra-${n.id}`}>
-            extra
-          </button>
-        )}
-        renderList={passthroughRenderList}
-      />
-    )
-
-    await user.click(screen.getByTestId('extra-root'))
-
-    expect(screen.getByTestId('extra-a')).toBeInTheDocument()
-    expect(screen.getByText('A.md')).toBeInTheDocument()
-    expect(onSelectedChange).not.toHaveBeenCalled()
-  })
-
-  it('renders row detail below the row without selecting or collapsing it', async () => {
-    const onSelectedChange = vi.fn()
-    const user = userEvent.setup()
-    render(
-      <FileTree
-        nodes={nodes}
-        defaultExpandedIds={new Set(['root'])}
-        onSelectedChange={onSelectedChange}
-        renderRowDetail={(n) => (
-          <button type="button" data-testid={`detail-${n.id}`}>
-            detail
-          </button>
-        )}
-        renderList={passthroughRenderList}
-      />
-    )
-
-    const rootRow = screen.getByRole('treeitem', { name: 'Root' })
-    const rootDetail = screen.getByTestId('detail-root')
-    expect(rootRow).not.toContainElement(rootDetail)
-
-    await user.click(rootDetail)
-
-    expect(onSelectedChange).not.toHaveBeenCalled()
-    expect(screen.getByText('A.md')).toBeInTheDocument()
-  })
-
-  it('stops row context-menu events after opening the row menu', () => {
-    const onWrapperContextMenu = vi.fn()
-
-    render(
-      <div onContextMenu={onWrapperContextMenu}>
-        <FileTree
-          nodes={nodes}
-          defaultExpandedIds={new Set(['root'])}
-          getMenuItems={(n) => [{ type: 'item', id: `menu-${n.id}`, label: `Menu for ${n.name}`, onSelect: () => {} }]}
-          renderList={passthroughRenderList}
-        />
-      </div>
-    )
-
-    const rootRow = screen.getByText('Root').closest('[data-node-id="root"]')!
-    fireEvent.contextMenu(rootRow)
-
-    expect(screen.getByText('Menu for Root')).toBeInTheDocument()
-    expect(onWrapperContextMenu).not.toHaveBeenCalled()
   })
 })
 

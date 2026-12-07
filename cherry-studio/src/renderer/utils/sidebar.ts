@@ -19,7 +19,7 @@ export interface SidebarNavContext {
  * The chat app holds conversations (topics) and carries a
  * `conversationRoute`: the conversation-key↔URL mapping. Which
  * conversation a bare entry lands on is resolved by the route's own `beforeLoad`
- * interceptor, not here. Apps without it (files / notes / paintings / …) are
+ * interceptor, not here. Apps without it (files / paintings / …) are
  * plain route entries.
  */
 export interface SidebarConversationRoute {
@@ -76,10 +76,6 @@ const SIDEBAR_APP_DEFINITIONS = [
   {
     id: 'files',
     routePrefix: '/app/files'
-  },
-  {
-    id: 'notes',
-    routePrefix: '/app/notes'
   },
   { id: 'api_gateway', routePrefix: '/app/api-gateway' }
 ] as const satisfies readonly SidebarAppDefinition[]

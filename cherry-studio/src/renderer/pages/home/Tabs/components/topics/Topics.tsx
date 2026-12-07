@@ -42,7 +42,6 @@ import { useConversationNavigation } from '@renderer/hooks/useConversationNaviga
 import { useCurrentDayStart } from '@renderer/hooks/useCurrentDayStart'
 import { useGroupReorder, useGroups } from '@renderer/hooks/useGroups'
 import { useImageCaptureTargets } from '@renderer/hooks/useImageCaptureTargets'
-import { useNotesSettings } from '@renderer/hooks/useNotesSettings'
 import { useOptimisticResourceName } from '@renderer/hooks/useOptimisticResourceName'
 import { usePins } from '@renderer/hooks/usePins'
 import { useSidebarShortcuts } from '@renderer/hooks/useSidebarShortcuts'
@@ -214,7 +213,6 @@ export function Topics({
   const isWindowFrame = useWindowFrame().mode === 'window'
   const groupNow = useCurrentDayStart()
 
-  const { notesPath } = useNotesSettings()
   const {
     updateTopic: patchTopic,
     deleteTopic: deleteTopicById,
@@ -1650,7 +1648,6 @@ export function Topics({
             displayMode={displayMode}
             exportMenuOptions={exportMenuOptions}
             listRef={listRef}
-            notesPath={notesPath}
             onAutoRename={handleAutoRename}
             onClearMessages={handleClearMessages}
             onDeleteFromMenu={handleDeleteTopicFromMenu}

@@ -87,12 +87,6 @@ vi.mock('@tanstack/react-virtual', () => ({
   )
 }))
 
-const notesSettingsMocks = vi.hoisted(() => ({
-  useNotesSettings: vi.fn(() => ({ notesPath: '/notes' }))
-}))
-
-vi.mock('@renderer/hooks/useNotesSettings', () => notesSettingsMocks)
-
 const groupReorderMocks = vi.hoisted(() => ({
   reorderGroup: vi.fn().mockResolvedValue(undefined)
 }))
@@ -338,7 +332,6 @@ vi.mock('@renderer/services/ExportService', () => ({
   exportMarkdownToSiyuan: vi.fn(),
   exportMarkdownToYuque: vi.fn(),
   exportTopicAsMarkdown: vi.fn(),
-  exportTopicToNotes: vi.fn(),
   exportTopicToNotion: vi.fn(),
   topicToMarkdown: vi.fn().mockResolvedValue('# topic')
 }))
@@ -403,7 +396,6 @@ vi.mock('react-i18next', () => ({
         if (key === 'assistants.presets.manage.title') return 'Manage Assistants'
         if (key === 'chat.topics.clear.title') return 'Clear messages'
         if (key === 'chat.input.clear.title') return 'Clear all messages?'
-        if (key === 'notes.save') return 'Save to notes'
         if (key === 'chat.save.topic.knowledge.menu_title') return 'Save to knowledge base'
         if (key === 'chat.save.topic.knowledge.title') return 'Save to knowledge base'
         if (key === 'chat.topics.copy.title') return 'Copy'

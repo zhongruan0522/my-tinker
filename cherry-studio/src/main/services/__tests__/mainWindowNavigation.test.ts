@@ -312,6 +312,8 @@ describe('mainWindowNavigation', () => {
     it('rejects unknown routes', () => {
       expect(isAllowedRoute('/definitely-not-a-route')).toBe(false)
       expect(isAllowedRoute('/knowledge-legacy')).toBe(false)
+      expect(isAllowedRoute('/notes')).toBe(false)
+      expect(isAllowedRoute('/notes/a.md')).toBe(false)
     })
   })
 })

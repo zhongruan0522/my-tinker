@@ -141,7 +141,6 @@ export const SIDEBAR_FAVORITES = [
   'translate',
   'knowledge',
   'files',
-  'notes',
   'api_gateway'
 ] as const
 

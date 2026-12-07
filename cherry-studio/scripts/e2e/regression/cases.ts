@@ -9,13 +9,6 @@ export const REGRESSION_CASES = [
     tasks: ['startup-smoke']
   },
   {
-    id: 'N-01',
-    capabilities: [],
-    phase: 'basicFeatures',
-    title: 'Create and save a note',
-    tasks: ['notes', 'notes-smoke']
-  },
-  {
     id: 'MARKET-01',
     title: 'Browse marketplace resources and open MCP management',
     tasks: ['marketplace', 'marketplace-smoke'],
@@ -121,13 +114,6 @@ export const REGRESSION_CASES = [
     capabilities: ['desktopAutomation']
   },
   { id: 'MP-62', title: 'Fetch link sources', tasks: ['knowledge'], phase: 'knowledge', capabilities: [] },
-  {
-    id: 'MP-63',
-    title: 'Note sources',
-    tasks: ['knowledge'],
-    phase: 'knowledge',
-    capabilities: []
-  },
   {
     id: 'MP-64',
     title: 'Resolve duplicate source names',
@@ -314,49 +300,6 @@ export const REGRESSION_CASES = [
     tasks: ['chat-core', 'code-block-toolbar'],
     phase: 'chatCore',
     capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-11',
-    title: 'Notes and export',
-    tasks: ['notes', 'notes-export'],
-    phase: 'notes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-74',
-    title: 'Markdown editing, autosave, and conflicts',
-    tasks: ['notes'],
-    phase: 'notes',
-    capabilities: []
-  },
-  {
-    id: 'MP-75',
-    title: 'Drag to import Markdown files or folders',
-    tasks: ['notes'],
-    phase: 'notes',
-    capabilities: []
-  },
-  { id: 'MP-76', title: 'Search notes by name and content', tasks: ['notes'], phase: 'notes', capabilities: [] },
-  {
-    id: 'MP-77',
-    title: 'Export notes to PDF or Word and print',
-    tasks: ['notes'],
-    phase: 'notes',
-    capabilities: ['desktopAutomation']
-  },
-  {
-    id: 'MP-78',
-    title: 'Star and sort notes',
-    tasks: ['notes'],
-    phase: 'notes',
-    capabilities: []
-  },
-  {
-    id: 'MP-79',
-    title: 'Export notes to a knowledge base',
-    tasks: ['notes', 'note-knowledge-export'],
-    phase: 'notes',
-    capabilities: []
   },
   {
     id: 'MP-81',

@@ -283,8 +283,8 @@ describe('pathRegistry.shouldAutoEnsure', () => {
       expect(shouldAutoEnsure('app.session.cache')).toBe(true)
     })
 
-    it('returns true for feature.notes.data', () => {
-      expect(shouldAutoEnsure('feature.notes.data')).toBe(true)
+    it('returns true for feature.knowledgebase.data', () => {
+      expect(shouldAutoEnsure('feature.knowledgebase.data')).toBe(true)
     })
 
     it('returns true for feature.files.data', () => {

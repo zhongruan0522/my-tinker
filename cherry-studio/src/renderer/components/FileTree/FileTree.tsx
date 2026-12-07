@@ -21,11 +21,6 @@ const VIRTUAL_OVERSCAN = 10
 /**
  * File-tree component built on top of TreeView.
  *
- * Two interaction modes are achieved purely by which props you pass:
- * - Editable: pass `onMove`, `renameSlot`, and `renderRowExtras` (for menus/buttons).
- * - Read-only: omit those props. The same component renders with drag disabled,
- *   rename disabled, and no trailing slot.
- *
  * The sticky-folder behaviour requires the surrounding scroll container to set
  * `isolation: isolate` to keep sticky headers under sibling UI like a global navbar.
  */
@@ -39,12 +34,6 @@ export function FileTree(props: FileTreeProps) {
     selectedId,
     defaultSelectedId,
     onSelectedChange,
-    onMove,
-    renameSlot,
-    animationSlot,
-    renderRowExtras,
-    renderRowDetail,
-    getMenuItems,
     fileIcon,
     folderIcon,
     showFolderIcons = true,
@@ -56,8 +45,7 @@ export function FileTree(props: FileTreeProps) {
     onSearchKeywordChange,
     searchPlaceholder,
     searchClearLabel,
-    searchClassName,
-    emptyState
+    searchClassName
   } = props
 
   const adapter = useMemo<TreeNodeAdapter<FileTreeNode>>(
@@ -71,20 +59,8 @@ export function FileTree(props: FileTreeProps) {
   )
 
   const renderRow: RenderRowFn<FileTreeNode> = useCallback(
-    (args) => (
-      <FileTreeRow
-        args={args}
-        renameSlot={renameSlot}
-        animationSlot={animationSlot}
-        renderRowExtras={renderRowExtras}
-        renderRowDetail={renderRowDetail}
-        getMenuItems={getMenuItems}
-        fileIcon={fileIcon}
-        folderIcon={folderIcon}
-        showFolderIcons={showFolderIcons}
-      />
-    ),
-    [renameSlot, animationSlot, renderRowExtras, renderRowDetail, getMenuItems, fileIcon, folderIcon, showFolderIcons]
+    (args) => <FileTreeRow args={args} fileIcon={fileIcon} folderIcon={folderIcon} showFolderIcons={showFolderIcons} />,
+    [fileIcon, folderIcon, showFolderIcons]
   )
 
   const defaultRenderList = useCallback(
@@ -112,10 +88,8 @@ export function FileTree(props: FileTreeProps) {
       selectedId={selectedId}
       defaultSelectedId={defaultSelectedId}
       onSelectedChange={onSelectedChange}
-      onMove={onMove}
       renderRow={renderRow}
       renderList={renderList ?? defaultRenderList}
-      emptyState={emptyState}
     />
   )
 

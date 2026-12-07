@@ -24,7 +24,6 @@ import { type NotificationEventSchemas, notificationRequestSchemas } from './not
 import { oauthRequestSchemas } from './oauth'
 import { ovmsRequestSchemas } from './ovms'
 import { pdfjsRequestSchemas } from './pdfjs'
-import { printRequestSchemas } from './print'
 import { profileRequestSchemas } from './profile'
 import { providerRequestSchemas } from './provider'
 import { proxyRequestSchemas } from './proxy'
@@ -76,7 +75,6 @@ export const ipcRequestSchemas = {
   ...oauthRequestSchemas,
   ...ovmsRequestSchemas,
   ...pdfjsRequestSchemas,
-  ...printRequestSchemas,
   ...assistantRequestSchemas,
   ...profileRequestSchemas,
   ...proxyRequestSchemas,

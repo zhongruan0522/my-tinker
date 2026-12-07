@@ -13,8 +13,7 @@
  * from the same module so they can never drift.
  *
  * The tree is a **runtime / render-layer** concern — not coupled to
- * `file_entry` or FileManager ref association tables. Notes joins its
- * sparse-state `noteTable` renderer-side after the tree mirror has been built.
+ * `file_entry` or FileManager ref association tables.
  */
 
 import * as z from 'zod'
@@ -23,14 +22,6 @@ import type { AbsoluteFilePath } from '@shared/types/file'
 
 // ─── Wire DTOs ──────────────────────────────────────────────────────────────
 
-/** Stat fields carried inline when the tree was built with `withStats: true`. */
-export interface TreeNodeStats {
-  /** mtime in ms (epoch). */
-  readonly mtime: number
-  /** Best-effort birthtime in ms; falls back to mtime on filesystems without birth-time. */
-  readonly birthtime: number
-}
-
 /** Serializable wire shape. Mirrors `TreeNode` minus the live `parent` pointer. */
 export interface SerializedTreeNode {
   readonly kind: 'file' | 'directory'
@@ -38,8 +29,6 @@ export interface SerializedTreeNode {
   readonly basename: string
   /** Present iff `kind === 'directory'`. Empty `{}` for empty dirs. */
   readonly children?: Record<string, SerializedTreeNode>
-  /** Present iff the tree was built with `withStats: true`. */
-  readonly stats?: TreeNodeStats
 }
 
 /**
@@ -49,25 +38,8 @@ export interface SerializedTreeNode {
  * impossible.
  */
 export const DirectoryTreeOptionsSchema = z.strictObject({
-  /**
-   * File-extension allowlist (case-insensitive). Empty / omitted means "all
-   * files". Compared against the file basename's last `.`-separated segment.
-   * Example: `['.md']` for the Notes tree.
-   */
-  extensions: z.array(z.string()).optional(),
-
-  /** Honor `.gitignore` etc. Default `true`. Notes opt out (`false`). */
-  respectGitignore: z.boolean().optional(),
-
   /** Include dotfiles / dot-dirs. Default `false`. */
   includeHidden: z.boolean().optional(),
-
-  /**
-   * When `true`, the builder stats every entry up front and exposes
-   * `mtime`/`birthtime` on each node (and `SerializedTreeNode.stats`).
-   * Costs `O(n)` stat calls; only enable when actually needed for sorting.
-   */
-  withStats: z.boolean().optional(),
 
   /** Max depth from root. Default unlimited. */
   maxDepth: z.int().nonnegative().optional(),
@@ -83,15 +55,8 @@ export type DirectoryTreeOptions = z.infer<typeof DirectoryTreeOptionsSchema>
 
 /**
  * Tree mutation pushed from main → renderer as the watcher observes changes.
- *
- * The watcher cannot synthesize `renamed` on its own (chokidar surfaces
- * renames as `unlink` + `add`), so that variant is only emitted via the
- * explicit `file.tree.rename` route — used by callers that already know they
- * just performed a rename (e.g. Notes after `file.rename`). When emitted,
- * the renderer applies it via the `TreeNode.path` setter, preserving node
- * identity through the rename. The chokidar `unlink`/`add` events that
- * arrive shortly after are suppressed by a per-builder dedup window so they
- * don't double-apply.
+ * The watcher surfaces a rename as `unlink` + `add`, so a renamed entry
+ * arrives here as a `removed` followed by an `added`.
  */
 export type TreeMutationEvent =
   | { readonly type: 'status'; readonly coverage: 'stale' | 'unavailable' }
@@ -101,22 +66,10 @@ export type TreeMutationEvent =
       readonly kind: 'file' | 'directory'
       readonly basename: string
       readonly parentPath: string
-      readonly stats?: TreeNodeStats
     }
   | {
       readonly type: 'removed'
       readonly path: string
-    }
-  | {
-      readonly type: 'updated'
-      readonly path: string
-      readonly stats: TreeNodeStats
-    }
-  | {
-      readonly type: 'renamed'
-      readonly oldPath: string
-      readonly newPath: string
-      readonly basename: string
     }
 
 /** Handle returned by the `file.tree.create` route. */
@@ -160,8 +113,6 @@ function dirnameOf(p: string): string {
 export interface TreeNodeInit {
   /** Absolute, forward-slash path. */
   readonly path: string
-  /** Optional initial stats (set when the builder uses `withStats: true`). */
-  readonly stats?: TreeNodeStats
 }
 
 export abstract class TreeNode {
@@ -170,7 +121,6 @@ export abstract class TreeNode {
   protected _path: string
   protected _basename: string
   protected _dirname: string
-  protected _stats: TreeNodeStats | undefined
 
   // WeakMap keeps `parent` reachable for navigation while staying invisible
   // to `JSON.stringify` / structured clone — avoids the cycle problem when
@@ -182,7 +132,6 @@ export abstract class TreeNode {
     this._path = normalized
     this._basename = basenameOf(normalized)
     this._dirname = dirnameOf(normalized)
-    this._stats = init.stats
   }
 
   get path(): string {
@@ -226,14 +175,6 @@ export abstract class TreeNode {
     return TreeNode.parentMap.get(this) ?? null
   }
 
-  /** Stats: present iff the tree was built with `withStats: true`. */
-  get stats(): TreeNodeStats | undefined {
-    return this._stats
-  }
-  set stats(value: TreeNodeStats | undefined) {
-    this._stats = value
-  }
-
   isTreeFile(): this is TreeFile {
     return this.kind === 'file'
   }
@@ -275,13 +216,11 @@ export class TreeFile extends TreeNode {
   }
 
   protected serialize(): SerializedTreeNode {
-    const out: SerializedTreeNode = {
+    return {
       kind: 'file',
       path: this._path,
       basename: this._basename
     }
-    if (this._stats) (out as { stats?: TreeNodeStats }).stats = this._stats
-    return out
   }
 }
 
@@ -404,14 +343,12 @@ export class TreeDir extends TreeNode {
     for (const [name, child] of Object.entries(this._children)) {
       children[name] = child.toJSON()
     }
-    const out: SerializedTreeNode = {
+    return {
       kind: 'directory',
       path: this._path,
       basename: this._basename,
       children
     }
-    if (this._stats) (out as { stats?: TreeNodeStats }).stats = this._stats
-    return out
   }
 }
 
@@ -425,9 +362,9 @@ export class TreeDirRoot extends TreeDir {
 
 export function fromSerialized(json: SerializedTreeNode): TreeNode {
   if (json.kind === 'file') {
-    return new TreeFile({ path: json.path, stats: json.stats })
+    return new TreeFile({ path: json.path })
   }
-  const dir = new TreeDir({ path: json.path, stats: json.stats })
+  const dir = new TreeDir({ path: json.path })
   if (json.children) {
     for (const child of Object.values(json.children)) {
       dir.attachChild(fromSerialized(child))
@@ -441,7 +378,6 @@ export function rootFromSerialized(json: SerializedTreeNode): TreeDirRoot {
     throw new Error('rootFromSerialized: expected directory at the top level')
   }
   const root = new TreeDirRoot(json.path)
-  if (json.stats) root.stats = json.stats
   if (json.children) {
     for (const child of Object.values(json.children)) {
       root.attachChild(fromSerialized(child))

@@ -11,7 +11,7 @@ export {
   textExts,
   videoExts
 } from './fileExtensions'
-export { FILE_NAME_MAX_LENGTH, sanitizeFilename, validateFileName, type ValidateFileNameResult } from './filename'
+export { FILE_NAME_MAX_LENGTH, sanitizeFilename } from './filename'
 export { fileTypeMap, getFileTypeByExt } from './fileType'
 export { createFileEntryHandle, createFilePathHandle, isFileEntryHandle, isFilePathHandle } from './handle'
 export { parseWindowsPath } from './pathSpec'
@@ -38,7 +38,6 @@ export {
   type TreeMutationPushPayload,
   TreeNode,
   type TreeNodeInit,
-  type TreeNodeStats,
   type TreeRootPath
 } from './tree'
 export { fileUrlToPath, isDangerExt, normalizeExt, toFileUrl, toSafeFileUrl, tryFileUrlToPath } from './url'

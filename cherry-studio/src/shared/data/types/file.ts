@@ -626,11 +626,10 @@ export function tagStoredFileRef(id: string): string {
  * string literals rather than `string`. DataApi handlers and query facades use
  * the same tuple for runtime validation and discriminated-union narrowing.
  *
- * Other business domains (note) deliberately do NOT appear here. They will be
- * added when their owning DB tables migrate to v2 — at which point each variant
- * gains its tuple entry, its `createRefSchema` variant, and its FK-constrained
- * association table in one PR. Keeping those surfaces in lockstep prevents the
- * "type declared but schema unaware" gap.
+ * A business domain joins the tuple together with its owning DB table: each new
+ * variant gains its tuple entry, its `createRefSchema` variant, and its
+ * FK-constrained association table in one PR. Keeping those surfaces in lockstep
+ * prevents the "type declared but schema unaware" gap.
  */
 export const allSourceTypes = [
   chatMessageSourceType,

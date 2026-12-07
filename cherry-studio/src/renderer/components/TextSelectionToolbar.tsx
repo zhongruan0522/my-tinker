@@ -1,4 +1,4 @@
-import { Copy, NotebookPen, Quote, Reply } from 'lucide-react'
+import { Copy, Quote, Reply } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -12,10 +12,8 @@ interface TextSelectionToolbarProps {
   children: ReactNode
   onCopy: (selection: Selection) => void
   onQuote: (selection: Selection) => void
-  onSaveToNotes: (selection: Selection) => void
   onStartReply: (selection: Selection) => ReturnType<typeof createQuoteToken> | null
   onSaveReply?: (text: string, quote: ReturnType<typeof createQuoteToken>) => boolean
-  isSavingNote: boolean
 }
 
 const SCOPE_SELECTOR = '[data-selection-actions-scope]'
@@ -37,10 +35,8 @@ export function TextSelectionToolbar({
   children,
   onCopy,
   onQuote,
-  onSaveToNotes,
   onStartReply,
-  onSaveReply,
-  isSavingNote
+  onSaveReply
 }: TextSelectionToolbarProps) {
   const { t } = useTranslation()
   const scopeRef = useRef<HTMLDivElement>(null)
@@ -274,15 +270,6 @@ export function TextSelectionToolbar({
                     {t('chat.message.reply')}
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isSavingNote}
-                  onClick={() => runAction(onSaveToNotes)}>
-                  <NotebookPen aria-hidden="true" />
-                  {t('notes.save')}
-                </Button>
               </>
             )}
           </PopoverContent>

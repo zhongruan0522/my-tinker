@@ -111,7 +111,6 @@ vi.mock('react-i18next', () => ({
           'launchpad.apps': 'Apps',
           'launchpad.pin_to_sidebar': 'Add to Sidebar',
           'launchpad.unpin_from_sidebar': 'Remove from Sidebar',
-          'notes.title': 'Notes',
           'title.launchpad': 'Launchpad',
           'translate.title': 'Translate'
         }[key] ??
@@ -169,7 +168,7 @@ describe('LaunchpadPage', () => {
       .getAllByRole('button')
       .map((button) => button.textContent)
       .filter((label): label is string =>
-        ['Translate', 'Chat', 'Paintings', 'Library', 'Knowledge', 'Files', 'Notes'].includes(label ?? '')
+        ['Translate', 'Chat', 'Paintings', 'Library', 'Knowledge', 'Files'].includes(label ?? '')
       )
 
     expect(appLabels.slice(0, 3)).toEqual(['Translate', 'Chat', 'Paintings'])

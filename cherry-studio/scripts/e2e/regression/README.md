@@ -112,9 +112,8 @@ The owned application remains available between phases; stop it after all phases
 `cases.ts` is the execution manifest. Each case declares `tasks`: the first entry is
 its module task, followed by any focused tasks. Module names follow the case library's
 modules, using English kebab-case without execution-order prefixes. For example,
-`notes` selects all implemented Notes cases across phases, while `notes-smoke` selects
-only the create-and-save scenario. `knowledge` includes the library scenarios and the
-`knowledge-smoke` persistence flow. Phase IDs use camelCase without numeric prefixes
+`knowledge` includes the library scenarios and the `knowledge-smoke` persistence flow,
+while `knowledge-smoke` selects only that flow. Phase IDs use camelCase without numeric prefixes
 and match `tests/e2e/regression/phases/<phaseId>.test.ts`. Their first occurrence in
 the manifest determines execution order; run phases in that order.
 

@@ -127,7 +127,7 @@ describe('command keyboard layers with real UI primitives', () => {
     render(
       <Providers>
         <Counter name="allowed root" command="app.search" options={{ allowInKeyboardLayer: true }} />
-        <Counter name="blocked root" command="app.print" />
+        <Counter name="blocked root" command="app.sidebar.toggle" />
         <Surface name="background" webviewFocused>
           <Dialog>
             <DialogTrigger>Open dialog</DialogTrigger>
@@ -163,7 +163,7 @@ describe('command keyboard layers with real UI primitives', () => {
     expect(screen.getByLabelText('dialog navigation actions')).toHaveTextContent('1')
     expect(pressShortcut(dialog, { key: 'f', code: 'KeyF', shiftKey: true })).toBe(true)
     expect(screen.getByLabelText('allowed root actions')).toHaveTextContent('1')
-    expect(pressShortcut(dialog, { key: 'p', code: 'KeyP' })).toBe(false)
+    expect(pressShortcut(dialog, { key: '[', code: 'BracketLeft' })).toBe(false)
     expect(screen.getByLabelText('blocked root actions')).toHaveTextContent('0')
 
     await user.click(screen.getByRole('button', { name: 'Open nested dialog' }))

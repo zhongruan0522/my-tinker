@@ -61,52 +61,6 @@ let activeWindowsTextFixturePid: number | undefined
 let activeMacTextFixturePath: string | undefined
 let macProductMajor: number | undefined
 
-export function controlMacPrintDialog(paths: RunPaths, action: 'inspect' | 'cancel'): string[] {
-  const record = readAppRecord(paths)
-  if (record.platform !== 'macos') throw new Error('Native print automation requires macOS')
-  assertOwnedProcess(record, record.electronPid, 'electron')
-  const script = `
-    import ApplicationServices
-    import Foundation
-    func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-      var value: CFTypeRef?
-      AXUIElementCopyAttributeValue(element, name as CFString, &value)
-      return value
-    }
-    func descendants(_ element: AXUIElement, _ depth: Int = 0) -> [AXUIElement] {
-      guard depth < 18 else { return [element] }
-      let children = attribute(element, "AXChildren") as? [AXUIElement] ?? []
-      return [element] + children.flatMap { descendants($0, depth + 1) }
-    }
-    let application = AXUIElementCreateApplication(${record.electronPid})
-    let windows = attribute(application, "AXWindows") as? [AXUIElement] ?? []
-    var labels: [String] = []
-    for window in windows {
-      let elements = descendants(window)
-      let text = elements.flatMap { element in
-        ["AXTitle", "AXDescription", "AXValue"].compactMap { attribute(element, $0) as? String }
-      }
-      guard text.contains("PDF"), let cancel = elements.first(where: {
-        attribute($0, "AXRole") as? String == "AXButton" &&
-          ["Cancel", "取消"].contains(attribute($0, "AXTitle") as? String ?? "")
-      }) else { continue }
-      labels = text
-      if ${JSON.stringify(action)} == "cancel" && AXUIElementPerformAction(cancel, kAXPressAction as CFString) != .success {
-        throw NSError(domain: "OwnedPrintDialog", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot cancel owned print dialog"])
-      }
-      break
-    }
-    print(String(data: try JSONSerialization.data(withJSONObject: labels), encoding: .utf8)!)
-  `
-  return JSON.parse(
-    execFileSync('swift', ['-module-cache-path', join(paths.private, 'swift-module-cache'), '-e', script], {
-      encoding: 'utf8',
-      timeout: 30_000,
-      env: { ...process.env, TMPDIR: paths.private }
-    })
-  ) as string[]
-}
-
 export function openMacTrayMenu(paths: RunPaths): void {
   const record = readAppRecord(paths)
   if (record.platform !== 'macos') throw new Error('Native tray automation requires macOS')
@@ -839,32 +793,6 @@ export function readWindowsExternalText(): {
     throw error
   }
   return JSON.parse(output)
-}
-
-export function readWindowsPrintDialog(paths: RunPaths): string[] {
-  const record = readAppRecord(paths)
-  if (record.platform !== 'windows') throw new Error('Native Windows print inspection requires Windows')
-  assertOwnedProcess(record, record.electronPid, 'electron')
-  const script = [
-    '$ErrorActionPreference = "Stop"',
-    'Add-Type -AssemblyName UIAutomationClient',
-    'Add-Type -AssemblyName UIAutomationTypes',
-    `$condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, ${record.electronPid})`,
-    '$windows = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $condition)',
-    '$dialogCondition = [Windows.Automation.AndCondition]::new([Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, "#32770"), [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, "Print"))',
-    '$dialogs = @($windows | Where-Object { $_.Current.ClassName -eq "#32770" -and $_.Current.Name -eq "Print" })',
-    'foreach ($window in $windows) { $dialogs += @($window.FindAll([Windows.Automation.TreeScope]::Descendants, $dialogCondition)) }',
-    `$dialog = $dialogs | Where-Object { $_.Current.ProcessId -eq ${record.electronPid} } | Select-Object -First 1`,
-    'if (-not $dialog) { Write-Output "[]"; exit }',
-    '$names = @($dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })',
-    'ConvertTo-Json -InputObject $names -Compress'
-  ].join('; ')
-  return JSON.parse(
-    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-      encoding: 'utf8',
-      timeout: 10_000
-    })
-  )
 }
 
 export function chooseNativeFile(platform: Platform, paths: RunPaths, candidatePath: string): string {

@@ -14,8 +14,8 @@ import { FileEditSessionContext, useFileEditSession } from '../useFileEditSessio
 const ipc = vi.hoisted(() => ({ request: vi.fn(), on: vi.fn(() => () => {}) }))
 vi.mock('@renderer/ipc', () => ({ ipcApi: ipc }))
 
-const a = createFilePathHandle(AbsoluteFilePathSchema.parse('/notes/A.md'))
-const b = createFilePathHandle(AbsoluteFilePathSchema.parse('/notes/B.md'))
+const a = createFilePathHandle(AbsoluteFilePathSchema.parse('/skills/A.md'))
+const b = createFilePathHandle(AbsoluteFilePathSchema.parse('/skills/B.md'))
 let manager: FileEditSessionManager
 const wrapper = ({ children }: { children: ReactNode }) => (
   <FileEditSessionContext value={manager}>{children}</FileEditSessionContext>
@@ -28,7 +28,7 @@ beforeEach(() => {
     createEditTransport(async (route, input) => {
       if (route === 'file.edit.read') {
         const content = new TextEncoder().encode(
-          input && typeof input === 'object' && 'path' in input && input.path === '/notes/A.md' ? 'ALPHA' : 'BRAVO'
+          input && typeof input === 'object' && 'path' in input && input.path === '/skills/A.md' ? 'ALPHA' : 'BRAVO'
         )
         return { content, version: { mtime: 101, size: content.byteLength } }
       }
@@ -50,7 +50,7 @@ it('never exposes another file draft as ready when reopening a cached file', asy
   const observed: { path: string; draft: string }[] = []
   const { result, rerender } = renderHook(
     ({ handle }: { handle: FileHandle }) => {
-      const session = useFileEditSession(handle, 'notes')
+      const session = useFileEditSession(handle, 'skill:test')
       useLayoutEffect(() => {
         if (session.status === 'ready' && handle.kind === 'path') {
           observed.push({ path: handle.path, draft: session.draft })
@@ -66,12 +66,12 @@ it('never exposes another file draft as ready when reopening a cached file', asy
   rerender({ handle: a })
   await waitFor(() => expect(result.current.draft).toBe('ALPHA'))
 
-  expect(observed).not.toContainEqual({ path: '/notes/A.md', draft: 'BRAVO' })
-  expect(observed).not.toContainEqual({ path: '/notes/B.md', draft: 'ALPHA' })
+  expect(observed).not.toContainEqual({ path: '/skills/A.md', draft: 'BRAVO' })
+  expect(observed).not.toContainEqual({ path: '/skills/B.md', draft: 'ALPHA' })
 })
 
 it('rejects an old editor callback after switching files and after reopening the same path', async () => {
-  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'notes'), {
+  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'skill:test'), {
     initialProps: { handle: a },
     wrapper
   })
@@ -98,7 +98,7 @@ it('rejects an old editor callback after switching files and after reopening the
 })
 
 it('does not republish a released A attachment when B is abandoned before acquisition completes', async () => {
-  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'notes'), {
+  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'skill:test'), {
     initialProps: { handle: a },
     wrapper
   })
@@ -117,8 +117,8 @@ it('does not republish a released A attachment when B is abandoned before acquis
   await waitFor(() => expect(result.current.draft).toBe('ALPHA'))
 })
 
-it('opens the selected note when a mutation settles', async () => {
-  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'notes'), {
+it('opens the selected file when a mutation settles', async () => {
+  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'skill:test'), {
     initialProps: { handle: a },
     wrapper
   })
@@ -157,18 +157,18 @@ it.each(['switch', 'unmount'] as const)('releases a queued acquisition abandoned
     return result
   })
   const mutation = await manager.prepareMutation()
-  const { result, rerender, unmount } = renderHook(({ handle }) => useFileEditSession(handle, 'notes'), {
+  const { result, rerender, unmount } = renderHook(({ handle }) => useFileEditSession(handle, 'skill:test'), {
     initialProps: { handle: b },
     wrapper
   })
   if (outcome === 'switch') rerender({ handle: a })
   else unmount()
   await act(async () => await mutation.finish())
-  await waitFor(() => expect(closedPaths.has('/notes/B.md')).toBe(true))
+  await waitFor(() => expect(closedPaths.has('/skills/B.md')).toBe(true))
   if (outcome === 'switch') {
     await waitFor(() => expect(result.current.status).toBe('ready'))
     expect(result.current.draft).toBe('ALPHA')
-    expect(manager.listRetained().map((session) => session.locator)).toEqual(['/notes/A.md'])
+    expect(manager.listRetained().map((session) => session.locator)).toEqual(['/skills/A.md'])
     unmount()
   }
   await waitFor(() => expect(manager.listRetained()).toEqual([]))
@@ -176,7 +176,7 @@ it.each(['switch', 'unmount'] as const)('releases a queued acquisition abandoned
 })
 
 it('masks the previous draft while loading and keeps loading callbacks detached after adoption', async () => {
-  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'notes'), {
+  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'skill:test'), {
     initialProps: { handle: a },
     wrapper
   })
@@ -224,7 +224,7 @@ it.each(['initial read', 'reload', 'save'] as const)('does not publish a late A 
     })
   }
   if (operation === 'initial read') installGate()
-  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'notes'), {
+  const { result, rerender } = renderHook(({ handle }) => useFileEditSession(handle, 'skill:test'), {
     initialProps: { handle: a },
     wrapper
   })

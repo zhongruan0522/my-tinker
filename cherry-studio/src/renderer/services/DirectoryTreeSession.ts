@@ -25,10 +25,10 @@ export interface DirectoryTreeState {
   /** Monotonic counter that ticks whenever the mirror mutates. */
   readonly version: number
   /**
-   * Identifier of the live tree on the main side, for routes that address it
-   * (`file.tree.rename`). `null` until the create/activate handoff completes —
-   * which is why side consumers must observe mutations through `onMutation`
-   * rather than subscribing on this id, see the parameter's docs.
+   * Identifier of the live tree on the main side. `null` until the
+   * create/activate handoff completes and again whenever the mirror is
+   * released — which is why side consumers must observe mutations through
+   * `onMutation` rather than subscribing on this id, see the parameter's docs.
    */
   readonly treeId: string | null
 }
@@ -52,10 +52,7 @@ function applyMutation(state: MirrorState, event: TreeMutationEvent): boolean {
     if (state.nodes.has(event.path)) return false
     const parent = state.nodes.get(event.parentPath)
     if (!parent || !(parent instanceof TreeDir)) return false
-    const node =
-      event.kind === 'directory'
-        ? new TreeDir({ path: event.path, stats: event.stats })
-        : new TreeFile({ path: event.path, stats: event.stats })
+    const node = event.kind === 'directory' ? new TreeDir({ path: event.path }) : new TreeFile({ path: event.path })
     parent.attachChild(node)
     state.nodes.set(event.path, node)
     return true
@@ -74,32 +71,7 @@ function applyMutation(state: MirrorState, event: TreeMutationEvent): boolean {
     node.remove()
     return true
   }
-  if (event.type === 'renamed') {
-    // Renames preserve node identity; reindex descendants after their paths cascade.
-    const node = state.nodes.get(event.oldPath)
-    if (!node) return false
-    const oldPaths: string[] = [node.path]
-    if (node instanceof TreeDir) {
-      node.walk((n) => {
-        if (n !== node) oldPaths.push(n.path)
-      })
-    }
-    node.path = event.newPath
-    for (const p of oldPaths) state.nodes.delete(p)
-    state.nodes.set(node.path, node)
-    if (node instanceof TreeDir) {
-      node.walk((n) => {
-        if (n !== node) state.nodes.set(n.path, n)
-      })
-    }
-    return true
-  }
-  if (event.type === 'status') return false
-  // updated
-  const node = state.nodes.get(event.path)
-  if (!node) return false
-  node.stats = event.stats
-  return true
+  return false
 }
 
 const IDLE_RELEASE_MS = 10_000

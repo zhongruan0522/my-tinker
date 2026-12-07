@@ -50,14 +50,7 @@ import type {
   FileHandle
 } from '@shared/data/types/file'
 
-import type {
-  AbsoluteFilePath,
-  Base64String,
-  DirectoryListOptions,
-  FileVersion,
-  PhysicalFileMetadata,
-  UrlString
-} from './common'
+import type { AbsoluteFilePath, Base64String, FileVersion, PhysicalFileMetadata, UrlString } from './common'
 import type { OrphanReport } from './sweep'
 
 export type { AbsoluteFilePath, DirectoryListOptions, FileVersion } from './common'
@@ -527,17 +520,7 @@ export interface FileIpcApi {
    */
   showInFolder(handle: FileHandle): Promise<void>
 
-  // ─── I. Path Queries (arbitrary path) ───
-  //
-  // Section status: mixed; check each method's `@phase` tag.
-
-  /**
-   * List contents of an arbitrary directory.
-   * @phase 2 — not yet wired
-   */
-  listDirectory(dirPath: AbsoluteFilePath, options?: DirectoryListOptions): Promise<string[]>
-
-  // ─── J. Entry Enrichment (FileEntryId only; FS / main-side compute) ───
+  // ─── I. Entry Enrichment (FileEntryId only; FS / main-side compute) ───
   //
   // These methods replace the former DataApi opt-in fields
   // (`includeDangling` / `includePath`). DataApi is kept strictly SQL-only;
@@ -620,7 +603,7 @@ export interface FileIpcApi {
    */
   batchGetPhysicalPaths(params: { ids: FileEntryId[] }): Promise<Record<FileEntryId, AbsoluteFilePath>>
 
-  // ─── K. Orphan Sweep ───
+  // ─── J. Orphan Sweep ───
   //
   // On-demand "report everything" pass. Reclamation itself is unattended —
   // the entry cleanup and the FS orphan sweep both run from FileManager's idle

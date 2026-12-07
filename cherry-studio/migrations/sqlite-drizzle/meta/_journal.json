@@ -336,6 +336,13 @@
       "when": 1796551339513,
       "tag": "0047_remove_code_mate",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796584884789,
+      "tag": "0048_remove_notes",
+      "breakpoints": true
     }
   ],
   "version": "7"

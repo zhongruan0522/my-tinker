@@ -30,7 +30,7 @@ let events: WatcherMessage[]
 beforeEach(() => {
   mocks.watchers.length = 0
   events = []
-  watcher = new NativeWatcher({ root: '/notes', options: {} }, (event) => events.push(event))
+  watcher = new NativeWatcher({ root: '/skills/cherry-browser', options: {} }, (event) => events.push(event))
 })
 
 afterEach(async () => {
@@ -49,9 +49,9 @@ describe('native watcher error recovery', () => {
     fail(code)
     const polling = mocks.watchers.find((candidate) => candidate.polling)
     polling?.emit('ready')
-    polling?.emit('add', '/notes/restored.txt')
+    polling?.emit('add', '/skills/cherry-browser/restored.txt')
     expect(events).toContainEqual({ kind: 'ready' })
-    expect(events).toContainEqual({ kind: 'add', path: '/notes/restored.txt' })
+    expect(events).toContainEqual({ kind: 'add', path: '/skills/cherry-browser/restored.txt' })
     expect(events.some((event) => event.kind === 'error')).toBe(false)
   })
 

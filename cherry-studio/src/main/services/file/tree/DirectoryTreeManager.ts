@@ -122,7 +122,7 @@ interface Consumer {
   readonly sender: WebContents
   /** Subscription returned by `builder.onMutation()` — disposed when this consumer leaves. */
   forwardSubscription: Disposable | null
-  /** Stable builder reference for forwarding pushes / rename. */
+  /** Stable builder reference for forwarding pushes. */
   readonly builder: DirectoryTreeBuilder
   /** Key into `sharedBuilders`; survives state transitions on that record. */
   readonly sharedBuilderKey: string
@@ -161,8 +161,8 @@ function builderKey(rootPath: string, options: DirectoryTreeOptions | undefined)
 /**
  * Stable serialization of `DirectoryTreeOptions` for use as a dedupe key.
  * `JSON.stringify` is sensitive to key insertion order, so two callers that
- * pass `{ withStats: true, includeHidden: true }` vs.
- * `{ includeHidden: true, withStats: true }` would otherwise produce
+ * pass `{ maxDepth: 1, includeHidden: true }` vs.
+ * `{ includeHidden: true, maxDepth: 1 }` would otherwise produce
  * different keys and spawn redundant builders. Schema-derived field order
  * gives us a deterministic shape regardless of the caller's literal.
  */
@@ -172,10 +172,7 @@ function canonicalizeOptions(options: DirectoryTreeOptions | undefined): string 
   const ordered: Record<string, unknown> = {}
   for (const k of keys) {
     const v = (options as Record<string, unknown>)[k]
-    if (v === undefined) continue
-    // For array-valued options (`extensions`), normalize order too so
-    // `['md', 'txt']` and `['txt', 'md']` dedupe.
-    ordered[k] = Array.isArray(v) ? [...v].sort() : v
+    if (v !== undefined) ordered[k] = v
   }
   return JSON.stringify(ordered)
 }
@@ -212,32 +209,6 @@ export class DirectoryTreeManager extends BaseService {
 
   protected override async onStop(): Promise<void> {
     await this.disposeAll()
-  }
-
-  /**
-   * Apply an explicit in-place rename to the shared builder backing `treeId`.
-   * The caller is expected to have already performed the FS-level rename — this
-   * call only updates the in-memory tree and synthesises the `renamed`
-   * mutation that consumers receive.
-   *
-   * Takes a `newName`, not a destination path: the target is always resolved
-   * against `oldPath`'s parent, so a cross-parent move — which `TreeNode.path`
-   * cannot express, it only repoints a basename within the existing parent —
-   * cannot be requested.
-   *
-   * Returns `false` when:
-   *   - the treeId is unknown (already disposed, or never existed); or
-   *   - the node at `oldPath` is missing in the shared builder (chokidar's
-   *     `unlink` already removed it — identity is lost but state is
-   *     consistent).
-   */
-  rename(treeId: string, oldPath: string, newName: string, ownerWebContentsId: number): boolean {
-    const consumer = this.ownedConsumer(treeId, ownerWebContentsId)
-    if (!consumer) return false
-    // Same normalization the builder applies, so a Windows-spelled oldPath
-    // resolves against the same parent the builder indexed it under.
-    const parent = oldPath.replace(/\\/g, '/').replace(/\/[^/]*$/, '')
-    return consumer.builder.rename(oldPath, `${parent}/${newName}`)
   }
 
   /**
@@ -434,7 +405,7 @@ export class DirectoryTreeManager extends BaseService {
    * Consumer lookup gated on ownership. Every window shares the one IpcApi request
    * channel, so a `treeId` reaching the manager proves nothing about who holds it —
    * without this a renderer that learned another window's id could flush its buffer
-   * before it listens, dispose it, or mutate its mirror.
+   * before it listens or dispose it.
    */
   private ownedConsumer(treeId: string, ownerWebContentsId: number): Consumer | undefined {
     const consumer = this.consumers.get(treeId)

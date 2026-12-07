@@ -55,7 +55,6 @@ function makeFakeBuilder(rootPath = '/ws') {
     },
     getNode: () => null,
     snapshot: (): SerializedTreeNode => ({ kind: 'directory', path: rootPath, basename: 'ws', children: {} }),
-    rename: vi.fn(() => true),
     dispose: () => {
       builder.disposeCount += 1
       builder.isDisposed = true
@@ -213,28 +212,18 @@ describe('DirectoryTreeManager protocol', () => {
   })
 
   describe('ownership', () => {
-    it('refuses activate / dispose / rename from a window that does not own the tree', async () => {
+    it('refuses activate / dispose from a window that does not own the tree', async () => {
       const owner = makeSender(1)
       const other = makeSender(2)
       const created = await create(owner)
 
       expect(manager.activateTree(created.treeId, created.revision, other.id)).toBe(false)
-      expect(manager.rename(created.treeId, '/ws/a.md', 'b.md', other.id)).toBe(false)
       expect(manager.dispose(created.treeId, other.id)).toBe(false)
-      expect(builder.rename).not.toHaveBeenCalled()
 
       // The owner's tree is untouched by the attempts above.
       expect(manager.activateTree(created.treeId, created.revision, owner.id)).toBe(true)
       builder.emit(addedEvent('a.md'))
       expect(owner.sentMutations).toHaveLength(1)
-    })
-
-    it('resolves a rename against the original parent directory', async () => {
-      const sender = makeSender(1)
-      const created = await create(sender)
-
-      expect(manager.rename(created.treeId, '/ws/nested/old.md', 'new.md', sender.id)).toBe(true)
-      expect(builder.rename).toHaveBeenCalledWith('/ws/nested/old.md', '/ws/nested/new.md')
     })
   })
 
@@ -347,10 +336,9 @@ describe('DirectoryTreeManager protocol', () => {
       expect(a.treeId).not.toBe(b.treeId)
     })
 
-    it('treats option objects with different key or array order as the same builder', async () => {
-      await create(makeSender(1), { extensions: ['md', 'txt'], withStats: true })
-      await create(makeSender(2), { withStats: true, extensions: ['md', 'txt'] })
-      await create(makeSender(3), { extensions: ['txt', 'md'], withStats: true })
+    it('treats option objects with different key order as the same builder', async () => {
+      await create(makeSender(1), { maxDepth: 1, includeHidden: true })
+      await create(makeSender(2), { includeHidden: true, maxDepth: 1 })
       expect(createDirectoryTreeMock).toHaveBeenCalledTimes(1)
     })
 

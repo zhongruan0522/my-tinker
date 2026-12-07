@@ -24,7 +24,6 @@ import type * as SharedModelUtils from '@shared/utils/model'
 
 import type * as ComposerSurfaceModule from '../../ComposerSurface'
 import type { ComposerSurfaceProps } from '../../ComposerSurface'
-import type { ComposerSuggestionItem } from '../../quickPanel'
 import type { ComposerSerializedToken } from '../../tokens'
 import type { ComposerToolFooterAction } from '../../toolLauncher'
 import ChatComposer, { ChatHomeComposer, ChatPlacementComposer } from '../ChatComposer'
@@ -48,7 +47,6 @@ const mocks = vi.hoisted(() => ({
   replaceDraft: vi.fn(),
   toggleExpanded: vi.fn(),
   getDraft: vi.fn(),
-  getNoteReferenceItems: vi.fn(async (): Promise<ComposerSuggestionItem[]> => []),
   reconcileTokens: vi.fn(),
   commandHandlers: new Map<string, () => void>(),
   commandOptions: new Map<string, { enabled?: boolean }>(),
@@ -233,12 +231,6 @@ vi.mock('@renderer/components/composer/ComposerSurface', () => {
     }
   }
 })
-
-vi.mock('../chat/useNoteReferenceMentionItems', () => ({
-  useNoteReferenceMentionItems: () => ({
-    getItems: mocks.getNoteReferenceItems
-  })
-}))
 
 vi.mock('@renderer/services/EventService', () => ({
   EVENT_NAMES: {
@@ -779,8 +771,6 @@ describe('ChatComposer', () => {
     mocks.toggleExpanded.mockReset()
     mocks.getDraft.mockReset()
     mocks.getDraft.mockReturnValue({ text: 'original draft', tokens: [] })
-    mocks.getNoteReferenceItems.mockReset()
-    mocks.getNoteReferenceItems.mockResolvedValue([])
     mocks.reconcileTokens.mockReset()
     mocks.reconcileTokens.mockImplementation((draftTokens: readonly ComposerSerializedToken[]) => {
       const knowledgeTokenIds = new Set(
@@ -1123,23 +1113,6 @@ describe('ChatComposer', () => {
       deliveryId: 'stale-edit',
       accepted: false
     })
-  })
-
-  it('includes Notes results in the chat @ reference source', async () => {
-    const noteItem: ComposerSuggestionItem = {
-      id: 'note-reference:/notes/Daily.md',
-      label: 'Daily',
-      command: vi.fn()
-    }
-    mocks.getNoteReferenceItems.mockResolvedValue([noteItem])
-    MockDataApiUtils.setCustomResponse('/search/entities', 'GET', { groups: [] })
-
-    render(<ChatComposer topic={topic} onSend={vi.fn()} />)
-
-    const source = mocks.surfaceProps?.suggestionSources?.find((candidate) => candidate.char === '@')
-    expect(source?.title).toBe('chat.input.reference_panel.title')
-    await expect(source?.items({ query: 'daily', editor: {} as never })).resolves.toEqual([noteItem])
-    expect(mocks.getNoteReferenceItems).toHaveBeenCalledWith({ query: 'daily', editor: {} })
   })
 
   it('exposes context usage as a focusable meter', () => {

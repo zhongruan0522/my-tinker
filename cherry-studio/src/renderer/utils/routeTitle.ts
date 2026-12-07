@@ -15,7 +15,6 @@ const routeTitleKeys: Record<string, string> = {
   '/app/web': 'webPage.title',
   '/app/knowledge': 'title.knowledge',
   '/app/files': 'title.files',
-  '/app/notes': 'title.notes',
   '/app/api-gateway': 'apiGateway.title',
   '/app/release-notes': 'settings.about.releases.title',
   '/settings': 'title.settings'

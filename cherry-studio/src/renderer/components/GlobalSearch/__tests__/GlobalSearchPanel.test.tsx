@@ -370,7 +370,6 @@ vi.mock('@renderer/utils/routeTitle', () => ({
       '/app/paintings/zhipu': 'Paintings',
       '/app/translate': 'Translate',
       '/app/files': 'Files',
-      '/app/notes': 'Notes',
       '/app/library': 'Library'
     })[path] ?? path
 }))
@@ -457,8 +456,7 @@ vi.mock('@renderer/i18n/label', () => ({
       paintings: 'Paintings',
       translate: 'Translate',
       knowledge: 'Knowledge',
-      files: 'Files',
-      notes: 'Notes'
+      files: 'Files'
     })[key]
 }))
 
@@ -484,7 +482,6 @@ vi.mock('react-i18next', () => ({
           'library.title': 'Library',
           'title.files': 'Files',
           'title.knowledge': 'Knowledge',
-          'title.notes': 'Notes',
           'title.paintings': 'Paintings',
           'title.translate': 'Translate',
           'globalSearch.messageSearch.entry': 'Messages',

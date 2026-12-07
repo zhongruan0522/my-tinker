@@ -10,17 +10,17 @@ describe('combined regression tasks', () => {
   })
 
   it('executes overlapping selections once in manifest order', () => {
-    const selection = parseTaskSelection(' notes-smoke, startup-smoke ,notes-smoke ')
-    expect(selectCases(selection).map(({ id }) => id)).toEqual(['S-01', 'N-01'])
-    expect(selectCases(selection, 'basicFeatures').map(({ id }) => id)).toEqual(['N-01'])
+    const selection = parseTaskSelection(' marketplace-smoke, startup-smoke ,marketplace-smoke ')
+    expect(selectCases(selection).map(({ id }) => id)).toEqual(['S-01', 'MARKET-01'])
+    expect(selectCases(selection, 'basicFeatures').map(({ id }) => id)).toEqual(['MARKET-01'])
     const grep = new RegExp(caseGrep(selection)!)
     expect(grep.test('[S-01] Application startup smoke test')).toBe(true)
-    expect(grep.test('[N-01] Create and save a note')).toBe(true)
-    expect(grep.test('[N-010] Different scenario')).toBe(false)
-    expect(grep.test('[MP-11] Notes and export')).toBe(false)
+    expect(grep.test('[MARKET-01] Browse marketplace resources and open MCP management')).toBe(true)
+    expect(grep.test('[MARKET-010] Different scenario')).toBe(false)
+    expect(grep.test('[M-02] Configure a custom chat provider and send a message')).toBe(false)
   })
 
-  it.each(['', 'notes,', 'unknown', 'notes,unknown', 'all,notes'])(
+  it.each(['', 'marketplace-smoke,', 'unknown', 'marketplace-smoke,unknown', 'all,marketplace-smoke'])(
     'rejects invalid selection %j before allocating desktop runners',
     (value) => expect(() => parseTaskSelection(value)).toThrow()
   )
@@ -51,11 +51,11 @@ describe('combined regression tasks', () => {
 
   it.each([
     ['branch', {}, 'all', 'true', 'true', 'all'],
-    ['branch', { task: 'notes-smoke' }, 'notes-smoke', 'true', 'false', 'all'],
+    ['branch', { task: 'marketplace-smoke' }, 'marketplace-smoke', 'true', 'false', 'all'],
     ['branch', { suite: 'regression' }, 'all', 'true', 'true', 'none'],
     ['branch', { suite: 'smoke', task: 'not-a-task' }, 'all', 'false', 'false', 'all'],
     ['tag', {}, 'all', 'true', 'true', 'none'],
-    ['tag', { suite: 'regression', task: 'notes-smoke' }, 'notes-smoke', 'true', 'false', 'none']
+    ['tag', { suite: 'regression', task: 'marketplace-smoke' }, 'marketplace-smoke', 'true', 'false', 'none']
   ] as const)('resolves %s inputs %j to the requested suites', (mode, inputs, task, regression, prepare_mcp, smoke) => {
     expect(resolveWorkflowTasks(inputs, mode)).toEqual({ task, regression, prepare_mcp, smoke })
   })

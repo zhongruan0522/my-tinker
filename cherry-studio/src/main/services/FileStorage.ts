@@ -19,27 +19,22 @@ import { readFile } from 'fs/promises'
 import * as path from 'path'
 
 import type { OpenDialogOptions, OpenDialogReturnValue, SaveDialogOptions, SaveDialogReturnValue } from 'electron'
-import { BrowserWindow, dialog, shell } from 'electron'
+import { BrowserWindow, dialog } from 'electron'
 import { v4 as uuidv4 } from 'uuid'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { t } from '@main/i18n'
 import { assertOutsideManagedStorageMutation } from '@main/services/file'
-import { validateNotesDirectory as validateNotesDirectoryPath } from '@main/services/notesDirectory'
 import { getFileType } from '@main/utils/file'
 import { extractLegacyDocText } from '@main/utils/legacyDoc'
-import { checkName, getName, readTextFileWithAutoEncoding, sanitizeFilename } from '@main/utils/legacyFile'
+import { readTextFileWithAutoEncoding } from '@main/utils/legacyFile'
 import type { FileMetadata } from '@shared/data/types/legacyFile'
 import type { AbsoluteFilePath } from '@shared/types/file'
 import { parseDataUrl } from '@shared/utils/dataUrl'
 import { documentExts } from '@shared/utils/file'
 
 const logger = loggerService.withContext('FileStorage')
-
-function normalizeTrashPath(filePath: string): string {
-  return process.platform === 'win32' ? path.win32.normalize(filePath) : path.posix.normalize(filePath)
-}
 
 // Missing or destroyed sender window falls back to the unparented overload.
 function resolveSaveDialogParent(event: Electron.IpcMainInvokeEvent): Electron.BrowserWindow | undefined {
@@ -161,144 +156,6 @@ class FileStorage {
     }
   }
 
-  // Trash is unavailable in some environments (e.g. Flatpak); fall back to permanent removal.
-  private trashOrRemove = async (nativePath: string): Promise<void> => {
-    try {
-      await shell.trashItem(nativePath)
-    } catch (error) {
-      logger.warn(`Failed to move item to trash, deleting permanently: ${nativePath}`, error as Error)
-      await fs.promises.rm(nativePath, { recursive: true, force: true })
-    }
-  }
-
-  public deleteExternalFile = async (_: Electron.IpcMainInvokeEvent, filePath: string): Promise<void> => {
-    try {
-      if (!filePath) return
-
-      const nativePath = normalizeTrashPath(filePath)
-      await assertOutsideManagedStorageMutation(nativePath)
-      if (!fs.existsSync(nativePath)) {
-        return
-      }
-
-      await this.trashOrRemove(nativePath)
-      logger.debug(`External file moved to trash successfully: ${nativePath}`)
-    } catch (error) {
-      logger.error('Failed to delete external file:', error as Error)
-      throw error
-    }
-  }
-
-  public deleteExternalDir = async (_: Electron.IpcMainInvokeEvent, dirPath: string): Promise<void> => {
-    try {
-      if (!dirPath) return
-
-      const nativePath = normalizeTrashPath(dirPath)
-      await assertOutsideManagedStorageMutation(nativePath)
-      if (!fs.existsSync(nativePath)) {
-        return
-      }
-
-      await this.trashOrRemove(nativePath)
-      logger.debug(`External directory moved to trash successfully: ${nativePath}`)
-    } catch (error) {
-      logger.error('Failed to delete external directory:', error as Error)
-      throw error
-    }
-  }
-
-  public moveFile = async (_: Electron.IpcMainInvokeEvent, filePath: string, newPath: string): Promise<void> => {
-    try {
-      await assertOutsideManagedStorageMutation(filePath, newPath)
-      if (!fs.existsSync(filePath)) {
-        throw new Error(`Source file does not exist: ${filePath}`)
-      }
-
-      // 确保目标目录存在
-      const destDir = path.dirname(newPath)
-      if (!fs.existsSync(destDir)) {
-        await fs.promises.mkdir(destDir, { recursive: true })
-      }
-
-      // 移动文件
-      await fs.promises.rename(filePath, newPath)
-      logger.debug(`File moved successfully: ${filePath} to ${newPath}`)
-    } catch (error) {
-      logger.error('Move file failed:', error as Error)
-      throw error
-    }
-  }
-
-  public moveDir = async (_: Electron.IpcMainInvokeEvent, dirPath: string, newDirPath: string): Promise<void> => {
-    try {
-      await assertOutsideManagedStorageMutation(dirPath, newDirPath)
-      if (!fs.existsSync(dirPath)) {
-        throw new Error(`Source directory does not exist: ${dirPath}`)
-      }
-
-      // 确保目标父目录存在
-      const parentDir = path.dirname(newDirPath)
-      if (!fs.existsSync(parentDir)) {
-        await fs.promises.mkdir(parentDir, { recursive: true })
-      }
-
-      // 移动目录
-      await fs.promises.rename(dirPath, newDirPath)
-      logger.debug(`Directory moved successfully: ${dirPath} to ${newDirPath}`)
-    } catch (error) {
-      logger.error('Move directory failed:', error as Error)
-      throw error
-    }
-  }
-
-  public renameFile = async (_: Electron.IpcMainInvokeEvent, filePath: string, newName: string): Promise<void> => {
-    try {
-      if (!fs.existsSync(filePath)) {
-        throw new Error(`Source file does not exist: ${filePath}`)
-      }
-
-      const dirPath = path.dirname(filePath)
-      const newFilePath = path.join(dirPath, newName + '.md')
-      await assertOutsideManagedStorageMutation(filePath, newFilePath)
-
-      // 如果目标文件已存在，抛出错误
-      if (fs.existsSync(newFilePath)) {
-        throw new Error(`Target file already exists: ${newFilePath}`)
-      }
-
-      // 重命名文件
-      await fs.promises.rename(filePath, newFilePath)
-      logger.debug(`File renamed successfully: ${filePath} to ${newFilePath}`)
-    } catch (error) {
-      logger.error('Rename file failed:', error as Error)
-      throw error
-    }
-  }
-
-  public renameDir = async (_: Electron.IpcMainInvokeEvent, dirPath: string, newName: string): Promise<void> => {
-    try {
-      if (!fs.existsSync(dirPath)) {
-        throw new Error(`Source directory does not exist: ${dirPath}`)
-      }
-
-      const parentDir = path.dirname(dirPath)
-      const newDirPath = path.join(parentDir, newName)
-      await assertOutsideManagedStorageMutation(dirPath, newDirPath)
-
-      // 如果目标目录已存在，抛出错误
-      if (fs.existsSync(newDirPath)) {
-        throw new Error(`Target directory already exists: ${newDirPath}`)
-      }
-
-      // 重命名目录
-      await fs.promises.rename(dirPath, newDirPath)
-      logger.debug(`Directory renamed successfully: ${dirPath} to ${newDirPath}`)
-    } catch (error) {
-      logger.error('Rename directory failed:', error as Error)
-      throw error
-    }
-  }
-
   /**
    * Core file reading logic that handles both documents and text files.
    *
@@ -387,24 +244,6 @@ class FileStorage {
     await fs.promises.writeFile(filePath, data)
   }
 
-  public fileNameGuard = async (
-    _: Electron.IpcMainInvokeEvent,
-    dirPath: string,
-    fileName: string,
-    isFile: boolean
-  ): Promise<{ safeName: string; exists: boolean }> => {
-    const safeName = checkName(fileName)
-    const finalName = getName(dirPath, safeName, isFile)
-    // `finalName` is deduplicated by `getName`, so it never exists on disk.
-    // `exists` must report whether the *requested* name is already taken,
-    // which is what the notes rename flow relies on.
-    const requestedPath = path.join(dirPath, sanitizeFilename(safeName) + (isFile ? '.md' : ''))
-    const exists = fs.existsSync(requestedPath)
-
-    logger.debug(`File name guard: ${fileName} -> ${finalName}, exists: ${exists}`)
-    return { safeName: finalName, exists }
-  }
-
   public mkdir = async (_: Electron.IpcMainInvokeEvent, dirPath: string): Promise<string> => {
     try {
       await assertOutsideManagedStorageMutation(dirPath)
@@ -456,10 +295,6 @@ class FileStorage {
       logger.error('[IPC - Error] An error occurred opening the file:', err as Error)
       return null
     }
-  }
-
-  public validateNotesDirectory = async (_: Electron.IpcMainInvokeEvent, dirPath: string): Promise<boolean> => {
-    return validateNotesDirectoryPath(dirPath)
   }
 
   public save = async (
@@ -532,145 +367,6 @@ class FileStorage {
     } catch (err) {
       logger.error('[IPC - Error] An error occurred selecting the folder:', err as Error)
       return null
-    }
-  }
-
-  /**
-   * Batch upload markdown files from native File objects
-   * This handles all I/O operations in the Main process to avoid blocking Renderer
-   */
-  public batchUploadMarkdownFiles = async (
-    _: Electron.IpcMainInvokeEvent,
-    filePaths: string[],
-    targetPath: string
-  ): Promise<{
-    fileCount: number
-    folderCount: number
-    skippedFiles: number
-    failedFiles: number
-  }> => {
-    try {
-      logger.info('Starting batch upload', { fileCount: filePaths.length, targetPath })
-
-      const basePath = path.resolve(targetPath)
-      await assertOutsideManagedStorageMutation(basePath)
-      const MARKDOWN_EXTS = ['.md', '.markdown']
-
-      // Filter markdown files
-      const markdownFiles = filePaths.filter((filePath) => {
-        const ext = path.extname(filePath).toLowerCase()
-        return MARKDOWN_EXTS.includes(ext)
-      })
-
-      const skippedFiles = filePaths.length - markdownFiles.length
-
-      if (markdownFiles.length === 0) {
-        return { fileCount: 0, folderCount: 0, skippedFiles, failedFiles: 0 }
-      }
-
-      // Collect unique folders needed
-      const foldersSet = new Set<string>()
-      const fileOperations: Array<{ sourcePath: string; targetPath: string }> = []
-      let failedFiles = 0
-
-      for (const filePath of markdownFiles) {
-        try {
-          // Get relative path if file is from a directory upload
-          const fileName = path.basename(filePath)
-          const relativePath = path.dirname(filePath)
-
-          // Determine target directory structure
-          let targetDir = basePath
-          const folderParts: string[] = []
-
-          // Extract folder structure from file path for nested uploads
-          // This is a simplified version - in real scenario we'd need the original directory structure
-          if (relativePath && relativePath !== '.') {
-            const parts = relativePath.split(path.sep)
-            // Get the last few parts that represent the folder structure within upload
-            const relevantParts = parts.slice(Math.max(0, parts.length - 3))
-            folderParts.push(...relevantParts)
-          }
-
-          // Build target directory path
-          for (const part of folderParts) {
-            targetDir = path.join(targetDir, part)
-            foldersSet.add(targetDir)
-          }
-
-          // Determine final file name
-          const nameWithoutExt = fileName.endsWith('.md')
-            ? fileName.slice(0, -3)
-            : fileName.endsWith('.markdown')
-              ? fileName.slice(0, -9)
-              : fileName
-
-          const { safeName } = await this.fileNameGuard(_, targetDir, nameWithoutExt, true)
-          const finalPath = path.join(targetDir, safeName + '.md')
-
-          fileOperations.push({ sourcePath: filePath, targetPath: finalPath })
-        } catch (error) {
-          failedFiles += 1
-          logger.error('Failed to prepare file operation:', error as Error, { filePath })
-        }
-      }
-
-      // Create folders in order (shallow to deep)
-      const sortedFolders = Array.from(foldersSet).sort((a, b) => a.length - b.length)
-      for (const folder of sortedFolders) {
-        try {
-          if (!fs.existsSync(folder)) {
-            await fs.promises.mkdir(folder, { recursive: true })
-          }
-        } catch (error) {
-          logger.debug('Folder already exists or creation failed', { folder, error: (error as Error).message })
-        }
-      }
-
-      // Process files in batches
-      const BATCH_SIZE = 10 // Higher batch size since we're in Main process
-      let successCount = 0
-
-      for (let i = 0; i < fileOperations.length; i += BATCH_SIZE) {
-        const batch = fileOperations.slice(i, i + BATCH_SIZE)
-
-        const results = await Promise.allSettled(
-          batch.map(async (op) => {
-            // Read from source and write to target in Main process
-            const content = await fs.promises.readFile(op.sourcePath, 'utf-8')
-            await fs.promises.writeFile(op.targetPath, content, 'utf-8')
-            return true
-          })
-        )
-
-        results.forEach((result, index) => {
-          if (result.status === 'fulfilled') {
-            successCount++
-          } else {
-            failedFiles += 1
-            logger.error('Failed to upload file:', result.reason, {
-              file: batch[index].sourcePath
-            })
-          }
-        })
-      }
-
-      logger.info('Batch upload completed', {
-        successCount,
-        folderCount: foldersSet.size,
-        skippedFiles,
-        failedFiles
-      })
-
-      return {
-        fileCount: successCount,
-        folderCount: foldersSet.size,
-        skippedFiles,
-        failedFiles
-      }
-    } catch (error) {
-      logger.error('Batch upload failed:', error as Error)
-      throw error
     }
   }
 }

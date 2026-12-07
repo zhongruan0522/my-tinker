@@ -181,9 +181,9 @@ describe('sidebar conversation navigation', () => {
     if (change === 'unmount') unmount()
     else {
       if (change === 'switch') {
-        state.tabs = [...state.tabs, { id: 'other', type: 'route', url: '/app/notes', title: 'Notes' }]
+        state.tabs = [...state.tabs, { id: 'other', type: 'route', url: '/app/knowledge', title: 'Knowledge' }]
         state.activeTabId = 'other'
-      } else tabs.updateTab('current', { url: '/app/notes' })
+      } else tabs.updateTab('current', { url: '/app/knowledge' })
       rerender()
     }
     await act(async () => {
@@ -193,7 +193,7 @@ describe('sidebar conversation navigation', () => {
     expect(state.activeTabId).toBe(change === 'switch' ? 'other' : 'current')
     expect(state.tabs).toHaveLength(change === 'switch' ? 2 : 1)
     expect(state.tabs.find((tab) => tab.id === 'current')?.url).toBe(
-      change === 'navigate' ? '/app/notes' : '/app/files'
+      change === 'navigate' ? '/app/knowledge' : '/app/files'
     )
     MockDataApiUtils.resetMocks()
   })
@@ -242,7 +242,7 @@ describe('sidebar conversation navigation', () => {
     expect(state.tabs.find((tab) => tab.id === 'other-knowledge')?.url).toBe('/app/knowledge?baseId=base-1')
   })
 
-  it.each(['translate', 'notes'])(
+  it.each(['translate', 'files'])(
     'repurposes the active tab for the %s app shortcut even when a sibling tab has its exact URL',
     async (appId) => {
       const { context, state } = statefulTabContext([
@@ -303,7 +303,7 @@ describe('sidebar conversation navigation', () => {
     ]
   ] as const)('focuses the open tab for %s', async (providerId, resourceId, url) => {
     const { context, state } = statefulTabContext([
-      { id: 'current', type: 'route', url: '/app/notes', title: 'Notes' },
+      { id: 'current', type: 'route', url: '/app/translate', title: 'Translate' },
       { id: 'open', type: 'route', url, title: 'Open' }
     ])
 

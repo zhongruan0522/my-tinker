@@ -188,7 +188,7 @@ describe('useConversationTabTitleChangeSync', () => {
   })
 
   it('ignores a non-Chat route that happens to carry the same query key', async () => {
-    const stray: Tab = { ...chatTab('tab-x', 'Notes', 'topic-a'), url: '/app/notes?topicId=topic-a' }
+    const stray: Tab = { ...chatTab('tab-x', 'Files', 'topic-a'), url: '/app/files?topicId=topic-a' }
     MockUseCacheUtils.setPersistCacheValue('ui.tab.normal_tabs', [
       HOME_TAB,
       chatTab('tab-a', 'Old A', 'topic-a'),
@@ -202,7 +202,7 @@ describe('useConversationTabTitleChangeSync', () => {
     })
 
     await waitFor(() => expect(screen.getByTestId('labels')).toHaveTextContent('tab-a=Renamed A'))
-    expect(screen.getByTestId('labels')).toHaveTextContent('tab-x=Notes')
+    expect(screen.getByTestId('labels')).toHaveTextContent('tab-x=Files')
     get.mockRestore()
   })
 

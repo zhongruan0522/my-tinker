@@ -174,7 +174,6 @@ const titleKeyMap = {
   knowledge: 'title.knowledge',
   launchpad: 'title.launchpad',
   'mcp-servers': 'title.mcp-servers',
-  notes: 'title.notes',
   paintings: 'title.paintings',
   settings: 'title.settings',
   translate: 'title.translate'
@@ -201,7 +200,6 @@ const sidebarIconKeyMap = {
   translate: 'translate.title',
   knowledge: 'knowledge.title',
   files: 'files.title',
-  notes: 'notes.title',
   api_gateway: 'apiGateway.title'
 } as const
 
@@ -218,8 +216,7 @@ const sidebarFavoriteKeyMap = {
   paintings: 'title.paintings',
   translate: 'translate.title',
   knowledge: 'knowledge.title',
-  files: 'files.title',
-  notes: 'notes.title'
+  files: 'files.title'
 } as const
 export const getSidebarFavoriteLabelKey = (key: string): string => {
   return getLabelKey(sidebarFavoriteKeyMap, key)

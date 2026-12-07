@@ -15,7 +15,6 @@ const ROUTE_LABELS: Record<string, { icon: string; labelKey: string }> = {
   '/app/paintings': { icon: '🎨', labelKey: 'title.paintings' },
   '/app/translate': { icon: '🌐', labelKey: 'title.translate' },
   '/app/files': { icon: '📁', labelKey: 'title.files' },
-  '/app/notes': { icon: '📝', labelKey: 'title.notes' },
   '/app/knowledge': { icon: '📚', labelKey: 'title.knowledge' },
   '/app/api-gateway': { icon: '🌐', labelKey: 'apiGateway.title' },
   '/app/launchpad': { icon: '🚀', labelKey: 'title.launchpad' },

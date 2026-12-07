@@ -1,22 +1,15 @@
 import { Icon } from '@iconify/react'
 import { ChevronRight } from 'lucide-react'
 import type React from 'react'
-import { useState } from 'react'
 
 import { Button, type RenderRowArgs } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
-import { CommandContextMenu, type CommandContextMenuExtraItem, type MaybePromise } from '@renderer/components/command'
 import { FileIcon } from '@renderer/components/icons/FileIcon'
 
-import type { FileTreeAnimationSlot, FileTreeNode, FileTreeRenameSlot } from './types'
+import type { FileTreeNode } from './types'
 
 interface FileTreeRowProps {
   args: RenderRowArgs<FileTreeNode>
-  renameSlot?: FileTreeRenameSlot
-  animationSlot?: FileTreeAnimationSlot
-  renderRowExtras?: (node: FileTreeNode) => React.ReactNode
-  renderRowDetail?: (node: FileTreeNode) => React.ReactNode
-  getMenuItems?: (node: FileTreeNode) => MaybePromise<readonly CommandContextMenuExtraItem[]>
   fileIcon?: (node: FileTreeNode) => React.ReactNode
   folderIcon?: (node: FileTreeNode, expanded: boolean) => React.ReactNode
   showFolderIcons?: boolean
@@ -29,32 +22,11 @@ const CHEVRON_SIZE_PX = 11
 const MATERIAL_ICON_PREFIX = 'material-icon-theme:'
 
 export function FileTreeRow(props: FileTreeRowProps) {
-  const {
-    args,
-    renameSlot,
-    animationSlot,
-    renderRowExtras,
-    renderRowDetail,
-    getMenuItems,
-    fileIcon,
-    folderIcon,
-    showFolderIcons = true
-  } = props
+  const { args, fileIcon, folderIcon, showFolderIcons = true } = props
   const { node, depth, isExpanded, isSelected, isDragging, dragPosition, toggleExpanded, selectNode, dragHandleProps } =
     args
 
-  const [menuOpen, setMenuOpen] = useState(false)
   const isFolder = node.kind === 'folder'
-  const isRenaming = renameSlot ? renameSlot.isRenaming(node) : false
-  const effectiveDragHandleProps = isRenaming ? { ...dragHandleProps, draggable: false } : dragHandleProps
-
-  const nameAnimationClassName = animationSlot
-    ? animationSlot.isAnimating(node)
-      ? 'animation-shimmer'
-      : animationSlot.isNewlyRenamed(node)
-        ? 'animation-reveal'
-        : ''
-    : ''
 
   const renderIcon = () => {
     if (isFolder) {
@@ -89,9 +61,9 @@ export function FileTreeRow(props: FileTreeRowProps) {
 
   const indent = { paddingLeft: `${depth * INDENT_STEP_PX + INDENT_BASE_PX}px` }
 
-  const row = (
+  return (
     <div
-      {...effectiveDragHandleProps}
+      {...dragHandleProps}
       data-node-id={node.id}
       data-kind={node.kind}
       role="treeitem"
@@ -108,7 +80,6 @@ export function FileTreeRow(props: FileTreeRowProps) {
         isFolder
           ? 'text-foreground hover:bg-resource-list-row-hover'
           : 'text-muted-foreground hover:bg-resource-list-row-hover hover:text-foreground',
-        menuOpen && 'bg-resource-list-row-hover text-foreground',
         isSelected &&
           'bg-resource-list-row-selected text-resource-list-row-selected-foreground hover:bg-resource-list-row-selected',
         isDragging && 'opacity-50',
@@ -145,47 +116,7 @@ export function FileTreeRow(props: FileTreeRowProps) {
 
       {(showFolderIcons || !isFolder) && renderIcon()}
 
-      {isRenaming && renameSlot ? (
-        <input
-          {...renameSlot.inputProps}
-          onClick={(e) => e.stopPropagation()}
-          className={cn(
-            'min-w-0 flex-1 rounded border bg-background px-1 text-sm leading-4 outline-none',
-            renameSlot.inputProps.className
-          )}
-          autoFocus
-        />
-      ) : (
-        <span className={cn('min-w-0 flex-1 truncate', nameAnimationClassName)}>{node.name}</span>
-      )}
-
-      {renderRowExtras ? (
-        <span onClick={(e) => e.stopPropagation()} className="shrink-0">
-          {renderRowExtras(node)}
-        </span>
-      ) : null}
+      <span className="min-w-0 flex-1 truncate">{node.name}</span>
     </div>
-  )
-
-  const rowWithMenu = getMenuItems ? (
-    <CommandContextMenu
-      location="webcontents.context"
-      getExtraItems={() => getMenuItems(node)}
-      onOpenChange={setMenuOpen}>
-      {row}
-    </CommandContextMenu>
-  ) : (
-    row
-  )
-
-  if (!renderRowDetail) {
-    return rowWithMenu
-  }
-
-  return (
-    <>
-      {rowWithMenu}
-      {renderRowDetail(node)}
-    </>
   )
 }

@@ -42,7 +42,7 @@ describe('assertOutsideManagedStorageMutation', () => {
   })
 
   it('rejects either side of a move when one path overlaps managed storage', async () => {
-    const outside = path.join(root, 'Notes', 'note.md')
+    const outside = path.join(root, 'Documents', 'note.md')
     await expect(assertOutsideManagedStorageMutation(outside, path.join(managedRoot, 'entry.md'))).rejects.toThrow(
       /overlaps FileManager-owned/
     )
@@ -63,16 +63,16 @@ describe('assertOutsideManagedStorageMutation', () => {
     )
   })
 
-  it('allows ordinary Notes, scratch, and export targets', async () => {
-    const notes = path.join(root, 'Notes')
+  it('allows ordinary user folders, scratch, and export targets', async () => {
+    const documents = path.join(root, 'Documents')
     const scratch = path.join(root, 'Scratch')
     const exportDir = path.join(root, 'Exports')
-    await Promise.all([mkdir(notes), mkdir(scratch), mkdir(exportDir)])
-    await writeFile(path.join(notes, 'existing.md'), 'note')
+    await Promise.all([mkdir(documents), mkdir(scratch), mkdir(exportDir)])
+    await writeFile(path.join(documents, 'existing.md'), 'document')
 
     await expect(
       assertOutsideManagedStorageMutation(
-        path.join(notes, 'existing.md'),
+        path.join(documents, 'existing.md'),
         path.join(scratch, 'future.md'),
         path.join(exportDir, 'result.pdf')
       )

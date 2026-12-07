@@ -891,6 +891,9 @@ describe('applyMigrations over a populated database', () => {
     'mini_app_logo_file_ref'
   ]
 
+  /** The table of the starred and expanded state of the notes sidebar. */
+  const notesTables = ['note']
+
   function schemaObjectNames(type: string): Array<{ name: string; tbl_name: string }> {
     return sqlite
       .prepare("SELECT name, tbl_name FROM sqlite_master WHERE type = ? AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -1314,7 +1317,9 @@ END`)
 
     expect(keptRows()).toEqual(before)
     expect(schemaObjectNames('table').map(({ name }) => name)).toEqual(
-      tablesBefore.filter((name) => !droppedTables.includes(name) && !miniAppTables.includes(name))
+      tablesBefore.filter(
+        (name) => !droppedTables.includes(name) && !miniAppTables.includes(name) && !notesTables.includes(name)
+      )
     )
     // No index, trigger or view belongs to a dropped table any more.
     expect(
@@ -1861,9 +1866,11 @@ END`)
     applyMigrations(db, resolveMigrationsPath())
 
     expect(keptRows()).toEqual(before)
-    // The five tables are gone, and apart from what migration 0045 drops no table changed.
+    // The five tables are gone, and apart from what migrations 0045 and 0048 drop no table changed.
     expect(schemaObjectNames('table').map(({ name }) => name)).toEqual(
-      tablesBefore.filter((name) => !miniAppTables.includes(name) && !droppedTables.includes(name))
+      tablesBefore.filter(
+        (name) => !miniAppTables.includes(name) && !droppedTables.includes(name) && !notesTables.includes(name)
+      )
     )
     // No index, trigger or view belongs to a dropped table any more.
     expect(
@@ -2569,6 +2576,144 @@ END`)
       { type: 'assistant', id: 'assistant-1' }
     ])
     expect(JSON.parse(value('ui.launchpad.app_order'))).toEqual(['paintings', null, 'knowledge'])
+    expectHealthyMigratedDatabase()
+  })
+
+  /** Brings the database to the baseline of migration 0047, where foreign keys are enforced while it is seeded. */
+  function useCodeMateRemovalBaseline(): void {
+    applyMigrations(db, baselineMigrationsFolder(join(tempDir, 'baseline'), '0047_remove_code_mate'))
+    sqlite.pragma('foreign_keys = ON')
+  }
+
+  it('keeps the rows of chat and knowledge bases while dropping the note table', () => {
+    useCodeMateRemovalBaseline()
+    const now = Date.now()
+    // A row holds the starred or expanded state of one note or folder below the notes directory.
+    insertRows(
+      `INSERT INTO note (id, root_path, path, is_starred, is_expanded, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        ['note-starred', '/users/me/Data/Notes', 'ideas.md', 1, 0, now, now],
+        ['note-expanded', '/users/me/Data/Notes', 'projects', 0, 1, now, now],
+        ['note-both', '/users/me/Data/Notes', 'projects/plan.md', 1, 1, now, now]
+      ]
+    )
+    insertRows(
+      `INSERT INTO assistant (id, name, emoji, settings, order_key, created_at, updated_at)
+      VALUES ('assistant-1', 'Author', '👩🏽‍💻', '{}', 'a0', ?, ?)`,
+      [[now, now]]
+    )
+    insertRows(
+      `INSERT INTO topic (id, name, assistant_id, order_key, last_activity_at, created_at, updated_at)
+      VALUES ('topic-1', 'History', 'assistant-1', 'a0', ?, ?, ?)`,
+      [[now, now, now]]
+    )
+    insertRows(
+      `INSERT INTO knowledge_base (id, name, order_key, status, chunk_size, chunk_overlap, created_at, updated_at)
+      VALUES ('knowledge-1', 'Manuals', 'a0', 'completed', 1000, 200, ?, ?)`,
+      [[now, now]]
+    )
+    const keptSql = ['SELECT * FROM assistant', 'SELECT * FROM topic', 'SELECT * FROM knowledge_base']
+    const keptRows = (): unknown[][] => keptSql.map((sql) => sqlite.prepare(sql).all())
+    const before = keptRows()
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    expect(
+      sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'note'").get()
+    ).toBeUndefined()
+    expect(keptRows()).toEqual(before)
+    expectHealthyMigratedDatabase()
+  })
+
+  it('keeps the preferences of other features while dropping those of Notes', () => {
+    useCodeMateRemovalBaseline()
+    const now = Date.now()
+    const shortcut = (providerId: string, resourceId: string) => ({
+      type: 'shortcut',
+      id: `sidebar-shortcut:${providerId}:${resourceId}`,
+      target: { kind: 'resource', locator: { providerId, resourceId } }
+    })
+    insertRows(
+      `INSERT INTO preference (scope, key, value, created_at, updated_at)
+      VALUES ('default', ?, ?, ?, ?)`,
+      [
+        ['feature.notes.default_edit_mode', '"preview"', now, now],
+        ['feature.notes.default_view_mode', '"edit"', now, now],
+        ['feature.notes.font_family', '"default"', now, now],
+        ['feature.notes.font_size', '16', now, now],
+        ['feature.notes.full_width', 'true', now, now],
+        ['feature.notes.line_breaks', 'false', now, now],
+        ['feature.notes.path', '"/users/me/Documents/Notes"', now, now],
+        ['feature.notes.show_tab_status', 'true', now, now],
+        ['feature.notes.show_table_of_contents', 'true', now, now],
+        ['feature.notes.show_workspace', 'true', now, now],
+        ['feature.notes.sort_type', '"sort_a2z"', now, now],
+        ['shortcut.app.print', '{"binding":["CommandOrControl","P"],"enabled":true}', now, now],
+        ['app.language', '"zh-CN"', now, now],
+        ['data.integration.obsidian.default_vault', '"/users/me/Vault"', now, now],
+        ['feature.binary.tools', '[{"name":"uv"}]', now, now],
+        [
+          'ui.sidebar_shortcut',
+          JSON.stringify([
+            shortcut('core.app', 'notes'),
+            { type: 'app', id: 'notes' },
+            'pinned',
+            shortcut('core.app', 'files'),
+            { type: 'app', id: 'paintings' },
+            { ...shortcut('core.assistant', 'assistant-1'), fallbackLabel: 'Author' },
+            shortcut('core.topic', 'topic-1'),
+            null
+          ]),
+          now,
+          now
+        ],
+        [
+          'ui.sidebar.favorites',
+          JSON.stringify([
+            { type: 'app', id: 'notes' },
+            { type: 'app', id: 'files' },
+            { type: 'assistant', id: 'assistant-1' }
+          ]),
+          now,
+          now
+        ],
+        ['ui.launchpad.app_order', JSON.stringify(['notes', 'files', null, 'knowledge']), now, now]
+      ]
+    )
+    const keptSql =
+      "SELECT * FROM preference WHERE key IN ('app.language', 'data.integration.obsidian.default_vault', 'feature.binary.tools') ORDER BY key"
+    const before = sqlite.prepare(keptSql).all()
+
+    applyMigrations(db, resolveMigrationsPath())
+
+    const value = (key: string) =>
+      (sqlite.prepare("SELECT value FROM preference WHERE scope = 'default' AND key = ?").get(key) as { value: string })
+        .value
+    expect(sqlite.prepare('SELECT key FROM preference ORDER BY key').all()).toEqual(
+      [
+        'app.language',
+        'data.integration.obsidian.default_vault',
+        'feature.binary.tools',
+        'ui.launchpad.app_order',
+        'ui.sidebar.favorites',
+        'ui.sidebar_shortcut'
+      ].map((key) => ({ key }))
+    )
+    expect(sqlite.prepare(keptSql).all()).toEqual(before)
+    expect(JSON.parse(value('ui.sidebar_shortcut'))).toEqual([
+      'pinned',
+      shortcut('core.app', 'files'),
+      { type: 'app', id: 'paintings' },
+      { ...shortcut('core.assistant', 'assistant-1'), fallbackLabel: 'Author' },
+      shortcut('core.topic', 'topic-1'),
+      null
+    ])
+    expect(JSON.parse(value('ui.sidebar.favorites'))).toEqual([
+      { type: 'app', id: 'files' },
+      { type: 'assistant', id: 'assistant-1' }
+    ])
+    expect(JSON.parse(value('ui.launchpad.app_order'))).toEqual(['files', null, 'knowledge'])
     expectHealthyMigratedDatabase()
   })
 

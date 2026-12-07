@@ -34,11 +34,11 @@ const LEGACY_LIBRARY_PINNED_TAB: Tab = {
   isPinned: true
 }
 
-const PINNED_NOTES_TAB: Tab = {
-  id: 'notes',
+const PINNED_KNOWLEDGE_TAB: Tab = {
+  id: 'knowledge',
   type: 'route',
-  url: '/app/notes',
-  title: 'Notes',
+  url: '/app/knowledge',
+  title: 'Knowledge',
   lastAccessTime: 0,
   isDormant: false,
   isPinned: true
@@ -98,7 +98,7 @@ vi.mock('react-i18next', async (importOriginal) => {
 vi.mock('@renderer/utils/routeTitle', async () => {
   const actual = await vi.importActual<typeof RouteTitle>('@renderer/utils/routeTitle')
   const titles: Record<string, Record<string, string>> = {
-    '/app/notes': { en: 'Notes', zh: '笔记' },
+    '/app/knowledge': { en: 'Knowledge', zh: '知识库' },
     '/app/chat': { en: 'Chat', zh: '聊天' },
     '/app/files': { en: 'Files', zh: '文件' },
     '/app/launchpad': { en: 'Launchpad', zh: '启动台' }
@@ -336,11 +336,11 @@ function CloseHomeAfterSecondTabOpens() {
   useEffect(() => {
     if (didOpenRef.current) return
     didOpenRef.current = true
-    openTab('/app/notes', { id: 'notes', forceNew: true })
+    openTab('/app/files', { id: 'files', forceNew: true })
   }, [openTab])
 
   useEffect(() => {
-    if (didCloseRef.current || !tabs.some((tab) => tab.id === 'notes')) return
+    if (didCloseRef.current || !tabs.some((tab) => tab.id === 'files')) return
     didCloseRef.current = true
     closeTab('home')
   }, [closeTab, tabs])
@@ -816,10 +816,10 @@ describe('TabsProvider', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('tab-ids')).toHaveTextContent('notes'))
-    expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/notes')
+    await waitFor(() => expect(screen.getByTestId('tab-ids')).toHaveTextContent('files'))
+    expect(screen.getByTestId('tab-urls')).toHaveTextContent('/app/files')
     expect(screen.getByTestId('tab-urls')).not.toHaveTextContent('/app/launchpad')
-    expect(screen.getByTestId('active-tab-id')).toHaveTextContent('notes')
+    expect(screen.getByTestId('active-tab-id')).toHaveTextContent('files')
   })
 
   it('creates a second tab for an already-open URL when forceNew is set', async () => {
@@ -847,11 +847,11 @@ describe('TabsProvider', () => {
 
 describe('TabsProvider session restore', () => {
   it('does not restore a transient web page tab', async () => {
-    const notesTab: Tab = {
-      id: 'notes',
+    const knowledgeTab: Tab = {
+      id: 'knowledge',
       type: 'route',
-      url: '/app/notes',
-      title: 'Notes',
+      url: '/app/knowledge',
+      title: 'Knowledge',
       lastAccessTime: 1,
       isDormant: false
     }
@@ -864,7 +864,7 @@ describe('TabsProvider session restore', () => {
       lastAccessTime: 2,
       isDormant: false
     }
-    normalTabsValue = [notesTab, transientWebPageTab]
+    normalTabsValue = [knowledgeTab, transientWebPageTab]
     activeTabIdValue = transientWebPageTab.id
 
     render(
@@ -873,7 +873,7 @@ describe('TabsProvider session restore', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(notesTab.id))
+    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(knowledgeTab.id))
     expect(screen.getByTestId('session-ids')).not.toHaveTextContent(transientWebPageTab.id)
   })
 
@@ -885,16 +885,18 @@ describe('TabsProvider session restore', () => {
     '/app/code?tool=pi',
     '/app/openclaw',
     '/settings/local-agents',
-    '/settings/local-agents?id=codex'
+    '/settings/local-agents?id=codex',
+    '/app/notes',
+    '/app/notes?notePath=%2FUsers%2Fme%2FNotes%2Fa.md'
   ])('does not restore a tab of a retired route: %s', async (url) => {
     // A stored pin that is already in its restored (dormant) state owes no reconciliation on mount,
     // so these rows leave the pinned feedback budget to the tests that follow.
     pinnedTabsValue = [{ ...PINNED_FILES_TAB, isDormant: true }]
-    const notesTab: Tab = {
-      id: 'notes',
+    const knowledgeTab: Tab = {
+      id: 'knowledge',
       type: 'route',
-      url: '/app/notes',
-      title: 'Notes',
+      url: '/app/knowledge',
+      title: 'Knowledge',
       lastAccessTime: 1,
       isDormant: false
     }
@@ -906,7 +908,7 @@ describe('TabsProvider session restore', () => {
       lastAccessTime: 2,
       isDormant: false
     }
-    normalTabsValue = [retiredTab, notesTab]
+    normalTabsValue = [retiredTab, knowledgeTab]
     activeTabIdValue = retiredTab.id
 
     render(
@@ -915,7 +917,7 @@ describe('TabsProvider session restore', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(notesTab.id))
+    await waitFor(() => expect(screen.getByTestId('active')).toHaveTextContent(knowledgeTab.id))
     expect(screen.getByTestId('session-ids')).not.toHaveTextContent(retiredTab.id)
   })
 
@@ -927,16 +929,16 @@ describe('TabsProvider session restore', () => {
     pinnedTabsValue = [{ ...PINNED_FILES_TAB, icon: 'cli:claude-code' }]
     normalTabsValue = [
       {
-        id: 'notes',
+        id: 'knowledge',
         type: 'route',
-        url: '/app/notes',
-        title: 'Notes',
+        url: '/app/knowledge',
+        title: 'Knowledge',
         icon: 'cli:pi',
         lastAccessTime: 1,
         isDormant: false
       }
     ]
-    activeTabIdValue = 'notes'
+    activeTabIdValue = 'knowledge'
 
     render(
       <TabsProvider initialDefaultTab={null}>
@@ -944,12 +946,12 @@ describe('TabsProvider session restore', () => {
       </TabsProvider>
     )
 
-    await waitFor(() => expect(screen.getByTestId('session-icons')).toHaveTextContent('files=,notes='))
+    await waitFor(() => expect(screen.getByTestId('session-icons')).toHaveTextContent('files=,knowledge='))
   })
 
   it('restores the persisted session and keeps only the active tab awake', async () => {
     const tabA: Tab = { id: 'a', type: 'route', url: '/app/chat', title: '', lastAccessTime: 1, isDormant: false }
-    const tabB: Tab = { id: 'b', type: 'route', url: '/app/notes', title: '', lastAccessTime: 2, isDormant: false }
+    const tabB: Tab = { id: 'b', type: 'route', url: '/app/knowledge', title: '', lastAccessTime: 2, isDormant: false }
     normalTabsValue = [tabA, tabB]
     activeTabIdValue = 'b'
 
@@ -970,7 +972,7 @@ describe('TabsProvider session restore', () => {
     // Active id points at a tab that no longer exists in either the pinned or normal set. The
     // resolved active tab (first normal tab) must still be awake, or AppShell renders no TabRouter.
     const tabA: Tab = { id: 'a', type: 'route', url: '/app/chat', title: '', lastAccessTime: 1, isDormant: false }
-    const tabB: Tab = { id: 'b', type: 'route', url: '/app/notes', title: '', lastAccessTime: 2, isDormant: false }
+    const tabB: Tab = { id: 'b', type: 'route', url: '/app/knowledge', title: '', lastAccessTime: 2, isDormant: false }
     normalTabsValue = [tabA, tabB]
     activeTabIdValue = 'ghost'
 
@@ -1093,7 +1095,9 @@ describe('migratePinnedTabs', () => {
     '/app/mini-app/deepseek',
     '/app/code',
     '/app/openclaw',
-    '/settings/local-agents?id=codex'
+    '/settings/local-agents?id=codex',
+    '/app/notes',
+    '/app/notes?notePath=%2FUsers%2Fme%2FNotes%2Fa.md'
   ])('drops pins of retired routes: %s', (url) => {
     const { tabs, changed } = migratePinnedTabs([{ ...PINNED_FILES_TAB, id: 'retired', url }, PINNED_FILES_TAB])
     expect(changed).toBe(true)
@@ -1101,7 +1105,7 @@ describe('migratePinnedTabs', () => {
   })
 
   it('is a no-op when nothing needs migrating', () => {
-    const input = [PINNED_FILES_TAB, PINNED_NOTES_TAB]
+    const input = [PINNED_FILES_TAB, PINNED_KNOWLEDGE_TAB]
     const { tabs, changed } = migratePinnedTabs(input)
     expect(changed).toBe(false)
     expect(tabs).toEqual(input)

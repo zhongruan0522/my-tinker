@@ -230,7 +230,7 @@ describe('AppShell', () => {
     const workspaceTabs = [
       { id: 'first', isDormant: false, title: 'First', type: 'route' as const, url: '/app/chat' },
       { id: 'second', isDormant: false, title: 'Second', type: 'route' as const, url: '/app/files' },
-      { id: 'third', isDormant: false, title: 'Third', type: 'route' as const, url: '/app/notes' }
+      { id: 'third', isDormant: false, title: 'Third', type: 'route' as const, url: '/app/knowledge' }
     ]
     const settingsTab = {
       id: 'settings',
@@ -396,7 +396,7 @@ describe('AppShell', () => {
     mocks.tabs = [
       ...mocks.tabs,
       { id: 'tab2', isDormant: false, title: 'Tab 2', type: 'route', url: '/app/files' },
-      { id: 'tab3', isDormant: false, title: 'Tab 3', type: 'route', url: '/app/notes' }
+      { id: 'tab3', isDormant: false, title: 'Tab 3', type: 'route', url: '/app/knowledge' }
     ]
 
     // home -> next -> tab2

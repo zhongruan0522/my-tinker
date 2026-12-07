@@ -89,7 +89,7 @@ const footerAction = (id: string, panelSymbol: string, order: number) => ({
 const registeredFooterActions = [
   footerAction('manage-global', 'quick-phrases', 30),
   footerAction('manage-current', 'quick-phrases', 20),
-  footerAction('manage-notes', 'notes', 10),
+  footerAction('knowledge-base:manage', '#', 10),
   footerAction('customize-toolbar', '/', 10)
 ]
 
@@ -321,7 +321,7 @@ describe('ComposerToolRuntimeHost', () => {
     await waitFor(() => {
       expect(registration?.readIds('quick-phrases')).toEqual(['manage-current', 'manage-global'])
     })
-    expect(registration?.readIds('notes')).toEqual(['manage-notes'])
+    expect(registration?.readIds('#')).toEqual(['knowledge-base:manage'])
     expect(registration?.readIds('mcp-status')).toEqual([])
 
     act(() => registration?.disposeFirst())
@@ -329,7 +329,7 @@ describe('ComposerToolRuntimeHost', () => {
 
     view.rerender(renderContent(false))
     expect(registration?.readIds('quick-phrases')).toEqual([])
-    expect(registration?.readIds('notes')).toEqual([])
+    expect(registration?.readIds('#')).toEqual([])
   })
 
   it('publishes registered actions for the active quick panel outside its result list', async () => {
@@ -357,11 +357,11 @@ describe('ComposerToolRuntimeHost', () => {
     })
     expect(mockQuickPanelValue.updateList).not.toHaveBeenCalled()
 
-    mockQuickPanelValue.symbol = 'notes'
+    mockQuickPanelValue.symbol = '#'
     view.rerender(renderContent())
     await waitFor(() => {
       expect(mockQuickPanelValue.updateFooterActions).toHaveBeenLastCalledWith([
-        expect.objectContaining({ id: 'manage-notes' })
+        expect.objectContaining({ id: 'knowledge-base:manage' })
       ])
     })
 

@@ -193,10 +193,10 @@ describe('pinned persistence with the real store and hook', () => {
   it('restores pinned home once and keeps distinct ids with the same URL', async () => {
     await mount([
       pin('home', { url: '/app/chat' }),
-      pin('notes-a', { url: '/app/notes' }),
-      pin('notes-b', { url: '/app/notes' })
+      pin('files-a', { url: '/app/files' }),
+      pin('files-b', { url: '/app/files' })
     ])
-    expect(context.tabs.map((tab) => tab.id)).toEqual(['home', 'notes-a', 'notes-b'])
+    expect(context.tabs.map((tab) => tab.id)).toEqual(['home', 'files-a', 'files-b'])
     expect(context.activeTabId).toBe('home')
     expect(context.tabs.filter((tab) => !tab.isDormant).map((tab) => tab.id)).toEqual(['home'])
     expect(service.getPersist('ui.tab.normal_tabs')).toEqual([])

@@ -7,13 +7,12 @@ import { type BranchMessagesResponse, MessageSchema } from '@shared/data/types/m
 import { createUniqueModelId } from '@shared/data/types/model'
 import { TopicSchema } from '@shared/data/types/topic'
 import type { IpcResult } from '@shared/ipc/errors/IpcError'
-import type { OutputFor } from '@shared/ipc/types'
 
 import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/config'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
 import { sendChatMarker } from '../helpers/chat'
-import { openLaunchpadApp, selectSidebarApp } from '../helpers/navigation'
+import { selectSidebarApp } from '../helpers/navigation'
 import type { RegressionApp } from '../RegressionApp'
 
 export async function messageOperations(app: RegressionApp, page: Page, testInfo: TestInfo): Promise<void> {
@@ -171,27 +170,17 @@ export async function messageOperations(app: RegressionApp, page: Page, testInfo
       .toBe(firstAnswer)
 
     await attachScreenshot('MP-28 four-message conversation and copied reply')
-    await page.evaluate(async () => {
-      const info = (await window.api.ipcApi.request('app.get_info')) as IpcResult<OutputFor<'app.get_info'>>
-      if (!info.ok) throw new Error('Cannot resolve the test notes directory')
-      await window.api.file.mkdir(info.data.notesPath)
-    })
-    await openLaunchpadApp(page, 'Notes')
-    const notes = page.locator('[data-ui~="notes.view"]:visible')
-    await expect(notes).toBeVisible()
-    await attachScreenshot('MP-28 Notes application window')
-    await notes.getByRole('button', { name: 'Create a new note', exact: true }).first().click()
-    const noteEditor = page.locator('[data-ui~="notes.editor"][data-file-edit] [contenteditable="true"]')
-    await expect(noteEditor).toBeVisible()
-    await noteEditor.click()
+    const composer = chat.locator('[data-ui~="chat.composer"] [contenteditable="true"]').first()
+    await composer.click()
     await page.keyboard.press('ControlOrMeta+V')
-    await expect(noteEditor).toContainText('MP28 original reply.')
-    await expect(noteEditor).toContainText('const orchard = 28;')
-    expect(await noteEditor.innerText()).not.toMatch(/Regenerate|Read aloud|More|Copy/)
-    await attachScreenshot('MP-28 reply copied and pasted into Notes')
+    await expect(composer).toContainText('MP28 original reply.')
+    await expect(composer).toContainText('const orchard = 28;')
+    expect(await composer.innerText()).not.toMatch(/Regenerate|Read aloud|More|Copy/)
+    await attachScreenshot('MP-28 reply copied and pasted into the chat composer')
+    await composer.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
 
-    await selectSidebarApp(page, 'Chat')
-    await topicRow.click()
     const paragraph = firstReply.getByText('MP28 original reply.', { exact: true })
     await paragraph.click({ clickCount: 3 })
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim())).toBe('MP28 original reply.')
@@ -202,7 +191,6 @@ export async function messageOperations(app: RegressionApp, page: Page, testInfo
     await quote.hover()
     await expect(page.getByRole('tooltip')).toContainText('MP28 original reply.')
     await attachScreenshot('MP-28 quote summary in composer')
-    const composer = chat.locator('[data-ui~="chat.composer"] [contenteditable="true"]').first()
     await composer.click()
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.press('Backspace')

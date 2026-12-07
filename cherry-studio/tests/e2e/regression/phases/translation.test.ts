@@ -174,7 +174,7 @@ test(...caseDefinition('MP-82'), async ({ app, mainWindow: page }, testInfo) => 
   testInfo.annotations.push({
     type: 'uncovered',
     description:
-      'Source character counting and Markdown save-as with translated-file naming are not implemented in the current UI; this case covers import, translation and the Notes export control.'
+      'Source character counting and Markdown save-as with translated-file naming are not implemented in the current UI; this case covers import and translation.'
   })
   // Catches dropped documents losing structure, missing progress/counts, and unavailable or misnamed exports.
   const root = await mkdtemp(join(app.paths.scratch, 'mp82-assets-'))
@@ -261,16 +261,18 @@ test(...caseDefinition('MP-82'), async ({ app, mainWindow: page }, testInfo) => 
     const translation = await output.locator('h1, h2, p').allTextContents()
     expect(translation.every((text) => text.trim().length > 0)).toBe(true)
     expect(translation.join('\n')).not.toMatch(/[\u3400-\u9fff]/)
-    await screenshot('MP-82 translated document and export controls')
+    await screenshot('MP-82 translated document')
     const resultLength = output
       .locator('span')
       .filter({ hasText: /^[1-9]\d*$/ })
       .first()
     await expect(resultLength, 'Translation result must show its length').toBeVisible({ timeout: 3_000 })
     expect(Number(await resultLength.textContent())).toBeGreaterThan(0)
-    const exportControl = output.getByRole('button', { name: 'Save to Notes', exact: true })
-    await expect(exportControl, 'Translation result must be exportable to notes').toBeEnabled()
-    await screenshot('MP-82 translated document with result length and export control')
+    const copyControl = output.getByRole('button', { name: 'Copy', exact: true })
+    await expect(copyControl, 'Translation result must be copyable as text').toBeEnabled()
+    const copyImageControl = output.getByRole('button', { name: 'Copy as image', exact: true })
+    await expect(copyImageControl, 'Translation result must be copyable as an image').toBeEnabled()
+    await screenshot('MP-82 translated document with result length')
   } finally {
     await page.evaluate(
       (preferences) =>

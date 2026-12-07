@@ -48,18 +48,21 @@ describe('Playwright reporter contract', () => {
   it('accepts the deduplicated cases of a combined task without reporting missing registrations', () => {
     const paths = getRunPaths(directory)
     const run = readRun(paths.runState)
-    writeRun(paths.runState, createRun({ ...run.metadata, task: 'startup-smoke,notes-smoke,notes-smoke' }))
-    const note = { title: 'Note', annotations: [{ type: 'regression-case', description: 'N-01' }] } as TestCase
+    writeRun(paths.runState, createRun({ ...run.metadata, task: 'startup-smoke,marketplace-smoke,marketplace-smoke' }))
+    const marketplace = {
+      title: 'Marketplace',
+      annotations: [{ type: 'regression-case', description: 'MARKET-01' }]
+    } as TestCase
     const reporter = new RegressionReporter()
-    reporter.onBegin(config, { allTests: () => [startup, note] } as Suite)
-    for (const test of [startup, note]) {
+    reporter.onBegin(config, { allTests: () => [startup, marketplace] } as Suite)
+    for (const test of [startup, marketplace]) {
       reporter.onTestBegin(test)
       reporter.onTestEnd(test, passed)
     }
     reporter.onEnd({ status: 'passed', startTime: new Date(), duration: 10 })
     expect(getRunVerdict(readRun(paths.runState))).toBe('mock_pass')
-    expect(readRun(paths.runState).metadata.task).toBe('startup-smoke,notes-smoke')
-    expect(readRun(paths.runState).cases['MARKET-01'].status).toBe('not_applicable')
+    expect(readRun(paths.runState).metadata.task).toBe('startup-smoke,marketplace-smoke')
+    expect(readRun(paths.runState).cases['K-01'].status).toBe('not_applicable')
   })
 
   it('retains the case fixture provenance and redacts sensitive values before reporting it', () => {
@@ -122,18 +125,21 @@ describe('Playwright reporter contract', () => {
     // record must already be on disk or the whole execution loses its selection evidence.
     const paths = getRunPaths(directory)
     const startRun = readRun(paths.runState)
-    writeRun(paths.runState, createRun({ ...startRun.metadata, task: 'notes-smoke' }))
-    const marketplace = {
-      title: 'Marketplace',
-      annotations: [{ type: 'regression-case', description: 'MARKET-01' }]
+    writeRun(paths.runState, createRun({ ...startRun.metadata, task: 'knowledge-smoke' }))
+    const retrieval = {
+      title: 'Retrieval settings',
+      annotations: [{ type: 'regression-case', description: 'MP-66' }]
     } as TestCase
-    const note = { title: 'Note', annotations: [{ type: 'regression-case', description: 'N-01' }] } as TestCase
+    const smoke = {
+      title: 'Knowledge smoke',
+      annotations: [{ type: 'regression-case', description: 'K-01' }]
+    } as TestCase
     const reporter = new RegressionReporter()
-    reporter.onBegin(config, { allTests: () => [marketplace, note] } as Suite)
-    reporter.onTestBegin(marketplace)
+    reporter.onBegin(config, { allTests: () => [retrieval, smoke] } as Suite)
+    reporter.onTestBegin(retrieval)
     const run = readRun(paths.runState)
-    expect(run.cases['MARKET-01'].status).toBe('not_applicable')
-    expect(run.selections?.basicFeatures?.ids).toEqual(['MARKET-01', 'N-01'])
+    expect(run.cases['MP-66'].status).toBe('not_applicable')
+    expect(run.selections?.knowledge?.ids).toEqual(['MP-66', 'K-01'])
   })
 
   it('does not mutate run state during enumeration without test execution', () => {

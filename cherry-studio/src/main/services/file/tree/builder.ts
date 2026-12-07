@@ -13,8 +13,7 @@ import {
   TreeDirRoot,
   TreeFile,
   type TreeMutationEvent,
-  type TreeNode,
-  type TreeNodeStats
+  type TreeNode
 } from '@shared/utils/file'
 
 import type { FileObservationService } from '../observation/FileObservationService'
@@ -26,21 +25,14 @@ import { listDirectory as searchListDirectory } from './search'
 const logger = loggerService.withContext('file/tree/builder')
 
 interface ResolvedTreeOptions {
-  readonly extensions: ReadonlySet<string> | null // null = allow all
-  readonly respectGitignore: boolean
   readonly includeHidden: boolean
-  readonly withStats: boolean
   readonly maxDepth: number
   readonly watchMissingRoot: boolean
 }
 
 function resolveOptions(options: DirectoryTreeOptions | undefined): ResolvedTreeOptions {
-  const exts = options?.extensions?.map((e) => (e.startsWith('.') ? e.toLowerCase() : `.${e.toLowerCase()}`)) ?? []
   return {
-    extensions: exts.length > 0 ? new Set(exts) : null,
-    respectGitignore: options?.respectGitignore ?? true,
     includeHidden: options?.includeHidden ?? false,
-    withStats: options?.withStats ?? false,
     maxDepth: options?.maxDepth ?? Number.MAX_SAFE_INTEGER,
     watchMissingRoot: options?.watchMissingRoot ?? false
   }
@@ -48,34 +40,6 @@ function resolveOptions(options: DirectoryTreeOptions | undefined): ResolvedTree
 
 function normalizePath(p: string): string {
   return p.replace(/\\/g, '/')
-}
-
-function extOf(filename: string): string {
-  const dot = filename.lastIndexOf('.')
-  return dot < 0 ? '' : filename.slice(dot).toLowerCase()
-}
-
-/** True if the file basename's extension is permitted by `options.extensions`. */
-function passesExtensionFilter(filePath: string, options: ResolvedTreeOptions): boolean {
-  if (!options.extensions) return true
-  const base = path.basename(filePath)
-  return options.extensions.has(extOf(base))
-}
-
-function statsToFields(s: { mtimeMs: number; birthtimeMs: number }): TreeNodeStats {
-  // Some filesystems (ext4 < kernel 4.11, FAT, certain NFS) don't track birthtime;
-  // mtimeMs is a safe fallback so consumers can sort consistently.
-  const birth = s.birthtimeMs > 0 ? s.birthtimeMs : s.mtimeMs
-  return { mtime: s.mtimeMs, birthtime: birth }
-}
-
-async function statQuiet(absPath: string): Promise<TreeNodeStats | undefined> {
-  try {
-    const s = await nodeStat(absPath)
-    return statsToFields(s)
-  } catch {
-    return undefined
-  }
 }
 
 async function findNearestExistingDirectory(absPath: string): Promise<string> {
@@ -105,19 +69,6 @@ export interface DirectoryTreeBuilder extends Disposable {
   /** Snapshot the entire tree as a serializable DTO. */
   snapshot(): SerializedTreeNode
   /**
-   * Apply a rename explicitly (caller already performed the FS rename).
-   * Mutates the existing node in place via the `TreeNode.path` setter so
-   * identity-based consumer caches (React keys, lookup maps) survive the
-   * rename, then emits a `renamed` mutation. The chokidar `unlink` + `add`
-   * events that arrive shortly after are suppressed by a short dedup window.
-   *
-   * Returns `false` when the node at `oldPath` is missing — typically a race
-   * where chokidar's `unlink` fired before the explicit rename arrived. In
-   * that case the renderer already saw `removed` + `added`; identity is lost
-   * but state stays consistent.
-   */
-  rename(oldPath: string, newPath: string): boolean
-  /**
    * Synchronous dispose — fires the watcher's `close()` as a dangling
    * promise. Suitable for grace-timer fires and other paths where the
    * caller doesn't need to wait for OS-level FD release. The watcher's
@@ -145,22 +96,12 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
   private readonly rootPath: string
   private watcherRootPath: string
   // Loaded once during `init()`; what the user's `.gitignore` (plus the
-  // always-on `.git` exclusion) says to skip. `null` when the caller
-  // opted out via `respectGitignore: false` or the file isn't readable.
-  // Defaults to a permissive predicate (matches nothing) so any code path
-  // that consults it before `init()` resolves is safe.
+  // always-on `.git` exclusion) says to skip. `null` until that load has
+  // finished and when the rules could not be parsed; `null` matches nothing.
   private ignorePredicate: GitignorePredicate | null = null
   private disposed = false
   private initialEvents: ObservationEvent[] | null = []
   private rootMissingAtInit = false
-  private readonly pendingAdds = new Map<string, symbol>()
-  // Paths recently affected by an explicit `rename()` — used to suppress the
-  // chokidar `unlink(oldPath)` + `add(newPath)` events that follow shortly
-  // after, so the renderer doesn't apply `removed` + `added` on top of the
-  // identity-preserving `renamed` it already received. Map value is the
-  // expiry timestamp (ms epoch); entries are purged lazily on lookup.
-  private readonly recentlyRenamed = new Map<string, number>()
-  private static readonly RENAME_DEDUP_MS = 1000
 
   constructor(
     rootPath: string,
@@ -192,9 +133,7 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
     // Load `.gitignore` off the event loop before the scan starts — slow
     // FS reads (network shares, fuse) must not block other main-process
     // work during construction.
-    if (this.options.respectGitignore) {
-      this.ignorePredicate = await loadGitignorePredicate(this.rootPath)
-    }
+    this.ignorePredicate = await loadGitignorePredicate(this.rootPath)
     if (this.options.watchMissingRoot) {
       try {
         await nodeStat(this.rootPath)
@@ -226,7 +165,7 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
     // Let scan failures propagate. Swallowing them resolves file.tree.create
     // with an empty tree — indistinguishable from "the directory is genuinely
     // empty" to the renderer, which produces a silent regression (the user
-    // sees zero notes when ripgrep is missing or the root is unreadable).
+    // sees an empty tree when ripgrep is missing or the root is unreadable).
     let paths: string[]
     try {
       paths = await searchListDirectory(this.rootPath, {
@@ -259,12 +198,12 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
       return a.localeCompare(b)
     })
 
-    // Stat in parallel — gives us kind classification + optional stats.
+    // Stat in parallel — classifies every path as a file or a directory.
     const classified = await Promise.all(
       normalized.map(async (p) => {
         try {
-          const s = await nodeStat(p)
-          return { path: p, isDir: s.isDirectory(), stats: statsToFields(s) }
+          const isDir = (await nodeStat(p)).isDirectory()
+          return { path: p, isDir }
         } catch {
           return null
         }
@@ -274,8 +213,7 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
     for (const item of classified) {
       if (!item) continue
       if (this.disposed) return
-      if (!item.isDir && !passesExtensionFilter(item.path, this.options)) continue
-      this.insertNode(item.path, item.isDir ? 'directory' : 'file', item.stats, /* emit */ false)
+      this.insertNode(item.path, item.isDir ? 'directory' : 'file', /* emit */ false)
     }
 
     // After scan, sort children for stable display order (folders-first).
@@ -307,16 +245,7 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
         missingRoot: this.rootMissingAtInit
       }
     } satisfies CreateDirectoryWatcherOptions
-    const key = JSON.stringify([
-      'tree',
-      this.watcherRootPath,
-      this.rootPath,
-      {
-        ...this.options,
-        extensions: undefined,
-        withStats: undefined
-      }
-    ])
+    const key = JSON.stringify(['tree', this.watcherRootPath, this.rootPath, this.options])
     const watcher = this.observations.acquire(key, this.watcherRootPath as AbsoluteFilePath, watchOptions, (ev) => {
       if (this.initialEvents) {
         this.initialEvents.push(ev)
@@ -344,26 +273,13 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
     // before chokidar processes the ignore for it), drop it here too.
     if (this.shouldIgnorePath(evPath)) return
 
-    // Suppress the chokidar `unlink(oldPath)` + `add(newPath)` pair that
-    // follows an explicit `rename()`. Without this the renderer would see
-    // `renamed` → `removed` → `added` and lose the identity preservation
-    // the explicit call existed to provide.
-    if (this.isRenameSuppressed(evPath)) return
-
     if (ev.kind === 'add' || ev.kind === 'addDir') {
       const isDir = ev.kind === 'addDir'
-      if (!isDir && !passesExtensionFilter(evPath, this.options)) return
-      const pending = Symbol()
-      this.pendingAdds.set(evPath, pending)
-      const stats = this.options.withStats ? await statQuiet(evPath) : undefined
-      if (this.pendingAdds.get(evPath) !== pending) return
-      this.pendingAdds.delete(evPath)
-      this.insertNode(evPath, isDir ? 'directory' : 'file', stats, /* emit */ true)
+      this.insertNode(evPath, isDir ? 'directory' : 'file', /* emit */ true)
       return
     }
 
     if (ev.kind === 'unlink' || ev.kind === 'unlinkDir') {
-      this.invalidatePendingAdds(evPath)
       if (evPath === this.rootPath) {
         for (const child of Object.values(this.root.children)) {
           this.removeNode(child.path, /* emit */ true)
@@ -371,25 +287,6 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
         return
       }
       this.removeNode(evPath, /* emit */ true)
-      return
-    }
-
-    if (ev.kind === 'change') {
-      const existing = this.map.get(evPath)
-      if (!existing) return
-      if (this.options.withStats) {
-        const stats = await statQuiet(evPath)
-        if (stats) {
-          existing.stats = stats
-          this.emitter.fire({ type: 'updated', path: evPath, stats })
-        }
-      }
-    }
-  }
-
-  private invalidatePendingAdds(absPath: string): void {
-    for (const pendingPath of this.pendingAdds.keys()) {
-      if (pendingPath === absPath || pendingPath.startsWith(`${absPath}/`)) this.pendingAdds.delete(pendingPath)
     }
   }
 
@@ -398,45 +295,25 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
    * exists (creating it implicitly when the watcher delivers a deep file
    * before its enclosing directory event).
    */
-  private insertNode(
-    absPath: string,
-    kind: 'file' | 'directory',
-    stats: TreeNodeStats | undefined,
-    emit: boolean
-  ): TreeNode | null {
+  private insertNode(absPath: string, kind: 'file' | 'directory', emit: boolean): TreeNode | null {
     if (absPath === this.rootPath) return this.root
     if (!absPath.startsWith(`${this.rootPath}/`)) return null
 
     const existing = this.map.get(absPath)
-    if (existing) {
-      if (stats && this.options.withStats) {
-        existing.stats = stats
-      }
-      return existing
-    }
+    if (existing) return existing
 
     const parentPath = normalizePath(path.posix.dirname(absPath))
     const parent = this.ensureDirectory(parentPath)
     if (!parent) return null
 
     const basename = path.posix.basename(absPath)
-    const node =
-      kind === 'directory'
-        ? new TreeDir({ path: absPath, stats: this.options.withStats ? stats : undefined })
-        : new TreeFile({ path: absPath, stats: this.options.withStats ? stats : undefined })
+    const node = kind === 'directory' ? new TreeDir({ path: absPath }) : new TreeFile({ path: absPath })
 
     parent.attachChild(node)
     this.map.set(absPath, node)
 
     if (emit) {
-      this.emitter.fire({
-        type: 'added',
-        path: absPath,
-        kind,
-        basename,
-        parentPath,
-        stats: this.options.withStats ? stats : undefined
-      })
+      this.emitter.fire({ type: 'added', path: absPath, kind, basename, parentPath })
     }
     return node
   }
@@ -497,74 +374,6 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
     return this.map.get(normalizePath(absPath)) ?? null
   }
 
-  rename(oldPath: string, newPath: string): boolean {
-    if (this.disposed) return false
-    const oldNorm = normalizePath(oldPath)
-    const newNorm = normalizePath(newPath)
-    if (oldNorm === newNorm) return false
-    const node = this.map.get(oldNorm)
-    // If unlink won the race, let the pending add recreate the target node.
-    if (!node) return false
-
-    this.invalidatePendingAdds(oldNorm)
-    this.pendingAdds.delete(newNorm)
-    if (this.shouldIgnorePath(newNorm)) {
-      this.markRenamed(oldNorm, newNorm)
-      this.removeNode(oldNorm, /* emit */ true)
-      return true
-    }
-
-    // Capture descendant paths before mutation so we can re-key the map.
-    const oldPaths: string[] = [node.path]
-    if (node.isTreeDir()) {
-      node.walk((n) => {
-        if (n !== node) oldPaths.push(n.path)
-      })
-    }
-
-    // Mutate via the setter — adjustChildrenPaths cascades to descendants
-    // and the parent's _children map gets repointed to the new basename.
-    node.path = newNorm
-
-    // Re-key the lookup map: drop every old descendant path, re-insert with
-    // the cascaded new paths.
-    for (const p of oldPaths) this.map.delete(p)
-    this.map.set(node.path, node)
-    if (node.isTreeDir()) {
-      node.walk((n) => {
-        if (n !== node) this.map.set(n.path, n)
-      })
-    }
-
-    this.markRenamed(oldNorm, newNorm)
-    this.emitter.fire({
-      type: 'renamed',
-      oldPath: oldNorm,
-      newPath: newNorm,
-      basename: node.basename
-    })
-    return true
-  }
-
-  /** Mark `(oldPath, newPath)` so the immediately-following chokidar
-   *  `unlink(oldPath)` / `add(newPath)` events get dropped. */
-  private markRenamed(oldPath: string, newPath: string): void {
-    const expireAt = Date.now() + DirectoryTreeBuilderImpl.RENAME_DEDUP_MS
-    this.recentlyRenamed.set(oldPath, expireAt)
-    this.recentlyRenamed.set(newPath, expireAt)
-  }
-
-  /** True if `path` is inside the rename dedup window. Purges stale entries. */
-  private isRenameSuppressed(path: string): boolean {
-    const expireAt = this.recentlyRenamed.get(path)
-    if (expireAt === undefined) return false
-    if (Date.now() >= expireAt) {
-      this.recentlyRenamed.delete(path)
-      return false
-    }
-    return true
-  }
-
   snapshot(): SerializedTreeNode {
     return this.root.toJSON()
   }
@@ -576,7 +385,6 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
-    this.pendingAdds.clear()
     const watcher = this.watcher
     this.watcher = null
     this.emitter.dispose()
@@ -594,7 +402,6 @@ class DirectoryTreeBuilderImpl implements DirectoryTreeBuilder {
       return
     }
     this.disposed = true
-    this.pendingAdds.clear()
     // Capture the watcher before nulling so we can await its close. The
     // close() promise may take real time on slow / unmounted FS — that's
     // exactly the case sync `dispose()` punts on by leaving a dangling

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sanitizeFilename, validateFileName } from '../filename'
+import { sanitizeFilename } from '../filename'
 
 describe('sanitizeFilename', () => {
   it('replaces forbidden characters with underscore by default', () => {
@@ -71,56 +71,11 @@ describe('sanitizeFilename', () => {
   })
 })
 
-describe('validateFileName', () => {
-  it('rejects empty filename', () => {
-    expect(validateFileName('')).toEqual({ valid: false, error: expect.stringMatching(/empty/i) })
-  })
-
-  it('rejects filename with null byte', () => {
-    expect(validateFileName('foo\0bar')).toEqual({ valid: false, error: expect.stringMatching(/null/i) })
-  })
-
-  it('rejects filename longer than 255 characters', () => {
-    const longName = 'a'.repeat(256)
-    expect(validateFileName(longName)).toEqual({ valid: false, error: expect.stringMatching(/length/i) })
-  })
-
-  it('rejects Windows-forbidden characters under win32 platform', () => {
-    expect(validateFileName('a:b', 'win32')).toEqual({
-      valid: false,
-      error: expect.stringMatching(/Windows/)
-    })
-  })
-
-  it('rejects Windows reserved names under win32 platform', () => {
-    expect(validateFileName('CON.txt', 'win32')).toEqual({
-      valid: false,
-      error: expect.stringMatching(/reserved/i)
-    })
-  })
-
-  it('rejects names ending with dot or space under win32 platform', () => {
-    expect(validateFileName('foo.', 'win32').valid).toBe(false)
-    expect(validateFileName('foo ', 'win32').valid).toBe(false)
-  })
-
-  it('accepts a clean filename', () => {
-    expect(validateFileName('hello.txt')).toEqual({ valid: true })
-  })
-})
-
 describe('filename edge cases', () => {
   it('keeps surrogate pairs whole when truncating to 255 code units', () => {
     const sanitized = sanitizeFilename('😀'.repeat(200))
 
     expect(sanitized.length).toBeLessThanOrEqual(255)
     expect([...sanitized].every((character) => character.length === 2)).toBe(true)
-  })
-
-  it('rejects ASCII control characters for win32 names', () => {
-    const result = validateFileName('report\u0001.pdf', 'win32')
-
-    expect(result.valid).toBe(false)
-    if (!result.valid) expect(result.error).toMatch(/control/i)
   })
 })

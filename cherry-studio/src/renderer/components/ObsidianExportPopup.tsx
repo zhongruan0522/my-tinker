@@ -10,7 +10,6 @@ interface ObsidianExportOptions {
   topic?: Topic
   message?: ExportableMessage
   messages?: ExportableMessage[]
-  rawContent?: string
 }
 
 const ObsidianExportPopupContainer: React.FC<ObsidianExportOptions & PopupInjectedProps<boolean>> = (props) => (

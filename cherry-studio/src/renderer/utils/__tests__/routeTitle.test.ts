@@ -12,7 +12,6 @@ vi.mock('@renderer/i18n/resolver', () => ({
         'title.knowledge': '知识库',
         'title.files': '文件',
         'apiGateway.title': '统一网关',
-        'title.notes': '笔记',
         'settings.about.releases.title': '更新日志',
         'title.settings': '设置'
       }

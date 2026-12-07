@@ -90,7 +90,6 @@ interface TopicListBodyProps {
   displayMode: TopicDisplayMode
   exportMenuOptions: TopicExportMenuOptions
   listRef: RefObject<HTMLDivElement | null>
-  notesPath: string
   onAutoRename: (topic: Topic) => Promise<void>
   onClearMessages: (topic: Topic) => void
   onDeleteFromMenu: (topic: Topic) => Promise<void>
@@ -120,7 +119,6 @@ export function TopicListBody(props: TopicListBodyProps) {
     displayMode,
     exportMenuOptions,
     listRef,
-    notesPath,
     onAutoRename,
     onClearMessages,
     onDeleteFromMenu,
@@ -145,7 +143,6 @@ export function TopicListBody(props: TopicListBodyProps) {
       assistantMoveTargets,
       displayMode,
       exportMenuOptions,
-      notesPath,
       onAutoRename,
       onClearMessages,
       onDeleteFromMenu,
@@ -167,7 +164,6 @@ export function TopicListBody(props: TopicListBodyProps) {
       assistantMoveTargets,
       displayMode,
       exportMenuOptions,
-      notesPath,
       onAutoRename,
       onClearMessages,
       onDeleteFromMenu,
@@ -230,7 +226,6 @@ const TopicRow = memo(function TopicRow({
   displayMode,
   exportMenuOptions,
   isActive,
-  notesPath,
   onAutoRename,
   onClearMessages,
   onDeleteFromMenu,
@@ -302,7 +297,6 @@ const TopicRow = memo(function TopicRow({
     isArchiveBlocked,
     isActiveInCurrentTab: isActive,
     isRenaming,
-    notesPath,
     assistantMoveTargets,
     onAutoRename,
     onClearMessages,

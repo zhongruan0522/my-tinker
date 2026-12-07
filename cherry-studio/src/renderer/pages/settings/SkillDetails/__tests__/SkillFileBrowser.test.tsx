@@ -297,9 +297,11 @@ describe('SkillFileBrowser', () => {
 
     await act(async () => {
       mocks.onTreeMutation?.({
-        type: 'updated',
-        path: '/managed/writer/README.md',
-        stats: { size: 12, mtime: 2, birthtime: 1 }
+        type: 'added',
+        kind: 'file',
+        path: '/managed/writer/reference.md',
+        basename: 'reference.md',
+        parentPath: '/managed/writer'
       })
       await Promise.resolve()
     })

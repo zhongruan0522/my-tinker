@@ -13,7 +13,7 @@ import { useFileEditSession } from '@renderer/hooks/useFileEditSession'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { type AbsoluteFilePath, AbsoluteFilePathSchema } from '@shared/types/file'
-import { createFilePathHandle, type TreeDir, type TreeMutationEvent, type TreeNode } from '@shared/utils/file'
+import { createFilePathHandle, type TreeDir, type TreeNode } from '@shared/utils/file'
 
 const logger = loggerService.withContext('SkillFileBrowser')
 const MARKDOWN_EXTENSIONS = new Set(['md', 'mdx', 'markdown'])
@@ -97,8 +97,6 @@ export const SkillFileBrowser = function SkillFileBrowser({
   const fileSession = useFileEditSession(editableHandle, `skill:${skillId}`)
   const reloadFile = fileSession.reload
   const keepCurrentDraft = fileSession.keepDraft
-  const selectedFileRef = useRef<AbsoluteFilePath | null>(selectedFile)
-  selectedFileRef.current = selectedFile
   const reconcileChainRef = useRef<Promise<void>>(Promise.resolve())
 
   const reconcileSkill = useCallback((): Promise<void> => {
@@ -125,17 +123,10 @@ export const SkillFileBrowser = function SkillFileBrowser({
     return task
   }, [skillId])
 
-  const handleTreeMutation = useCallback(
-    (event: TreeMutationEvent) => {
-      if (access !== 'read_write') return
-      const activePath = selectedFileRef.current
-      if (event.type === 'updated' && activePath === event.path) {
-        return
-      }
-      void reconcileSkill().catch(() => undefined)
-    },
-    [access, reconcileSkill]
-  )
+  const handleTreeMutation = useCallback(() => {
+    if (access !== 'read_write') return
+    void reconcileSkill().catch(() => undefined)
+  }, [access, reconcileSkill])
 
   const { root, version, isLoading, error } = useDirectoryTree(rootPath, undefined, handleTreeMutation)
   const tree = useMemo(() => {

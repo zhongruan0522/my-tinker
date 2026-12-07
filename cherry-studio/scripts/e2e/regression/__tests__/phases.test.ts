@@ -33,7 +33,7 @@ it('keeps the shared application available across selected phases', async () => 
     vi.spyOn(lifecycle, 'stopOwnedApp').mockImplementation(close)
     const phases = [
       { phase: 'startup', id: 'S-01' },
-      { phase: 'basicFeatures', id: 'N-01' }
+      { phase: 'basicFeatures', id: 'MARKET-01' }
     ] as const
     let invocation = 0
     writeRun(
@@ -46,7 +46,7 @@ it('keeps the shared application available across selected phases', async () => 
         platform: 'macos',
         ref: 'main',
         runner: 'local',
-        task: 'startup-smoke,notes-smoke'
+        task: 'startup-smoke,marketplace-smoke'
       })
     )
     await startMockProvider(paths)

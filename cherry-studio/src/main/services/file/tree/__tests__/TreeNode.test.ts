@@ -4,21 +4,20 @@ import { fromSerialized, rootFromSerialized, TreeDir, TreeDirRoot, TreeFile } fr
 
 describe('TreeFile', () => {
   it('exposes path / basename / dirname derived from the absolute path', () => {
-    const f = new TreeFile({ path: '/notes/a/b.md' })
-    expect(f.path).toBe('/notes/a/b.md')
+    const f = new TreeFile({ path: '/skills/a/b.md' })
+    expect(f.path).toBe('/skills/a/b.md')
     expect(f.basename).toBe('b.md')
-    expect(f.dirname).toBe('/notes/a')
+    expect(f.dirname).toBe('/skills/a')
     expect(f.isTreeFile()).toBe(true)
     expect(f.isTreeDir()).toBe(false)
   })
 
-  it('serializes without children and surfaces stats when set', () => {
-    const f = new TreeFile({ path: '/notes/c.md', stats: { mtime: 5, birthtime: 5 } })
+  it('serializes without children', () => {
+    const f = new TreeFile({ path: '/skills/c.md' })
     expect(f.toJSON()).toEqual({
       kind: 'file',
-      path: '/notes/c.md',
-      basename: 'c.md',
-      stats: { mtime: 5, birthtime: 5 }
+      path: '/skills/c.md',
+      basename: 'c.md'
     })
   })
 
@@ -148,7 +147,7 @@ describe('serialize / fromSerialized round-trip', () => {
   it('rebuilds the tree without parent cycles in JSON', () => {
     const root = new TreeDirRoot('/root')
     const sub = new TreeDir({ path: '/root/sub' })
-    const leaf = new TreeFile({ path: '/root/sub/leaf.md', stats: { mtime: 1, birthtime: 1 } })
+    const leaf = new TreeFile({ path: '/root/sub/leaf.md' })
     root.attachChild(sub)
     sub.attachChild(leaf)
 
@@ -159,7 +158,6 @@ describe('serialize / fromSerialized round-trip', () => {
     const rebuilt = rootFromSerialized(json)
     const rebuiltLeaf = rebuilt.nodeFromPath('/root/sub/leaf.md')
     expect(rebuiltLeaf).toBeInstanceOf(TreeFile)
-    expect(rebuiltLeaf?.stats).toEqual({ mtime: 1, birthtime: 1 })
     expect(rebuiltLeaf?.parent?.path).toBe('/root/sub')
     expect(rebuiltLeaf?.parent?.parent?.path).toBe('/root')
   })

@@ -17,7 +17,6 @@ import {
   writeIfUnchangedByPath
 } from '@main/services/file'
 import { DirectoryTreeStoppedError, StaleVersionError, type TreeOwner } from '@main/services/file'
-import { validateNotesDirectory } from '@main/services/notesDirectory'
 import { copyNew, PathStaleVersionError, probeReadable } from '@main/utils/file'
 import { DataApiError, ErrorCode } from '@shared/data/api/errors'
 import type { FileHandle } from '@shared/data/types/file'
@@ -234,7 +233,6 @@ const handlers: IpcHandlersFor<typeof fileRequestSchemas> = {
       getClipboardCopyStatus
     )
   },
-  'file.validate_notes_directory': async (path) => validateNotesDirectory(path),
   'file.tree.create': async ({ rootPath, options, refresh }, { senderId }) => {
     try {
       return await application
@@ -258,15 +256,11 @@ const handlers: IpcHandlersFor<typeof fileRequestSchemas> = {
   'file.tree.dispose': async ({ treeId }, { senderId }) => {
     const owner = senderWebContents(senderId)
     if (owner) application.get('DirectoryTreeManager').dispose(treeId, owner.id)
-  },
-  'file.tree.rename': async ({ treeId, oldPath, newName }, { senderId }) => {
-    const owner = senderWebContents(senderId)
-    return owner ? application.get('DirectoryTreeManager').rename(treeId, oldPath, newName, owner.id) : false
   }
 }
 
 function usesExternalPath(route: string, input: unknown): boolean {
-  if (['file.tree.create', 'file.tree.rename'].includes(route)) return true
+  if (route === 'file.tree.create') return true
   if (!input || typeof input !== 'object') return false
   const handle = 'handle' in input ? input.handle : input
   return !!handle && typeof handle === 'object' && 'kind' in handle && handle.kind === 'path'

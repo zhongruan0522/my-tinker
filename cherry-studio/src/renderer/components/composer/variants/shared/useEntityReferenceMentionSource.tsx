@@ -14,7 +14,6 @@ import type { ComposerSuggestionItem, ComposerSuggestionSource } from '../../qui
 import { fetchEntityReferencePromptText } from './entityReferenceContext'
 
 const REFERENCE_RESULT_LIMIT = 50
-const EMPTY_QUERY_GROUP_LIMIT = 5
 // List endpoints page pinned-first in manual order, so recency sorting happens client-side
 // over the first page; entities beyond it are reachable by typing a name query instead.
 const REFERENCE_LIST_FETCH_LIMIT = 200
@@ -175,84 +174,36 @@ export interface EntityReferenceMentionSource {
   hasPendingReference: boolean
 }
 
-interface AdditionalReferenceMentionItems {
-  getItems: (options: { query: string; editor: Editor }) => Promise<ComposerSuggestionItem[]>
-  onExit?: () => void
-  title: string
-}
-
-interface EntityReferenceMentionSourceOptions extends EntityReferenceMentionOptions {
-  additionalItems?: AdditionalReferenceMentionItems
-}
-
-const createGroupHeaderItem = (id: string, label: string): ComposerSuggestionItem => ({
-  id,
-  label,
-  disabled: true,
-  command: () => undefined
-})
-
 const getEntityTitle = (t: TFunction) => t('chat.input.reference_panel.topic.title')
 
 const getEntityNoResultsLabel = (t: TFunction) => t('chat.input.reference_panel.topic.no_results.label')
 
 const getEntityNoResultsDescription = (t: TFunction) => t('chat.input.reference_panel.topic.no_results.description')
 
-/** The chat composer's standalone `@` suggestion source for conversation and optional extra references. */
+/** The chat composer's standalone `@` suggestion source for conversation references. */
 export function useEntityReferenceMentionSource({
-  excludeId,
-  additionalItems
-}: EntityReferenceMentionSourceOptions): EntityReferenceMentionSource {
+  excludeId
+}: EntityReferenceMentionOptions): EntityReferenceMentionSource {
   const { t } = useTranslation()
   const { getItems, hasPendingReference } = useEntityReferenceMentionItems({ excludeId })
 
-  // The standalone panel shows a disabled empty-state row; when merged into another
-  // panel, the raw item list stays empty so the host's empty handling wins.
+  // The standalone panel shows a disabled empty-state row.
   const getItemsWithEmptyState = useCallback(
     async (args: { query: string; editor: Editor }): Promise<ComposerSuggestionItem[]> => {
-      if (!additionalItems) {
-        const items = await getItems(args)
-        if (items.length > 0) return items
-        return [
-          {
-            id: 'entity-reference:no-results',
-            label: getEntityNoResultsLabel(t),
-            description: getEntityNoResultsDescription(t),
-            icon: <MessageSquare size={16} />,
-            disabled: true,
-            command: () => undefined
-          }
-        ]
-      }
-
-      const [itemsResult, extraItemsResult] = await Promise.allSettled([getItems(args), additionalItems.getItems(args)])
-      if (itemsResult.status === 'rejected' && extraItemsResult.status === 'rejected') throw itemsResult.reason
-
-      const items = itemsResult.status === 'fulfilled' ? itemsResult.value : []
-      const extraItems = extraItemsResult.status === 'fulfilled' ? extraItemsResult.value : []
-
-      if (additionalItems && !args.query.trim() && items.length > 0 && extraItems.length > 0) {
-        return [
-          createGroupHeaderItem('entity-reference:additional-header', additionalItems.title),
-          ...extraItems.slice(0, EMPTY_QUERY_GROUP_LIMIT),
-          createGroupHeaderItem('entity-reference:topic-header', getEntityTitle(t)),
-          ...items.slice(0, EMPTY_QUERY_GROUP_LIMIT)
-        ]
-      }
-
-      const combinedItems = [...extraItems, ...items]
-      if (combinedItems.length > 0) return combinedItems
+      const items = await getItems(args)
+      if (items.length > 0) return items
       return [
         {
           id: 'entity-reference:no-results',
-          label: t('common.no_results'),
+          label: getEntityNoResultsLabel(t),
+          description: getEntityNoResultsDescription(t),
           icon: <MessageSquare size={16} />,
           disabled: true,
           command: () => undefined
         }
       ]
     },
-    [additionalItems, getItems, t]
+    [getItems, t]
   )
 
   const sources = useMemo(
@@ -260,13 +211,12 @@ export function useEntityReferenceMentionSource({
       {
         pluginKey: 'entity-reference-mention-suggestion',
         char: '@',
-        title: additionalItems ? t('chat.input.reference_panel.title') : getEntityTitle(t),
+        title: getEntityTitle(t),
         allowedPrefixes: [' ', '\n'],
-        onExit: additionalItems?.onExit,
         items: getItemsWithEmptyState
       }
     ],
-    [additionalItems, getItemsWithEmptyState, t]
+    [getItemsWithEmptyState, t]
   )
 
   return { sources, hasPendingReference }
