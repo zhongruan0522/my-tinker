@@ -32,12 +32,12 @@
     "typecheck": "pnpm --workspace-root exec tsrs --noEmit -p native/system-speech/tsconfig.json"
   },
   "dependencies": {
-    "zod": "^4.1.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.10.4",
-    "tsdown": "^0.22.14",
+    "tsdown": "^0.23.8",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vitest": "^5.0.1"
+    "vitest": "^5.1.2"
   }
 }

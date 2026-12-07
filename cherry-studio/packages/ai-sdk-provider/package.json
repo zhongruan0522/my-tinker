@@ -49,9 +49,9 @@
     "@ai-sdk/provider-utils": "^4.0.48"
   },
   "devDependencies": {
-    "tsdown": "^0.22.14",
+    "tsdown": "^0.23.8",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vitest": "^5.0.1"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@ai-sdk/anthropic": "^3.0.71",
