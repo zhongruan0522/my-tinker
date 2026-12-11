@@ -92,7 +92,6 @@ import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantRequestPage
 import me.rerere.rikkahub.ui.pages.backup.BackupPage
 import me.rerere.rikkahub.ui.pages.chat.ChatPage
 import me.rerere.rikkahub.ui.pages.debug.DebugPage
-import me.rerere.rikkahub.ui.pages.extensions.ExtensionsPage
 import me.rerere.rikkahub.ui.pages.extensions.PromptPage
 import me.rerere.rikkahub.ui.pages.memory.MemoryFilePage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
@@ -523,10 +522,6 @@ class RouteActivity : ComponentActivity() {
                                 LogPage()
                             }
 
-                            entry<Screen.Extensions> {
-                                ExtensionsPage()
-                            }
-
                             entry<Screen.Prompts> {
                                 PromptPage()
                             }
@@ -745,9 +740,6 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object Log : Screen
-
-    @Serializable
-    data object Extensions : Screen
 
     @Serializable
     data object Prompts : Screen

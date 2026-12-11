@@ -325,8 +325,6 @@
   <string name="extension_selector_tab_mode_injections">Mode Injections</string>
   <string name="extensions_page_prompts">Prompts</string>
   <string name="extensions_page_prompts_desc">Manage and use custom prompts</string>
-  <string name="extensions_page_section_extensions">Extensions</string>
-  <string name="extensions_page_title">Extensions</string>
   <string name="favorite_page_no_favorites">No favorites yet</string>
   <string name="favorite_page_removed">Favorite removed</string>
   <string name="favorite_page_title">Favorites</string>
@@ -780,8 +778,6 @@
   <string name="setting_page_preferences_network_auto_retry_desc">Retry model requests up to 3 times when network errors occur.</string>
   <string name="setting_page_dynamic_color">Dynamic Color</string>
   <string name="setting_page_dynamic_color_desc">Generate the app theme colors dynamically from your wallpaper</string>
-  <string name="setting_page_extensions">Extensions</string>
-  <string name="setting_page_extensions_desc">Manage prompt injections and more</string>
   <string name="setting_page_general_settings">General Settings</string>
   <string name="setting_page_interaction_notification_settings">Interaction &amp;amp; Notifications</string>
   <string name="setting_page_mcp">MCP</string>
