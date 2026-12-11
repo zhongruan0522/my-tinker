@@ -33,16 +33,16 @@ vi.mock('react-i18next', () => ({
 import { buildPrivacyPolicyUrl, getPrivacyPolicyAsset, PrivacyPolicyDialog } from '../PrivacyPolicyDialog'
 
 describe('privacy policy resource selection', () => {
-  it.each(['zh-CN', 'zh-TW'])('uses the Chinese policy for %s', (language) => {
+  it.each(['zh-CN'])('uses the Chinese policy for %s', (language) => {
     expect(getPrivacyPolicyAsset(language)).toBe('privacy-zh.html')
   })
 
   it('uses the English policy for other languages', () => {
-    expect(getPrivacyPolicyAsset('ja-JP')).toBe('privacy-en.html')
+    expect(getPrivacyPolicyAsset('en-GB')).toBe('privacy-en.html')
   })
 
   it('builds a Windows-safe dark theme file URL', () => {
-    expect(buildPrivacyPolicyUrl('C:\\Program Files\\Cherry Studio\\resources', 'zh-TW', ThemeMode.dark)).toBe(
+    expect(buildPrivacyPolicyUrl('C:\\Program Files\\Cherry Studio\\resources', 'zh-HK', ThemeMode.dark)).toBe(
       'file:///C:/Program%20Files/Cherry%20Studio/resources/cherry-studio/privacy-zh.html?theme=dark'
     )
   })

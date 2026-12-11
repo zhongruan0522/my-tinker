@@ -177,7 +177,6 @@ describe('HelpMenu', () => {
 
   it.each([
     ['zh-CN', 'https://cherryai.com.cn/docs'],
-    ['zh-TW', 'https://cherryai.com.cn/docs'],
     ['en-US', 'https://cherryai.com/docs']
   ])('opens the language-specific guide in app content for %s', async (language, expectedUrl) => {
     mocks.language = language

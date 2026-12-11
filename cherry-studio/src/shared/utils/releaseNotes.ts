@@ -99,7 +99,7 @@ export function localizeReleaseNotes(releaseNotes: string, language: string | nu
   const chineseMarker = releaseNotes.indexOf(RELEASE_NOTE_MARKERS.chinese, englishStart)
   const chineseStart = chineseMarker + RELEASE_NOTE_MARKERS.chinese.length
   const endMarker = releaseNotes.indexOf(RELEASE_NOTE_MARKERS.end, chineseStart)
-  const isChinese = language === 'zh-CN' || language === 'zh-TW'
+  const isChinese = language === 'zh-CN'
 
   if (isChinese && chineseMarker >= englishStart && endMarker >= chineseStart) {
     return releaseNotes.slice(chineseStart, endMarker).trim()

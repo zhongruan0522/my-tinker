@@ -1620,8 +1620,6 @@
   "message.tools.completed": "任务已顺利完成",
   "message.tools.error": "发生错误",
   "message.tools.groupHeader": "{{count}} 个工具调用",
-  "message.tools.identity_card.changes_one": "修改了 {{count}} 项设置",
-  "message.tools.identity_card.changes_other": "修改了 {{count}} 项设置",
   "message.tools.invoking": "开始处理",
   "message.tools.labels.webSearch": "网页搜索",
   "message.tools.linksOmitted": "已省略其余 {{count}} 个链接",

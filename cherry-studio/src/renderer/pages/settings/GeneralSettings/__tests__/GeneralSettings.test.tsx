@@ -737,8 +737,7 @@ describe('GeneralSettings', () => {
   })
 
   it.each([
-    ['en-US', /English$/],
-    ['ko-KR', /한국어$/]
+    ['en-US', /English$/]
   ] as const)('persists the selected interface language %s and applies it immediately', async (language, label) => {
     const user = userEvent.setup()
     MockUsePreferenceUtils.setPreferenceValue('app.language', 'zh-CN')

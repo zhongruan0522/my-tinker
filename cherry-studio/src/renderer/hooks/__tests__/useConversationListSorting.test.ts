@@ -18,7 +18,7 @@ function useLocalizedTopics() {
 
 describe('conversation language changes', () => {
   beforeEach(async () => {
-    await i18n.changeLanguage('zh-CN')
+    await i18n.changeLanguage('en-US')
     mockDataApiService.get.mockImplementation(async (path, options) => {
       if (path === '/pins') return []
       const locale = options?.query?.sortLocale
@@ -41,10 +41,10 @@ describe('conversation language changes', () => {
   it('starts a fresh localized page chain', async () => {
     const { Wrapper } = createSWRTestWrapper()
     const { result } = renderHook(useLocalizedTopics, { wrapper: Wrapper })
-    await waitFor(() => expect(result.current.map((row) => row.name)).toEqual(['阿', '八', '中']))
-    await act(async () => {
-      await i18n.changeLanguage('zh-TW')
-    })
     await waitFor(() => expect(result.current.map((row) => row.name)).toEqual(['八', '中', '阿']))
+    await act(async () => {
+      await i18n.changeLanguage('zh-CN')
+    })
+    await waitFor(() => expect(result.current.map((row) => row.name)).toEqual(['阿', '八', '中']))
   })
 })

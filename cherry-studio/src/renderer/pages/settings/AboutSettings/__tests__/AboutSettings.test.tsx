@@ -200,9 +200,7 @@ describe('AboutSettings repository entry', () => {
 
   it.each([
     ['zh-CN', 'https://cherryai.com.cn'],
-    ['zh-TW', 'https://cherryai.com.cn'],
-    ['en-US', 'https://cherryai.com'],
-    ['ja-JP', 'https://cherryai.com']
+    ['en-US', 'https://cherryai.com']
   ])('opens the language-specific official website for %s', async (language, expectedUrl) => {
     const previousLanguage = i18n.language
     await i18n.changeLanguage(language)

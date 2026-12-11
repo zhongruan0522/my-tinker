@@ -189,7 +189,7 @@ function previewSampleCatalog(locale: string): string {
     return fallbackSampleCatalog
   }
   const catalogs = appLanguageOptions.filter((option) => new Intl.Locale(option.value).language === language)
-  // zh-CN and zh-TW are distinct catalogs; only an unambiguous language may borrow one.
+  // zh-CN is a distinct catalog; only an unambiguous language may borrow one.
   return catalogs.length === 1 ? catalogs[0].value : fallbackSampleCatalog
 }
 

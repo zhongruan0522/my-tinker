@@ -450,7 +450,7 @@ describe('NotificationService', () => {
       }
     )
 
-    it.each(['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'de-DE'])(
+    it.each(['zh-CN', 'en-US'])(
       'requests only the selected language for %s and preserves read state when changing language',
       async (locale) => {
         const expected = locale.toLowerCase().startsWith('zh-') ? 'zh' : 'en'
@@ -463,7 +463,7 @@ describe('NotificationService', () => {
         expect(new URL(String(mocks.fetch.mock.calls[0][0])).searchParams.get('language')).toBe(expected)
         const original = notificationRecordService.list({}).items[0]
         notificationRecordService.markRead(original.id)
-        mocks.preferenceValues['app.language'] = expected === 'zh' ? 'ja-JP' : 'zh-CN'
+        mocks.preferenceValues['app.language'] = expected === 'zh' ? 'en-US' : 'zh-CN'
         mocks.fetch.mockImplementation(async (url) =>
           respond([
             {
@@ -595,7 +595,7 @@ describe('NotificationService', () => {
         await vi.waitFor(() => expect(notificationRecordService.list({}).items).toHaveLength(2))
         const original = notificationRecordService.list({}).items.find((record) => record.title === '联调中文公告')!
         notificationRecordService.markRead(original.id)
-        mocks.preferenceValues['app.language'] = 'ja-JP'
+        mocks.preferenceValues['app.language'] = 'en-US'
         languageChanged()
         await vi.waitFor(() =>
           expect(notificationRecordService.getById(original.id)?.title).toBe('Contract English notice')
@@ -614,7 +614,7 @@ describe('NotificationService', () => {
         )
         remote = await request(`${admin}/${remote.id}/publish`, { expected_revision: remote.revision })
         expect(remote.published_at).toBe(publicationTime)
-        mocks.preferenceValues['app.language'] = 'de-DE'
+        mocks.preferenceValues['app.language'] = 'en-US'
         languageChanged()
         await vi.waitFor(() => expect(notificationRecordService.getById(original.id)?.title).toBe('Corrected notice'))
         expect(notificationRecordService.getById(original.id)?.readAt).not.toBeNull()
@@ -635,7 +635,7 @@ describe('NotificationService', () => {
         remote = await request(`${admin}/${remote.id}/unpublish`, { expected_revision: remote.revision })
         remote = await request(`${admin}/${remote.id}/publish`, { expected_revision: remote.revision })
         expect(remote.published_at).not.toBe(publicationTime)
-        mocks.preferenceValues['app.language'] = 'zh-TW'
+        mocks.preferenceValues['app.language'] = 'zh-CN'
         languageChanged()
         await vi.waitFor(() =>
           expect(

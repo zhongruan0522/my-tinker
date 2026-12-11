@@ -18,7 +18,7 @@ New features
 <!--LANG:END-->`
 
 describe('releaseNotes', () => {
-  it.each(['zh-CN', 'zh-TW'])('returns Chinese notes for %s', (language) => {
+  it.each(['zh-CN'])('returns Chinese notes for %s', (language) => {
     expect(localizeReleaseNotes(releaseNotes, language)).toBe('新功能\n- 中文项目')
   })
 

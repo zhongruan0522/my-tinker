@@ -296,31 +296,6 @@ describe('ActionTranslate', () => {
     expect(screen.queryByText('这里没有默认导出。')).not.toBeInTheDocument()
   })
 
-  it('uses Traditional Chinese when the app language is zh-TW and the target is still the default', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('app.language', 'zh-TW')
-    state.detectLanguage.mockResolvedValue('en-us')
-
-    render(
-      <ActionTranslate sourceEntityId="test-session" action={createAction()} scrollToBottom={state.scrollToBottom} />
-    )
-
-    expect(await screen.findByText('這裡沒有預設匯出。')).toBeVisible()
-  })
-
-  it('keeps a non-default target language when the app language is zh-TW', async () => {
-    MockUsePreferenceUtils.setMultiplePreferenceValues({
-      'app.language': 'zh-TW',
-      'feature.translate.action.preferred_lang': 'ja-jp'
-    })
-    state.detectLanguage.mockResolvedValue('en-us')
-
-    render(
-      <ActionTranslate sourceEntityId="test-session" action={createAction()} scrollToBottom={state.scrollToBottom} />
-    )
-
-    expect(await screen.findByText('デフォルトのエクスポートはありません。')).toBeVisible()
-  })
-
   it('starts the first request with the saved languages when they load after the language list', async () => {
     let resolveSaved: (codes: Record<string, unknown>) => void = () => {}
     mockPreferenceService.getMultiple.mockImplementationOnce(

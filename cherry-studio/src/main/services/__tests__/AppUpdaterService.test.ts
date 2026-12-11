@@ -453,11 +453,9 @@ describe('AppUpdaterService', () => {
   describe('processReleaseInfo', () => {
     it.each([
       [null, 'zh-CN', '中文说明'],
-      [null, 'zh-TW', '中文说明'],
       [null, 'en-US', 'English notes'],
       [null, 'de-DE', 'English notes'],
       ['zh-CN', 'en-US', '中文说明'],
-      ['zh-TW', 'en-US', '中文说明'],
       ['en-US', 'zh-CN', 'English notes']
     ] as const)('selects notes for preference %s and system locale %s', (preference, locale, expectedNotes) => {
       MockMainPreferenceServiceUtils.setPreferenceValue('app.language', preference)

@@ -320,10 +320,6 @@ export const RealWorldExamples: Story = {
                 <Globe className="size-4" />
                 Simplified Chinese
               </SelectItem>
-              <SelectItem value="zh-TW">
-                <Globe className="size-4" />
-                Traditional Chinese
-              </SelectItem>
               <SelectItem value="en-US">
                 <Globe className="size-4" />
                 English

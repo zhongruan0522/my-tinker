@@ -72,7 +72,7 @@ describe('painting template catalog', () => {
   })
 
   it('falls back to English when a bundled locale is unavailable', async () => {
-    paintingTemplateCatalogMocks.language = 'zh-TW'
+    paintingTemplateCatalogMocks.language = 'fr-FR'
 
     const { result } = renderHook(() => usePaintingTemplateCatalog())
 

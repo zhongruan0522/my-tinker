@@ -39,43 +39,24 @@ describe('renderer i18n lazy init', () => {
     expect(i18n.t('common.copy')).toBe('Copy')
   })
 
-  it('lazy-loads the Italian pack when switching language', async () => {
-    await i18n.changeLanguage('it-IT')
+  it('offers every picker language and loads its text when selected', async () => {
+    for (const option of appLanguageOptions) {
+      expect(isAppLanguage(option.value)).toBe(true)
+      await i18n.changeLanguage(option.value)
 
-    expect(i18n.hasResourceBundle('it-IT', 'translation')).toBe(true)
-    expect(i18n.t('common.copy')).toBe('Copia')
-  })
-
-  it('offers Korean and loads Korean text when selected', async () => {
-    expect(appLanguageOptions.find((option) => option.value === 'ko-KR')?.label).toBe('한국어')
-    expect(isAppLanguage('ko-KR')).toBe(true)
-    await i18n.changeLanguage('ko-KR')
-
-    expect(i18n.t('common.copy')).toBe('복사')
-  })
-
-  it('formats dates in Korean after switching the date locale', () => {
-    const originalLocale = dayjs.locale()
-    try {
-      setDayjsLocale('ko-KR')
-      expect(dayjs('2026-11-18').format('MMMM dddd')).toBe('11월 수요일')
-    } finally {
-      dayjs.locale(originalLocale)
+      expect(i18n.hasResourceBundle(option.value, 'translation')).toBe(true)
+      expect(i18n.t('common.copy')).not.toBe('common.copy')
     }
   })
 
-  it('lazy-loads the Turkish pack when switching language', async () => {
-    await i18n.changeLanguage('tr-TR')
-
-    expect(i18n.hasResourceBundle('tr-TR', 'translation')).toBe(true)
-    expect(i18n.t('common.copy')).toBe('Kopyala')
-  })
-
-  it('lazy-loads the Thai pack when switching language', async () => {
-    await i18n.changeLanguage('th-TH')
-
-    expect(i18n.hasResourceBundle('th-TH', 'translation')).toBe(true)
-    expect(i18n.t('common.copy')).toBe('คัดลอก')
+  it('formats dates in Chinese after switching the date locale', () => {
+    const originalLocale = dayjs.locale()
+    try {
+      setDayjsLocale('zh-CN')
+      expect(dayjs('2026-11-18').format('MMMM dddd')).toBe('十一月 星期三')
+    } finally {
+      dayjs.locale(originalLocale)
+    }
   })
 
   it('defines English labels for every Doctor check and declared detail', async () => {
@@ -83,11 +64,11 @@ describe('renderer i18n lazy init', () => {
 
     for (const checkId of DOCTOR_CHECK_IDS) {
       const titleKey = doctorCheckTitleKey(checkId)
-      expect(i18n.exists(titleKey), `Missing Doctor title: ${titleKey}`).toBe(true)
+      expect(i18n.exists(titleKey), 'Missing Doctor title: ' + titleKey).toBe(true)
 
       for (const variant of DOCTOR_CHECK_CATALOG[checkId].details) {
         const detailKey = doctorCheckDetailKey(checkId, variant)
-        expect(i18n.exists(detailKey), `Missing Doctor detail: ${detailKey}`).toBe(true)
+        expect(i18n.exists(detailKey), 'Missing Doctor detail: ' + detailKey).toBe(true)
       }
     }
   })
@@ -97,32 +78,5 @@ describe('renderer i18n lazy init', () => {
 
     // en-GB has no pack; resolution falls through the fallback chain to en-US.
     expect(i18n.t('common.copy')).toBe('Copy')
-  })
-})
-
-// Catches a count falling back to English where i18next asks for a `_few` / `_many` form the locale lacks.
-describe('renderer i18n plural forms', () => {
-  afterAll(async () => {
-    await i18n.changeLanguage('zh-CN')
-  })
-
-  it.each([
-    ['ru-RU', 2],
-    ['ru-RU', 5],
-    ['ro-RO', 2],
-    ['ro-RO', 25]
-  ])('counts in %s at %i without the English fallback', async (language, count) => {
-    await initI18n()
-    await i18n.changeLanguage(language)
-
-    for (const key of [
-      'message.tools.identity_card.changes',
-      'chat.profile_pane.outputs.count',
-      'chat.profile_pane.recent_topics.messages'
-    ]) {
-      const text = i18n.t(key, { count })
-      expect(text).toContain(String(count))
-      expect(text).not.toBe(i18n.t(key, { count, lng: 'en-US' }))
-    }
   })
 })

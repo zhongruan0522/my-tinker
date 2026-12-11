@@ -92,11 +92,7 @@ const ActionTranslate: FC<Props> = ({ action, sourceEntityId, scrollToBottom }) 
       return
     }
 
-    // The stored default is zh-cn, so preserve the matching UI-locale fallback for zh-TW.
-    const preferredLangCode =
-      language === 'zh-TW' && savedLangCodes.preferred === BUILTIN_LANGUAGE.zhCN.langCode
-        ? BUILTIN_LANGUAGE.zhTW.langCode
-        : savedLangCodes.preferred
+    const preferredLangCode = savedLangCodes.preferred
 
     const targetLang = getLanguage(preferredLangCode)
     if (targetLang) {

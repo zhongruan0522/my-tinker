@@ -47,7 +47,7 @@ export function HelpMenu({
   const openDocs = () => {
     const language = i18n.resolvedLanguage ?? i18n.language
     const url =
-      language === 'zh-CN' || language === 'zh-TW' ? 'https://cherryai.com.cn/docs' : 'https://cherryai.com/docs'
+      language === 'zh-CN' ? 'https://cherryai.com.cn/docs' : 'https://cherryai.com/docs'
     openWebPage({
       id: 'cherrystudio-guide',
       title: t('help.guide'),

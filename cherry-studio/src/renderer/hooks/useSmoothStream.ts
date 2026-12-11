@@ -13,7 +13,6 @@ const languages = [
   'de-DE',
   'es-ES',
   'zh-CN',
-  'zh-TW',
   'ja-JP',
   'ru-RU',
   'el-GR',

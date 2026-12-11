@@ -3,7 +3,7 @@ import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { describe, expect, it } from 'vitest'
 
-import de from '@renderer/i18n/locales/de-de.json'
+import zh from '@renderer/i18n/locales/zh-cn.json'
 import en from '@renderer/i18n/locales/en-us.json'
 
 import { ContextUsageMeter, ContextUsageSummary } from '..'
@@ -14,7 +14,7 @@ describe('context usage presentation', () => {
     await i18n.init({
       lng: 'en-US',
       keySeparator: false,
-      resources: { 'en-US': { translation: en }, 'de-DE': { translation: de } }
+      resources: { 'en-US': { translation: en }, 'zh-CN': { translation: zh } }
     })
     render(
       <I18nextProvider i18n={i18n}>
@@ -28,8 +28,8 @@ describe('context usage presentation', () => {
 
     expect(screen.getByText('1,234 / 10,000 (12%)')).toBeInTheDocument()
 
-    await act(() => i18n.changeLanguage('de-DE'))
-    expect(screen.getByText('1.234 / 10.000 (12%)')).toBeInTheDocument()
+    await act(() => i18n.changeLanguage('zh-CN'))
+    expect(screen.getByText('1,234 / 10,000 (12%)')).toBeInTheDocument()
 
     await act(() => i18n.changeLanguage('en-US'))
     expect(screen.getByText('1,234 / 10,000 (12%)')).toBeInTheDocument()

@@ -97,25 +97,7 @@ export enum ThemeMode {
 }
 
 /** 有限的UI语言 */
-export type LanguageVarious =
-  | 'zh-CN'
-  | 'zh-TW'
-  | 'cs-CZ'
-  | 'de-DE'
-  | 'el-GR'
-  | 'en-US'
-  | 'es-ES'
-  | 'fr-FR'
-  | 'it-IT'
-  | 'ja-JP'
-  | 'ko-KR'
-  | 'pl-PL'
-  | 'pt-PT'
-  | 'ro-RO'
-  | 'ru-RU'
-  | 'th-TH'
-  | 'tr-TR'
-  | 'vi-VN'
+export type LanguageVarious = 'zh-CN' | 'en-US'
 
 export type WindowStyle = 'transparent' | 'opaque'
 
