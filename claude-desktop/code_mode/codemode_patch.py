@@ -57,10 +57,13 @@ What the patch does
          Consent (the caveats saved when you accept the Code Mode dialog once in a terminal
          session), engine self-test, credentials, model and policy checks stay as they are.
 
-Two module layouts are known, chosen by content; both have a desktop profile:
-  A  Claude Code 2.1.33x: two provider predicates, a headless-launch review, gate closed only by a flag
-  B  Claude Code 2.1.32x (what Desktop 6.x installs on SSH hosts): one provider predicate,
-     gate opened only by a server-delivered flag
+Three module layouts are known, chosen by content; all have a desktop profile:
+  AOT Claude Code 2.1.34x (Bun AOT BUNAOT01 native code, installed by Desktop 19.x on SSH hosts):
+      no embedded JS source; patches the two private Code Mode provider predicates plus the headless
+      entrypoint allowlist and settings-source check in x86-64 machine code
+  A   Claude Code 2.1.33x: two provider predicates, a headless-launch review, gate closed only by a flag
+  B   Claude Code 2.1.32x (what Desktop 6.x installs on SSH hosts): one provider predicate,
+      gate opened only by a server-delivered flag
 Anything else: RESULT: REFUSED, nothing is written.
 """
 import argparse
@@ -94,6 +97,12 @@ MIN_NATIVE_SIZE = 50_000_000
 
 # Files this tool was exercised on, untouched and as this tool patches them: sha256 -> (label, version, size)
 KNOWN_BUILDS = {
+    "ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6":
+        ("Claude Desktop remote CLI 2.1.345 linux-x64 (BUNAOT01)", "2.1.345", 303960936),
+    "b44b8c0e5465e949bf53ac56d048d73b338073bd5a48173cc118d00b76b2258c":
+        ("Claude Desktop remote CLI 2.1.345 linux-x64 (BUNAOT01), patched (provider)", "2.1.345", 303960936),
+    "b4382ca7d7ca6e8b5d2bda239a3134f2f2dc653fbc022146aa661395b117e9f7":
+        ("Claude Desktop remote CLI 2.1.345 linux-x64 (BUNAOT01), patched (provider+desktop)", "2.1.345", 303960936),
     "a2df1f41bb00250992926420d0063f89b127cb81abdd284dbefb80c50ff1d026":
         ("npm @anthropic-ai/claude-code 2.1.332 linux-x64", "2.1.332", 402325736),
     "6db43bbc3cd7e507c46356da34d0dcff507cfa2dccfc36918d6bc33e40d802d0":
@@ -309,6 +318,8 @@ def desktop_edits(layout, body):
 
 
 LAYOUTS = {
+    "AOT": dict(label="layout AOT (Claude Code 2.1.34x Bun AOT BUNAOT01 native x86-64)",
+                markers=[], provider=[], desktop=True),
     "A": dict(label="layout A (Claude Code 2.1.33x: two provider predicates, headless launch review)",
               markers=[b'"headless_provider"', b'"third_party_provider"', b'"custom_base_url"'],
               provider=PROVIDER_A, desktop=True),
@@ -389,6 +400,182 @@ def header_records(mm, size, src):
     raise Refuse(last_err)
 
 
+AOT_MAGIC = b"BUNAOT01"
+AOT_RET_FALSE = bytes.fromhex("b8 06 00 00 00 c3")          # mov $6, %eax (JS false); ret
+AOT_PRED_ORIG = bytes.fromhex("55 48 89 e5 48 83")          # push %rbp; mov %rsp, %rbp; sub $imm8, %rsp (prefix)
+AOT_PRED_TAIL = bytes.fromhex("53 49 3b 65 28 0f 82")       # push %rbx; cmp 0x28(%r13), %rsp; jb ...
+
+
+def find_aot_header(mm):
+    """-> (aot_base, aot_va, code_base, code_va, exec_sz) or None if not an ELF64 BUNAOT01 binary."""
+    if len(mm) < 64 or mm[:4] != b"\x7fELF" or mm[4] != 2 or mm[5] != 1:
+        return None
+    e_phoff, = struct.unpack_from("<Q", mm, 32)
+    e_phentsize, e_phnum = struct.unpack_from("<HH", mm, 54)
+    pt_loads = []
+    for i in range(e_phnum):
+        p_type, p_flags, p_offset, p_vaddr, _, p_filesz, _, _ = struct.unpack_from(
+            "<IIQQQQQQ", mm, e_phoff + i * e_phentsize)
+        if p_type == 1:
+            pt_loads.append((p_offset, p_vaddr, p_filesz, p_flags))
+    hits = []
+    p = 0
+    while True:
+        p = mm.find(AOT_MAGIC, p)
+        if p < 0:
+            break
+        if p % 0x1000 == 0:
+            for fo, va, fsz, flags in pt_loads:
+                if fo <= p < fo + fsz and (flags & 1) == 0 and p + 0x48 <= len(mm):
+                    hdr_va = struct.unpack_from("<Q", mm, p + 0x38)[0]
+                    if hdr_va == va + (p - fo):
+                        hits.append((p, hdr_va))
+        p += 8
+    if len(hits) != 1:
+        return None
+    aot_base, aot_va = hits[0]
+    code_rel, _code_sz, _, exec_sz = struct.unpack_from("<QQQQ", mm, aot_base + 0x28)
+    code_base = aot_base + code_rel
+    code_va = aot_va + code_rel
+    if code_base <= aot_base or exec_sz < 0x100000 or code_base + exec_sz > len(mm):
+        raise Refuse("BUNAOT01 header geometry is outside the file")
+    return aot_base, aot_va, code_base, code_va, exec_sz
+
+
+def locate_aot(f, profile):
+    """Read-only.  Locate the Code Mode opt-in gates inside a Bun AOT (BUNAOT01) x86-64 binary by
+    instruction patterns and call-graph cross-checks (no fixed offsets).  Raises Refuse on mismatch."""
+    size = os.fstat(f.fileno()).st_size
+    with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+        hdr = find_aot_header(mm)
+        if hdr is None:
+            return None
+        aot_base, _aot_va, code_base, code_va, exec_sz = hdr
+        vm = re.search(rb"([0-9]+\.[0-9]+\.[0-9]+) \(Claude Code\)", mm[aot_base:code_base])
+        version = vm.group(1).decode("ascii") if vm else "unknown"
+        code = mm[code_base:code_base + exec_sz]
+
+        # 1. Locate getCodeModeIneligibilityReason's headless entrypoint check (D1) via:
+        #    call isNonInteractive; mov %eax,%r15d; and $1,%r15d; test %r15d,%r15d; je <cli_check>
+        #    where <cli_check> compares against ASCII "cli\0" (41 ba 63 6c 69 00) and jumps on mismatch.
+        pat_nonint = b"\x41\x89\xc7\x41\x83\xe7\x01\x45\x85\xff\x0f\x84"
+        pat_cli = re.compile(rb"\x41\xba\x63\x6c\x69\x00\xe8....\x0f\x85....", re.S)
+        d1_cands = []
+        p = 0
+        while True:
+            p = code.find(pat_nonint, p)
+            if p < 0:
+                break
+            if p >= 5 and code[p - 5] == 0xe8:
+                d1_off = p + len(pat_nonint) + 4
+                rel_je = struct.unpack_from("<i", code, p + len(pat_nonint))[0]
+                if 0x20 <= rel_je <= 0x300:
+                    je_tgt = d1_off + rel_je
+                    cm = pat_cli.search(code, je_tgt, je_tgt + 0x80)
+                    if cm:
+                        d1_target = cm.end()
+                        cur7 = code[d1_off:d1_off + 7]
+                        patch7 = b"\xe9" + struct.pack("<i", d1_target - (d1_off + 5)) + b"\x90\x90"
+                        if cur7[:3] == b"\x4d\x8b\x85":
+                            d1_cands.append((d1_off, d1_target, "original", cur7, patch7))
+                        elif cur7 == patch7:
+                            d1_cands.append((d1_off, d1_target, "patched", None, patch7))
+            p += 1
+        if len(d1_cands) != 1:
+            raise Refuse("BUNAOT01 Code Mode entrypoint gate not found uniquely (%d hits)" % len(d1_cands))
+        d1_off, d1_target, d1_state, d1_orig, d1_patch = d1_cands[0]
+
+        # 2. Locate the private provider predicate pair (P1: custom gateway, P2: third-party provider)
+        #    inside getCodeModeIneligibilityReason, both branching to the same provider-reject target.
+        pat_p1p2 = re.compile(
+            rb"\xe8(....)\xe8(....)\x0f\x85(....)\xe8(....)\x48\x8d\x48\xfa\x48\x83\xf9\x01\x77.\xa8\x01\x0f\x85(....)",
+            re.S)
+        p_hits = []
+        for m in pat_p1p2.finditer(code, d1_target, d1_target + 0x600):
+            pos = m.start()
+            p1_off = pos + 5 + struct.unpack("<i", m.group(1))[0]
+            rej1 = pos + 16 + struct.unpack("<i", m.group(3))[0]
+            p2_off = pos + 21 + struct.unpack("<i", m.group(4))[0]
+            rej2 = m.end() + struct.unpack("<i", m.group(5))[0]
+            if rej1 == rej2:
+                p_hits.append((p1_off, p2_off))
+        if len(p_hits) != 1:
+            raise Refuse("BUNAOT01 provider predicate pair not found uniquely (%d hits)" % len(p_hits))
+        p1_off, p2_off = p_hits[0]
+
+        # Cross-verify that the same (P1, P2) pair also appears in the async/re-check helpers.
+        pat_pair_anchor = b"\x48\x8d\x48\xfa\x48\x83\xf9\x01"
+        cross = 0
+        q = 0
+        while True:
+            q = code.find(pat_pair_anchor, q)
+            if q < 0:
+                break
+            if q >= 17 and code[q - 5] == 0xe8 and code[q - 17] == 0xe8 and code[q - 12] == 0xe8 and code[q - 7] == 0x75:
+                if (q - 12) + struct.unpack_from("<i", code, q - 16)[0] == p1_off and q + struct.unpack_from("<i", code, q - 4)[0] == p2_off:
+                    if q + 14 <= len(code) and code[q + 8] == 0x77 and code[q + 10:q + 13] == b"\xa8\x01\x75":
+                        r1 = (q - 5) + struct.unpack_from("<b", code, q - 6)[0]
+                        r2 = (q + 14) + struct.unpack_from("<b", code, q + 13)[0]
+                        if r1 == r2:
+                            cross += 1
+            q += 1
+        if cross < 1:
+            raise Refuse("BUNAOT01 provider predicates did not cross-verify in re-check helpers")
+
+        def pred_edit(key, label, off):
+            if off <= 0 or code[off - 1] != 0xf4:
+                raise Refuse("BUNAOT01 predicate %s does not start at a function boundary" % key)
+            head = code[off:off + 15]
+            if head[6] != 0xec or head[8:15] != AOT_PRED_TAIL:
+                raise Refuse("BUNAOT01 predicate %s prologue does not match expected shape" % key)
+            if head[:6] == AOT_PRED_ORIG:
+                st = "original"
+            elif head[:6] == AOT_RET_FALSE:
+                st = "patched"
+            else:
+                raise Refuse("BUNAOT01 predicate %s is in an unknown state" % key)
+            return dict(key=key, label=label, file_off=code_base + off,
+                        orig_bytes=AOT_PRED_ORIG, patch_bytes=AOT_RET_FALSE, state=st)
+
+        p1_edit = pred_edit("P1", "Code Mode custom-gateway predicate -> return false", p1_off)
+        p2_edit = pred_edit("P2", "Code Mode third-party provider predicate -> return false", p2_off)
+
+        # 3. Locate startup headless switch-source check (D2) calling getCodeModeIneligibilityReason:
+        #    mov %rbx,%rdi; lea 0xa(%r14),%esi; call getCodeModeIneligibilityReason; test %r15d,%r15d; je/jmp rel8
+        pat_d2_prefix = b"\x48\x89\xdf\x41\x8d\x76\x0a\xe8"
+        d2_cands = []
+        r = 0
+        while True:
+            r = code.find(pat_d2_prefix, r)
+            if r < 0:
+                break
+            if r + 17 <= len(code) and code[r + 12:r + 15] == b"\x45\x85\xff" and code[r + 15] in (0x74, 0xeb):
+                tgt = (r + 12) + struct.unpack_from("<i", code, r + 8)[0]
+                if 0 < d1_off - tgt <= 0x200 and code[tgt - 1] in (0xf4, 0xc3, 0xcc):
+                    d2_off = r + 15
+                    rel8 = code[r + 16:r + 17]
+                    st = "original" if code[d2_off] == 0x74 else "patched"
+                    d2_cands.append((d2_off, st, b"\x74" + rel8, b"\xeb" + rel8))
+            r += 1
+        if len(d2_cands) != 1:
+            raise Refuse("BUNAOT01 headless switch-source gate not found uniquely (%d hits)" % len(d2_cands))
+        d2_off, d2_state, d2_orig, d2_patch = d2_cands[0]
+
+        prov = [p1_edit, p2_edit]
+        desk = []
+        if profile == "desktop":
+            desk = [
+                dict(key="D1", label="headless entrypoint allowlist in getCodeModeIneligibilityReason",
+                     file_off=code_base + d1_off, orig_bytes=d1_orig, patch_bytes=d1_patch, state=d1_state),
+                dict(key="D2", label="headless switch-source check (allow settings.json switch)",
+                     file_off=code_base + d2_off, orig_bytes=d2_orig, patch_bytes=d2_patch, state=d2_state),
+            ]
+        states = {e["key"]: e["state"] for e in prov + desk}
+        return dict(kind="aot", version=version, size=size, src=aot_base, src_len=exec_sz, rec=code_base,
+                    hdr=(0, 0, 0), hdr_state="aot", name="BUNAOT01", layout="AOT",
+                    states=states, provider_edits=prov, desktop_edits=desk)
+
+
 def locate(f):
     """Read-only.  Find the opt-in module: its source range, its header record and the state of the
     header fields.  Raises Refuse on anything unexpected."""
@@ -466,6 +653,10 @@ def edit_list(body, layout, profile):
 def describe(path, profile="provider"):
     """Read-only.  Everything known about a file, or Refuse."""
     with open(path, "rb") as f:
+        aot = locate_aot(f, profile)
+        if aot is not None:
+            aot["path"] = path
+            return aot
         info = locate(f)
     body = info["body"]
     layouts = [k for k, v in LAYOUTS.items() if all(mk in body for mk in v["markers"])]
@@ -514,6 +705,14 @@ def overall(info):
     s = info["states"]
     prov = [s[e["key"]] for e in info["provider_edits"]]
     desk = [s[e["key"]] for e in info["desktop_edits"]]
+    if info["hdr_state"] == "aot":
+        if all(x == "original" for x in prov + desk):
+            return "ORIGINAL"
+        if all(x == "patched" for x in prov) and all(x == "original" for x in desk):
+            return "PATCHED (provider)"
+        if all(x == "patched" for x in prov + desk):
+            return "PATCHED (provider+desktop)"
+        return "UNKNOWN"
     if info["hdr_state"] == "original" and all(x == "original" for x in prov + desk):
         return "ORIGINAL"
     if info["hdr_state"] == "patched" and all(x == "patched" for x in prov) and all(x == "original" for x in desk):
@@ -526,6 +725,24 @@ def overall(info):
 def patch_copy(path, profile):
     """Apply the profile to `path`, which must be a dispensable COPY.  Returns the edits made."""
     with open(path, "r+b") as f:
+        aot = locate_aot(f, profile)
+        if aot is not None:
+            todo = [e for e in aot["provider_edits"] + aot["desktop_edits"] if e["state"] == "original"]
+            for e in todo:
+                old, new = e["orig_bytes"], e["patch_bytes"]
+                if old is None or len(old) != len(new):
+                    raise Refuse("internal error: invalid AOT edit %s" % e["key"])
+                f.seek(e["file_off"])
+                if f.read(len(old)) != old:
+                    raise Refuse("AOT code changed while working (%s)" % e["key"])
+                f.seek(e["file_off"])
+                f.write(new)
+            f.flush()
+            os.fsync(f.fileno())
+            want = "PATCHED (provider+desktop)" if profile == "desktop" else "PATCHED (provider)"
+            if overall(describe(path, profile)) != want:
+                raise Refuse("verification of the patched AOT copy failed")
+            return [e["key"] for e in todo]
         info = locate(f)
         layouts = [k for k, v in LAYOUTS.items() if all(mk in info["body"] for mk in v["markers"])]
         if len(layouts) != 1:
@@ -723,9 +940,14 @@ def target_state(path, profile):
     say("build  : version %s, %d bytes, %s, known build: %s" % (
         info["version"], info["size"], KIND_TEXT.get(kind_of(path), "native build"),
         "yes" if sha256_file(path) in KNOWN_BUILDS else "no"))
-    say("module : %s  source offset %d (%d bytes)  header record %d  %s" % (
-        info["name"], info["src"], info["src_len"], info["rec"], LAYOUTS[info["layout"]]["label"]))
-    say("header : bytecode fields %s -> %s" % (info["hdr"], info["hdr_state"]))
+    if info.get("kind") == "aot":
+        say("module : %s  aot offset 0x%x  code offset 0x%x (%d bytes)  %s" % (
+            info["name"], info["src"], info["rec"], info["src_len"], LAYOUTS[info["layout"]]["label"]))
+        say("header : native AOT (no bytecode fields to clear)")
+    else:
+        say("module : %s  source offset %d (%d bytes)  header record %d  %s" % (
+            info["name"], info["src"], info["src_len"], info["rec"], LAYOUTS[info["layout"]]["label"]))
+        say("header : bytecode fields %s -> %s" % (info["hdr"], info["hdr_state"]))
     for e in info["provider_edits"] + info["desktop_edits"]:
         say("  [%s] %s %s" % (info["states"][e["key"]], e["key"], e["label"]))
     return info
@@ -899,7 +1121,10 @@ def apply_one(path, profile, args):
     staging = staging_copy_of(backup, os.path.dirname(backup))
     try:
         made = patch_copy(staging, profile)
-        say("patch  : applied to a copy, %d source edit(s) + header fields zeroed" % len(made))
+        if info.get("kind") == "aot":
+            say("patch  : applied to a copy, %d AOT code edit(s)" % len(made))
+        else:
+            say("patch  : applied to a copy, %d source edit(s) + header fields zeroed" % len(made))
         if not args.no_boot_test:
             boot_test(staging, profile)
             say("boot   : the patched copy starts and loads the module")
@@ -924,11 +1149,15 @@ def cmd_apply(args):
     paths = []
     if args.file:
         paths.append(os.path.abspath(args.file))
+    elif args.remote and args.profile == "desktop":
+        pass
     else:
         n = npm_binary()
         if n is None:
-            raise Refuse("claude not found; pass --file PATH")
-        paths.append(n)
+            if not args.remote:
+                raise Refuse("claude not found; pass --file PATH")
+        else:
+            paths.append(n)
     if args.remote:
         rem = remote_copies()
         if not rem:
@@ -979,13 +1208,16 @@ def cmd_restore(args):
     paths = []
     if args.file:
         paths.append(os.path.abspath(args.file))
-    else:
+    elif not args.remote:
         n = npm_binary()
         if n is None:
             raise Refuse("claude not found; pass --file PATH")
         paths.append(n)
     if args.remote:
-        paths += [r for r in remote_copies() if r not in paths]
+        rem = remote_copies()
+        if not rem and not paths:
+            raise Refuse("no Desktop remote copies under ~/.claude/remote/ccd-cli")
+        paths += [r for r in rem if r not in paths]
     rc = 0
     for path in paths:
         try:

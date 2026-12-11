@@ -14,16 +14,17 @@ Claude Code 启动时有一轮审查，只要请求不是直连 Anthropic API，
 | 文件 | 谁在用 | 需要的档位 |
 |---|---|---|
 | `/usr/local/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe`（2.1.332，`claude` 命令启动的就是它） | 您在终端里直接敲 `claude` | `provider`，等同 Windows 手册的补丁 |
-| `~/.claude/remote/ccd-cli/2.1.328-add9c2dcaf02`（Claude Desktop 6.28899.6 固定安装的副本） | Claude Desktop 经 SSH 开的每一个会话 | `desktop`，实验性 |
+| `~/.claude/remote/ccd-cli/2.1.345-ae700e8ead0c`（Claude Desktop 19.9903.1 固定安装的远程 SSH 副本，Bun AOT `BUNAOT01`） | Claude Desktop 经 SSH 开的每一个会话 | `desktop` |
+| `~/.claude/remote/ccd-cli/2.1.328-add9c2dcaf02`（旧版 Claude Desktop 6.x 远程副本） | 旧版 Claude Desktop 经 SSH 开的会话 | `desktop` |
 
 - Claude Desktop 从不使用主机上 npm 装的那份。每次连接时，SSH 服务端都会确保 `~/.claude/remote/ccd-cli/` 下有它指定的版本，再用流式接口启动，入口名是 `claude-desktop-3p`。
-- Desktop 会话在审查里先被“入口规则”拒绝（非交互、入口名不是 `cli`），走不到 provider 那一步。所以只打手册的 provider 补丁，对 Desktop 无效：实测请求里仍是普通工具。2.1.32x 的理由是非交互、入口名不是 `cli`；2.1.33x 的无头启动只认 Agent SDK 的三个入口名，过了这一道还有三道拒绝（见“工作原理”）。
+- Desktop 会话在审查里先被“入口规则”拒绝（非交互、入口名不是 `cli`），走不到 provider 那一步。所以只打手册的 provider 补丁，对 Desktop 无效：实测请求里仍是普通工具。2.1.32x 的理由是非交互、入口名不是 `cli`；2.1.33x 与 2.1.34x（`BUNAOT01` 原生 AOT）的无头启动只认 Agent SDK 入口名，且启动后还会复核开关来源与供应商谓词（见“工作原理”）。
 - Desktop 自身没有 Code Mode 的开关，也不会替您设置。
 
 **3. Desktop 会话里 Code Mode 生效，还要满足四个条件。** 补丁不替代它们。
 
 - **开关**写在 `~/.claude/settings.json` 的 `env` 里：`"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"`。Desktop 会话不继承您终端的环境变量，所以 `codemode_switch.py --on` 这一步不能省。
-- **同意标记**在 `~/.claude.json` 里（`codeModeCaveatsAcceptedV1`、`codeModeAutoModeCaveatAcceptedV1`）。用打过补丁的 `claude` 在终端里启动一次，回答 Code Mode 对话框即可；两套 CLI 共用这份文件。补丁没有绕过这个同意步骤。
+- **同意标记**在 `~/.claude.json` 里（`codeModeCaveatsAcceptedV1`、`codeModeAutoModeCaveatAcceptedV1`）：2.1.32x / 2.1.33x 需在终端启动一次打过补丁的 `claude` 并回答 Code Mode 对话框；2.1.345（`BUNAOT01`）的远程 SSH 无头会话不强制要求终端同意标记（仅需 `settings.json` 开关和达标模型）。
 - **模型名满足规则**：Fable、Mythos 系列至少 5.2，其他系列至少 5.5。`claude-fable-5-1` 和 `claude-fable-5`（Fable 5）都不行，会被以“model”为由拒绝；Opus 5.5、Sonnet 5.5、Haiku 5.5、Fable 5.2 可以。规则看的是会话启动时的模型名：Desktop 继续一个对话时，把那个对话原来的模型写进启动参数。
 - **必须是新开的对话。** 已经存在、而且不是在 Code Mode 里开始的对话，继续它时仍用普通工具。这是 Claude Code 自己的规则，调试日志原文是 `resume: Code Mode is on, but this session isn't using it, so it continues with the ordinary tools. New sessions use Code Mode.` 在对话里事后用 `/model` 换模型也没有用，因为这项审查只在进程启动时做一次。
 
@@ -60,11 +61,13 @@ python3 code_mode/codemode_switch.py --on      # 写进 ~/.claude/settings.json 
 ### 4. Claude Desktop 的远程副本
 
 ```bash
-python3 code_mode/codemode_patch.py --apply --profile desktop --file ~/.claude/remote/ccd-cli/2.1.328-add9c2dcaf02
+python3 code_mode/codemode_patch.py --apply --profile desktop --remote
+# 或指定单个副本（路径以 --targets 为准）：
+python3 code_mode/codemode_patch.py --apply --profile desktop --file ~/.claude/remote/ccd-cli/2.1.345-ae700e8ead0c
 python3 code_mode/codemode_verify.py desktop   # 应显示 REPL 工具已提供
 ```
 
-路径以 `--targets` 列出的为准。`--remote` 会把目录下所有副本都打上（旧版本只做过文本层面的自测，运行效果在 2.1.328 上验证过，2.1.332 是用 npm 版的副本验证的），一般只需要当前在用的那一个。
+`--apply --profile desktop --remote` 会直接作用于 `~/.claude/remote/ccd-cli/` 下的远程副本（即使远端主机未安装本机 npm 版 `claude` 也可直接执行）。
 `codemode_verify.py desktop` 不带 `--file` 时，查的是 `~/.claude/remote/ccd-cli` 下版本最新的那份副本，也就是 Desktop 现在会启动的那份。它不会去查 npm 装的那份：Desktop 会话不运行那个文件，对它只打 `provider` 档是正常的，查了也只会得到「未提供 REPL」。要查别的文件就加 `--file`。
 
 然后在 Claude Desktop 里重新连接主机并新开对话。已经在运行的会话继续用旧文件，直到退出。要新开对话，不要继续旧对话：旧对话不会进入 Code Mode，原因见上面的第 3 条。
@@ -73,7 +76,8 @@ python3 code_mode/codemode_verify.py desktop   # 应显示 REPL 工具已提供
 
 ```bash
 python3 code_mode/codemode_patch.py --restore                                                # npm 版
-python3 code_mode/codemode_patch.py --restore --file ~/.claude/remote/ccd-cli/2.1.328-add9c2dcaf02
+python3 code_mode/codemode_patch.py --restore --remote                                       # 远程副本
+python3 code_mode/codemode_patch.py --restore --file ~/.claude/remote/ccd-cli/2.1.345-ae700e8ead0c
 python3 code_mode/codemode_switch.py --off
 ```
 
@@ -89,12 +93,18 @@ Claude Code 是 Bun 打包的单文件可执行程序，里面有一个模块负
 - **`provider` 档位**（手册的做法）：五处改动，只去掉 provider 相关的拒绝。引擎自检、凭据、模型、功能开关、组织策略、同意对话框和所有无头、入口规则都原样保留。只在交互式终端会话里有效。
 - **`desktop` 档位**：在 provider 档位的基础上，再去掉会拒绝 Desktop 会话的规则。Desktop 会话是无头启动（非交互，入口名 `claude-desktop-3p`），开关来自 `~/.claude/settings.json`，不是 `--settings`。
 
+Claude Code 2.1.34x（Claude Desktop 19.9903.1 内置的远程 SSH CLI 2.1.345）改用 Bun 原生 AOT（`BUNAOT01`，无内嵌 JS 源码），补丁直接在 x86-64 机器码中通过 ELF/AOT 头解析与调用图交叉校验定位 4 处最小改动（共 19 字节，文件大小不变，无需清零字节码字段）：
+
+- **`P1` / `P2`（`provider` 档）**：将 Code Mode 模块私有的两个供应商拒绝谓词（自定义网关检测、第三方供应商检测）入口改为直接返回 JS `false`（`mov $6, %eax; ret`），统一覆盖启动审查与异步复核；
+- **`D1` / `D2`（`desktop` 档额外两处）**：跳过 `getCodeModeIneligibilityReason` 的无头入口名白名单检查（保留交互式 `cli` 与后续所有检查），以及放行无头启动下来自 `~/.claude/settings.json` 的开关来源检查。
+
 **`desktop` 档位具体改哪里**，取决于模块布局：
 
 | 模块布局 | provider 档位之外再改 | 不用改 |
 |---|---|---|
-| 2.1.32x（Desktop 6.28899.6 安装的 2.1.328） | 入口规则；服务端下发的功能开关视为打开，因为走第三方 API 时 Desktop 关闭了开关下发 | — |
-| 2.1.33x（npm 上的 2.1.332） | 入口规则；无头启动的“开关必须来自 `--settings`”；启动后的复核；它登记的否决回调 | 功能开关，拿不到开关值时它本来就是开的；`CLAUDE_AGENT_SDK_MCP_NO_PREFIX` 规则，Desktop 传的是 `0`，CLI 读作未设置 |
+| 2.1.34x `AOT`（Desktop 19.9903.1 安装的 2.1.345，`BUNAOT01`） | `D1` 无头入口白名单；`D2` 无头 `settings.json` 开关来源检查（`P1`/`P2` 已覆盖启动与异步复核） | 模型版本门槛、`--disallowedTools`、组织策略、引擎自检均原样保留 |
+| 2.1.33x（Layout A，2.1.332） | 入口规则；无头启动的“开关必须来自 `--settings`”；启动后的复核；它登记的否决回调 | 功能开关，拿不到开关值时它本来就是开的；`CLAUDE_AGENT_SDK_MCP_NO_PREFIX` 规则，Desktop 传的是 `0`，CLI 读作未设置 |
+| 2.1.32x（Layout B，2.1.328） | 入口规则；服务端下发的功能开关视为打开，因为走第三方 API 时 Desktop 关闭了开关下发 | — |
 
 两种布局下，同意、引擎自检、凭据、模型和策略检查都保持不变。
 
@@ -104,7 +114,20 @@ Claude Code 是 Bun 打包的单文件可执行程序，里面有一个模块负
 替换文件的方式是“复制、改副本、启动副本、改名换入”，从不原地修改。
 输出只含 ASCII，最后一行总是 `RESULT: …`。
 
-## 验证记录（2026-11-28）
+## 验证记录（2026-12-11，Desktop 19.9903.1 / CLI 2.1.345 AOT）
+
+在 Claude Desktop 19.9903.1 内置远程 SSH CLI `2.1.345`（`BUNAOT01`，303,960,936 字节，SHA256 `ae700e8ead0c...`）副本上完成全链路实测：
+
+| 验证项 | 结果 |
+|---|---|
+| `--check --profile desktop` / `--preflight --profile desktop` | 零硬编码偏移唯一命中 4 处 AOT 改动（`P1`/`P2`/`D1`/`D2`），识别为 `layout AOT` |
+| `--apply --profile desktop`（含备份、真实 `boot_test`、替换）+ 重复 `--apply` 幂等 | 通过；再次 `--apply` 提示已是目标状态 |
+| `codemode_verify.py desktop`（`claude-desktop-3p`、`claude-desktop`、无同意标记） | 均通过，请求工具集仅提供 `REPL` |
+| 模拟完整工具调用回路（`claude-fable-5-2` / `claude-opus-5-5`，返回 `REPL` 调用 `6 * 7`） | 真实执行 JS 并返回 `42`，会话正常退出（`exit=0`） |
+| 反向对照：开关 `0`、未配置开关、旧模型 `claude-sonnet-4-6`、`--disallowedTools REPL` | 全部退回普通工具集，原有安全门控均保持生效 |
+| `--restore` 还原 + 还原后再跑 `codemode_verify.py desktop` | 还原后 SHA256 与原版逐字节一致；原版验证如期失败（退回普通工具） |
+
+## 历史验证记录（2026-11-28，Layout A / B）
 
 全部在副本上进行，机器上真实安装的四个文件没有改动过（哈希与原版一致）。原始输出见 `verification-2026-11-28.log`，2.1.33x 的部分在同一文件的后半段。
 
@@ -137,7 +160,7 @@ Claude Code 是 Bun 打包的单文件可执行程序，里面有一个模块负
 ## 已知限制
 
 - **更新会冲掉补丁。** npm 更新会换掉 `claude.exe`；Claude Desktop 换一个 CLI 版本会下载新文件。之后重新执行 `--apply`。
-- **`desktop` 档位认两种模块布局**：2.1.32x 和 2.1.33x。每一种都按内容匹配，目前认的是 2.1.321、2.1.325、2.1.328 和 2.1.332 这几个构建；别的布局仍会被拒绝，需要补充适配。Desktop 换了 CLI 版本以后，先 `--check --profile desktop` 看它认不认，再 `--apply`，最后 `codemode_verify.py desktop`。
+- **`desktop` 档位认三种模块布局**：2.1.34x（`BUNAOT01` AOT，已验证 2.1.345）、2.1.33x（Layout A，2.1.332）和 2.1.32x（Layout B，2.1.321–2.1.328）。每一种都按内容与结构匹配；不认识的布局会直接拒绝，不写盘。Desktop 换了 CLI 版本以后，先 `--check --profile desktop` 看它认不认，再 `--apply`，最后 `codemode_verify.py desktop`。
 - **`desktop` 档位放宽了入口规则**，这份副本用 `claude -p` 启动时也会进入 Code Mode。2.1.33x 的副本还要求 `~/.claude.json` 里已有同意标记，否则退回普通工具，理由文字沿用“开关要在 `--settings` 里”那一条。流式输出里没有这条警告，Desktop 界面里会怎样显示没有验证。
 - **Code Mode 开启时**，Remote Control、Claude in Chrome 和 computer use 不可用；这样开启的会话只能在 Code Mode 开启的情况下恢复，云端会话和 Claude 的手机、网页应用无法接续。以上是对话框原文的要点，同意前请自己读一遍。
 - **Desktop 会话带有 `CLAUDE_AGENT_SDK_MCP_NO_PREFIX`，值为 `0`。** 2.1.328 没有针对它的规则。2.1.332 在无头模式下有一条规则：这个变量被设置就拒绝，理由是应用自己的工具可能占用脚本所用函数的名字。CLI 把 `0` 读作未设置，所以 Desktop 会话不触发它，实测设为 `1` 才会被拒；补丁没有动这条规则。MCP 工具在 REPL 里如何命名、是否冲突，仍然没有验证。

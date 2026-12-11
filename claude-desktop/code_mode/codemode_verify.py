@@ -647,8 +647,11 @@ def run_desktop(exe, consent, first_party, assume_switch, how=None):
     say("patch state : %s" % pstate)
     say("switch      : %s" % (("settings.json" + (" (assumed for this test)" if assume_switch else ""))
                                if in_settings else "off (not in the env block of ~/.claude/settings.json)"))
-    say("consent     : %s" % (("accepted (saved in ~/.claude.json)" + (" (assumed for this test)" if consent == "accepted" else ""))
-                             if accepted else "NOT accepted yet"))
+    if info["layout"] == "AOT":
+        say("consent     : not required for headless AOT Desktop sessions")
+    else:
+        say("consent     : %s" % (("accepted (saved in ~/.claude.json)" + (" (assumed for this test)" if consent == "accepted" else ""))
+                                 if accepted else "NOT accepted yet"))
     log = os.path.join(work, "debug.log")
     argv = [exe, "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
             "--permission-prompt-tool=stdio", "--debug-file", log]
@@ -711,7 +714,7 @@ def run_desktop(exe, consent, first_party, assume_switch, how=None):
                        "python3 codemode_patch.py --apply --profile desktop --file <this file>" % pstate)
     if not in_settings:
         return False, ("%s is not in the env block of ~/.claude/settings.json; turn it on with codemode_switch.py" % ENV_KEY)
-    if not accepted:
+    if not accepted and info["layout"] != "AOT":
         return False, ("the Code Mode consent was never accepted on this machine; start the patched `claude` in a "
                        "terminal once and answer the Code Mode dialog")
     if not reqs:
