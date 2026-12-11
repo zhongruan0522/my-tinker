@@ -89,4 +89,23 @@ for ep, n in inst.asar_walk(ion_hdr):
     assert b'["en-US","zh-CN","zh-CN"' not in b, f'重复白名单注入: {ep}'
 assert ok, '前端语言白名单未加 zh-CN'
 print('前端语言白名单已加 zh-CN: True')
+
+# 7. 19.x+ index.html 与 ion-dist frame-shell 校验（旧版无此结构时跳过）
+if inst.asar_find(ion_hdr, '/index.html') is not None:
+    ihtml = ion_blob('/index.html').decode('utf-8')
+    if 'data-i18n-catalogs="' in ihtml:
+        fe_h = hashlib.sha256(ion_blob('/i18n/zh-CN.json')).hexdigest()[:12]
+        dyn_h = hashlib.sha256(ion_blob('/i18n/dynamic/zh-CN.json')).hexdigest()[:12]
+        assert f'zh-CN:{fe_h}.{dyn_h}' in ihtml, 'index.html i18n-catalogs 指纹不一致'
+        assert '["en-US","zh-CN","de-DE"' in ihtml, 'index.html 内联白名单未加 zh-CN'
+        assert '"zh-CN":{"greeting":' in ihtml, 'index.html static-composer-translations 缺 zh-CN'
+        print('index.html 白名单/指纹/静态译文校验通过')
+if inst.asar_find(ion_hdr, '/i18n/frame-shell') is not None:
+    ion_fs_b = ion_blob('/i18n/frame-shell/zh-CN.json')
+    ion_fs_h = hashlib.sha256(ion_fs_b).hexdigest()[:8]
+    ion_fhtml = ion_blob('/frame-shell.html').decode('utf-8')
+    assert f'zh-CN:{ion_fs_h}' in ion_fhtml, 'ion-dist frame-shell.html catalogs 指纹不一致'
+    assert 'zh-CN' in re.search(r'data-shipped="([^"]*)"', ion_fhtml).group(1).split(','), 'ion-dist frame-shell.html data-shipped 缺 zh-CN'
+    print('ion-dist frame-shell: %d 键 + frame-shell.html 校验通过' % len(json.loads(ion_fs_b.decode('utf-8'))))
+
 print('✔ 部署验证全部通过')

@@ -1087,8 +1087,9 @@ def patch_ion_dist(state):
     fe_en = json.loads(asar_entry(ion, '/i18n/en-US.json')[0].decode('utf-8'))
     fe_dict = load(os.path.join(LANG, 'linux/dictionary.json'))
     fe_out, translated, fe_fallback = merge_dict(fe_en, fe_dict)
+    fe_blob = json_bytes(fe_out)
     repl = {}
-    add = {'/i18n/zh-CN.json': json_bytes(fe_out)}
+    add = {'/i18n/zh-CN.json': fe_blob}
     remove = []
 
     ov = {k: v for k, v in load(os.path.join(LANG, 'linux/overrides.json')).items()
@@ -1102,7 +1103,89 @@ def patch_ion_dist(state):
     if dyn_node is not None:
         dyn_en = json.loads(asar_entry(ion, '/i18n/dynamic/en-US.json')[0].decode('utf-8'))
         dyn = {k: v for k, v in dyn.items() if k in dyn_en}
-    add['/i18n/dynamic/zh-CN.json'] = json_bytes(dyn)
+    dyn_blob = json_bytes(dyn)
+    add['/i18n/dynamic/zh-CN.json'] = dyn_blob
+
+    # index.html：内联语言白名单、i18n-catalogs 指纹与静态输入框译文（19.x+ 引入）
+    idx_node = asar_find(header, '/index.html')
+    if idx_node is not None and not idx_node.get('unpacked'):
+        off = int(idx_node['offset'])
+        itext = data[data_start + off:data_start + off + int(idx_node['size'])].decode('utf-8')
+        itext2 = itext
+        wl_old = '["en-US","de-DE","fr-FR","ko-KR","ja-JP","es-419","es-ES","it-IT","hi-IN","pt-BR","id-ID"]'
+        wl_new = '["en-US","zh-CN","de-DE","fr-FR","ko-KR","ja-JP","es-419","es-ES","it-IT","hi-IN","pt-BR","id-ID"]'
+        if wl_old in itext2 and wl_new not in itext2:
+            itext2 = itext2.replace(wl_old, wl_new)
+        m_cat = re.search(r'data-i18n-catalogs="([^"]*)"', itext2)
+        if m_cat:
+            zh_cat = 'zh-CN:%s.%s' % (
+                hashlib.sha256(fe_blob).hexdigest()[:12],
+                hashlib.sha256(dyn_blob).hexdigest()[:12],
+            )
+            cats = [c for c in m_cat.group(1).split(',') if c and not c.startswith('zh-CN:')]
+            cats.append(zh_cat)
+            itext2 = itext2.replace(m_cat.group(0), 'data-i18n-catalogs="%s"' % ','.join(cats), 1)
+        m_sc = re.search(
+            r'(<script type="application/json" id="static-composer-translations">)(.*?)(</script>)',
+            itext2, re.S,
+        )
+        if m_sc:
+            sc_obj = json.loads(m_sc.group(2))
+            zh_sc = {
+                'greeting': '您来了！',
+                'placeholder': '今天我能为您做些什么？',
+                'aria-label': '向 Claude 发送提示词',
+                'loading': '加载中…',
+                'reply': '回复',
+            }
+            if sc_obj.get('zh-CN') != zh_sc:
+                sc_obj['zh-CN'] = zh_sc
+                itext2 = (itext2[:m_sc.start(2)]
+                          + json.dumps(sc_obj, ensure_ascii=False, separators=(',', ':'))
+                          + itext2[m_sc.end(2):])
+        if itext2 != itext:
+            repl['/index.html'] = itext2.encode('utf-8')
+            p('· index.html：已同步语言白名单、i18n-catalogs 指纹与静态输入框译文')
+
+    # ion-dist 内置 frame-shell 词典与 frame-shell.html（19.x+ 引入）
+    ion_fs_dir = asar_find(header, '/i18n/frame-shell')
+    ion_fs_html = asar_find(header, '/frame-shell.html')
+    fs_dict_path = os.path.join(LANG, 'linux/frame-shell-dictionary.json')
+    if ion_fs_dir is not None and ion_fs_html is not None and os.path.isfile(fs_dict_path):
+        fs_dict = load(fs_dict_path)
+        ion_fs_keys = set(fs_dict)
+        for fname in sorted(ion_fs_dir.get('files', {})):
+            if fname.endswith('.json') and fname != 'zh-CN.json':
+                sample_raw = asar_entry(ion, '/i18n/frame-shell/' + fname)[0].decode('utf-8')
+                ion_fs_keys.update(json.loads(sample_raw).keys())
+                break
+        ion_fs_out = {}
+        for k in sorted(ion_fs_keys):
+            if k in fs_dict:
+                ion_fs_out[k] = fs_dict[k]
+            elif k in fe_out:
+                ion_fs_out[k] = fe_out[k]
+        ion_fs_blob = json_bytes(ion_fs_out)
+        add['/i18n/frame-shell/zh-CN.json'] = ion_fs_blob
+        ion_fs_hash = hashlib.sha256(ion_fs_blob).hexdigest()[:8]
+        off = int(ion_fs_html['offset'])
+        fhtext = data[data_start + off:data_start + off + int(ion_fs_html['size'])].decode('utf-8')
+        fhtext2 = fhtext
+        m1 = re.search(r'data-shipped="([^"]*)"', fhtext2)
+        m2 = re.search(r'data-catalogs="([^"]*)"', fhtext2)
+        zh_fcat = 'zh-CN:' + ion_fs_hash
+        if m1 and m2:
+            shipped = [s for s in m1.group(1).split(',') if s]
+            if 'zh-CN' not in shipped:
+                shipped.append('zh-CN')
+            fhtext2 = fhtext2.replace(m1.group(0), 'data-shipped="%s"' % ','.join(shipped), 1)
+            m2b = re.search(r'data-catalogs="([^"]*)"', fhtext2)
+            cats = [c for c in m2b.group(1).split(',') if c and not c.startswith('zh-CN:')]
+            cats.append(zh_fcat)
+            fhtext2 = fhtext2.replace(m2b.group(0), 'data-catalogs="%s"' % ','.join(cats), 1)
+        if fhtext2 != fhtext:
+            repl['/frame-shell.html'] = fhtext2.encode('utf-8')
+        p('· ion-dist frame-shell：%d 键已写入，frame-shell.html 已同步 zh-CN' % len(ion_fs_out))
 
     exact_rules, plain_map = build_js_rules()
     patched_files = 0; exact_hits = 0; plain_hits = 0

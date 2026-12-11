@@ -1,8 +1,8 @@
 # Linux（官方 APT 版）汉化说明
 
 适用于通过 Anthropic 官方 apt 源（`downloads.claude.ai/claude-desktop/apt/stable`）安装的
-Claude Desktop，安装目录 `/usr/lib/claude-desktop`。安装器**自动识别 6.x / 5.x / 4.x / 3.x 资源布局**，
-已在 **6.28899.6（amd64，asar 布局 + frame-shell 层）**、**5.11492.5**、**5.1231.2**、**4.23118.1（amd64，asar 布局）** 与
+Claude Desktop，安装目录 `/usr/lib/claude-desktop`。安装器**自动识别 19.x / 6.x / 5.x / 4.x / 3.x 资源布局**，
+已在 **19.9903.1（amd64，asar 布局 + 双层 frame-shell + index.html 内联白名单）**、**6.28899.6（amd64，asar 布局 + frame-shell 层）**、**5.11492.5**、**5.1231.2**、**4.23118.1（amd64，asar 布局）** 与
 **3.6556.2（amd64，明文目录布局）** 上完整验证：
 安装 → 全量校验 → 幂等重装 → 升级检测 → 恢复后与官方原版**逐字节一致**。
 
@@ -29,6 +29,14 @@ Claude Desktop，安装目录 `/usr/lib/claude-desktop`。安装器**自动识�
   英文原文从 JS 提取）、登记 `shell-manifest.json`（bytes + sha256 + contentType）、
   在 `frame-shell.html` 语言清单中加入 `zh-CN`（并同步被修改文件的清单哈希，
   否则启动校验会拒绝整个捆绑包）。
+
+## 19.x 布局（19.9903.x 起）
+
+- 延续 `ion-dist.asar` + `app.asar` 双包结构，官方 3P 本地前端（`ion-dist.asar`）仍未内置中文语言包（`/i18n/`、`/i18n/dynamic/`、`/i18n/frame-shell/` 均无 `zh-CN`）；官方桌面壳 `app.asar:/resources/i18n/zh-Hans.json` 扩充至 2,334 键（100% 原样复用）。
+- **新增两处入口清单**：
+  1. `ion-dist.asar:/index.html` 新增内联支持语言白名单、`data-i18n-catalogs` 指纹表与 `static-composer-translations` 静态输入框译文；
+  2. `ion-dist.asar` 内部同样携带 `i18n/frame-shell/*.json` 与 `frame-shell.html`（与 `app.asar` 内 `frame/shell/` 并存）。
+- 安装器在保留 3.x–6.x 兼容的前提下，自动同步 `index.html`（白名单、指纹与静态输入框译文）以及 `ion-dist.asar` 内的 `i18n/frame-shell/zh-CN.json` 与 `frame-shell.html`，同时继续更新 `app.asar` 内 `frame/shell/` 及其 `shell-manifest.json`（71 文件 SHA-256 清单）。
 
 ## 使用
 
@@ -60,15 +68,21 @@ sudo ./install-linux.sh --set-locale   # 安装并把 ~/.config/Claude/config.js
 | app.asar locale 映射补丁 | 同款补丁 | Linux Electron 不校验 asar 签名；重建后全条目 SHA-256 完整性自检通过 |
 | AppX 清单注册 zh-CN | 无需 | 前端按词典文件枚举语言，asar 内 `i18n/zh-CN.json` 直接被识别 |
 
-## 覆盖率（Linux 6.28899.6，2026-11-23 增量同步；2026-11-27 术语统一；2026-11-21 全量精校与官方术语对齐）
+## 覆盖率（Linux 19.9903.1，2026-12-11 增量同步）
 
 | 层 | 键数 | 已翻译 | 说明 |
 | --- | ---: | ---: | --- |
-| 前端主词典 | 46,448 | 45,937（等效 100%） | 安装器口径 0 键回退；511 键为专名/官方保留词（Artifact/Skill/PR/Diff/Fork/Team/Code 等）/OAuth scope/格式串 |
-| 前端覆盖（overrides） | 290 | 290 | 与主词典全量同步，安装时按 ICU 结构过滤 |
-| 动态文案 | 51 | 51 | 已对齐 `Token`、`思考强度` 等术语 |
-| 桌面壳（菜单/弹窗/托盘） | 1,575 | 1,550（等效 100%） | 官方 `zh-Hans.json` **1,567/1,567 条 100% 原样复用**（含 25 条官方保留英文专名） |
-| frame-shell（5.x+ 层） | 1,898 | 1,885（等效 100%） | 英文原文自 JS 提取；剩余 13 键为专名/纯格式串 |
+| 前端主词典 | 53,085 | 52,525（等效 100%） | 安装器口径 0 键回退；560 键为专名/官方保留词（Artifact/Skill/PR/Diff/Fork/Team/Code 等）/OAuth scope/格式串 |
+| 前端覆盖（overrides） | 268 | 268 | 与主词典全量同步（268/268 一致），安装时按 ICU 结构过滤 |
+| 动态文案 | 52 | 52 | 新增 `model_name_fable_5_2` 等；已对齐 `Token`、`思考强度` 等术语 |
+| 桌面壳（菜单/弹窗/托盘） | 2,344 | 2,311（等效 100%） | 官方 `zh-Hans.json` **2,334/2,334 条 100% 原样复用**（0 差异） |
+| frame-shell（app.asar + ion-dist.asar） | 2,872 | 2,857（等效 100%） | `app.asar` 2,872 键 + `ion-dist.asar` 2,920 键 0 回退；剩余 15 键为专名/纯格式串 |
+
+2026-12-11 对照官方 APT 最新版 19.9903.1（amd64）全量增量同步与安装器适配：
+- 官方 3P 前端 `ion-dist.asar` 仍未内置 `zh-CN`（`/i18n/`、`/i18n/dynamic/`、`/i18n/frame-shell/` 均无中文），`app.asar` 官方 `zh-Hans.json` 扩充至 2,334 键并 100% 原样并入。
+- 五层词典同步：前端 46,448 → 53,085 键（清理死键 5,654、新增 12,291，其中新译 11,193 条分 56 批全部通过 ICU/标签校验）；桌面壳 1,575 → 2,344 键（清理死键 168、新增 937）；frame-shell 1,898 → 2,872 键（清理死键 110、新增 1,084，复用前端同键译文 754 条 + 新译 48 条）；overrides 清理 22 个死键/失效键至 268 键；dynamic 补齐 52 键。
+- 安装器 `install-linux.py` 与部署校验 `verify-deploy-5x.py` 适配 19.x 新增布局：同步 `ion-dist.asar:/index.html` 内联语言白名单、`data-i18n-catalogs` 指纹和 `static-composer-translations`，以及 `ion-dist.asar` 内的 `i18n/frame-shell/zh-CN.json` 与 `frame-shell.html`。
+- 验证：`audit-glossary.py` 五层全量审计通过（官方壳 2,334/2,334、overrides 268/268、结构失败 0、错别字 0、术语告警 0）；`verify-chain.sh 19.9903.1` 干跑验证链全部通过（词法器 179+7 用例 0 不一致 → 安装 0 回退 → 部署校验含 `shell-manifest.json` 71 文件字节+SHA-256 全过 → 重复安装幂等 → reset 与官方原版逐字节一致 → 从原版重装逐字节可复现）。
 
 2026-11-27 术语统一：按 2026-11-24「同英文多译法」审计清单的推荐口径应用，共改 511 键（前端 484、frame-shell 26、动态文案 1），
 overrides 同步 9 键，JS 文字规则 2 条（`输入消息…`、`搜索对话…`，共 4 个条目）。桌面壳零改动，Windows 词典本轮不同步。分项：
@@ -271,10 +285,10 @@ app.asar 代码有实质更新（worktree 技能菜单、file index 等），英
 - `install-linux.py` — Python 助手（布局检测、asar 重建引擎、词典合并、JS 补丁、备份与
   还原、locale 写入），由主脚本调用，也可单独运行：
   `ZH_RESOURCES=… ZH_BACKUP=… ZH_LANG=… python3 install-linux.py check`
-- `language/zh-CN/linux/dictionary.json` — 前端词典（46,448 键全量映射的基础词典）
-- `language/zh-CN/linux/desktop-shell-dictionary.json` — 桌面壳词典（1,575 键，官方 zh-Hans 优先并入）
-- `language/zh-CN/linux/frame-shell-dictionary.json` — frame-shell 词典（5.x+ 层，1,898 键）
-- `language/zh-CN/linux/overrides.json` — 覆盖文案（290 键）
+- `language/zh-CN/linux/dictionary.json` — 前端词典（53,085 键全量映射的基础词典）
+- `language/zh-CN/linux/desktop-shell-dictionary.json` — 桌面壳词典（2,344 键，官方 zh-Hans 优先并入）
+- `language/zh-CN/linux/frame-shell-dictionary.json` — frame-shell 词典（5.x+/19.x 层，2,872 键）
+- `language/zh-CN/linux/overrides.json` — 覆盖文案（268 键）
 - `language/zh-CN/dynamic/zh-CN.json` — 动态文案（Windows/Linux 通用）
 - `language/zh-CN/hardcoded.json`、`frontend-hardcoded.json`、`assets-manifest.json` — JS 规则
   （与 Windows 安装器共用，安装时按当前版本内容重新匹配）
