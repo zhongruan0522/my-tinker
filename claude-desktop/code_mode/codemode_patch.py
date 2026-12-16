@@ -16,6 +16,8 @@ Optional:  --backup PATH   --backup-dir DIR   --no-boot-test
 Rules of the tool
   * Never edits a binary in place: it patches a copy, starts that copy once to prove it boots,
     then swaps the copy in.  A process that is already running keeps the old file until it exits.
+  * --restore puts back what this tool patched.  A binary that has no backup of its own was never
+    patched by it and is left as it is; so restore can be run again at any time.
   * Finds everything by content, never by fixed offsets.  A file that differs from the expected
     shape is refused and nothing is changed.
   * Output is ASCII only.  The last line is always "RESULT: ...".
@@ -97,6 +99,20 @@ MIN_NATIVE_SIZE = 50_000_000
 
 # Files this tool was exercised on, untouched and as this tool patches them: sha256 -> (label, version, size)
 KNOWN_BUILDS = {
+    # 2.1.347: the copy Claude Desktop 19.28495.1 installs on SSH hosts, and the npm release of the same version
+    "4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9":
+        ("Claude Code 2.1.347 linux-x64 (BUNAOT01): Desktop 19.28495.1 remote copy and npm release", "2.1.347",
+         313025280),
+    "7710a4e1c3fefce8f0e3b3c122207d2bf738fc18aa72114328f8fd79996043ea":
+        ("Claude Code 2.1.347 linux-x64 (BUNAOT01), patched (provider)", "2.1.347", 313025280),
+    "90a935a56eef294868d125394fc41714d35e70cc6d8ce9d717a9b70795a41e80":
+        ("Claude Code 2.1.347 linux-x64 (BUNAOT01), patched (provider+desktop)", "2.1.347", 313025280),
+    "4b9d91c439fe61367d06c797a894a59838b82b8b381425660361cf04cfcc5257":
+        ("npm @anthropic-ai/claude-code 2.1.348 linux-x64 (BUNAOT01)", "2.1.348", 314901248),
+    "59f4b487410a67e0889d19b38d6f2b1775a51f04d66bf15e45e2fbf2218c2a79":
+        ("npm @anthropic-ai/claude-code 2.1.348 linux-x64 (BUNAOT01), patched (provider)", "2.1.348", 314901248),
+    "9f686b5f4ed2f822ec163a5c2ec8fc1820ce3b323d0a1b48bf2e4de55e3baf80":
+        ("npm @anthropic-ai/claude-code 2.1.348 linux-x64 (BUNAOT01), patched (provider+desktop)", "2.1.348", 314901248),
     "ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6":
         ("Claude Desktop remote CLI 2.1.345 linux-x64 (BUNAOT01)", "2.1.345", 303960936),
     "b44b8c0e5465e949bf53ac56d048d73b338073bd5a48173cc118d00b76b2258c":
@@ -404,6 +420,37 @@ AOT_MAGIC = b"BUNAOT01"
 AOT_RET_FALSE = bytes.fromhex("b8 06 00 00 00 c3")          # mov $6, %eax (JS false); ret
 AOT_PRED_ORIG = bytes.fromhex("55 48 89 e5 48 83")          # push %rbp; mov %rsp, %rbp; sub $imm8, %rsp (prefix)
 AOT_PRED_TAIL = bytes.fromhex("53 49 3b 65 28 0f 82")       # push %rbx; cmp 0x28(%r13), %rsp; jb ...
+AOT_FN_ENTRY = bytes.fromhex("55 48 89 e5")                 # push %rbp; mov %rsp, %rbp : how a compiled function begins
+
+# D1, the headless entrypoint rule of getCodeModeIneligibilityReason:
+#   call <is non-interactive>; keep the answer in a register (mov %eax,%r15d; and $1,%r15d; test %r15d,%r15d)
+#   or in a stack slot (mov %eax,N(%rbp); test %eax,%eax); je <entry point is not "cli">
+AOT_NONINTERACTIVE = re.compile(
+    rb"\xe8....(?:\x41\x89\xc7\x41\x83\xe7\x01\x45\x85\xff|\x89(?:\x45.|\x85....)\x85\xc0)\x0f\x84(....)", re.S)
+# <entry point is not "cli">: mov $"cli\0", %r10d; call <string compare>; jne <returns the reason "entrypoint">
+AOT_CLI_CHECK = re.compile(rb"\x41\xba\x63\x6c\x69\x00\xe8....\x0f\x85(....)", re.S)
+# the first instruction of the headless branch: mov disp32(%r13), %r8..%r15 (a module-level object); 7 bytes
+AOT_LOAD_GLOBAL = re.compile(rb"\x4d\x8b[\x85\x8d\x95\x9d\xb5\xbd]")
+# P1 and P2 called back to back, each answer pushed through toBool, both rejects jumping to the same target
+AOT_P1P2 = re.compile(rb"\xe8(....)\xe8(....)\x0f\x85(....)\xe8(....)\x48\x8d\x48\xfa\x48\x83\xf9\x01"
+                      rb"\x77.\xa8\x01\x0f\x85(....)", re.S)
+# D2, a headless launch asking for the reason with the switch source "settings.json" (JS true):
+#   mov %rbx,%rdi; lea 0xa(%r14),%esi; call getCodeModeIneligibilityReason; test %r15d,%r15d; je/jmp rel8
+AOT_D2 = re.compile(rb"\x48\x89\xdf\x41\x8d\x76\x0a\xe8(....)\x45\x85\xff([\x74\xeb])(.)", re.S)
+# a jump with a distance of one byte (70..7f, eb) or of four bytes (0f 80..8f, e9)
+AOT_JUMP = re.compile(rb"[\x70-\x7f\xeb].|\x0f[\x80-\x8f]....|\xe9....", re.S)
+
+
+def s32(group):
+    """A little-endian signed 32-bit number read from four bytes of a regular-expression group."""
+    return struct.unpack("<i", group)[0]
+
+
+def jump_target(ins, at):
+    """Destination of a rel8 / rel32 jump instruction `ins` that lies at `at`."""
+    if len(ins) == 2:
+        return at + 2 + struct.unpack_from("<b", ins, 1)[0]
+    return at + len(ins) + struct.unpack_from("<i", ins, len(ins) - 4)[0]
 
 
 def find_aot_header(mm):
@@ -444,7 +491,8 @@ def find_aot_header(mm):
 
 def locate_aot(f, profile):
     """Read-only.  Locate the Code Mode opt-in gates inside a Bun AOT (BUNAOT01) x86-64 binary by
-    instruction patterns and call-graph cross-checks (no fixed offsets).  Raises Refuse on mismatch."""
+    instruction patterns and by checks that tie the sites to one another (no fixed offsets).
+    Raises Refuse on mismatch."""
     size = os.fstat(f.fileno()).st_size
     with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
         hdr = find_aot_header(mm)
@@ -455,53 +503,69 @@ def locate_aot(f, profile):
         version = vm.group(1).decode("ascii") if vm else "unknown"
         code = mm[code_base:code_base + exec_sz]
 
-        # 1. Locate getCodeModeIneligibilityReason's headless entrypoint check (D1) via:
-        #    call isNonInteractive; mov %eax,%r15d; and $1,%r15d; test %r15d,%r15d; je <cli_check>
-        #    where <cli_check> compares against ASCII "cli\0" (41 ba 63 6c 69 00) and jumps on mismatch.
-        pat_nonint = b"\x41\x89\xc7\x41\x83\xe7\x01\x45\x85\xff\x0f\x84"
-        pat_cli = re.compile(rb"\x41\xba\x63\x6c\x69\x00\xe8....\x0f\x85....", re.S)
+        def reason_helper(off):
+            """The helper that turns a constant index into a string, for a block that begins with
+            `mov $index, %eax; call <helper>` (how a review returns its reason); None if not that."""
+            if code[off + 5:off + 6] != b"\xe8":
+                return None
+            return off + 10 + struct.unpack_from("<i", code, off + 6)[0]
+
+        def merges_into(start, end):
+            """Whether some jump in code[start:end] has `end` as its destination."""
+            for i in range(start, end):
+                m = AOT_JUMP.match(code, i, end)
+                if m and jump_target(m.group(), i) == end:
+                    return True
+            return False
+
+        def starts_a_function(off):
+            """Whether what precedes `off` ends a function: the padding after one, a `ret`, an `int3`,
+            or the closing `call` of the function before it."""
+            return off >= 5 and (code[off - 1] in (0xf4, 0xc3, 0xcc) or code[off - 5] == 0xe8)
+
+        # 1. D1.  A headless launch is checked against its entry point; a terminal session ("cli")
+        #    is not.  The edit makes every headless launch take the terminal session's path.
         d1_cands = []
-        p = 0
-        while True:
-            p = code.find(pat_nonint, p)
-            if p < 0:
-                break
-            if p >= 5 and code[p - 5] == 0xe8:
-                d1_off = p + len(pat_nonint) + 4
-                rel_je = struct.unpack_from("<i", code, p + len(pat_nonint))[0]
-                if 0x20 <= rel_je <= 0x300:
-                    je_tgt = d1_off + rel_je
-                    cm = pat_cli.search(code, je_tgt, je_tgt + 0x80)
-                    if cm:
-                        d1_target = cm.end()
-                        cur7 = code[d1_off:d1_off + 7]
-                        patch7 = b"\xe9" + struct.pack("<i", d1_target - (d1_off + 5)) + b"\x90\x90"
-                        if cur7[:3] == b"\x4d\x8b\x85":
-                            d1_cands.append((d1_off, d1_target, "original", cur7, patch7))
-                        elif cur7 == patch7:
-                            d1_cands.append((d1_off, d1_target, "patched", None, patch7))
-            p += 1
+        for m in AOT_NONINTERACTIVE.finditer(code):
+            d1_off = m.end()                               # first instruction of the headless branch
+            rel_je = s32(m.group(1))
+            if not 0x20 <= rel_je <= 0x300:
+                continue
+            je_tgt = d1_off + rel_je                       # where a terminal session continues
+            cm = AOT_CLI_CHECK.search(code, je_tgt, je_tgt + 0x80)
+            if cm is None:
+                continue
+            d1_target = cm.end()                           # where the entrypoint rule hands over to the next rule
+            # the block that returns "entrypoint", and the headless branch: it must also end by jumping
+            # to the hand-over point
+            helper = reason_helper(d1_target + s32(cm.group(1)))
+            if helper is None or not merges_into(d1_off, d1_target):
+                continue
+            cur7 = code[d1_off:d1_off + 7]
+            patch7 = b"\xe9" + struct.pack("<i", d1_target - (d1_off + 5)) + b"\x90\x90"
+            if AOT_LOAD_GLOBAL.match(cur7):
+                d1_cands.append((d1_off, d1_target, "original", cur7, patch7))
+            elif cur7 == patch7:
+                d1_cands.append((d1_off, d1_target, "patched", None, patch7))
         if len(d1_cands) != 1:
             raise Refuse("BUNAOT01 Code Mode entrypoint gate not found uniquely (%d hits)" % len(d1_cands))
         d1_off, d1_target, d1_state, d1_orig, d1_patch = d1_cands[0]
 
-        # 2. Locate the private provider predicate pair (P1: custom gateway, P2: third-party provider)
-        #    inside getCodeModeIneligibilityReason, both branching to the same provider-reject target.
-        pat_p1p2 = re.compile(
-            rb"\xe8(....)\xe8(....)\x0f\x85(....)\xe8(....)\x48\x8d\x48\xfa\x48\x83\xf9\x01\x77.\xa8\x01\x0f\x85(....)",
-            re.S)
+        # 2. P1 (custom gateway) and P2 (third-party provider), called back to back after the
+        #    entrypoint rule, both branching to the same reject target, which returns a reason
+        #    through the same helper as the "entrypoint" block.
         p_hits = []
-        for m in pat_p1p2.finditer(code, d1_target, d1_target + 0x600):
+        for m in AOT_P1P2.finditer(code, d1_target, d1_target + 0x600):
             pos = m.start()
-            p1_off = pos + 5 + struct.unpack("<i", m.group(1))[0]
-            rej1 = pos + 16 + struct.unpack("<i", m.group(3))[0]
-            p2_off = pos + 21 + struct.unpack("<i", m.group(4))[0]
-            rej2 = m.end() + struct.unpack("<i", m.group(5))[0]
-            if rej1 == rej2:
-                p_hits.append((p1_off, p2_off))
+            p1_off = pos + 5 + s32(m.group(1))
+            rej1 = pos + 16 + s32(m.group(3))
+            p2_off = pos + 21 + s32(m.group(4))
+            rej2 = m.end() + s32(m.group(5))
+            if rej1 == rej2 and reason_helper(rej1) == helper:
+                p_hits.append((pos, p1_off, p2_off))
         if len(p_hits) != 1:
             raise Refuse("BUNAOT01 provider predicate pair not found uniquely (%d hits)" % len(p_hits))
-        p1_off, p2_off = p_hits[0]
+        p_call, p1_off, p2_off = p_hits[0]
 
         # Cross-verify that the same (P1, P2) pair also appears in the async/re-check helpers.
         pat_pair_anchor = b"\x48\x8d\x48\xfa\x48\x83\xf9\x01"
@@ -523,7 +587,7 @@ def locate_aot(f, profile):
             raise Refuse("BUNAOT01 provider predicates did not cross-verify in re-check helpers")
 
         def pred_edit(key, label, off):
-            if off <= 0 or code[off - 1] != 0xf4:
+            if not starts_a_function(off):
                 raise Refuse("BUNAOT01 predicate %s does not start at a function boundary" % key)
             head = code[off:off + 15]
             if head[6] != 0xec or head[8:15] != AOT_PRED_TAIL:
@@ -540,23 +604,18 @@ def locate_aot(f, profile):
         p1_edit = pred_edit("P1", "Code Mode custom-gateway predicate -> return false", p1_off)
         p2_edit = pred_edit("P2", "Code Mode third-party provider predicate -> return false", p2_off)
 
-        # 3. Locate startup headless switch-source check (D2) calling getCodeModeIneligibilityReason:
-        #    mov %rbx,%rdi; lea 0xa(%r14),%esi; call getCodeModeIneligibilityReason; test %r15d,%r15d; je/jmp rel8
-        pat_d2_prefix = b"\x48\x89\xdf\x41\x8d\x76\x0a\xe8"
+        # 3. D2, the headless launch that asks for the reason with the switch source "settings.json".
+        #    Its call must land on the function that holds D1 and the P1/P2 pair.
         d2_cands = []
-        r = 0
-        while True:
-            r = code.find(pat_d2_prefix, r)
-            if r < 0:
-                break
-            if r + 17 <= len(code) and code[r + 12:r + 15] == b"\x45\x85\xff" and code[r + 15] in (0x74, 0xeb):
-                tgt = (r + 12) + struct.unpack_from("<i", code, r + 8)[0]
-                if 0 < d1_off - tgt <= 0x200 and code[tgt - 1] in (0xf4, 0xc3, 0xcc):
-                    d2_off = r + 15
-                    rel8 = code[r + 16:r + 17]
-                    st = "original" if code[d2_off] == 0x74 else "patched"
-                    d2_cands.append((d2_off, st, b"\x74" + rel8, b"\xeb" + rel8))
-            r += 1
+        for m in AOT_D2.finditer(code):
+            r = m.start()
+            tgt = (r + 12) + s32(m.group(1))
+            if not 0 < d1_off - tgt <= 0x200 or not tgt < p_call < tgt + 0x1000:
+                continue
+            if not starts_a_function(tgt) or code[tgt:tgt + 4] != AOT_FN_ENTRY:
+                continue
+            d2_cands.append((r + 15, "original" if m.group(2) == b"\x74" else "patched",
+                             b"\x74" + m.group(3), b"\xeb" + m.group(3)))
         if len(d2_cands) != 1:
             raise Refuse("BUNAOT01 headless switch-source gate not found uniquely (%d hits)" % len(d2_cands))
         d2_off, d2_state, d2_orig, d2_patch = d2_cands[0]
@@ -1044,11 +1103,14 @@ def cmd_preflight(args):
     return 1 if fails else 0
 
 
+def backup_folder(args):
+    return os.path.abspath(args.backup_dir) if args.backup_dir else os.path.join(os.path.expanduser("~"), ".claude", "backup")
+
+
 def backup_for(args, path, info):
     if args.backup:
         return os.path.abspath(args.backup)
-    bdir = os.path.abspath(args.backup_dir) if args.backup_dir else os.path.join(os.path.expanduser("~"), ".claude", "backup")
-    return os.path.join(bdir, "%s.bak-%s-codemode" % (os.path.basename(path), info["version"]))
+    return os.path.join(backup_folder(args), "%s.bak-%s-codemode" % (os.path.basename(path), info["version"]))
 
 
 def cmd_check(args):
@@ -1175,9 +1237,27 @@ def cmd_apply(args):
 
 
 def restore_one(path, args):
-    info = describe(path)
+    try:
+        info = describe(path)
+    except Refuse:
+        # A binary is never patched without a backup of its own size being made first.  Where there is
+        # none, this tool left the file as it found it.
+        size = os.path.getsize(path)
+        kept = [args.backup] if args.backup else glob.glob(
+            os.path.join(backup_folder(args), "%s.bak-*-codemode" % os.path.basename(path)))
+        if not any(os.path.isfile(b) and os.path.getsize(b) == size for b in kept):
+            say("target : %s" % path)
+            say("nothing to do: this tool made no backup of this file, so it never patched it")
+            say("RESULT: PASS")
+            return 0
+        raise
     backup = backup_for(args, path, info)
     if not os.path.isfile(backup):
+        if overall(describe(path, args.profile)) == "ORIGINAL":
+            say("target : %s" % path)
+            say("nothing to do: no backup of this binary exists and it is the original")
+            say("RESULT: PASS")
+            return 0
         raise Refuse("no backup found - nothing to restore from")
     if os.path.getsize(backup) != os.path.getsize(path):
         raise Refuse("the backup has a different size than the installed binary; it belongs to another build")
@@ -1210,14 +1290,14 @@ def cmd_restore(args):
         paths.append(os.path.abspath(args.file))
     elif not args.remote:
         n = npm_binary()
-        if n is None:
-            raise Refuse("claude not found; pass --file PATH")
-        paths.append(n)
+        if n is not None:
+            paths.append(n)
     if args.remote:
-        rem = remote_copies()
-        if not rem and not paths:
-            raise Refuse("no Desktop remote copies under ~/.claude/remote/ccd-cli")
-        paths += [r for r in rem if r not in paths]
+        paths += [r for r in remote_copies() if r not in paths]
+    if not paths:
+        say("nothing to do: no Claude Code binary found here to restore")
+        say("RESULT: PASS")
+        return 0
     rc = 0
     for path in paths:
         try:

@@ -8,6 +8,7 @@ file, which is the documented way to set the switch permanently.
     python codemode_switch.py --off       remove the switch again
 
 Optional: --file <settings.json>   (default: ~/.claude/settings.json)
+Without a settings file --on creates it; --off and --status report OFF.
 
 * The file is edited textually - one line is added, changed or removed and every
   other byte stays as it was. The result is parsed and compared with the
@@ -111,15 +112,20 @@ def main():
     mode = "on" if a.on else "off" if a.off else "status"
     try:
         if not os.path.isfile(path):
-            if mode == "on" and a.file is None:
+            if mode == "on":
+                if a.file is not None:
+                    raise IOError("settings file not found")
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w", encoding="utf-8", newline="") as f:
                     f.write('{\n  "env": {\n    "%s": "1"\n  }\n}' % KEY)
                 say("settings : did not exist; created with the switch")
                 say('switch   : "%s": "1" in the env block' % KEY)
                 say("RESULT: ON")
-                return 0
-            raise IOError("settings file not found")
+            else:
+                say("settings : none; there is no switch to %s" % ("show" if mode == "status" else "turn off"))
+                say("switch   : not present")
+                say("RESULT: OFF")
+            return 0
         raw = open(path, "rb").read()
         bom = raw.startswith(b"\xef\xbb\xbf")
         text = raw.decode("utf-8-sig")
