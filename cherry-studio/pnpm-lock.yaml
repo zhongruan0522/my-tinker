@@ -430,8 +430,8 @@ importers:
         specifier: ^3.0.35
         version: 3.0.35(zod@4.6.6)
       '@ai-sdk/huggingface':
-        specifier: ^1.0.74
-        version: 1.0.74(zod@4.6.6)
+        specifier: ^2.0.107
+        version: 2.0.107(zod@4.6.6)
       '@ai-sdk/mistral':
         specifier: ^3.0.30
         version: 3.0.30(patch_hash=3710fecbbc04d615926d406e0c6beb4fc855a1491e8014d2ada2c1ee7f86a452)(zod@4.6.6)
@@ -2258,9 +2258,9 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/huggingface@1.0.74':
-    resolution: {integrity: sha512-JmHarKzSn4uCLUfDZ18hUl+wv5cz/KbJSkJA9ED0+6coNdKde1F/pB3VkemKoPoI8adX2YVyMzwjwzkFf/vb/g==}
-    engines: {node: '>=18'}
+  '@ai-sdk/huggingface@2.0.107':
+    resolution: {integrity: sha512-oYg2iO1z2ttqWOx8zvV04o6cDZ0FwBNplB4uWlSFLGtANiPfUCcjiMw9chyREzcCqJeCU0eH5ZAYhIyB5TunRw==}
+    engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4
 
@@ -2279,6 +2279,12 @@ packages:
   '@ai-sdk/openai-compatible@2.0.72':
     resolution: {integrity: sha512-2/AI+gfIrQqYEYI8u2h7WXyrXA64LEF1oidL5nKDqde+6l5PPO8Z7iNFYTiCJ+e6wKkRnaW5ur54Kay1Rtkt6Q==}
     engines: {node: '>=18'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
+  '@ai-sdk/openai-compatible@3.0.105':
+    resolution: {integrity: sha512-IXgd8ieolSI+eEssyhndNAGTUCJdrRNIi0kFXQ9+CvMDSs5YC/cruDnxpfS1Dj1EVEX42C2wNoY3mihEiFy1Kw==}
+    engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
@@ -15600,9 +15606,9 @@ snapshots:
       '@ai-sdk/provider-utils': 4.0.64(zod@4.6.6)
       zod: 4.6.6
 
-  '@ai-sdk/huggingface@1.0.74(zod@4.6.6)':
+  '@ai-sdk/huggingface@2.0.107(zod@4.6.6)':
     dependencies:
-      '@ai-sdk/openai-compatible': 2.0.72(patch_hash=e002bd864a6bb18a6160fc6b6e25821caa7d9fc64f9fd2a02f2f0eae22b4cb4e)(zod@4.6.6)
+      '@ai-sdk/openai-compatible': 3.0.105(zod@4.6.6)
       '@ai-sdk/provider': 3.0.19
       '@ai-sdk/provider-utils': 4.0.64(zod@4.6.6)
       zod: 4.6.6
@@ -15620,6 +15626,12 @@ snapshots:
       zod: 4.6.6
 
   '@ai-sdk/openai-compatible@2.0.72(patch_hash=e002bd864a6bb18a6160fc6b6e25821caa7d9fc64f9fd2a02f2f0eae22b4cb4e)(zod@4.6.6)':
+    dependencies:
+      '@ai-sdk/provider': 3.0.19
+      '@ai-sdk/provider-utils': 4.0.64(zod@4.6.6)
+      zod: 4.6.6
+
+  '@ai-sdk/openai-compatible@3.0.105(zod@4.6.6)':
     dependencies:
       '@ai-sdk/provider': 3.0.19
       '@ai-sdk/provider-utils': 4.0.64(zod@4.6.6)
