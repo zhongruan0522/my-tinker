@@ -2,7 +2,7 @@
 
 适用于通过 Anthropic 官方 apt 源（`downloads.claude.ai/claude-desktop/apt/stable`）安装的
 Claude Desktop，安装目录 `/usr/lib/claude-desktop`。安装器**自动识别 19.x / 6.x / 5.x / 4.x / 3.x 资源布局**，
-已在 **19.9903.1（amd64，asar 布局 + 双层 frame-shell + index.html 内联白名单）**、**6.28899.6（amd64，asar 布局 + frame-shell 层）**、**5.11492.5**、**5.1231.2**、**4.23118.1（amd64，asar 布局）** 与
+已在 **19.28495.1（amd64，asar 布局 + 双层 frame-shell + Artifact 编辑器层 + index.html 内联白名单）**、**19.9903.1**、**6.28899.6（amd64，asar 布局 + frame-shell 层）**、**5.11492.5**、**5.1231.2**、**4.23118.1（amd64，asar 布局）** 与
 **3.6556.2（amd64，明文目录布局）** 上完整验证：
 安装 → 全量校验 → 幂等重装 → 升级检测 → 恢复后与官方原版**逐字节一致**。
 
@@ -37,6 +37,12 @@ Claude Desktop，安装目录 `/usr/lib/claude-desktop`。安装器**自动识�
   1. `ion-dist.asar:/index.html` 新增内联支持语言白名单、`data-i18n-catalogs` 指纹表与 `static-composer-translations` 静态输入框译文；
   2. `ion-dist.asar` 内部同样携带 `i18n/frame-shell/*.json` 与 `frame-shell.html`（与 `app.asar` 内 `frame/shell/` 并存）。
 - 安装器在保留 3.x–6.x 兼容的前提下，自动同步 `index.html`（白名单、指纹与静态输入框译文）以及 `ion-dist.asar` 内的 `i18n/frame-shell/zh-CN.json` 与 `frame-shell.html`，同时继续更新 `app.asar` 内 `frame/shell/` 及其 `shell-manifest.json`（71 文件 SHA-256 清单）。
+- **Artifact 编辑器层**（19.28495.x 起）：`app.asar` 内 `resources/frame/types/<编辑器>/` 是每种 Artifact 编辑器各自的前端
+  （`design` 设计画布、`slides` 演示文稿），界面文案是 `artifact-type/*.js` 里的 `{id, defaultMessage}` 消息对，
+  官方带 10 种语言的词典 `artifact-type/i18n/<locale>.js`，可用语言登记在 `index.html` 的 `appifact-catalogues` 模板里
+  （语言包 `<script>` 与内联语言数组按下标一一对应），没有中文。这一层的文件由本地服务按目录动态伺服，没有哈希清单。
+- 汉化方式：在 asar 内新增 `artifact-type/i18n/zh-CN.js`，并把 `zh-CN` 追加进模板的语言包列表与语言数组；
+  外壳语言清单已含 `zh-CN`，编辑器因此会取到这份词典。没有编辑器目录的版本上这一层是空操作。
 
 ## 使用
 
@@ -67,6 +73,22 @@ sudo ./install-linux.sh --set-locale   # 安装并把 ~/.config/Claude/config.js
 | 8 个版本锁定 JS 覆盖文件 | 按内容匹配的规则集 | Linux 不用预生成 JS：白名单/名称映射/persona/硬编码规则均按内容命中，版本更迭时自动重新匹配 |
 | app.asar locale 映射补丁 | 同款补丁 | Linux Electron 不校验 asar 签名；重建后全条目 SHA-256 完整性自检通过 |
 | AppX 清单注册 zh-CN | 无需 | 前端按词典文件枚举语言，asar 内 `i18n/zh-CN.json` 直接被识别 |
+
+## 覆盖率（Linux 19.28495.1，2026-12-17 增量同步）
+
+| 层 | 键数 | 已翻译 | 说明 |
+| --- | ---: | ---: | --- |
+| 前端主词典 | 53,945 | 53,945（等效 100%） | 安装器口径 0 键回退；562 键为专名/官方保留词（Artifact/Skill/PR/Diff/Fork/Team/Code 等）/OAuth scope/格式串 |
+| 前端覆盖（overrides） | 257 | 257 | 与主词典全量同步（257/257 一致），安装时按 ICU 结构过滤 |
+| 动态文案 | 55 | 55 | 安装器口径 0 键回退 |
+| 桌面壳（菜单/弹窗/托盘） | 2,453 | 2,453（等效 100%） | 官方 `zh-Hans.json` **2,442/2,442 条 100% 原样复用**（0 差异） |
+| frame-shell（app.asar + ion-dist.asar） | 2,761 | 2,761（等效 100%） | `app.asar` 与 `ion-dist.asar` 两处 0 回退；13 键为专名/纯格式串 |
+| Artifact 编辑器层（Design / Slides） | 4,567 | 4,567（等效 100%） | 按唯一英文去重的词典口径；安装时展开注入 Design 3,479 + Slides 2,526 条界面文案，0 条回退英文 |
+
+2026-12-17 对照官方 APT 最新版 19.28495.1（amd64）全量增量同步：
+- **Artifact 编辑器层补齐**：新增键 4,567 - 既有 2,367 = 2,178 条新译，分 19 批（batch-at-01…19）加 1 个补充批次（批次生成后英文基线新增的 22 个按键名/短词键）全部通过 ICU/标签与术语校验；frame-shell 补 7 键至 2,761。
+- 五层词典同步：前端 53,085 → 53,945 键（清理死键 2,311，原文改动 255 键全部按新原文重译）；桌面壳 2,344 → 2,453 键（官方 `zh-Hans.json` 扩至 2,442 键并 100% 并入，清理死键 26）；frame-shell 2,761 键（清理死键 270，新增 7）；overrides 清理死键/失效键至 257；dynamic 补齐 55 键。
+- 验证：`audit-glossary.py` 五层全量审计通过（官方壳 2,442/2,442、overrides 257/257、结构失败 0、错别字 0、术语告警 0）；`verify-final-5x.py` 各层零缺口（未译 0、死键 0、ICU 结构失败 0）；test-run 实装安装 0 键回退，`verify-deploy-5x.py` 部署校验全部通过（`shell-manifest.json` 144 文件字节+SHA-256 全过、index.html 白名单/指纹/静态译文、Design 与 Slides 的 `zh-CN.js` 语言清单），安装器 `check` 自检与补丁记录版本一致。
 
 ## 覆盖率（Linux 19.9903.1，2026-12-11 增量同步）
 
@@ -292,9 +314,13 @@ app.asar 代码有实质更新（worktree 技能菜单、file index 等），英
 - `language/zh-CN/dynamic/zh-CN.json` — 动态文案（Windows/Linux 通用）
 - `language/zh-CN/hardcoded.json`、`frontend-hardcoded.json`、`assets-manifest.json` — JS 规则
   （与 Windows 安装器共用，安装时按当前版本内容重新匹配）
-- `zh-i18n/work/` — 维护用同步脚本（`unpack-deb.py` 拉取/解包/清理最新 deb，`analyze-diff-5x.py`
-  五层差异分析，`verify-chain.sh` 干跑验证链：JS 词法器单元测试 → install → 部署校验 → 重复安装幂等 →
+- `zh-i18n/work/` — 维护用同步脚本（`unpack-deb.py` 拉取/解包/清理最新 deb 并提取各层英文基线，`analyze-diff-5x.py`
+  六层差异分析，`make-batches-5x.py [层名]` 与 `tm-reuse-5x.py [层名]` 生成翻译批次并复用翻译记忆，`batch-tool.py`
+  是译者与审校用的批次工具（生成清单、校验译文、应用修改稿），`term-lookup.py` 按英文查现有译法，
+  `merge-results-5x.py` 合并各层词典，`verify-final-5x.py` 全量终校，`consistency-5x.py` 统计并统一「同英文多译法」，
+  `verify-chain.sh` 干跑验证链：JS 词法器单元测试 → install → 部署校验 → 重复安装幂等 →
   reset 逐字节复原 → 从原版重装可复现）；`js-lex-test.py` 是安装器里 JS 词法扫描的单元测试（不需要
   Node，改了安装器的词法扫描后要跑）；`js-audit.py` 与 `js-ast-dump.js` 以 acorn 的解析结果为标准答案
   审计官方安装包里的全部 JS（需要 Node 与 acorn，同步新版本后运行：`ACORN=<acorn 包目录>
-  python3 zh-i18n/work/js-audit.py [版本]`）
+  python3 zh-i18n/work/js-audit.py [版本]`）；`verify-artifact-type.py` 与 `appifact-loader-test.js` 校验部署后的
+  编辑器词典与语言包加载（需要 Node，`verify-chain.sh` 会调用）

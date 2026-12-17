@@ -48,6 +48,11 @@ dyn = compare('dynamic',
               os.path.join(P_NEW['ion_i18n'], 'dynamic/en-US.json'),
               os.path.join(P_OLD['ion_i18n'], 'dynamic/en-US.json') if P_OLD else '',
               os.path.join(LANG, 'dynamic/zh-CN.json'))
+# Artifact 编辑器层（Design / Slides 等）：英文原文取自 extract-artifact-type-en.py 的输出，上一版没有这一层时跳过 changed_en 对比
+at = compare('artifact-type',
+             P_NEW['at_en'],
+             os.path.join(WORK, f'artifact-type-en-{OLD_VER}.json') if OLD_VER else '',
+             os.path.join(LANG, 'linux/artifact-type-dictionary.json'))
 
 ov = load(os.path.join(LANG, 'linux/overrides.json'))
 ov_en = load(os.path.join(P_NEW['ion_i18n'], 'en-US.json'))
@@ -96,7 +101,7 @@ if os.path.isdir(frame_i18n):
 print('  en_old=%d en_map=%d dict=%d dead=%d missing=%d changed_en=%d struct_fail=%d zh==en=%d'
       % (len(FS_OLD_MAP), len(FS_EN_MAP), len(fs_dict), len(fs_dead), len(fs_missing), len(fs_changed), len(fs_struct_fail), len(fs_eq)))
 
-rep = {'version': VER, 'frontend': fe, 'desktop_shell': shell, 'dynamic': dyn,
+rep = {'version': VER, 'frontend': fe, 'desktop_shell': shell, 'dynamic': dyn, 'artifact_type': at,
        'overrides_dead': ov_dead, 'overrides_struct_fail': ov_fail,
        'frame_shell': {'name': 'frame-shell', 'en_keys': len(FS_EN_MAP), 'old_en_keys': len(FS_OLD_MAP),
                        'dict_keys': len(fs_dict), 'dead': fs_dead, 'missing': fs_missing,

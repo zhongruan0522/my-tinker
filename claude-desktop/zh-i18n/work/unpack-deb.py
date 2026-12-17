@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 下载/解包官方最新 Claude Desktop Linux deb 包并提取三层 i18n 基线；或清理临时解包产物
+# 下载/解包官方最新 Claude Desktop Linux deb 包并提取各层英文基线（前端、桌面壳、frame-shell、Artifact 编辑器）；或清理临时解包产物
 # 用法:
 #   python3 zh-i18n/work/unpack-deb.py              # 自动查询官方 APT 源最新版本、下载校验并解包提取
 #   python3 zh-i18n/work/unpack-deb.py <file.deb>   # 使用本地 deb 包解包提取
@@ -11,6 +11,7 @@ APT_BASE = 'https://downloads.claude.ai/claude-desktop/apt/stable'
 PACKAGES_URL = APT_BASE + '/dists/stable/main/binary-amd64/Packages'
 ASAR_TOOL = os.path.join(WORK, 'scripts/asar-tool.py')
 EXTRACT_FS = os.path.join(WORK, 'extract-frame-shell-en.py')
+EXTRACT_AT = os.path.join(WORK, 'extract-artifact-type-en.py')
 
 def sha256_file(path):
     h = hashlib.sha256()
@@ -78,11 +79,14 @@ def unpack_all(deb_path, ver=None):
         subprocess.run([sys.executable, ASAR_TOOL, 'extract', os.path.join(res_dir, asar_name), out_dir, prefix], check=True)
     env = dict(os.environ, CLAUDE_VER=ver)
     subprocess.run([sys.executable, EXTRACT_FS], env=env, check=True)
+    subprocess.run([sys.executable, EXTRACT_AT], env=env, check=True)
     print(f'✔ 版本 {ver} 基线提取完成')
 
 def clean_all():
     patterns = [
         '*.deb', 'deb-*', 'deb4', 'ion-i18n-*', 'app-i18n-*', 'app-frame-shell-*',
+        'frame-shell-en-*.json', 'artifact-type-en-*.json', 'diff-report-*.json', 'official-shell-zh-*.json',
+        'reuse-win-*.json', 'changed-reference-*.json', 'consistency-*.tsv', 'consistency-*.json',
         'test-run', 'test*-resources', 'test*-backup', '.zh-CN-backup', 'batches', 'results', 'tm-*.json', 'audit',
     ]
     removed = []

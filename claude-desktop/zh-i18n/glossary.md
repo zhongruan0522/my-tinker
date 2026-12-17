@@ -1,6 +1,6 @@
 # Claude Desktop Linux 汉化术语与校对规范
 
-> 本规范适用于本仓库维护的 Linux 全量五层词典（`language/zh-CN/linux/{dictionary,overrides,desktop-shell-dictionary,frame-shell-dictionary}.json`、`language/zh-CN/dynamic/zh-CN.json`）以及 JS 硬编码规则（`hardcoded.json`、`frontend-hardcoded.json`、`assets-manifest.json`）。后续版本增量同步与校对请统一以本文档与 `zh-i18n/work/audit-glossary.py` 为准。
+> 本规范适用于本仓库维护的 Linux 全量六层词典（`language/zh-CN/linux/{dictionary,overrides,desktop-shell-dictionary,frame-shell-dictionary,artifact-type-dictionary}.json`、`language/zh-CN/dynamic/zh-CN.json`）以及 JS 硬编码规则（`hardcoded.json`、`frontend-hardcoded.json`、`assets-manifest.json`）。后续版本增量同步与校对请统一以本文档与 `zh-i18n/work/audit-glossary.py` 为准。
 
 ---
 
@@ -21,10 +21,12 @@
 
 | 英文原文 | 规范译法 | 语境区分与禁用词 |
 | :--- | :--- | :--- |
-| `Artifact` / `Artifacts` | 保留 **`Artifact`** / **`Artifacts`** | 禁用「作品」「制品」「工件」「产物」 |
+| `Artifact` / `Artifacts` | 保留 **`Artifact`** / **`Artifacts`**（`live artifact`=「实时 Artifact」） | 禁用「作品」「制品」「工件」「产物」；`your work`、`motion pieces` 等普通英语的 work / piece 不在此列 |
 | `Skill` / `Skills` | 保留 **`Skill`** / **`Skills`** | 仅指 Claude Skill 功能/对象；人类通用技能（如招聘要求、熟练度）仍译「技能」 |
 | `Remote Control` | 保留 **`Remote Control`** | 禁用「远程控制」 |
-| `Cowork` / `Claude Code` / `Code tab` / `Claude Design` / `Claude Tag` | 保留专名（`Code 标签页`、`Code 会话`） | 保持原名不译；与 Chat、Cowork 并列的 `Code`（标签页名、筛选项、来源名）以及 `Enable Code`、`Allow Code`、`Cowork, Chat and Code` 一律保留 **`Code`**；文件类型、Artifact 类型、代码块语言的 `Code` 仍译「代码」 |
+| `Computer access`（功能名，`Claude computer access` 同） | **`计算机访问`** | 禁用「电脑访问」「电脑访问权限」；与 `Computer use`=「计算机使用」同一口径 |
+| `Claude`（桌面应用里与 `Code` 并列的统一体验） | 保留 **`Claude`** | 19.28495.1 把原来分开的 `Chat` 与 `Cowork` 体验合并为统一的 `Claude`：`Claude and Code`=「Claude 和 Code」、`the Claude tab`=「Claude 标签页」、`Claude sessions`=「Claude 会话」、`Claude files`=「Claude 文件」、`Claude settings`=「Claude 设置」、`Claude’s workspace`=「Claude 的工作区」、`Claude computer access`=「Claude 计算机访问」、`Claude in the cloud`=「云端 Claude」、`cloud tasks`=「云端任务」；`Unified Claude` 保留原名，`unified Claude experience`=「统一的 Claude 体验」。原 `Cowork tasks` 在前端一律改写为 `tasks`，译「任务」。仍然单独出现的产品 `Chat`（`Chat mode`、与 Claude Code 并列的 `Chat`）照旧译「对话」 |
+| `Cowork` / `Claude Code` / `Code tab` / `Claude Design` / `Claude Tag` / `Claude Science` / `Claude Duet` / `Office Agents` | 保留专名（`Code 标签页`、`Code 会话`） | 保持原名不译，复数形式照抄（`Office Agents`）。前端自 19.28495.1 起不再有 `Cowork` 产品名；桌面壳（`app.asar` 主进程）的提示仍以 `Cowork` 称呼本地工作区（`Cowork requires QEMU`、`Delete Cowork data and restart`），保持原名。与 `Claude` 并列的 `Code`（标签页名、筛选项、来源名）以及 `Enable Code`、`Allow Code`、`Claude and Code` 一律保留 **`Code`**；文件类型、Artifact 类型、代码块语言的 `Code` 仍译「代码」 |
 | `Token` | LLM 计量保留 **`Token`**；认证/凭据用 **`令牌`** | 严禁把 LLM 输入/输出/缓存 Token 译作「令牌」「词元」或小写 `token` |
 | `Prompt` | LLM 语境用 **`提示词`**；UI 弹窗/询问用 **`提示`** | `System prompt`=系统提示词、`Prompt cache`=提示词缓存、`Prompt injection`=提示词注入 |
 | `Hook` / `Hooks` | **`钩子`** | 如「工作树钩子」「模型切换钩子」；文章开场白 hook 除外 |
@@ -95,3 +97,47 @@
 2. **避免常见机翻陷阱**：Canvas LMS（教育平台）保持 `Canvas` 不译「画布」；`background` 后台任务不译「背景」；`active` 生效中不译「主动」；macOS `Option` 键不译「选项」；`egress` 统一「出站」不译「出口」；`brief` 简报不译「简介」；`top` 热门/常用不译「顶级」。
 3. **排版与 ICU 安全**：中英文与数字间保留单空格（标点紧邻处不加空格），数字与中文量词之间也留空格（6 个月、365 天、1 年、2 月 7 日）；全角中文标点一致；严格通过 `common5x.struct_ok()` 校验。
 4. **省略号**：中文一律用单个 `…`（U+2026），不写 ASCII `...`，也不用双 `……`；被截断的标识符前缀与字面示例内容（如 `GOCSPX-...`、证书样例、`glpat-...`）保持原样；JS 文字规则（`frontend-hardcoded.json`）的中文侧同样适用。
+
+---
+
+## 五、Design / Slides 编辑器（Artifact 编辑器层，`linux/artifact-type-dictionary.json`）
+
+这一层是 `app.asar` 内两种 Artifact 编辑器的界面文案：**Design**（设计画布：画板、元素、图层，导出 PNG / SVG / PDF）与
+**Slides**（演示文稿编辑器：幻灯片、章节、演讲者备注、放映）。英文原文是脚本里的 `{id, defaultMessage}`，官方随包带 10 种语言、没有中文；
+两种编辑器共用的句子是同一个 id，译法必须一致。前四节的所有规范照常适用，下面是这一层的固定译法：
+
+| 英文 | 译法 | 说明 |
+| --- | --- | --- |
+| `Artboard` | **`画板`** | 禁「艺术板」「画板框架」 |
+| `Canvas` | **`画布`** | 这里是设计画布（第四节第 2 条说的是 Canvas LMS，不冲突） |
+| `Page` | **`页面`** | 编辑器里与画板并列的导出单位 |
+| `Element`（Design） | **`元素`** | |
+| `Object`（Slides） | **`对象`** | 幻灯片上的一件内容（文本、图片、表格、视频等） |
+| `Piece` | **`元素组`** | 画布上不在任何画板里的一组元素 |
+| `Loose piece` | **`散件`** | 强调「不属于任何画板」时用 |
+| `Layer` / `Layers` | **`图层`** | |
+| `Frame`（Design：画板、图片的边框） | **`边框`** | `runs past its frame` 译「超出边框」 |
+| `Frame`（Slides：幻灯片上的内容框） | **`内容框`** | `Video frame` 译「视频帧」 |
+| `Slide` | **`幻灯片`** | |
+| `Deck` / `Presentation` / `Slide deck` | **`演示文稿`** | |
+| `Section`（Slides） | **`章节`** | `Section {n}` 译「章节 {n}」；`SECTION 01` 译「章节 01」 |
+| `Speaker notes` | **`演讲者备注`** | 单独出现的 `Notes`（Slides 里）译「备注」 |
+| `Present`（动词）/ `Present mode` | **`放映`** / **`放映模式`** | |
+| `Theme` | **`主题`** | |
+| `Design system` | **`设计系统`** | |
+| `Fit` | **`适应`** | `Fit artboards`「适应画板」、`Fit to content`「适应内容」、`Zoom to fit`「缩放以适应」 |
+| `Crop` | **`裁剪`** | |
+| `Undo` / `Redo` | **`撤销`** / **`重做`** | `Crop undone.`「已撤销裁剪。」、`Move redone.`「已重做移动。」 |
+| `Export` | **`导出`** | `Export again`「再次导出」 |
+| `Substitute font` | **`替代字体`** | 原文缺字体时顶替显示的字体 |
+| `Cover image` | **`封面图`** | |
+| `Link card` | **`链接卡片`** | |
+| `Shortcut`（键盘） | **`快捷键`** | |
+| `Ask Claude` | **`让 Claude …`** | 与现有译法一致（`Ask Claude to fix`「让 Claude 修复」）；按句子通顺可作「请 Claude …」，同一句内不混用 |
+| `Alt text` | **`替代文本`** | |
+| `Reload` | **`重新加载`** | 禁「刷新」（`refresh` 才是刷新） |
+| `Artifacts`、`Claude`、`Token`、`Skill` 等专名 | 按第二节 | |
+
+这一层的文案特点：按钮、菜单项、工具提示要短；给读屏软件用的状态播报（`Crop undone.`、`{dir, select, undo {…} other {…}}`、
+`Nothing moved.`、`Copied.`）是完整的短句，英文带句号中文也带句号；`Couldn’t …`、`Try again.` 一类沿用前端的既有译法
+（「无法…」「请重试。」）。`{dir, select, undo {…} other {…}}` 两个分支都要译（撤销 / 重做）。

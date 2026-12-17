@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 干跑验证链（只操作 zh-i18n/work/test-run/ 下的副本，不碰真实安装目录）：
-#   JS 词法器单元测试 → install → 部署校验 → check → 重复安装（幂等）→ reset → 与官方原版逐字节对比 → 从原版重装（可复现）
+#   JS 词法器单元测试 → install → 部署校验 → Artifact 编辑器层校验（用 Node 运行编辑器 index.html 的语言包加载脚本）→ check
+#   → 重复安装（幂等）→ reset → 与官方原版逐字节对比 → 从原版重装（可复现）
 # 用法: bash zh-i18n/work/verify-chain.sh [版本]
 #   缺省版本取 work/ 下检测到的最高解包版本（common5x.current_ver）；日志与 md5 记录在 zh-i18n/work/test-run/log/
 #   任一步失败立即退出（退出码 1）并保留现场；全部通过后删除 resources 副本、仅保留 log/
@@ -9,6 +10,7 @@ set -euo pipefail
 WORK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$WORK")"
 INST="$ROOT/install-linux.py"
+command -v node >/dev/null || { echo "需要 node：验证链要用 Node 运行 Artifact 编辑器 index.html 里的语言包加载脚本" >&2; exit 1; }
 if [ $# -gt 0 ]; then
   VER="$1"
 else
@@ -34,6 +36,7 @@ step 00-js-lex-test python3 "$WORK/js-lex-test.py" "$INST"      # 安装器里 J
 step 01-install python3 "$INST" install
 md5 > "$LOG/01-install.md5"
 step 02-verify-deploy python3 "$WORK/verify-deploy-5x.py"
+step 02b-verify-artifact-type python3 "$WORK/verify-artifact-type.py"
 step 03-check python3 "$INST" check
 step 04-reinstall python3 "$INST" install
 md5 > "$LOG/04-reinstall.md5"
@@ -56,7 +59,7 @@ if cmp -s "$LOG/01-install.md5" "$LOG/04-reinstall.md5"; then
 else
   echo "· 已打补丁树上首次重装发生一次布局收敛（与首装 md5 不同），再次重装后稳定"
 fi
-for f in 00-js-lex-test 01-install 02-verify-deploy 03-check 06-reset 07-verify-reset; do echo "--- $f ---"; cat "$LOG/$f.log"; done
+for f in 00-js-lex-test 01-install 02-verify-deploy 02b-verify-artifact-type 03-check 06-reset 07-verify-reset; do echo "--- $f ---"; cat "$LOG/$f.log"; done
 if [ "$FAIL" -eq 0 ]; then
   rm -rf "$RES" "$RUN/.zh-CN-backup"
   echo "✔ 干跑验证链全部通过（$VER），已删除 resources 副本，日志保留在 $LOG"

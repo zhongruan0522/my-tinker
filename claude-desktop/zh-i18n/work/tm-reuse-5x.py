@@ -1,17 +1,39 @@
 #!/usr/bin/env python3
-# 按英文原文值做翻译记忆复用: 从现有词典/旧版 frame-shell/已译批次/官方壳构建 value->zh 映射,
-# 对批次中相同英文原文的键直接复用, 剩余写回原批次供翻译（支持多轮运行，例如先译 fe 再复用给 fs）
-import glob, os
+# 按英文原文值做翻译记忆复用: 对批次中英文原文相同的键直接复用已有译文, 剩余写回原批次供翻译
+# (支持多轮运行, 例如先译 fe 再复用给 fs)。翻译记忆的来源, 后写的覆盖先写的:
+#   上一版的死键(换了 ID 而原文没变) -> 现有词典 -> 已译批次 -> 官方壳 zh-Hans
+# 英文原文有改动(changed)的键, 重译完成之前不进记忆: 旧译文对不上新原文
+# 用法: python3 tm-reuse-5x.py [层名]   不带层名处理全部批次; 带层名只处理这一层的批次(其它层还在翻译时用)
+import glob, os, sys
 from common5x import WORK, LANG, current_ver, prev_ver, paths_for, load, dump, struct_ok
 
 VER = current_ver()
 OLD_VER = prev_ver(VER)
 P = paths_for(VER)
-P_OLD = paths_for(OLD_VER) if OLD_VER else None
+REPORT = load(os.path.join(WORK, 'diff-report-5x.json'))
 FE_EN = load(os.path.join(P['ion_i18n'], 'en-US.json'))
 SH_EN = load(os.path.join(P['app_i18n'], 'en-US.json'))
 FS_EN = load(P['fs_en'])
+DYN_EN = load(os.path.join(P['ion_i18n'], 'dynamic/en-US.json'))
 ZH_OFF = load(os.path.join(P['app_i18n'], 'zh-Hans.json'))
+AT_DICT = os.path.join(LANG, 'linux/artifact-type-dictionary.json')
+
+# 层 -> (本版英文, 现有词典, 报告里的名字, 批次名前缀, 上一版英文在 work/ 下的路径)
+LAYERS = {
+    'fe': (FE_EN, load(os.path.join(LANG, 'linux/dictionary.json')), 'frontend', 'batch-fe',
+           'ion-i18n-{}/i18n/en-US.json'),
+    'shell': (SH_EN, load(os.path.join(LANG, 'linux/desktop-shell-dictionary.json')), 'desktop_shell', 'batch-shell',
+              'app-i18n-{}/resources/i18n/en-US.json'),
+    'fs': (FS_EN, load(os.path.join(LANG, 'linux/frame-shell-dictionary.json')), 'frame_shell', 'batch-fs',
+           'frame-shell-en-{}.json'),
+    'dyn': (DYN_EN, load(os.path.join(LANG, 'dynamic/zh-CN.json')), 'dynamic', 'batch-dyn',
+            'ion-i18n-{}/i18n/dynamic/en-US.json'),
+    'at': (load(P['at_en']), load(AT_DICT) if os.path.exists(AT_DICT) else {}, 'artifact_type', 'batch-at',
+           'artifact-type-en-{}.json'),
+}
+ONLY = sys.argv[1] if len(sys.argv) > 1 else None
+if ONLY is not None and ONLY not in LAYERS:
+    sys.exit('没有这一层: %r（可选 %s）' % (ONLY, '、'.join(LAYERS)))
 
 def build_tm(en_map, zh_map):
     tm = {}
@@ -22,30 +44,39 @@ def build_tm(en_map, zh_map):
         tm.setdefault(en, zh)
     return tm
 
+def translated(prefix):
+    """已译批次的结果"""
+    out = {}
+    for p in sorted(glob.glob(os.path.join(WORK, 'results', f'{prefix}*.out.json'))):
+        out.update(load(p))
+    return out
+
+def old_en_of(rel):
+    """上一版资源 rel 的英文原文；没有上一版基线时为空映射"""
+    path = os.path.join(WORK, rel.format(OLD_VER)) if OLD_VER else None
+    return load(path) if path and os.path.exists(path) else {}
+
 tm = {}
-fs_dict = load(os.path.join(LANG, 'linux/frame-shell-dictionary.json'))
-if P_OLD and os.path.exists(P_OLD['fs_en']):
-    tm.update(build_tm(load(P_OLD['fs_en']), fs_dict))
-tm.update(build_tm(FE_EN, load(os.path.join(LANG, 'linux/dictionary.json'))))
-tm.update(build_tm(SH_EN, load(os.path.join(LANG, 'linux/desktop-shell-dictionary.json'))))
-tm.update(build_tm(FS_EN, fs_dict))
-# 若已存在已翻译的前端/壳/frame-shell 批次结果，一并纳入 TM 供跨层（如 fs 复用 fe）共享
-for res_path in sorted(glob.glob(os.path.join(WORK, 'results', '*.out.json'))):
-    res_map = load(res_path)
-    base = os.path.basename(res_path)
-    if base.startswith('batch-fe'):
-        tm.update(build_tm(FE_EN, res_map))
-    elif base.startswith('batch-shell'):
-        tm.update(build_tm(SH_EN, res_map))
-    elif base.startswith('batch-fs'):
-        tm.update(build_tm(FS_EN, res_map))
-tm.update(build_tm(SH_EN, ZH_OFF))  # 官方壳优先级最高, 后写覆盖
+for layer, (en, zh, name, prefix, rel) in LAYERS.items():
+    if ONLY is not None and layer != ONLY:
+        continue
+    old = old_en_of(rel)
+    # 上一版的死键: 换了 ID 而原文没变的新键沿用译文
+    tm.update(build_tm(old, {k: v for k, v in zh.items() if k in old and k not in en}))
+    changed = REPORT[name]['changed_en']
+    live = {k: v for k, v in zh.items() if k not in changed}
+    live.update({k: v for k, v in translated(prefix + '-changed').items() if k in changed})
+    tm.update(build_tm(en, live))
+    tm.update(build_tm(en, translated(prefix)))      # 已译批次, 含跨层复用(如 fs 复用 fe 的新译)
+tm.update(build_tm(SH_EN, ZH_OFF))                  # 官方壳优先级最高, 后写覆盖
 
 batches_dir = os.path.join(WORK, 'batches')
 os.makedirs(batches_dir, exist_ok=True)
 stats = {}
 for name in sorted(os.listdir(batches_dir)):
     if not name.endswith('.json') or name.startswith('tm-'):
+        continue
+    if ONLY is not None and not name.startswith('batch-%s' % ONLY):
         continue
     out_path = os.path.join(WORK, 'results', name[:-5] + '.out.json')
     if os.path.exists(out_path):

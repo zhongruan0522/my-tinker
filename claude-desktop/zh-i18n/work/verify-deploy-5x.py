@@ -108,4 +108,13 @@ if inst.asar_find(ion_hdr, '/i18n/frame-shell') is not None:
     assert 'zh-CN' in re.search(r'data-shipped="([^"]*)"', ion_fhtml).group(1).split(','), 'ion-dist frame-shell.html data-shipped 缺 zh-CN'
     print('ion-dist frame-shell: %d 键 + frame-shell.html 校验通过' % len(json.loads(ion_fs_b.decode('utf-8'))))
 
+# 8. Artifact 编辑器层：每种带语言包的编辑器都有 zh-CN.js，且 index.html 的语言清单含 zh-CN
+#    （内容与加载脚本的深入核对见 verify-artifact-type.py）
+for name, base, _i18n in inst.artifact_type_layers(app_hdr):
+    title = inst.artifact_type_title(app_data, app_ds, app_hdr, base)
+    at = json.loads(app_blob(base + '/artifact-type/i18n/zh-CN.js').decode('utf-8'))
+    locales, _catalogue = inst.appifact_catalogues(app_blob(base + '/index.html').decode('utf-8'))
+    assert locales.count('zh-CN') == 1, '%s 的语言清单里 zh-CN 应恰有 1 处: %s' % (title, locales)
+    print('Artifact 编辑器 %s: zh-CN.js %d 键，语言清单已含 zh-CN' % (title, len(at)))
+
 print('✔ 部署验证全部通过')

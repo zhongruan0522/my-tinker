@@ -26,6 +26,14 @@ def detect_layout():
                      '请确认 Claude Desktop 安装完好，或用 --resources 指定正确的资源目录。')
 
 def detect_version(layout):
+    """目标资源目录的版本标记，写进补丁记录；标记变了说明文件被换过（见 do_install）。
+    asar4 布局取 app.asar 里 package.json 的 version：目标目录自带的版本号，与它是不是 dpkg 安装的无关"""
+    if layout == 'asar4':
+        pkg = json.loads(asar_entry(os.path.join(RESOURCES, 'app.asar'), '/package.json')[0].decode('utf-8'))
+        version = pkg.get('version') if isinstance(pkg, dict) else None
+        if not isinstance(version, str) or not version.strip():
+            raise SystemExit('app.asar 的 package.json 里没有 version，无法确定目标版本：%s' % RESOURCES)
+        return 'deb:' + version.strip()
     try:
         r = subprocess.run(['dpkg-query', '-W', '-f=${Version}', 'claude-desktop'],
                            capture_output=True, text=True, timeout=10)
@@ -33,11 +41,14 @@ def detect_version(layout):
             return 'deb:' + r.stdout.strip()
     except Exception:
         pass
-    if layout == 'asar4':
-        blob = asar_entry(os.path.join(RESOURCES, 'ion-dist.asar'), '/i18n/en-US.json')[0]
-    else:
-        blob = open(os.path.join(RESOURCES, 'ion-dist/i18n/en-US.json'), 'rb').read()
+    blob = open(os.path.join(RESOURCES, 'ion-dist/i18n/en-US.json'), 'rb').read()
     return 'hash:' + hashlib.sha256(blob).hexdigest()[:16]
+
+def zh_deployed(layout):
+    """目标当前是否带着本脚本部署的前端词典（官方安装包的 ion-dist 里没有 zh-CN.json）"""
+    if layout == 'asar4':
+        return asar_find(asar_open(os.path.join(RESOURCES, 'ion-dist.asar'))[1], '/i18n/zh-CN.json') is not None
+    return os.path.isfile(os.path.join(RESOURCES, 'ion-dist/i18n/zh-CN.json'))
 
 # ---------- asar 读写 ----------
 def asar_open(path):
@@ -1311,6 +1322,124 @@ def patch_frame_shell(asar, header, data, data_start, repl, add):
     if html_changed:
         repl['/resources/frame/shell/frame-shell.html'] = html_blob
 
+# ---------- 19.x：Artifact 编辑器词典层（app.asar 内 resources/frame/types/<类型>/） ----------
+# Design、Slides 这类 Artifact 编辑器各带一套界面文案：英文原文是脚本里的 {id, defaultMessage} 消息对，
+# 官方语言包是 artifact-type/i18n/<语言>.js（内容是 JSON）。编辑器的 index.html 按内联的语言清单取语言包，
+# 这里给每种编辑器补一份 zh-CN.js，并把 zh-CN 加进语言清单（清单与 <template id="appifact-catalogues">
+# 里的语言包条目按下标一一对应）。
+AT_TYPE_DIR = '/resources/frame/types'
+AT_DICT = 'linux/artifact-type-dictionary.json'
+AT_LOCALE = 'zh-CN'
+AT_ID_RE = re.compile(r'(?:^|[^\w$])id\s*:\s*$')
+AT_PROP = lambda name: r'\s*,\s*' + name + r'\s*:\s*'
+AT_LOCALES_RE = re.compile(r'i=\[((?:"[A-Za-z0-9-]+",)*"[A-Za-z0-9-]+")\]\.indexOf\(l\)')
+AT_CATALOGUE_RE = re.compile(r'<template id="appifact-catalogues">(.*?)</template>', re.S)
+AT_SCRIPT_RE = re.compile(r'<script src="artifact-type/i18n/([A-Za-z0-9-]+)\.js" data-frame-by-hash></script>')
+
+AT_SCRIPT = '<script src="artifact-type/i18n/%s.js" data-frame-by-hash></script>'
+
+def artifact_type_messages(text):
+    """编辑器脚本里的 {id: defaultMessage}。id 与 defaultMessage 相邻，中间至多夹一个 description；
+    字符串可以是双引号、单引号，或不含插值的模板字符串。"""
+    toks = [(t[4] if t[0] == 'str' else t[3], t[1], t[2]) for t in _JsLex(text).tokens() if t[0] != 're']   # 解码值, 起, 止
+    en = {}
+    for i, (val, start, end) in enumerate(toks):
+        if not isinstance(val, str) or not AT_ID_RE.search(text[max(0, start - 40):start]):
+            continue
+        prev, prev2 = toks[i - 1] if i >= 1 else (None, 0, 0), toks[i - 2] if i >= 2 else (None, 0, 0)
+        nxt, nxt2 = toks[i + 1] if i + 1 < len(toks) else (None, 0, 0), toks[i + 2] if i + 2 < len(toks) else (None, 0, 0)
+        if isinstance(prev[0], str) and re.fullmatch(AT_PROP('id'), text[prev[2]:start]):
+            en[val] = prev[0]
+        elif isinstance(prev2[0], str) and isinstance(prev[0], str) \
+                and re.fullmatch(AT_PROP('description'), text[prev2[2]:prev[1]]) \
+                and re.fullmatch(AT_PROP('id'), text[prev[2]:start]):
+            en[val] = prev2[0]
+        elif isinstance(nxt[0], str) and re.fullmatch(AT_PROP('defaultMessage'), text[end:nxt[1]]):
+            en[val] = nxt[0]
+        elif isinstance(nxt[0], str) and isinstance(nxt2[0], str) \
+                and re.fullmatch(AT_PROP('description'), text[end:nxt[1]]) \
+                and re.fullmatch(AT_PROP('defaultMessage'), text[nxt[2]:nxt2[1]]):
+            en[val] = nxt2[0]
+    return en
+
+def appifact_catalogues(html):
+    """编辑器 index.html 的语言清单 -> (语言列表, 语言包模板的全文)；清单与模板里的条目不一一对应时报错。"""
+    ms, ts = list(AT_LOCALES_RE.finditer(html)), list(AT_CATALOGUE_RE.finditer(html))
+    if len(ms) != 1 or len(ts) != 1:
+        raise RuntimeError('index.html 的语言清单不是已知的样子（语言数组 %d 处，语言包模板 %d 处，应各为 1 处）' % (len(ms), len(ts)))
+    locales = json.loads('[' + ms[0].group(1) + ']')
+    if AT_SCRIPT_RE.findall(ts[0].group(1)) != locales:
+        raise RuntimeError('index.html 的语言清单与语言包模板里的条目不一一对应：%s 与 %s'
+                           % (locales, AT_SCRIPT_RE.findall(ts[0].group(1))))
+    return locales, ts[0].group(0)
+
+def artifact_type_layers(header):
+    """带语言包的编辑器 -> [(目录名, 资源路径前缀, 语言包目录节点)]，按目录名排序。"""
+    types = asar_find(header, AT_TYPE_DIR)
+    if types is None: return []
+    out = []
+    for name in sorted(types.get('files', {})):
+        base = '%s/%s' % (AT_TYPE_DIR, name)
+        i18n = asar_find(header, base + '/artifact-type/i18n')
+        if asar_find(header, base + '/index.html') is None or i18n is None: continue
+        if not any(f.endswith('.js') for f in i18n.get('files', {})): continue
+        out.append((name, base, i18n))
+    return out
+
+def _entry_bytes(data, data_start, node):
+    """asar 条目的内容；条目不存在或落在 unpacked 目录时为 None。"""
+    if node is None or node.get('unpacked') or 'offset' not in node: return None
+    off = int(node['offset'])
+    return data[data_start + off:data_start + off + int(node['size'])]
+
+def artifact_type_title(data, data_start, header, base):
+    """编辑器的显示名：types/<类型>.artifact.json 的 title。"""
+    folder, name = base.rsplit('/', 1)
+    return json.loads(_entry_bytes(data, data_start, asar_find(header, '%s/%s.artifact.json' % (folder, name))).decode('utf-8'))['title']
+
+def artifact_type_english(data, data_start, header, base):
+    """编辑器脚本里的 {id: defaultMessage}；同一个 id 出现两种英文原文时报错。"""
+    en = {}
+    for epath, node in asar_walk(header):
+        if not epath.startswith(base + '/artifact-type/') or not epath.endswith('.js') or epath.startswith(base + '/artifact-type/i18n/'):
+            continue
+        blob = _entry_bytes(data, data_start, node)
+        if blob is None or b'defaultMessage' not in blob: continue
+        for k, v in artifact_type_messages(blob.decode('utf-8')).items():
+            if k in en and en[k] != v:
+                raise RuntimeError('%s：界面文案 %s 有两种英文原文：%r 与 %r' % (base, k, en[k], v))
+            en[k] = v
+    if not en:
+        raise RuntimeError('%s：未能从 artifact-type 脚本里提取到界面文案' % base)
+    return en
+
+def patch_artifact_types(data, header, data_start, repl, add):
+    """给每种带语言包的编辑器写入 zh-CN.js，并把 zh-CN 加进 index.html 的语言清单。"""
+    layers = artifact_type_layers(header)
+    if not layers:
+        p('· Artifact 编辑器：没有带语言包的编辑器，跳过该层')
+        return
+    dict_path = os.path.join(LANG, AT_DICT)
+    at_dict = load(dict_path) if os.path.isfile(dict_path) else {}
+    for name, base, _i18n in layers:
+        title = artifact_type_title(data, data_start, header, base)
+        en = artifact_type_english(data, data_start, header, base)
+        zh_out, translated, fell_back = merge_dict(en, at_dict)
+        add[base + '/artifact-type/i18n/%s.js' % AT_LOCALE] = json_bytes(zh_out)
+        html = _entry_bytes(data, data_start, asar_find(header, base + '/index.html')).decode('utf-8')
+        locales, catalogue = appifact_catalogues(html)
+        if AT_LOCALE in locales:
+            state = '语言清单已含 ' + AT_LOCALE
+        else:
+            html = html.replace(catalogue, catalogue[:-len('</template>')] + AT_SCRIPT % AT_LOCALE + '</template>', 1)
+            m = AT_LOCALES_RE.search(html)
+            html = html[:m.end(1)] + ',"%s"' % AT_LOCALE + html[m.end(1):]
+            if appifact_catalogues(html)[0] != locales + [AT_LOCALE]:
+                raise RuntimeError('%s/index.html：加入 %s 后语言清单与语言包条目对不上' % (base, AT_LOCALE))
+            repl[base + '/index.html'] = html.encode('utf-8')
+            state = '语言清单已加入 ' + AT_LOCALE
+        p('· Artifact 编辑器 %s：%d/%d 条界面文案已翻译（%d 条回退英文），%s' % (title, translated, len(en), fell_back, state))
+
 def patch_app_asar(state):
     asar = os.path.join(RESOURCES, 'app.asar')
     data, header, data_start = asar_open(asar)
@@ -1349,6 +1478,7 @@ def patch_app_asar(state):
             p('· app.asar 桌面语言映射：将打补丁（zh → zh-CN）')
 
     patch_frame_shell(asar, header, data, data_start, repl, add)
+    patch_artifact_types(data, header, data_start, repl, add)
 
     if not repl and not add:
         return
@@ -1519,10 +1649,13 @@ def do_install():
     if os.path.exists(VERSION_PATH):
         with open(VERSION_PATH, encoding='utf-8') as f: old_version = f.read().strip()
     if old_version and old_version != version:
-        p('· 检测到 Claude 已更新（%s → %s）：清除旧备份，按当前版本重新打补丁' % (old_version, version))
-        shutil.rmtree(BACKUP, ignore_errors=True)
-        os.makedirs(BACKUP, exist_ok=True)
-        state = {'backups': [], 'deployed': []}
+        if zh_deployed(layout):
+            p('· 版本标记 %s → %s：目标带着汉化、文件没有被替换，沿用原备份' % (old_version, version))
+        else:
+            p('· 检测到 Claude 已更新（%s → %s）：清除旧备份，按当前版本重新打补丁' % (old_version, version))
+            shutil.rmtree(BACKUP, ignore_errors=True)
+            os.makedirs(BACKUP, exist_ok=True)
+            state = {'backups': [], 'deployed': []}
     if old_version != version:
         with open(VERSION_PATH, 'w', encoding='utf-8') as f: f.write(version)
 
@@ -1599,6 +1732,17 @@ def do_check():
             p('· frame-shell zh-CN.json: 已部署（%d 键）' % len(json.loads(blob.decode('utf-8'))))
         else:
             p('· frame-shell zh-CN.json: 未部署')
+        _data, header, data_start = asar_open(asar)
+        for name, base, _i18n in artifact_type_layers(header):
+            title = artifact_type_title(adata, data_start, header, base)
+            node = asar_find(header, base + '/artifact-type/i18n/%s.js' % AT_LOCALE)
+            if node is None:
+                p('· Artifact 编辑器 %s %s.js: 未部署' % (title, AT_LOCALE))
+                continue
+            count = len(json.loads(asar_entry(asar, base + '/artifact-type/i18n/%s.js' % AT_LOCALE)[0].decode('utf-8')))
+            listed = AT_LOCALE in appifact_catalogues(asar_entry(asar, base + '/index.html')[0].decode('utf-8'))[0]
+            p('· Artifact 编辑器 %s %s.js: 已部署（%d 条），语言清单%s %s' % (
+                title, AT_LOCALE, count, '已含' if listed else '未含', AT_LOCALE))
     else:
         fe = os.path.join(RESOURCES, 'ion-dist/i18n/zh-CN.json')
         if os.path.exists(fe):

@@ -14,7 +14,7 @@
      且不在合法 JS 上报错（acorn 解析不了的用例/文件本身也算问题，会被列出）；
      有三类文件不在审计范围内，跳过并计数说明：只在脚本模式下才合法的文件（安装器只处理 ES 模块）、含旧式 HTML 注释的文件
      （模块代码里的语法错误），以及 acorn 与 V8 切分不同的写法（异步函数表达式的体之后紧跟斜杠：acorn 读成正则，V8 读除号，
-     安装器按 V8 处理）；
+     安装器按 V8 处理）；另有内容是 JSON 的 .js 文件（Artifact 编辑器的语言包，不是脚本）；
   2. 替换比对：期望输出由 acorn 的区间独立拼出，与 patch_js_text 的输出逐字节一致；
   3. 预筛：凡是 acorn 找得到规则字符串的文件，预筛必须放行——这是预筛成立的前提，每次同步新版本都要核对；
   4. 替换后的输出必须仍能被 acorn 解析。
@@ -34,6 +34,15 @@ def diverged_error(text, rec, pos):
 WORK = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(WORK); LANG = os.path.join(ROOT, 'language/zh-CN')
 RULE_BAD = re.compile(r'["\\=;{}\r\n`]')            # 与 build_js_rules 对文字规则键的约束一致
 KINDS = ('字符串', '正则', '模板', '模板段')
+
+def is_json_data(text):
+    """扩展名是 .js、内容却是一个 JSON 对象的文件（Artifact 编辑器的语言包）：不是脚本，不在审计范围内。"""
+    if not text.lstrip().startswith('{'):
+        return False
+    try:
+        return isinstance(json.loads(text), dict)
+    except ValueError:
+        return False
 
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -108,7 +117,7 @@ def main():
     exact, plain = inst.build_js_rules()
     src = None; tmp = tempfile.mkdtemp(prefix='js-audit-'); bad = 0       # 建在系统临时目录下：被中断时不会在仓库里留下残余
     try:
-        src = os.path.join(tmp, 'src'); out_dir = os.path.join(tmp, 'out'); index = []
+        src = os.path.join(tmp, 'src'); out_dir = os.path.join(tmp, 'out'); index = []; n_data = 0
         if cases_path:
             cases = json.loads(read(cases_path))
             if not isinstance(cases, list): raise SystemExit('用例文件应是一个 JSON 数组')
@@ -129,6 +138,8 @@ def main():
                     try: text = data[data_start + off:data_start + off + int(node['size'])].decode('utf-8')
                     except UnicodeDecodeError:
                         index.append({'origin': origin, 'path': epath, 'utf8_ok': False}); continue
+                    if is_json_data(text):
+                        n_data += 1; continue
                     write(os.path.join(src, origin + epath), inst.patch_js_text(text, exact, {})[0])   # 与安装器一致：先套精确规则
                     index.append({'origin': origin, 'path': epath, 'utf8_ok': True})
         write(os.path.join(tmp, 'index.json'), json.dumps(index, ensure_ascii=False))
@@ -188,6 +199,7 @@ def main():
                   % (n_skip['脚本'], n_skip['HTML'], n_skip['分歧']))
         print('审计 %d 个文件：应有替换 %d 处（%d 个文件），预筛漏放行 %d 个文件，替换后无法解析 %d 个文件；扫描与替换耗时 %.1fs'
               % (n_done, n_truth, n_files_truth, n_may, len(fails2), time.time() - t0))
+        print('另有 %d 个内容是 JSON 的 .js 文件（Artifact 编辑器的语言包，不是脚本，不在审计范围内）' % n_data)
     finally:
         if keep and src: print('临时目录保留在', tmp)
         else: shutil.rmtree(tmp, ignore_errors=True)

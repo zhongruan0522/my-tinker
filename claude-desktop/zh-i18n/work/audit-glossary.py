@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 全量术语一致性与翻译质量审计脚本：
-对照当前解包版本的官方英文与官方 zh-Hans.json，检查五层词典与 JS 硬编码规则：
+对照当前解包版本的官方英文与官方 zh-Hans.json，检查各层词典（前端、桌面壳、frame-shell、动态文案、Artifact 编辑器）与 JS 硬编码规则：
 1. 官方桌面壳 zh-Hans.json 100% 原样复用校验
 2. ICU MessageFormat 结构校验（common5x.struct_ok）
 3. 错别字 / 禁用词 / 括号重复词检查
@@ -15,7 +15,7 @@
 """
 import json, os, re, sys
 from collections import Counter, defaultdict
-from common5x import ROOT, WORK, LANG, paths_for, load, struct_ok
+from common5x import ROOT, WORK, LANG, paths_for, load, struct_ok, string_issues, REVIEW_RE, UNIT_NO_SPACE, DISABLE_RE
 
 P = paths_for()
 print('审计目标版本:', P['ver'])
@@ -30,6 +30,9 @@ fs_en = load(P['fs_en'])
 fs_zh = load(os.path.join(LANG, 'linux/frame-shell-dictionary.json'))
 dyn_en = load(os.path.join(P['ion_i18n'], 'dynamic/en-US.json'))
 dyn_zh = load(os.path.join(LANG, 'dynamic/zh-CN.json'))
+at_en = load(P['at_en'])
+at_dict_path = os.path.join(LANG, 'linux/artifact-type-dictionary.json')
+at_zh = load(at_dict_path) if os.path.exists(at_dict_path) else {}
 
 # 1. Official zh-Hans exact match check
 off_diff = [k for k in sh_en if k in sh_off and sh_zh.get(k) != sh_off[k]]
@@ -42,24 +45,10 @@ ov_diff = [k for k in ov_zh if k in fe_zh and ov_zh[k] != fe_zh[k]]
 print(f'[2] overrides vs dictionary 同步: {len(ov_zh) - len(ov_diff)}/{len(ov_zh)} 一致（差异 {len(ov_diff)} 条）')
 
 # 3. Structural & typo check across all layers
-layers = [('fe', fe_en, fe_zh), ('sh', sh_en, sh_zh), ('fs', fs_en, fs_zh), ('dyn', dyn_en, dyn_zh)]
+layers = [('fe', fe_en, fe_zh), ('sh', sh_en, sh_zh), ('fs', fs_en, fs_zh), ('dyn', dyn_en, dyn_zh), ('at', at_en, at_zh)]
 struct_fails = []
 typo_hits = defaultdict(list)
 glossary_warns = defaultdict(list)
-
-BAD_TYPOS = ('撤消', '帐单', '帐号', '帐户', '迷您', '您们')
-# PR / 代码审查流程里 Review 根词的固定搭配：一律译「审查」，不得用「审阅」（人阅读文档、合同、草稿的 review 不在此列）
-REVIEW_RE = re.compile(r'\breview comments?\b|\b(?:code|pr) review\b|\breviewed\b|\breviewers?\b|\b(?:pending|ready for) review\b')
-# 英文恰为 Code 但不是产品名的键（文件类型、Artifact 类型、代码块语言、图标与分类名、活动摘要里的小写 code）：
-# 这些仍译「代码」；其余（与 Chat、Cowork 并列的产品名）应保留 Code。同步新版本后如新增此类键，按调用点判断后加进来
-CODE_KIND_KEYS = {('fe', '/GfNmXqa0P'), ('fe', '0Aa0N5O99r'), ('fe', '6DGKcWW2C1'), ('fe', 'G8PgU8iXdR'), ('fe', 'USCMzD6r9q'),
-                  ('fe', 'WXQGP2/7Ta'), ('fe', 'xX14rECk4J'), ('fe', 'xwbvXroWpK'), ('fe', 'yje76+c4Gb')}
-UNIT_NO_SPACE = re.compile(r'\d[年月日天周号位次个条项名份秒]')
-# disable 一族（disable / disabled / disabling）一律译「禁用」，不用「停用」；英文不是这一族而译「停用」的键（Retired、deactivated、turned off、stop 等）不属此列
-DISABLE_RE = re.compile(r'\b(?:disable[sd]?|disabling)\b', re.I)
-# enable（功能开关）= 启用 / 已启用。原文的 turn on / is on 仍译「开启」，同一句里两种都会出现，所以只查固定位置：
-# 句首的 Enable / Enabling 不译「开启」、句首的 Enabled 不含「开启」、「and enable …」不译「并开启」
-# （策略说明里原样保留的字面量 “enabled” / “disabled” 不受影响）
 
 for lname, em, zm in layers:
     for k, en in em.items():
@@ -69,78 +58,14 @@ for lname, em, zm in layers:
             continue
         if zh != en and not struct_ok(en, zh):
             struct_fails.append((lname, k, 'ICU_FAIL'))
-        for w in BAD_TYPOS:
-            if w in zh:
-                if lname == 'sh' and k in sh_off:
-                    continue  # 官方壳原样复用，不私自改写
-                typo_hits[w].append((lname, k, zh[:80]))
-        if re.search(r'([\u4e00-\u9fff]{2,4})[（(]\1[）)]', zh):
-            typo_hits['括号重复词'].append((lname, k, zh[:80]))
-        # Skip official desktop-shell keys from glossary warnings (official is canonical)
-        if lname == 'sh' and k in sh_off:
-            continue
-        el = en.lower()
-        if re.search(r'\bartifacts?\b', el) and '作品' in zh:
-            glossary_warns['Artifact→作品'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bremote control\b', el) and '远程控制' in zh:
-            glossary_warns['Remote Control→远程控制'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bsub-?agents?\b', el) and ('子智能体' in zh or '子代理' in zh):
-            glossary_warns['Subagent→中文'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bagents?\b', el) and '智能体' in zh:
-            glossary_warns['Agent→智能体'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bsandbox\w*\b', el) and '沙箱' in zh:
-            glossary_warns['Sandbox→沙箱'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bpull requests?\b', el) and '拉取请求' in zh:
-            glossary_warns['PR→拉取请求'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bside chat\b', el) and ('侧边聊天' in zh or '旁支聊天' in zh):
-            glossary_warns['Side chat→聊天'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bthreads?\b', el) and '线程' in zh:
-            glossary_warns['Thread→线程'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\btelemetry\b', el) and '诊断' in zh:
-            glossary_warns['Telemetry→诊断'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\baccount\b', el) and '账号' in zh:
-            glossary_warns['Account→账号'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bcomputer use\b', el) and '电脑操作' in zh:
-            glossary_warns['Computer use→电脑操作'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\boutput styles?\b', el) and '输出样式' in zh:
-            glossary_warns['Output style→输出样式'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\befforts?\b', el) and any(w in zh for w in ('思考深度', '推理强度', '投入度')):
-            glossary_warns['Effort→非思考强度'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bprompt[- ]cache\b|\bsystem prompt\b|\bprompt injection\b', el) and re.search(r'提示(?!词)', zh):
-            glossary_warns['Prompt→提示(缺词)'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\b(input|output|cached|max|prompt-cache)\s+tokens?\b|\btoken\s+limits?\b', el) and ('令牌' in zh or '词元' in zh):
-            glossary_warns['LLM Token→令牌/词元'].append((lname, k, en[:60], zh[:60]))
-        # 2026-11-27 术语统一新增
-        if re.search(r'[\u4e00-\u9fff]', zh) and ('...' in zh or '……' in zh):
-            glossary_warns['省略号→单个 …（禁 ... 与 ……）'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bweb search', el) and '网络搜索' in zh:
-            glossary_warns['Web search→网络搜索'].append((lname, k, en[:60], zh[:60]))
-        if REVIEW_RE.search(el) and '审阅' in zh:
-            glossary_warns['Review（PR/代码审查流程）→审查，不用审阅'].append((lname, k, en[:60], zh[:60]))
-        # 2026-11-28 术语统一 D9 新增
-        if '「' in zh or '」' in zh:
-            glossary_warns['引号→使用 “ ”（不用直角引号「」）'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\bare you sure\b', el) and re.match(r'^(确定要|确实要)', zh):
-            glossary_warns['Are you sure…→您确定要（不省略您）'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\breviewers?\b', el) and ('审核人员' in zh or '评审者' in zh):
-            glossary_warns['Reviewer→审查者/审核者（不用审核人员、评审者）'].append((lname, k, en[:60], zh[:60]))
-        if REVIEW_RE.search(el) and not re.search(r'peer review', el) and '评审' in zh:
-            glossary_warns['Review（PR/代码审查流程）→审查，不用评审'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'limit increase requests?', el) and '限额提升请求' in zh:
-            glossary_warns['Limit increase request→提高限额请求'].append((lname, k, en[:60], zh[:60]))
-        if el == 'code' and '代码' in zh and (lname, k) not in CODE_KIND_KEYS:
-            glossary_warns['Code（产品名）→保留英文'].append((lname, k, en[:60], zh[:60]))
-        if UNIT_NO_SPACE.search(zh):
-            glossary_warns['数字与中文量词之间留空格（6 个月、365 天）'].append((lname, k, en[:60], zh[:60]))
-        # 2026-11-28 术语统一 D8 新增
-        if DISABLE_RE.search(el) and '停用' in zh:
-            glossary_warns['Disable 一族→禁用（不用停用）'].append((lname, k, en[:60], zh[:60]))
-        if re.match(r'(?:enable|enabling)\b', el) and zh.startswith('开启'):
-            glossary_warns['Enable（功能开关）→启用，不用开启'].append((lname, k, en[:60], zh[:60]))
-        if re.search(r'\band enable\b', el) and '并开启' in zh:
-            glossary_warns['Enable（功能开关）→启用，不用开启'].append((lname, k, en[:60], zh[:60]))
-        if re.match(r'enabled\b', el) and '开启' in zh:
-            glossary_warns['Enable（功能开关）→启用，不用开启'].append((lname, k, en[:60], zh[:60]))
+        official = lname == 'sh' and k in sh_off
+        for kind, rule in string_issues(en, zh, lname, k):
+            if official and rule != '括号重复词':
+                continue  # 官方壳原样复用，不私自改写
+            if kind == 'typo':
+                typo_hits[rule].append((lname, k, zh[:80]))
+            else:
+                glossary_warns[rule].append((lname, k, en[:60], zh[:60]))
 
 # JS 文字规则只有中文侧，按同一口径查省略号与 Review 用词（2026-11-28 之前不在检查范围内）
 for i, (s, t) in enumerate(load(os.path.join(LANG, 'frontend-hardcoded.json'))):
