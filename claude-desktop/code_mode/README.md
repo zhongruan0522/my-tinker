@@ -50,7 +50,7 @@ cd claude-desktop/code_mode
 3. 把开关写进 `~/.claude/settings.json`。
 4. 让一个 Desktop 式会话向本地替身发请求，确认请求里带 `REPL` 工具。请求只做记录，不访问真实 API。
 
-脚本不需要 root，只改当前用户 `~/.claude` 下的文件；需要 python3，且要与三个 `codemode_*.py` 同处一个目录。
+脚本不需要 root：目标二进制当前用户可写时只改 `~/.claude` 下的文件；目标不可写（npm 全局安装常见，属 root）时，`sudo -n` 免密可用就自动提权重跑该步，备份仍写当前用户的 `~/.claude/backup`，sudo 不可用则该步失败并提示改用 `sudo ./install-codemode.sh` 运行。需要 python3，且要与三个 `codemode_*.py` 同处一个目录。
 Claude Desktop 换一个 Claude Code 版本、或 npm 更新之后补丁就没了，重跑一次即可。已经在运行的会话继续用旧文件，
 所以装完后要在 Claude Desktop 里重新连接这台主机并新开对话。
 

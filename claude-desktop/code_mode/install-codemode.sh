@@ -16,7 +16,9 @@
 #    ./install-codemode.sh --desktop-only …  # 只处理 Desktop 下载的那几份
 #
 #  说明：
-#    * 不需要 root，只改当前用户 ~/.claude 下的文件；需要 python3。
+#    * 不需要 root：目标二进制当前用户可写时，改动只落在 ~/.claude 下；需要 python3。
+#    * 目标二进制不可写（npm 全局安装常见，属 root）时：sudo -n 免密可用即自动提权重跑
+#      该步，备份仍写当前用户的 ~/.claude/backup；sudo 不可用则该步失败并提示改用 sudo 运行。
 #    * 本脚本须与 codemode_patch.py、codemode_switch.py、codemode_verify.py 同处一个目录。
 #    * Claude Desktop 换一个 Claude Code 版本后会重新下载，补丁随之丢失；重跑本脚本即可。
 #    * 已在运行的会话继续用旧文件。装完后在 Claude Desktop 里重新连接这台主机，并新开对话。
@@ -60,6 +62,42 @@ run_tool() {
   [ "$rc" -eq 0 ]
 }
 
+# sudo -n 免密是否可用
+sudo_ready() {
+  command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1
+}
+
+# 以 root 重跑工具命令：HOME/USER/LOGNAME/PATH 原样带入——按同一份 PATH 定位到同一个
+# 目标二进制，备份也仍写当前用户的 ~/.claude/backup
+run_tool_root() {
+  local out rc
+  set +e
+  out="$(sudo -n env HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${USER:-$(id -un)}" \
+      PATH="$PATH" python3 "$@" 2>&1)"
+  rc=$?
+  set -e
+  printf '%s\n' "$out" | sed 's/^/  /'
+  OUTPUT="$out"
+  RESULT="${out##*$'\n'}"
+  [ "$rc" -eq 0 ]
+}
+
+# 补丁步骤统一入口：工具因目标不可写被拒（PermissionError）时，sudo -n 免密可用就自动
+# 提权重跑该步；sudo 不可用则保持失败并给出手动补救提示
+run_patch_tool() {
+  local rc=0
+  run_tool "$@" || rc=$?
+  if [ "$rc" -eq 0 ] || ! grep -q "not writable (PermissionError" <<<"${OUTPUT:-}"; then
+    return "$rc"
+  fi
+  if ! sudo_ready; then
+    echo "  · 目标二进制不可写，且 sudo -n 免密不可用：请以 root 运行本脚本（sudo ./install-codemode.sh）后重试"
+    return "$rc"
+  fi
+  echo "  · 目标二进制不可写，已用 sudo -n 提权重跑该步"
+  run_tool_root "$@"
+}
+
 # ~/.claude/remote/ccd-cli 下有没有 Desktop 下载的 Claude Code
 desktop_copies_present() {
   [ -d "$REMOTE_DIR" ] && [ -n "$(find "$REMOTE_DIR" -maxdepth 1 -type f -size +50M -print -quit)" ]
@@ -77,11 +115,11 @@ do_install() {
 
   step "Desktop 下载的 Claude Code（desktop 档）"
   desktop_copies_present || fail "${REMOTE_DIR} 下还没有 Claude Code。Claude Desktop 连接过一次这台主机后才会下载；连接一次后重跑本脚本。"
-  run_tool "$PATCH" --apply --remote --profile desktop || bad
+  run_patch_tool "$PATCH" --apply --remote --profile desktop || bad
 
   if [ "$DESKTOP_ONLY" -eq 0 ]; then
     step "终端里的 claude（npm 版，provider 档）"
-    if run_tool "$PATCH" --apply; then
+    if run_patch_tool "$PATCH" --apply; then
       :
     elif printf '%s\n' "$OUTPUT" | grep -q "^REFUSED: claude not found"; then
       echo "  · 本机没有终端版的 claude，跳过"
@@ -116,10 +154,10 @@ do_check() {
 
 do_reset() {
   step "Desktop 下载的 Claude Code"
-  run_tool "$PATCH" --restore --remote --profile desktop || bad
+  run_patch_tool "$PATCH" --restore --remote --profile desktop || bad
   if [ "$DESKTOP_ONLY" -eq 0 ]; then
     step "终端里的 claude（npm 版）"
-    run_tool "$PATCH" --restore || bad
+    run_patch_tool "$PATCH" --restore || bad
   fi
   step "开关"
   run_tool "$SWITCH" --off || bad

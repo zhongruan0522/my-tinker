@@ -1195,11 +1195,8 @@ def apply_one(path, profile, args):
         if pids:
             say("[INFO] %d process(es) are running the old file; they keep it until they exit" % len(pids))
         swap_in(staging, path)
-    except Exception:
-        if os.path.exists(staging):
-            shutil.rmtree(os.path.dirname(staging), ignore_errors=True)
-        raise
-    shutil.rmtree(os.path.dirname(staging), ignore_errors=True)
+    finally:
+        shutil.rmtree(os.path.dirname(staging), ignore_errors=True)
     if overall(describe(path, profile)) != want or sha256_file(path) != digest:
         raise Refuse("the installed binary did not end up in the patched state")
     say("install: patched copy is now the installed binary")
@@ -1275,8 +1272,7 @@ def restore_one(path, args):
             say("[INFO] %d process(es) are running the patched file; they keep it until they exit" % len(pids))
         swap_in(staging, path)
     finally:
-        if os.path.exists(staging):
-            shutil.rmtree(os.path.dirname(staging), ignore_errors=True)
+        shutil.rmtree(os.path.dirname(staging), ignore_errors=True)
     if sha256_file(path) != sha256_file(backup):
         raise Refuse("restore verification failed")
     say("restore: the installed binary is byte-for-byte the original again")
