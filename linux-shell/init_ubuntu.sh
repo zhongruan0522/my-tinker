@@ -1,23 +1,31 @@
 #!/bin/bash
 # =============================================================================
-# init_vps.sh — VPS 一键初始化(Ubuntu / Debian)
+# init_ubuntu.sh — VPS 一键初始化(Ubuntu / Debian)
 #
 # 适配版本: Ubuntu 26.04 LTS / 24.04 LTS(含 ssh.socket 套接字激活), Debian 12+
 #
-# 流程: 系统更新 → 用户与 sudo → SSH 加固 → UFW 防火墙 → Fail2ban
-#       → 时区 → Docker(可选) → 1Panel(可选, 非交互) → 汇总
+# 流程: 环境检查 → apt 镜像源(可选国内) → 时间与时区 → 系统更新与极简组件
+#       → 用户与 sudo → SSH 加固 → UFW(IPv6 双栈) → Fail2ban
+#       → Swap 与 BBR → journal 日志限额 → 自动安全更新
+#       → Docker(可选) → 1Panel(可选, 非交互) → 汇总
 #
 # 关键设计:
 #   * Ubuntu >=22.10 的 ssh.socket 套接字激活已兼容: daemon-reload +
 #     restart ssh.socket, 未生效则回退传统 ssh.service, 仍失败则回滚配置
-#   * UFW 的 SSH 放行端口跟随本脚本配置的 SSH 端口; enable 后设人工验证
-#     关卡, 验证失败自动 ufw disable, 防止锁死
+#   * UFW 的 SSH 放行端口跟随本脚本配置的 SSH 端口; UFW 已在运行时保留
+#     现有规则仅补 SSH 放行; enable 后设人工验证关卡, 验证失败自动
+#     ufw disable, 防止锁死
+#   * IPv6: 内核支持且未禁用时确保 /etc/default/ufw 的 IPV6=yes(规则
+#     双栈生效); 内核不支持则仅配置 IPv4 并明确提示
+#   * 国内镜像源切换失败自动回滚默认源; 时间同步国内源用阿里 NTP
+#   * Swap 默认 1G(btrfs 跳过自动创建); BBR 仅在内核支持时启用(fq+bbr);
+#     进阶 TCP 调优(tcpfit 等)风险高, 不在本脚本内自动执行
 #   * 重启 sshd 不影响当前会话(ssh.service 为 KillMode=process), 脚本
 #     在本会话内继续执行
 #   * 1Panel 通过官方 quick_start.sh 非交互安装, 参数由本脚本代问并校验
 #
 # 用法(root 直连或 sudo 用户均可):
-#   sudo bash init_vps.sh
+#   sudo bash init_ubuntu.sh
 # =============================================================================
 set -u
 export DEBIAN_FRONTEND=noninteractive
@@ -67,6 +75,24 @@ read_port() {  # read_port <提示语> <回车默认值>, 结果经 stdout 返�
         echo "$p"
         return 0
     done
+}
+
+read_size() {  # read_size <提示语> <回车默认>, 返回如 1G / 512M
+    local prompt="$1" def="$2" s
+    while true; do
+        read -rp "$prompt" s
+        [ -z "$s" ] && s="$def"
+        [[ "$s" =~ ^[0-9]+([MmGg])$ ]] || { warn "格式: 数字+M 或 G, 如 512M / 1G / 2G"; continue; }
+        echo "$s"
+        return 0
+    done
+}
+
+to_mb() {  # "2G"→2048, "512M"→512
+    case "$1" in
+        *G|*g) echo $((${1%[Gg]} * 1024)) ;;
+        *M|*m) echo "${1%[Mm]}" ;;
+    esac
 }
 
 port_listening() {  # 端口是否有进程监听
@@ -130,7 +156,7 @@ restart_sshd() {
 }
 
 # =============================================================================
-msg "[0/9] 环境检查"
+msg "[0/13] 环境检查"
 if [ -r /etc/os-release ]; then
     . /etc/os-release
 else
@@ -153,16 +179,150 @@ case "${ID:-unknown}" in
         ;;
 esac
 
+IPV6_SUPPORTED=false
+if [ -f /proc/net/if_inet6 ] && [ "$(sysctl -n net.ipv6.conf.all.disable_ipv6 2>/dev/null)" != "1" ]; then
+    IPV6_SUPPORTED=true
+    ok "IPv6: 内核支持且未禁用(防火墙将配置双栈规则)"
+else
+    warn "IPv6: 内核未启用或已禁用(本次仅配置 IPv4 规则)"
+fi
+
 # =============================================================================
-msg "[1/9] 系统更新"
+msg "[1/13] apt 镜像源"
+APT_MIRROR_CN=false
+if ask_yn "是否切换为国内镜像源(中科大 CERNET, Ubuntu 自动选优)? [y/N]: " n; then
+    APT_CODE="${VERSION_CODENAME:-}"
+    if [ -z "$APT_CODE" ] && command -v lsb_release >/dev/null 2>&1; then
+        APT_CODE=$(lsb_release -cs 2>/dev/null || true)
+    fi
+    if [ -z "$APT_CODE" ]; then
+        warn "无法确定发行版代号, 保持默认源"
+    elif [ "$ID" = "ubuntu" ]; then
+        MIRROR_ROOT="https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu"
+        MIRROR_SEC="${MIRROR_ROOT}?official_index=1"
+        COMPONENTS="main restricted universe multiverse"
+        DEB822_FILE="/etc/apt/sources.list.d/ubuntu.sources"
+        if [ -f "$DEB822_FILE" ]; then
+            srun cp "$DEB822_FILE" "${DEB822_FILE}.bak.initvps"
+            srun tee "$DEB822_FILE" >/dev/null <<EOF
+Types: deb
+URIs: ${MIRROR_ROOT}
+Suites: ${APT_CODE} ${APT_CODE}-updates ${APT_CODE}-backports
+Components: ${COMPONENTS}
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: ${MIRROR_SEC}
+Suites: ${APT_CODE}-security
+Components: ${COMPONENTS}
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
+        else
+            srun cp /etc/apt/sources.list /etc/apt/sources.list.bak.initvps
+            srun tee /etc/apt/sources.list >/dev/null <<EOF
+deb ${MIRROR_ROOT} ${APT_CODE} ${COMPONENTS}
+deb ${MIRROR_ROOT} ${APT_CODE}-updates ${COMPONENTS}
+deb ${MIRROR_ROOT} ${APT_CODE}-backports ${COMPONENTS}
+deb ${MIRROR_SEC} ${APT_CODE}-security ${COMPONENTS}
+EOF
+        fi
+        # 经典 sources.list 与 deb822 并存会造成重复源, 切换镜像时清空主文件
+        if [ -s /etc/apt/sources.list ] && srun grep -qE '^[[:space:]]*deb ' /etc/apt/sources.list; then
+            srun cp /etc/apt/sources.list /etc/apt/sources.list.bak.initvps
+            srun truncate -s 0 /etc/apt/sources.list
+        fi
+        if srun apt-get update; then
+            APT_MIRROR_CN=true
+            ok "已切换国内镜像源(Ubuntu ${APT_CODE})"
+        else
+            err "镜像源不可用, 回滚默认源"
+            for bf in "${DEB822_FILE}.bak.initvps" "/etc/apt/sources.list.bak.initvps"; do
+                if [ -f "$bf" ]; then
+                    srun mv "$bf" "${bf%.bak.initvps}"
+                fi
+            done
+            srun apt-get update
+        fi
+    elif [ "$ID" = "debian" ]; then
+        MIRROR_ROOT="https://mirrors.cernet.edu.cn/debian"
+        MIRROR_SEC="https://mirrors.cernet.edu.cn/debian-security"
+        COMPONENTS="main contrib non-free non-free-firmware"
+        DEB822_FILE="/etc/apt/sources.list.d/debian.sources"
+        if [ -f "$DEB822_FILE" ]; then
+            srun cp "$DEB822_FILE" "${DEB822_FILE}.bak.initvps"
+            srun tee "$DEB822_FILE" >/dev/null <<EOF
+Types: deb
+URIs: ${MIRROR_ROOT}
+Suites: ${APT_CODE} ${APT_CODE}-updates ${APT_CODE}-backports
+Components: ${COMPONENTS}
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: ${MIRROR_SEC}
+Suites: ${APT_CODE}-security
+Components: ${COMPONENTS}
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+        else
+            srun cp /etc/apt/sources.list /etc/apt/sources.list.bak.initvps
+            srun tee /etc/apt/sources.list >/dev/null <<EOF
+deb ${MIRROR_ROOT} ${APT_CODE} ${COMPONENTS}
+deb ${MIRROR_ROOT} ${APT_CODE}-updates ${COMPONENTS}
+deb ${MIRROR_ROOT} ${APT_CODE}-backports ${COMPONENTS}
+deb ${MIRROR_SEC} ${APT_CODE}-security ${COMPONENTS}
+EOF
+        fi
+        if srun apt-get update; then
+            APT_MIRROR_CN=true
+            ok "已切换国内镜像源(Debian ${APT_CODE})"
+        else
+            err "镜像源不可用, 回滚默认源"
+            for bf in "${DEB822_FILE}.bak.initvps" "/etc/apt/sources.list.bak.initvps"; do
+                if [ -f "$bf" ]; then
+                    srun mv "$bf" "${bf%.bak.initvps}"
+                fi
+            done
+            srun apt-get update
+        fi
+    else
+        warn "仅支持 Ubuntu/Debian 源切换, 保持默认源"
+    fi
+else
+    ok "保持系统默认源"
+fi
+
+# =============================================================================
+msg "[2/13] 时间与时区"
+if ask_yn "是否将时区设置为 Asia/Shanghai? [Y/n]: " y; then
+    srun timedatectl set-timezone Asia/Shanghai
+fi
+if srun systemctl is-active chrony >/dev/null 2>&1 || srun systemctl is-active chronyd >/dev/null 2>&1; then
+    ok "检测到 chrony, 时间同步交由 chrony 管理"
+else
+    if [ "$APT_MIRROR_CN" = true ]; then
+        srun mkdir -p /etc/systemd/timesyncd.conf.d
+        srun tee /etc/systemd/timesyncd.conf.d/00-initvps.conf >/dev/null <<'EOF'
+[Time]
+NTP=ntp.aliyun.com
+FallbackNTP=ntp.ubuntu.com time1.cloud.tencent.com
+EOF
+    fi
+    srun timedatectl set-ntp true
+    srun systemctl enable --now systemd-timesyncd >/dev/null 2>&1 || true
+    sleep 2
+fi
+ok "时区: $(srun timedatectl show -p Timezone --value 2>/dev/null) / NTP 已同步: $(srun timedatectl show -p NTPSynchronized --value 2>/dev/null)"
+
+# =============================================================================
+msg "[3/13] 系统更新与基础组件"
 srun apt-get update
 srun env DEBIAN_FRONTEND=noninteractive apt-get -y \
     -o Dpkg::Options::="--force-confdef" \
     -o Dpkg::Options::="--force-confold" upgrade
-apt_install curl ca-certificates
+apt_install curl ca-certificates wget gnupg lsb-release
 
 # =============================================================================
-msg "[2/9] 用户检查"
+msg "[4/13] 用户检查"
 TARGET_USER="root"
 if [ "$(id -u)" -eq 0 ] && [ -z "${SUDO_USER:-}" ]; then
     if ask_yn "当前为 root, 是否创建新的普通用户(强烈推荐)? [Y/n]: " y; then
@@ -183,7 +343,7 @@ fi
 command -v sudo >/dev/null 2>&1 || apt_install sudo
 
 # =============================================================================
-msg "[3/9] SSH 加固"
+msg "[5/13] SSH 加固"
 SSHD_CONF="/etc/ssh/sshd_config"
 SSHD_BAK="${SSHD_CONF}.bak.$(date +%Y%m%d%H%M%S)"
 srun cp "$SSHD_CONF" "$SSHD_BAK"
@@ -250,17 +410,43 @@ else
 fi
 
 # =============================================================================
-msg "[4/9] 防火墙 UFW"
+msg "[6/13] 防火墙 UFW"
 apt_install ufw
-srun ufw default deny incoming
-srun ufw default allow outgoing
-srun ufw allow "$SSH_PORT/tcp"
-ok "已放行 SSH 端口 $SSH_PORT/tcp"
-if ask_yn "是否放行 80/443(HTTP/HTTPS, 部署网站用)? [y/N]: " n; then
-    srun ufw allow http
-    srun ufw allow https
+UFW_IPV6_CHANGED=false
+if [ "$IPV6_SUPPORTED" = true ]; then
+    if srun grep -qE '^IPV6=yes' /etc/default/ufw; then
+        ok "UFW IPv6 双栈已开启(规则同时生效于 IPv4/IPv6)"
+    else
+        srun sed -ri 's/^[#\s]*IPV6[[:space:]]*=.*/IPV6=yes/' /etc/default/ufw
+        srun grep -qE '^IPV6=yes' /etc/default/ufw \
+            || echo 'IPV6=yes' | srun tee -a /etc/default/ufw >/dev/null
+        UFW_IPV6_CHANGED=true
+        ok "UFW IPv6 双栈已开启(规则同时生效于 IPv4/IPv6)"
+    fi
+else
+    warn "内核未启用 IPv6, 仅配置 IPv4 规则; 恢复 IPv6 后需重新核对放行"
 fi
-srun ufw --force enable
+
+UFW_ACTIVE=false
+srun ufw status 2>/dev/null | grep -q "Status: active" && UFW_ACTIVE=true
+if [ "$UFW_ACTIVE" = true ]; then
+    warn "UFW 已在运行, 保留现有规则与默认策略, 仅确认 SSH 端口放行"
+    srun ufw allow "$SSH_PORT/tcp"
+    if [ "$UFW_IPV6_CHANGED" = true ]; then
+        srun ufw disable
+        srun ufw --force enable
+    fi
+else
+    srun ufw default deny incoming
+    srun ufw default allow outgoing
+    srun ufw allow "$SSH_PORT/tcp"
+    ok "已放行 SSH 端口 $SSH_PORT/tcp"
+    if ask_yn "是否放行 80/443(HTTP/HTTPS, 部署网站用)? [y/N]: " n; then
+        srun ufw allow http
+        srun ufw allow https
+    fi
+    srun ufw --force enable
+fi
 srun ufw status verbose
 
 # 人工验证关卡
@@ -274,7 +460,7 @@ else
 fi
 
 # =============================================================================
-msg "[5/9] Fail2ban"
+msg "[7/13] Fail2ban"
 apt_install fail2ban
 srun tee /etc/fail2ban/jail.local >/dev/null <<'EOF'
 [DEFAULT]
@@ -288,20 +474,90 @@ backend  = systemd
 enabled = true
 EOF
 srun systemctl restart fail2ban
-srun systemctl enable fail2ban
+srun systemctl enable fail2ban >/dev/null 2>&1 || true
 sleep 2
 srun fail2ban-client status || true
 srun fail2ban-client status sshd || true
 
 # =============================================================================
-msg "[6/9] 时区"
-if ask_yn "是否将时区设置为 Asia/Shanghai? [Y/n]: " y; then
-    srun timedatectl set-timezone Asia/Shanghai
+msg "[8/13] Swap 与 BBR"
+if srun swapon --show=NAME --noheadings 2>/dev/null | grep -q .; then
+    srun swapon --show 2>/dev/null || true
+    ok "已有 Swap, 跳过创建"
+else
+    ROOT_FS=$(srun stat -f -c %T / 2>/dev/null || echo unknown)
+    if [ "$ROOT_FS" = "btrfs" ]; then
+        warn "根文件系统为 btrfs, swapfile 需专用子卷等额外配置, 跳过自动创建(可改用 ZRAM)"
+    elif ask_yn "未检测到 Swap, 是否创建 Swap 文件? [Y/n]: " y; then
+        SWAP_SIZE=$(read_size "Swap 大小(数字+M/G, 如 512M/1G/2G) [默认 1G]: " "1G")
+        SWAP_MB=$(to_mb "$SWAP_SIZE")
+        if srun fallocate -l "$SWAP_SIZE" /swapfile 2>/dev/null; then
+            :
+        else
+            warn "fallocate 失败, 改用 dd 写入"
+            srun dd if=/dev/zero of=/swapfile bs=1M count="$SWAP_MB" status=none
+        fi
+        srun chmod 600 /swapfile
+        srun mkswap -F /swapfile
+        srun swapon /swapfile
+        srun grep -qE '^[[:space:]]*/swapfile[[:space:]]' /etc/fstab \
+            || echo '/swapfile none swap sw 0 0' | srun tee -a /etc/fstab >/dev/null
+        ok "Swap ${SWAP_SIZE} 已启用并写入 fstab(重启自动挂载)"
+    else
+        warn "跳过 Swap 创建"
+    fi
 fi
-srun timedatectl show -p Timezone --value 2>/dev/null || true
+
+CUR_CC=$(srun sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown)
+if [ "$CUR_CC" = "bbr" ]; then
+    ok "BBR 已启用, 跳过"
+elif ask_yn "当前 TCP 拥塞控制: ${CUR_CC}, 是否启用原生 BBR? [Y/n]: " y; then
+    if srun modprobe tcp_bbr 2>/dev/null; then
+        srun tee /etc/sysctl.d/99-initvps-bbr.conf >/dev/null <<'EOF'
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+EOF
+        srun sysctl --system >/dev/null 2>&1 || srun sysctl -p /etc/sysctl.d/99-initvps-bbr.conf
+        ok "BBR 已启用: $(srun sysctl -n net.ipv4.tcp_congestion_control)"
+    else
+        warn "内核不支持 tcp_bbr, 跳过"
+    fi
+fi
 
 # =============================================================================
-msg "[7/9] Docker"
+msg "[9/13] 日志与磁盘保护"
+if ask_yn "是否限制 systemd journal 日志容量(防占满磁盘)? [Y/n]: " y; then
+    srun mkdir -p /etc/systemd/journald.conf.d
+    srun tee /etc/systemd/journald.conf.d/00-initvps.conf >/dev/null <<'EOF'
+[Journal]
+SystemMaxUse=200M
+SystemKeepFree=1G
+MaxRetentionSec=30day
+EOF
+    srun systemctl restart systemd-journald
+    ok "journal 日志已限额(最多 200M / 保底磁盘 1G / 留存 30 天)"
+fi
+
+# =============================================================================
+msg "[10/13] 自动安全更新"
+if ask_yn "是否启用自动安全更新(不自动重启服务器)? [Y/n]: " y; then
+    apt_install unattended-upgrades
+    srun tee /etc/apt/apt.conf.d/20auto-upgrades >/dev/null <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+    srun tee /etc/apt/apt.conf.d/61-initvps-security >/dev/null <<'EOF'
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+};
+Unattended-Upgrade::Automatic-Reboot "false";
+EOF
+    srun systemctl enable unattended-upgrades >/dev/null 2>&1 || true
+    ok "自动安全更新已启用(仅安全源, 不自动重启)"
+fi
+
+# =============================================================================
+msg "[11/13] Docker"
 DOCKER_READY=false
 if command -v docker >/dev/null 2>&1; then
     ok "Docker 已安装, 跳过"
@@ -324,7 +580,7 @@ if [ "$DOCKER_READY" = true ]; then
 fi
 
 # =============================================================================
-msg "[8/9] 1Panel"
+msg "[12/13] 1Panel"
 PANEL_PORT="未安装"
 if command -v 1panel >/dev/null 2>&1; then
     ok "1Panel 已安装, 跳过"
@@ -397,21 +653,29 @@ elif ask_yn "是否安装 1Panel 面板? [y/N]: " n; then
 fi
 
 # =============================================================================
-msg "[9/9] 初始化完成"
+msg "[13/13] 初始化完成"
+SWAP_INFO=$(srun swapon --show=NAME --noheadings 2>/dev/null | tr '\n' ' ')
 echo "------------------------------------------------------------"
 echo " 用户          : ${TARGET_USER}"
 echo " SSH 端口      : ${SSH_PORT}"
-echo " UFW           : 已启用(SSH ${SSH_PORT}/tcp 已放行)"
+echo " UFW           : 已启用(SSH ${SSH_PORT}/tcp, IPv6 双栈: $([ "$IPV6_SUPPORTED" = true ] && echo 是 || echo 否))"
 echo " Fail2ban      : bantime=3600 findtime=600 maxretry=5 (sshd)"
+echo " 镜像源        : $([ "$APT_MIRROR_CN" = true ] && echo "国内(中科大 CERNET)" || echo 系统默认)"
 echo " 时区          : $(srun timedatectl show -p Timezone --value 2>/dev/null)"
+echo " NTP 同步      : $(srun timedatectl show -p NTPSynchronized --value 2>/dev/null)"
+echo " Swap          : ${SWAP_INFO:-无}"
+echo " TCP 拥塞控制  : $(srun sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown)"
+echo " 自动安全更新  : $(srun dpkg -s unattended-upgrades >/dev/null 2>&1 && echo 已启用 || echo 未启用)"
 echo " Docker        : $([ "$DOCKER_READY" = true ] && echo 已安装 || echo 未安装)"
 echo " 1Panel        : ${PANEL_PORT}"
 echo "------------------------------------------------------------"
 warn "收尾检查:"
-echo "  1. 云厂商安全组放行: ${SSH_PORT}/tcp$( [ "$PANEL_PORT" != "未安装" ] && echo "、${PANEL_PORT}/tcp")"
+echo "  1. 云厂商安全组放行: ${SSH_PORT}/tcp$( [ "$PANEL_PORT" != "未安装" ] && [ "$PANEL_PORT" != "已安装(跳过)" ] && echo "、${PANEL_PORT}/tcp")"
 echo "  2. 新终端验证: ssh -p ${SSH_PORT} ${TARGET_USER}@<服务器IP>"
 if [ "$DOCKER_READY" = true ] && [ "$TARGET_USER" != "root" ]; then
     echo "  3. ${TARGET_USER} 重新登录后 docker 免 sudo 生效"
 fi
+echo "  4. 进阶 TCP 调优(tcpfit 等)风险高, 有明确瓶颈再手动运行, 勿与 BBR 叠加乱调"
+echo "  5. IPv6 被禁用的机器, 恢复 IPv6 后需重新核对 UFW 双栈放行"
 warn "脚本结束, 当前会话仍保持连接。"
 exit 0

@@ -1,0 +1,4 @@
+init_ubuntu.sh：初始化配置
+slim_ubuntu.sh：对desktop版本做精简
+
+适配系统版本ubuntu26.04和26.04LTS，官网为：https://releases.ubuntu.com/26.04/，镜像站为https://mirrors.cernet.edu.cn/os/ubuntu
