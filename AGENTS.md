@@ -8,13 +8,13 @@
 
 > 若用户未说明任务归属哪一个板块，请结合下列的介绍和实际阅读代码寻找工作区间，也有概论是双项目均涉及到了
 
-1. rikkahub:一个原生Android LLM 聊天客户端，支持切换不同的供应商进行聊天
-2. cherry-studio:Cherry Studio is an AI workstation for Windows, macOS, and Linux. Chat with multiple models, work with agents, build knowledge bases, create images, and automate everyday tasks in one place.
+1. rikkahub:一个原生Android LLM 聊天客户端，支持切换不同的供应商进行聊天，有独立的AGENTS.md。
+2. cherry-studio:一款适用于PC的人工智能工作站。你可以在一个平台上与多款模型对话、使用智能体、构建知识库、生成图像以及自动化日常任务，有独立的AGENTS.md。
 3. claude-desktop:针对ClaudeDesktop的汉化脚本，针对ClaudeDesktop、ClaudeCode第三方供应商启动CodeMode的脚本
+4. linux-shell:Linux系统相关的脚本
+5. magpie-plugins:magpie的插件
 
-## 开发注意事项
-
-### 行为反模式警示：拒绝纠错残留
+## 行为反模式警示：拒绝纠错残留
 
 严厉禁止以下“纠偏后残留历史痕迹与自我辩解”的行为模式：
 
@@ -22,18 +22,11 @@
 
 **交付要求**：任何代码、注释、文档、提交信息及回复，都必须直接呈现对齐后的**干净终态设计**（Clean final-state design），严禁包含任何前序错误、自我辩解或“在此删掉某逻辑”的纠错痕迹。
 
-### 提交规范
+## 提交规范
 
-使用Conventional Commits（`feat:` / `fix:` / `docs:` …），描述用中文，并需要标注处理的项目。
+使用Conventional Commits（`feat:` / `fix:` / `docs:` …），描述用中文，并需要标注处理的项目，多个模型/工具参与时逐行列出。纯人工改动无需此声明，但需在 PR 描述中说明。
 
-凡使用了 AI 辅助生成或修改的代码，必须在 **commit 信息结尾**（以及对应 **PR 描述**中）按以下格式注明所使用的工具环境和模型：
-
-```
-assisted-by：{agent_name}：{model}
-```
-
-- `{agent_name}`：使用的 AI 编码工具/环境，如 `opencode`、`codex`、`cursor`
-- `{model}`：实际使用的模型（含供应商，格式可参考 `供应商/模型`），如 `Zhipu/GLM-5.3[Max]`
+凡使用了 AI 辅助生成或修改的代码，必须在 **commit 信息结尾**（以及对应 **PR 描述**中）按以下格式注明所使用的工具环境和模型：`assisted-by：{agent_name}：{model}`，其中`{agent_name}`表示的是使用的 AI 编码工具/环境，如 `opencode`、`codex`、`cursor`；`{model}`：实际使用的模型（含供应商，格式可参考 `模型`），如 `GLM-5.3`。
 
 示例：
 
@@ -42,5 +35,3 @@ git commit -m "feat(channel)[rikkahub]: support batch model pulling
 
 assisted-by：opencode：Zhipu/GLM-5.3[Max]"
 ```
-
-多个模型/工具参与时逐行列出。纯人工改动无需此声明，但需在 PR 描述中说明。
