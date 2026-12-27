@@ -1,0 +1,8 @@
+安装方法：
+~~~shell
+git clone <地址>
+su - <magpie运行的用户>
+cd <地址>
+magpie plugin add /workspace/magpie-plugins/packages/workbuddy
+magpie plugin
+~~~
