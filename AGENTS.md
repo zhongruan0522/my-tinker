@@ -11,7 +11,7 @@
 1. rikkahub:一个原生Android LLM 聊天客户端，支持切换不同的供应商进行聊天，有独立的AGENTS.md。
 2. cherry-studio:一款适用于PC的人工智能工作站。你可以在一个平台上与多款模型对话、使用智能体、构建知识库、生成图像以及自动化日常任务，有独立的AGENTS.md。
 3. claude-desktop:针对ClaudeDesktop的汉化脚本，针对ClaudeDesktop、ClaudeCode第三方供应商启动CodeMode的脚本
-4. linux-shell:Linux系统相关的脚本
+4. linux-shell:Linux系统相关的脚本，所有系统脚本均需要按照适配ubuntu26.04和26.04LTS 
 5. magpie-plugins:magpie的插件
 
 ## 行为反模式警示：拒绝纠错残留
