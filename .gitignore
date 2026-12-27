@@ -1,5 +1,4 @@
 # Logs
-release-bundle.json
 logs
 *.log
 *.log.*
@@ -8,26 +7,42 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-.yarn-cache
 
 # Editor directories and files
 **/.vscode/*
 !**/.vscode/extensions.json
 !**/.vscode/settings.json
 .idea
+*.iml
 .history
-.DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# Windows
+# OS generated files
+.DS_Store
 Thumbs.db
+
+# ENV
+.env
+.env.*
+!.env.example
+
+# Project
+node_modules/
+.pnpm-store/
+dist
+out
+mcp_server
+stats.html
+.eslintcache
+release-bundle.json
 
 # Yarn (cherry-studio)
 .pnp.*
+.yarn-cache
 cherry-studio/.yarn/*
 !cherry-studio/.yarn/patches
 !cherry-studio/.yarn/plugins
@@ -35,23 +50,40 @@ cherry-studio/.yarn/*
 !cherry-studio/.yarn/sdks
 !cherry-studio/.yarn/versions
 
-# Project
-node_modules
-.pnpm-store/
-dist
-out
-mcp_server
-stats.html
-.eslintcache
 # Downloaded native binaries (mise, etc.)
 cherry-studio/resources/binaries/
 cherry-studio/scripts/linux-native/prebuilt/
 cherry-studio/native/external-app/build/
 
-# ENV
-.env
-.env.*
-!.env.example
+# Local Electron development (cherry-studio)
+cherry-studio/.context/cherry-electron-dev/
+cherry-studio/.context/vitest-temp/
+
+# Tool caches
+coverage
+.vitest-cache
+vitest.config.*.timestamp-*
+.tanstack/
+.tsbuildinfo
+.icons-hash.json
+
+# Test reports
+playwright-report
+test-results
+
+# Python bytecode. Skill scripts under resources/skills are run straight from the tree, and the
+# cache lands next to them — from there it ships into users' skill directories.
+__pycache__/
+*.py[cod]
+
+# Android (rikkahub)
+.gradle
+local.properties
+.externalNativeBuild
+.cxx
+.kotlin
+rikkahub/build/
+rikkahub/captures/
 
 # Local
 /local
@@ -73,49 +105,16 @@ cherry-studio/native/external-app/build/
 !**/.zed/settings.json.example
 CLAUDE.local.md
 AGENTS.override.md
-
-# Local Electron development (cherry-studio)
-cherry-studio/.context/cherry-electron-dev/
-cherry-studio/.context/vitest-temp/
-
-# vitest
-coverage
-.vitest-cache
-vitest.config.*.timestamp-*
-
-# TanStack Router (generated code-splitting cache)
-.tanstack/
-
-# TypeScript incremental build
-.tsbuildinfo
-
-# Icon generation cache
-.icons-hash.json
-
-# playwright
-playwright-report
-test-results
-
-# Python bytecode. Skill scripts under resources/skills are run straight from the tree, and the
-# cache lands next to them — from there it ships into users' skill directories.
-__pycache__/
-*.py[cod]
-
-YOUR_MEMORY_FILE_PATH
-
 .sessions/
 .devtools
 .omo/
 
-# Android (rikkahub)
-*.iml
-.gradle
-local.properties
-.externalNativeBuild
-.cxx
-.kotlin
-rikkahub/build/
-rikkahub/captures/
+# atomcode 插件运行时状态（本地生成，不入库）
+atomcode-state.json
 
 # Reference projects
 参考项目/
+.sandbox/
+
+# Claude Code 本地目录（worktree 与本地设置），不入库
+.claude/
