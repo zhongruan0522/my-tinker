@@ -12,6 +12,7 @@ struct OpenAiSpeech {
     GenRequest g;
     std::string voice; // empty means voice design
     std::string format = "mp3";
+    std::string save_voice; // non empty saves a finished design as a named voice
     bool sse = false;
 };
 

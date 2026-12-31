@@ -1,6 +1,7 @@
 #include "server.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -12,7 +13,7 @@ int main(int argc, char ** argv) {
         printf("                     [--chunk-first N] [--chunk-max N] [--verbose]\n");
         printf("                     [--voices-dir PATH] [--ws-port P] [--split-chars N]\n");
         printf("                     [--cors [ORIGINS]] [--no-warmup] [--parallel N]\n");
-        printf("                     [--talk] [--llm URL] [--tyger URL]\n");
+        printf("                     [--api-key [KEY]] [--talk] [--llm URL] [--tyger URL]\n");
         printf("                     [--idle-unload SECONDS] [--lazy] [--before-load CMD]\n");
         printf("\n");
         printf("  --chunk-first  fewest frames in the first streamed chunk, lower starts sooner (default 1).\n");
@@ -28,6 +29,12 @@ int main(int argc, char ** argv) {
         printf("  --cors         let browser pages on other origins call the api. on its own it allows\n");
         printf("                 any origin, or give a comma separated list like\n");
         printf("                 http://localhost:5173,https://app.example.com to allow only those\n");
+        printf("  --api-key      require Authorization: Bearer <key> on every request but /health, on\n");
+        printf("                 both the http port and the websocket. give the key as an argument, or\n");
+        printf("                 run with no value to take it from the BREEZE_API_KEY environment\n");
+        printf("                 variable. unset, the server stays open as before. note that the browser\n");
+        printf("                 ui cannot send the header, so --webui and --talk are for a trusted\n");
+        printf("                 network or a proxy that injects the header\n");
         printf("  --te-cpu       run the text encoder on the cpu, saving about 1 gb of video memory for\n");
         printf("                 about 0.7 s more before each piece of text. dont use it with --parallel,\n");
         printf("                 it pauses the other streams\n");
@@ -49,6 +56,7 @@ int main(int argc, char ** argv) {
     }
     ServerOptions opts;
     opts.model = argv[1];
+    bool want_key = false;
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--host" && i + 1 < argc) opts.host = argv[++i];
@@ -75,10 +83,24 @@ int main(int argc, char ** argv) {
             opts.cors = "*";
             if (i + 1 < argc && argv[i + 1][0] != '-') opts.cors = argv[++i];
         }
+        else if (a == "--api-key") {
+            want_key = true;
+            // same idea as --cors: the next argument is the key unless it is another flag
+            if (i + 1 < argc && argv[i + 1][0] != '-') opts.api_key = argv[++i];
+        }
         else { fprintf(stderr, "unknown arg: %s\n", a.c_str()); return 1; }
     }
     if (opts.split_chars < 0) opts.split_chars = 0;
     if (opts.talk && opts.llm.empty()) opts.llm = "http://127.0.0.1:1234/v1";
+    if (want_key && opts.api_key.empty()) {
+        // --api-key with no value takes the key from the environment
+        const char * env = getenv("BREEZE_API_KEY");
+        if (!env || !*env) {
+            fprintf(stderr, "--api-key needs a key as an argument or in the BREEZE_API_KEY environment variable\n");
+            return 1;
+        }
+        opts.api_key = env;
+    }
     if (opts.parallel < 1) {
         fprintf(stderr, "--parallel must be at least 1\n");
         return 1;

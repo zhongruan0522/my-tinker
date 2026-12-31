@@ -1,5 +1,19 @@
 当前版本为上游的：https://github.com/HoppouAI/Breeze-TTS-2.cpp/commit/ea3e3960c9ce7a3bcad7216173d6521878e3277a
 
+## 与上游的差异
+
+本仓库基于上游 ea3e3960 收录后的二次开发改动，行为边界以下表为准（API 细节见 [docs/server.md](docs/server.md)）：
+
+| 类别 | 差异 |
+| --- | --- |
+| Web UI | 中英双语界面（i18n），生成耗时与速度显示，头部新增卸载模型权重按钮（调用 `POST /v1/unload`） |
+| Server | 进度条完成行保留估算时长，不再原地改写分母 |
+| API 响应 | 表单路径新增 `response_format=wav\|mp3\|pcm`（默认 `pcm` 不变）；响应头补齐 `X-Channels`，`X-Sample-Rate` 按实际编码输出率 |
+| API 错误 | 原生路径统一为 `{"error":{"code":...,"message":...}}`，`code` 区分可重试（`busy`、`model_unavailable`）与不可重试（`invalid_request`、`voice_not_found`） |
+| 鉴权 | 新增可选 `--api-key`（或 `BREEZE_API_KEY` 环境变量），HTTP 与 WebSocket 均校验 `Authorization: Bearer <key>`，不设则与上游一致保持开放 |
+| 音色 | Voice design 支持 `save_voice` 直接保存为命名音色，后续仅传 `voice_id` 复现同一音色 |
+| 观测 | `GET /health` 增加 `slots_in_use`/`slots_total`、`quant`（权重类型）与 `rtf_avg`（平均实时率） |
+
 <div align="center">
 
 # Breeze-TTS-2.cpp
@@ -308,7 +322,8 @@ build/breeze-server breeze-tts-2-q8_0.gguf --host 127.0.0.1 --port 8080 --webui
 ```
 
 Open http://localhost:8080/ for the web UI. The HTTP API streams mono 24 kHz signed 16 bit little
-endian PCM, matching the reference server.
+endian PCM by default, matching the reference server; `response_format=wav` or `mp3` wraps the
+same stream as a playable file.
 
 ```
 curl -X POST http://127.0.0.1:8080/v1/audio/speech \
@@ -335,8 +350,9 @@ OpenAI compatible chat server for the replies. You can share your screen in a ca
 character can see it, with a chat model that takes images. See
 [docs/server.md](docs/server.md#voice-call-demo).
 
-> **Neither port has authentication or rate limiting.** Keep them bound to `127.0.0.1` unless something
-> in front of them is handling that.
+> **Neither port has authentication by default.** Keep them bound to `127.0.0.1` unless something
+> in front of them is handling that, or set `--api-key` to require `Authorization: Bearer <key>`
+> on both ports (health checks excluded), see [docs/server.md](docs/server.md#authentication).
 
 ## MCP server
 

@@ -59,9 +59,13 @@ static std::string voice_json(const std::string & id, const CachedVoice & v, int
     return out + "}}";
 }
 
-static void fail(httplib::Response & res, int status, const std::string & msg) {
+std::string api_error_body(const char * code, const std::string & msg) {
+    return "{\"error\":{\"code\":\"" + std::string(code) + "\",\"message\":\"" + json_escape(msg) + "\"}}";
+}
+
+void api_fail(httplib::Response & res, int status, const char * code, const std::string & msg) {
     res.status = status;
-    res.set_content("{\"error\":\"" + json_escape(msg) + "\"}", "application/json");
+    res.set_content(api_error_body(code, msg), "application/json");
 }
 
 // description and metadata come either as a json body or as form fields, metadata being a json string
@@ -188,12 +192,12 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
         const std::string text = field(req, "ref_text", "");
         const std::string name = field(req, "name", "");
         if (!req.has_file("ref_audio") || text.empty())
-            return fail(res, 400, "ref_audio and ref_text are required");
+            return api_fail(res, 400, "invalid_request", "ref_audio and ref_text are required");
         if (!name.empty() && !valid_voice_name(name))
-            return fail(res, 400, "name can only use letters, digits, dash and underscore");
+            return api_fail(res, 400, "invalid_request", "name can only use letters, digits, dash and underscore");
         JVal meta;
         const std::string bad = read_meta_request(req, meta);
-        if (!bad.empty()) return fail(res, 400, bad);
+        if (!bad.empty()) return api_fail(res, 400, "invalid_request", bad);
 
         const auto & f = req.get_file_value("ref_audio");
         // a named voice is written to disk under that name, an unnamed one just lives in memory
@@ -209,7 +213,7 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
                 if (name.empty()) {
                     CachedVoice next = it->second;
                     const std::string err = apply_meta(meta, next);
-                    if (!err.empty()) return fail(res, 400, err);
+                    if (!err.empty()) return api_fail(res, 400, "invalid_request", err);
                     it->second = std::move(next);
                     res.set_content(voice_json(id, it->second, sr, spf), "application/json");
                     return;
@@ -217,17 +221,17 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
             }
         }
         const std::string err = apply_meta(meta, v);
-        if (!err.empty()) return fail(res, 400, err);
+        if (!err.empty()) return api_fail(res, 400, "invalid_request", err);
 
         std::vector<float> pcm;
         read_wav_buffer((const uint8_t *) f.content.data(), f.content.size(), sr, pcm);
-        if (pcm.empty()) return fail(res, 400, "could not read ref_audio");
+        if (pcm.empty()) return api_fail(res, 400, "invalid_request", "could not read ref_audio");
 
         // encoding runs on the same device generation does, so it waits its turn
         switch (sched.take()) {
             case GenScheduler::Take::ok: break;
-            case GenScheduler::Take::busy: return fail(res, 409, "busy");
-            case GenScheduler::Take::unavailable: return fail(res, 503, "the model could not be loaded");
+            case GenScheduler::Take::busy: return api_fail(res, 409, "busy", "busy");
+            case GenScheduler::Take::unavailable: return api_fail(res, 503, "model_unavailable", "the model could not be loaded");
         }
 
         v.text = text;
@@ -237,7 +241,7 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
         v.encode_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 
         if (!name.empty()) {
-            if (!write_file(name, v)) return fail(res, 500, "could not write the voice file");
+            if (!write_file(name, v)) return api_fail(res, 500, "internal_error", "could not write the voice file");
             v.saved = true;
         }
         const std::string body = voice_json(id, v, sr, spf);
@@ -262,7 +266,7 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
         const std::string id = req.matches[1];
         std::lock_guard<std::mutex> vg(m_mutex);
         auto it = m_voices.find(id);
-        if (it == m_voices.end()) return fail(res, 404, "unknown voice_id");
+        if (it == m_voices.end()) return api_fail(res, 404, "voice_not_found", "unknown voice_id");
         res.set_content(voice_json(id, it->second, sr, spf), "application/json");
     });
 
@@ -270,14 +274,14 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
         const std::string id = req.matches[1];
         JVal meta;
         std::string err = read_meta_request(req, meta);
-        if (!err.empty()) return fail(res, 400, err);
+        if (!err.empty()) return api_fail(res, 400, "invalid_request", err);
         std::lock_guard<std::mutex> vg(m_mutex);
         auto it = m_voices.find(id);
-        if (it == m_voices.end()) return fail(res, 404, "unknown voice_id");
+        if (it == m_voices.end()) return api_fail(res, 404, "voice_not_found", "unknown voice_id");
         CachedVoice next = it->second;
         err = apply_meta(meta, next);
-        if (!err.empty()) return fail(res, 400, err);
-        if (next.saved && !write_file(id, next)) return fail(res, 500, "could not write the voice file");
+        if (!err.empty()) return api_fail(res, 400, "invalid_request", err);
+        if (next.saved && !write_file(id, next)) return api_fail(res, 500, "internal_error", "could not write the voice file");
         it->second = std::move(next);
         printf("voice %s metadata updated%s\n", id.c_str(), it->second.saved ? " and saved" : "");
         fflush(stdout);
@@ -288,7 +292,7 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
         const std::string id = req.matches[1];
         std::lock_guard<std::mutex> vg(m_mutex);
         auto it = m_voices.find(id);
-        if (it == m_voices.end()) return fail(res, 404, "unknown voice_id");
+        if (it == m_voices.end()) return api_fail(res, 404, "voice_not_found", "unknown voice_id");
         // the file stays put, deleting one over http would be a nasty way to lose a voice
         const bool saved = it->second.saved;
         m_voices.erase(it);

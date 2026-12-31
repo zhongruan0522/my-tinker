@@ -20,6 +20,11 @@ inline std::string field(const httplib::Request & req, const char * name, const 
     return def;
 }
 
+// {"error":{"code":"...","message":"..."}} for the native api paths. the code is what callers
+// branch on: busy and model_unavailable are worth retrying with backoff, the rest are not
+std::string api_error_body(const char * code, const std::string & msg);
+void api_fail(httplib::Response & res, int status, const char * code, const std::string & msg);
+
 // hash of the clip bytes and its transcript; the id unnamed reference clips are cached under
 std::string voice_key(const std::string & wav, const std::string & text);
 

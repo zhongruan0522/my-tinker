@@ -54,6 +54,22 @@ curl -X POST http://127.0.0.1:8137/v1/voices \
   --form-string "name=harbour"
 ```
 
+A design can be saved straight from the speech endpoint, with no clip anywhere in
+the request. Adding `save_voice` to a voice design on `/v1/audio/speech` stores
+the codes it was anchored on under that name, so the next requests only pass
+`voice_id` and the instruction and seed become unnecessary:
+
+```
+curl -X POST http://127.0.0.1:8137/v1/audio/speech \
+  --form-string "text=Welcome aboard. Your journey begins now." \
+  --form-string "instruction=A warm, thoughtful young woman with a clear, calm delivery." \
+  --form-string "save_voice=harbour"
+```
+
+The OpenAI JSON path takes the same field. Saving applies to voice design only,
+and for long text the first piece is what gets kept. See
+[server.md](server.md#saving-a-designed-voice) for the details.
+
 In the web UI, fill in the reference fields, type a name next to SAVE AS and
 press SAVE VOICE. It appears in the dropdown on every panel straight away.
 

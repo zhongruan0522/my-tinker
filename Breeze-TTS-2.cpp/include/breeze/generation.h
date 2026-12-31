@@ -92,9 +92,10 @@ struct GenTimings {
 
 class GenScheduler;
 
-// a stream runs inline when no scheduler is passed
+// a stream runs inline when no scheduler is passed. first_ref, when asked for, comes back with
+// the codes the first piece was anchored on, which a voice design can be saved from
 void generate(BreezeModel & m, MimiCodec & codec, const GenRequest & req, const AudioCallback & cb,
-              GenTimings * timings = nullptr, GenScheduler * sched = nullptr);
+              GenTimings * timings = nullptr, GenScheduler * sched = nullptr, ChunkRef * first_ref = nullptr);
 
 // long enough that a normal request doesnt grow the graph allocator again
 const char * warm_up_text();
@@ -191,6 +192,13 @@ public:
 
     // with no clip to clone the first piece becomes the reference, so it wants to stay short
     bool needs_anchor() const { return m_codes.empty(); }
+
+    // the codes the first piece ended up anchored on, its own output when there was no clip.
+    // saving these turns one design into a named voice the next requests reuse by id
+    bool has_anchor() const { return !m_codes.empty(); }
+    const std::vector<int> & anchor_codes() const { return m_codes; }
+    int anchor_frames() const { return m_frames; }
+    const std::string & anchor_text() const { return m_text; }
 
 private:
     BreezeModel * m_model = nullptr;

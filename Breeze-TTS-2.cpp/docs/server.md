@@ -6,7 +6,7 @@ rather than waiting for the whole clip.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /health` | Liveness, sample rate, websocket port, whether the model is on the GPU |
+| `GET /health` | Liveness, load and model info, whether the model is on the GPU |
 | `POST /v1/unload` | Take the model off the GPU without stopping the server, see [Freeing video memory](#freeing-video-memory) |
 | `POST /v1/load` | Load it back ahead of the next request |
 | `POST /v1/audio/speech` | Generate speech, streamed. Also takes OpenAI style JSON, see [OpenAI compatible requests](#openai-compatible-requests) |
@@ -27,7 +27,7 @@ breeze-server <model.gguf> [--host H] [--port P] [--webui] [--cpu]
                            [--chunk-first N] [--chunk-max N] [--verbose]
                            [--voices-dir PATH] [--ws-port P] [--split-chars N]
                            [--cors [ORIGINS]] [--no-warmup] [--parallel N]
-                           [--talk] [--llm URL] [--tyger URL]
+                           [--api-key [KEY]] [--talk] [--llm URL] [--tyger URL]
                            [--idle-unload SECONDS] [--lazy] [--before-load CMD]
 ```
 
@@ -45,6 +45,7 @@ breeze-server <model.gguf> [--host H] [--port P] [--webui] [--cpu]
 | `--ws-port` | HTTP port + 1 | Port for streaming sessions. `-1` disables it. See [websocket.md](websocket.md). |
 | `--split-chars` | `600` | Default length long text is broken up at. `0` sends the whole thing through in one pass. A request can still override it. |
 | `--cors` | off | Let browser pages on other origins call the API. On its own it allows any origin; give a comma separated list to allow only those. See [Cross origin requests](#cross-origin-requests). |
+| `--api-key` | off | Require `Authorization: Bearer <key>` on every request but `GET /health`, on both ports. Give the key as an argument, or run `--api-key` with no value to take it from the `BREEZE_API_KEY` environment variable. See [Authentication](#authentication). |
 | `--no-warmup` | off | Skip the warm up at startup. See below. |
 | `--parallel` | `1` | Streams generating at once. A stream using guidance counts as two. See [performance.md](performance.md#running-several-streams). |
 | `--talk` | off | Serve the voice call demo at `/talk`. See [Voice call demo](#voice-call-demo). |
@@ -92,10 +93,10 @@ get a slot or a `409` like any other request.
 speak. Both are safe to repeat: unloading an unloaded model or loading a loaded one
 just reports the state.
 
-| Status | Body | Cause |
+| Status | `error.code` | Cause |
 | --- | --- | --- |
-| `409` | `{"error":"busy"}` | `/v1/unload` while something is generating. Nothing is interrupted, try again once it finishes. |
-| `503` | `{"error":"the model could not be loaded"}` | The model was off the GPU and loading it back failed, usually because another process is holding the memory. Any request that needs the model answers this way until a load succeeds. |
+| `409` | `busy` | `/v1/unload` while something is generating. Nothing is interrupted, try again once it finishes. |
+| `503` | `model_unavailable` | The model was off the GPU and loading it back failed, usually because another process is holding the memory. Any request that needs the model answers this way until a load succeeds. |
 
 `--idle-unload SECONDS` does the unload on its own once nothing has generated for
 that long, the same idea as unloading an idle model in an LLM server. `--lazy` starts
@@ -137,9 +138,42 @@ and anything above `1.00x` is faster than playback.
 With `--parallel` above 1 the moving bar is left out, because several streams would
 write over each other. The final bar and the summary still print for each request.
 
-There is no authentication and no rate limiting, on either the HTTP port or the
-WebSocket one. Do not expose them directly to the internet; put them behind a
-reverse proxy that handles both.
+Without `--api-key` there is no authentication and no rate limiting, on either the
+HTTP port or the WebSocket one. Do not expose them directly to the internet; put
+them behind a reverse proxy that handles both, or set a key, see
+[Authentication](#authentication).
+
+## Authentication
+
+By default both ports are open. `--api-key` adds a shared secret check:
+
+```
+breeze-server model.gguf --api-key s3cret-value
+BREEZE_API_KEY=s3cret-value breeze-server model.gguf --api-key
+```
+
+Every request but `GET /health` then needs `Authorization: Bearer <key>`, or it
+gets a `401` with a `WWW-Authenticate: Bearer` header and a structured error body:
+
+```json
+{"error":{"code":"unauthorized","message":"missing or invalid api key, send Authorization: Bearer <key>"}}
+```
+
+The WebSocket listener checks the same way, so it accepts the header too. Browsers
+cannot set headers on a WebSocket, so it also takes a `key=` query parameter, for
+example `ws://127.0.0.1:8081?key=s3cret-value`. The key part is case sensitive, the
+`Bearer` scheme is not.
+
+`GET /health` stays answerable without the header, so a probe can tell the server
+is up, and CORS preflight `OPTIONS` requests pass through since they carry no
+credentials. Everything else on the HTTP port is behind the check, the web UI and
+the voice call demo included. A browser page cannot send the `Authorization`
+header on its own, so with a key set the bundled UI works only behind a reverse
+proxy that injects it, or not at all.
+
+The check is a single shared secret, not per-client accounts, compared with a
+plain string equality. It is one layer of insurance for a server exposed to a
+private network such as a Tailscale mesh, not a replacement for a fronting proxy.
 
 ## Cross origin requests
 
@@ -159,11 +193,11 @@ exactly, scheme and port included, and adds `Vary: Origin` so caches keep the
 answers apart. An origin that is not on the list gets no CORS headers and the
 browser refuses the response.
 
-`X-Sample-Rate` and `X-Sample-Format` are listed in
-`Access-Control-Expose-Headers`, so a cross origin page can read the sample
-rate the same way the bundled UI does. Preflight `OPTIONS` requests, which the
-browser sends before `DELETE` and `PATCH` on `/v1/voices/<id>`, are answered
-with `204` and cached for a day.
+`X-Sample-Rate`, `X-Channels` and `X-Sample-Format` are listed in
+`Access-Control-Expose-Headers`, so a cross origin page can read the sample rate
+and channel count the same way the bundled UI does. Preflight `OPTIONS` requests,
+which the browser sends before `DELETE` and `PATCH` on `/v1/voices/<id>`, are
+answered with `204` and cached for a day.
 
 The WebSocket port is not affected. Browsers do not apply CORS to WebSockets,
 and the socket accepts a connection from any page regardless of this flag, as
@@ -296,7 +330,8 @@ curl http://127.0.0.1:8137/health
 ```
 
 ```json
-{"status":"ok","sample_rate":24000,"ws_port":8081,"loaded":true,"busy":false,"idle_seconds":42}
+{"status":"ok","sample_rate":24000,"ws_port":8081,"loaded":true,"busy":false,
+ "slots_in_use":0,"slots_total":1,"quant":"q8_0","rtf_avg":2.31,"idle_seconds":42}
 ```
 
 The server does not accept connections until loading finishes, so a successful
@@ -311,6 +346,16 @@ clients can discover it rather than being configured with it.
 generation slot (speech, conversion, encoding a voice), and `idle_seconds` is how long
 nothing has, `0` while busy. Together they let something sharing the GPU tell an idle
 server from a working one without asking it to unload.
+
+`slots_in_use` and `slots_total` are the same load as a number: how many of the
+`--parallel` slots are taken right now, so a caller can see how close to the
+ceiling it is and back off or queue before getting a `409`. `quant` is the weight
+type most of the model carries, as ggml names it, `q8_0` or `q4_K` for instance;
+`rtf_avg` is the average real time factor over every generation this process has
+done, seconds of audio per second of wall clock, so a caller can judge whether
+long jobs will keep up or whether it should lower `cfg_scale` or queue. Both stay
+answered after an unload, and `rtf_avg` starts at `0` until the first generation
+finishes.
 
 ## `POST /v1/audio/speech`
 
@@ -336,6 +381,8 @@ Accepts `multipart/form-data` (needed for the reference audio upload) or
 | `repetition_penalty` | float | model default | Repetition penalty. `0` keeps the model default. |
 | `split_chars` | int | `--split-chars` | Long text is split on sentence boundaries into pieces of about this size and generated one at a time. `0` generates in one pass. |
 | `max_new_tokens` | int | model default | Frame cap per piece, 12.5 frames per second. `0` uses the model default of 750. |
+| `response_format` | string | `pcm` | `pcm` streams headerless raw audio as before; `wav` and `mp3` wrap the same stream as a playable file, see [Response](#response). |
+| `save_voice` | string | none | Save this generation as a named voice when it is a voice design, see [Saving a designed voice](#saving-a-designed-voice). |
 
 Every sampling field treats `0` as "use the model default", so leaving them out
 behaves exactly as before rather than forcing a zero.
@@ -353,27 +400,78 @@ so leave splitting on unless you have a reason not to. Starting the server with
 
 | Header | Value |
 | --- | --- |
-| `Content-Type` | `audio/pcm` |
+| `Content-Type` | `audio/pcm` by default, `audio/wav` or `audio/mpeg` for those formats |
 | `Transfer-Encoding` | `chunked` |
-| `X-Sample-Rate` | `24000` |
-| `X-Sample-Format` | `s16le` |
+| `X-Sample-Rate` | The rate the bytes really play at, `24000` for pcm and wav, `48000` for mp3 |
+| `X-Channels` | `1`, always mono |
+| `X-Sample-Format` | `s16le` for pcm and wav, `mp3` for mp3 |
 | `Cache-Control` | `no-store` |
 
-The body is **headerless** signed 16 bit little endian mono PCM. It is not a
-WAV file. Wrap it yourself if you need one, or use the CLI which writes WAV
-directly.
+With the default `response_format=pcm` the body is **headerless** signed 16 bit
+little endian mono PCM. It is not a WAV file. Wrap it yourself if you need one,
+use `response_format=wav` to have the server do it, or use the CLI which writes
+WAV directly.
+
+`response_format=wav` streams the same audio wrapped in a WAV header whose length
+fields are set to the maximum, because the length is not known yet; players and
+ffmpeg read that to the end of the stream. `response_format=mp3` encodes with
+[shine](https://github.com/toots/shine) at 80 kbps mono, upsampled to 48 kHz first
+because Chrome and Edge reject the frames shine writes at 24 kHz, so
+`X-Sample-Rate` says 48000 there. A build without the MP3 encoder, or one
+configured with `-DBREEZE_MP3=OFF`, sends WAV when asked for `mp3` as well, and
+the console line for each request says what actually went out.
 
 Chunks arrive roughly every 2 seconds of generated audio, so playback can start
-long before generation finishes.
+long before generation finishes, whatever the format.
+
+### Saving a designed voice
+
+A voice design is invented from an instruction and a seed, so playing the same
+voice again means carrying both around and hoping nothing changes. `save_voice`
+names the voice instead: the codes the design was anchored on are written to the
+voices directory as a `.breeze` file and cached, so later requests pass the name
+as `voice_id` and get the same voice, exactly as with a saved clone:
+
+```
+curl -X POST http://127.0.0.1:8137/v1/audio/speech \
+  --form-string "text=Welcome aboard. Your journey begins now." \
+  --form-string "instruction=A warm, thoughtful young woman with a clear, calm delivery." \
+  --form-string "save_voice=harbour" \
+  -o speech.pcm
+
+# every later request, no instruction or seed needed
+curl -X POST http://127.0.0.1:8137/v1/audio/speech \
+  --form-string "text=Your table is ready." \
+  --form-string "voice_id=harbour" \
+  -o next.pcm
+```
+
+It applies to voice design only: a request that clones or directs through
+`ref_audio` or `voice_id` gets a `400`, since saving those would just copy their
+reference. For long text, the first piece, the one the rest of the generation is
+conditioned on, is what gets saved, which is what keeps the voice steady across
+pieces anyway. A name that already exists is overwritten. The saved voice loads
+like any other, see [voices.md](voices.md).
 
 ### Errors
 
-| Status | Body | Cause |
+Errors on the native paths carry a machine readable code in a structured body,
+so an agent can branch on `error.code` instead of parsing messages. `busy` and
+`model_unavailable` are worth retrying with backoff, the rest are not.
+
+| Status | `error.code` | Cause |
 | --- | --- | --- |
-| `400` | `{"error":"text is required"}` | `text` missing or empty. |
-| `404` | `{"error":"unknown voice_id"}` | No cached or saved voice by that name. |
-| `409` | `{"error":"busy"}` | Every generation slot is taken. |
-| `503` | `{"error":"the model could not be loaded"}` | The model was unloaded and could not be loaded back, see [Freeing video memory](#freeing-video-memory). |
+| `400` | `invalid_request` | A field is missing, empty or malformed, `text` or `response_format` included. |
+| `404` | `voice_not_found` | No cached or saved voice by that name. |
+| `409` | `busy` | Every generation slot is taken. Retryable. |
+| `503` | `model_unavailable` | The model was unloaded and could not be loaded back, see [Freeing video memory](#freeing-video-memory). Retryable. |
+
+```json
+{"error":{"code":"voice_not_found","message":"unknown voice_id"}}
+```
+
+The same body shape comes from `/v1/audio/convert`, `/v1/voices` and the load
+and unload routes, with `unauthorized` on a `401` when `--api-key` is set.
 
 The server holds one model and by default serves one request at a time. `--parallel`
 raises that, and a request using guidance takes two slots, see
@@ -474,6 +572,7 @@ with client.audio.speech.with_streaming_response.create(
 | `instructions` | string | `Speak clearly and naturally.` | Voice description when designing, delivery direction when cloning. |
 | `response_format` | string | `mp3` | `mp3`, `wav` or `pcm`. `opus`, `aac` and `flac` are accepted but sent as WAV. |
 | `stream_format` | string | `audio` | `audio` streams the file itself, `sse` wraps it in server sent events. |
+| `save_voice` | string | none | Save the design as a named voice, same as the native field above. Only applies when `voice` is left out. |
 | `model` | string | ignored | Accepted so clients that always send one keep working. |
 | `speed` | number | ignored | The model has no speed control. |
 
@@ -537,8 +636,10 @@ instead of a bare status code.
 | `404` | `voice` is not a saved or cached voice. |
 | `409` | Every generation slot is taken. The OpenAI SDKs retry this on their own. |
 
-The `Authorization` header is ignored, so any API key works. That also means
-there is still no authentication, see the warning above.
+Without `--api-key` the `Authorization` header is ignored, so any API key works
+and the OpenAI SDKs plug in as they are. With one set, this path checks it like
+every other route, and the SDKs take `api_key="s3cret-value"` at construction, see
+[Authentication](#authentication).
 
 ### SillyTavern
 

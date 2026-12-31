@@ -10,6 +10,7 @@
 #include "breeze/generation.h"
 #include "breeze/model.h"
 #include "breeze/scheduler.h"
+#include "breeze/voice.h"
 
 #include "httplib.h"
 #include "breeze_webui_assets.h"
@@ -24,6 +25,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -87,19 +89,80 @@ struct SlotHold {
 };
 
 // takes n slots or answers for it: 409 while they are all in use, 503 when the model was off
-// the gpu and would not load back (another process holding the memory, usually)
+// the gpu and would not load back (another process holding the memory, usually). the code in the
+// body tells a caller which of the two is worth retrying
 static bool take_or_fail(GenScheduler & sched, int n, httplib::Response & res) {
     const GenScheduler::Take took = sched.take(n);
     if (took == GenScheduler::Take::ok) return true;
     const bool busy = took == GenScheduler::Take::busy;
     res.status = busy ? 409 : 503;
-    res.set_content(busy ? "{\"error\":\"busy\"}" : "{\"error\":\"the model could not be loaded\"}", "application/json");
+    res.set_content(api_error_body(busy ? "busy" : "model_unavailable",
+                                   busy ? "every generation slot is taken" : "the model could not be loaded"),
+                    "application/json");
     return false;
 }
 
-// one generation with the console progress bar, emit gets each decoded chunk and false stops it
+// audio seconds generated and wall seconds spent, over every generation this process has done
+struct RtfStats {
+    std::mutex mu;
+    double audio = 0, wall = 0;
+
+    void add(double secs, double wall_secs) {
+        std::lock_guard<std::mutex> lock(mu);
+        audio += secs;
+        wall += wall_secs;
+    }
+    double avg() {
+        std::lock_guard<std::mutex> lock(mu);
+        return wall > 0 ? audio / wall : 0;
+    }
+};
+
+// the type most of the weights carry, which is what breeze-quantize wrote and the file is named after
+static std::string model_quant(const BreezeModel & m) {
+    std::map<std::string, int> count;
+    for (const auto & it : m.gg.tensors) count[ggml_type_name(it.second->type)]++;
+    std::string best;
+    int n = 0;
+    for (const auto & kv : count)
+        if (kv.second > n) {
+            n = kv.second;
+            best = kv.first;
+        }
+    return best;
+}
+
+// writes a designed voice under a name, so later requests can pass it as voice_id and keep the
+// same voice without carrying an instruction or a seed around
+static void save_designed_voice(VoiceStore & store, const std::string & dir, const std::string & name,
+                                ChunkRef && ref, const BreezeModel & model, int sr) {
+    Voice out;
+    out.name = name;
+    out.text = ref.text;
+    out.codes = std::move(ref.codes);
+    out.frames = ref.n_frames;
+    out.n_codebooks = model.cfg.num_codebooks;
+    out.sample_rate = sr;
+    if (!save_voice(dir + "/" + name + ".breeze", out)) {
+        fprintf(stderr, "could not write the voice file %s\n", name.c_str());
+        fflush(stderr);
+        return;
+    }
+    CachedVoice v;
+    v.codes = std::move(out.codes);
+    v.frames = out.frames;
+    v.text = out.text;
+    v.saved = true;
+    store.put(name, std::move(v));
+    printf("voice %s saved, %d frames\n", name.c_str(), out.frames);
+    fflush(stdout);
+}
+
+// one generation with the console progress bar, emit gets each decoded chunk and false stops it.
+// stats collects the real time factor total, first_ref the codes the first piece was anchored on
 static void run_generation(BreezeModel & model, MimiCodec & codec, GenScheduler & sched, const GenRequest & g, int sr,
-                           bool verbose, const AudioCallback & emit) {
+                           bool verbose, const AudioCallback & emit, RtfStats * stats = nullptr,
+                           ChunkRef * first_ref = nullptr) {
     GenTimings tm;
     const auto t0 = std::chrono::steady_clock::now();
     const auto elapsed = [&] {
@@ -123,11 +186,12 @@ static void run_generation(BreezeModel & model, MimiCodec & codec, GenScheduler 
                    mmss(wall).c_str(), mmss(eta).c_str(), secs * 12.5 / wall, rate);
             fflush(stdout);
             return true;
-        }, &tm, &sched);
+        }, &tm, &sched, first_ref);
     } catch (const std::exception & e) {
         fprintf(stderr, "\ngeneration error: %s\n", e.what());
     }
     const double secs = (double) total / sr, wall = elapsed();
+    if (stats) stats->add(secs, wall);
     printf("\r100%%|%s| %.1fs, est %.1fs [%s, %.1f fps, %.2fx]        \n",
            bar(1, 24).c_str(), secs, est, mmss(wall).c_str(),
            wall > 0 ? secs * 12.5 / wall : 0.0, wall > 0 ? secs / wall : 0.0);
@@ -140,6 +204,37 @@ static void run_generation(BreezeModel & model, MimiCodec & codec, GenScheduler 
                tm.depth / tm.frames, tm.vocoder / tm.frames);
     }
     fflush(stdout);
+}
+
+// one generation run through an encoder into the sink, with the slot held for as long as it goes.
+// sse wraps the bytes as openai speech events, first_ref comes back with the codes a voice design
+// was anchored on, which is what a save_voice request stores
+static void stream_encoded(BreezeModel & model, MimiCodec & codec, GenScheduler & sched, const GenRequest & g,
+                           int sr, bool verbose, AudioEncoder & enc, bool sse, httplib::DataSink & sink,
+                           RtfStats * stats, ChunkRef * first_ref) {
+    std::string buf;
+    const auto flush = [&] {
+        if (buf.empty()) return true;
+        const std::string out = sse ? sse_audio_delta(buf) : buf;
+        buf.clear();
+        return sink.write(out.data(), out.size());
+    };
+    enc.begin(buf);
+    if (!flush()) return;
+    bool alive = true;
+    run_generation(model, codec, sched, g, sr, verbose,
+                   [&](const float * s, int n) {
+                       enc.write(s, n, buf);
+                       return alive = flush();
+                   },
+                   stats, first_ref);
+    if (alive) {
+        enc.finish(buf);
+        if (flush() && sse) {
+            const std::string done = sse_audio_done();
+            sink.write(done.data(), done.size());
+        }
+    }
 }
 
 // gives whatever manages the gpu a chance to make room first. it only advises: a failing
@@ -168,6 +263,8 @@ int run_server(const ServerOptions & opts) {
         return 1;
     }
     printf("backend: %s, sample rate: %d\n", model.backend.name(), model.cfg.sample_rate);
+    // read while the weights are still up, the health route also answers them after an unload
+    const std::string quant = model_quant(model);
     MimiCodec codec;
     codec.init(model);
     GenScheduler sched;
@@ -257,6 +354,8 @@ int run_server(const ServerOptions & opts) {
     httplib::Server svr;
     const int sr = model.cfg.sample_rate;
 
+    RtfStats stats;
+
     VoiceStore store;
     store.load_dir(opts.voices_dir, model.cfg.num_codebooks);
     store.add_routes(svr, model, codec, sched, opts.voices_dir);
@@ -266,16 +365,22 @@ int run_server(const ServerOptions & opts) {
     if (ws_port > 0) {
         const bool up = ws.start(opts.host, ws_port, [&](WsConn & c) {
             ws_connection(c, model, codec, store, sched, opts.chunk_first, opts.chunk_max, opts.split_chars);
-        });
+        }, opts.api_key);
         if (up) printf("websocket on ws://%s:%d\n", opts.host.c_str(), ws_port);
         else fprintf(stderr, "could not open the websocket port %d\n", ws_port);
     }
 
     svr.Get("/health", [&](const httplib::Request &, httplib::Response & res) {
+        char rtf[16];
+        snprintf(rtf, sizeof rtf, "%.2f", stats.avg());
         res.set_content("{\"status\":\"ok\",\"sample_rate\":" + std::to_string(sr) +
                         ",\"ws_port\":" + std::to_string(ws_port > 0 ? ws_port : 0) +
                         ",\"loaded\":" + (sched.resident() ? "true" : "false") +
                         ",\"busy\":" + (sched.slots_in_use() > 0 ? "true" : "false") +
+                        ",\"slots_in_use\":" + std::to_string(sched.slots_in_use()) +
+                        ",\"slots_total\":" + std::to_string(sched.parallel()) +
+                        ",\"quant\":\"" + quant + "\"" +
+                        ",\"rtf_avg\":" + std::string(rtf) +
                         ",\"idle_seconds\":" + std::to_string((long long) sched.idle_seconds()) + "}",
                         "application/json");
     });
@@ -284,7 +389,8 @@ int run_server(const ServerOptions & opts) {
     svr.Post("/v1/unload", [&](const httplib::Request &, httplib::Response & res) {
         if (!sched.unload()) {
             res.status = 409;
-            res.set_content("{\"error\":\"busy\"}", "application/json");
+            res.set_content(api_error_body("busy", "something is generating, unload when it finishes"),
+                            "application/json");
             return;
         }
         res.set_content("{\"loaded\":false}", "application/json");
@@ -294,7 +400,8 @@ int run_server(const ServerOptions & opts) {
     svr.Post("/v1/load", [&](const httplib::Request &, httplib::Response & res) {
         if (!sched.load()) {
             res.status = 503;
-            res.set_content("{\"error\":\"the model could not be loaded\"}", "application/json");
+            res.set_content(api_error_body("model_unavailable", "the model could not be loaded"),
+                            "application/json");
             return;
         }
         res.set_content("{\"loaded\":true}", "application/json");
@@ -309,6 +416,20 @@ int run_server(const ServerOptions & opts) {
             res.status = status;
             res.set_content(openai_error(err), "application/json");
             return;
+        }
+        if (!o.save_voice.empty()) {
+            if (!valid_voice_name(o.save_voice)) {
+                res.status = 400;
+                res.set_content(openai_error("save_voice can only use letters, digits, dash and underscore"),
+                                "application/json");
+                return;
+            }
+            if (!o.g.ref_audio.empty() || !o.g.ref_codes.empty()) {
+                res.status = 400;
+                res.set_content(openai_error("save_voice applies to a voice design, leave voice out"),
+                                "application/json");
+                return;
+            }
         }
         const int cost = sched.cost(o.g.cfg_scale);
         const GenScheduler::Take took = sched.take(cost);
@@ -327,41 +448,25 @@ int run_server(const ServerOptions & opts) {
         std::shared_ptr<AudioEncoder> enc = make_encoder(o.format, sr, sent, ctype);
 
         res.set_header("X-Sample-Rate", std::to_string(enc->sample_rate(sr)));
+        res.set_header("X-Channels", "1");
+        res.set_header("X-Sample-Format", sent == "mp3" ? "mp3" : "s16le");
         res.set_header("Cache-Control", "no-store");
         if (o.sse) ctype = "text/event-stream";
 
         const char * mode = o.g.ref_frames > 0 ? (o.g.instruction != GenRequest().instruction ? "direction" : "clone")
                                                : "design";
-        printf("gen  %s, %d chars, cfg %.1f, seed %d, openai %s%s%s\n", mode, (int) o.g.text.size(),
+        printf("gen  %s, %d chars, cfg %.1f, seed %d, openai %s%s%s%s\n", mode, (int) o.g.text.size(),
                o.g.cfg_scale, o.g.seed, sent.c_str(), sent != o.format ? " for " : "",
-               sent != o.format ? o.format.c_str() : "");
+               sent != o.format ? o.format.c_str() : "", o.save_voice.empty() ? "" : ", saving voice");
         fflush(stdout);
 
         res.set_chunked_content_provider(
-            ctype, [&model, &codec, &sched, g = o.g, sse = o.sse, enc, slot, sr, verbose = opts.verbose](
-                       size_t, httplib::DataSink & sink) {
-                std::string buf;
-                const auto flush = [&] {
-                    if (buf.empty()) return true;
-                    const std::string out = sse ? sse_audio_delta(buf) : buf;
-                    buf.clear();
-                    return sink.write(out.data(), out.size());
-                };
-                enc->begin(buf);
-                if (flush()) {
-                    bool alive = true;
-                    run_generation(model, codec, sched, g, sr, verbose, [&](const float * s, int n) {
-                        enc->write(s, n, buf);
-                        return alive = flush();
-                    });
-                    if (alive) {
-                        enc->finish(buf);
-                        if (flush() && sse) {
-                            const std::string done = sse_audio_done();
-                            sink.write(done.data(), done.size());
-                        }
-                    }
-                }
+            ctype, [&model, &codec, &sched, &store, &opts, &stats, g = o.g, sse = o.sse, enc, slot, sr,
+                    verbose = opts.verbose, save_name = o.save_voice](size_t, httplib::DataSink & sink) {
+                ChunkRef ref;
+                stream_encoded(model, codec, sched, g, sr, verbose, *enc, sse, sink, &stats, &ref);
+                if (!save_name.empty() && !ref.codes.empty())
+                    save_designed_voice(store, opts.voices_dir, save_name, std::move(ref), model, sr);
                 sink.done();
                 return true;
             });
@@ -420,40 +525,64 @@ int run_server(const ServerOptions & opts) {
             }
             // without this a bad clip quietly turns a clone into voice design
             if (!f.content.empty() && g.ref_codes.empty() && g.ref_audio.empty()) {
-                res.status = 400;
-                res.set_content("{\"error\":\"could not read ref_audio\"}", "application/json");
+                api_fail(res, 400, "invalid_request", "could not read ref_audio");
                 return;
             }
         }
         const std::string vid = field(req, "voice_id", "");
         if (!vid.empty() && !store.take(vid, g.ref_codes, g.ref_frames, g.ref_text)) {
-            res.status = 404;
-            res.set_content("{\"error\":\"unknown voice_id\"}", "application/json");
+            api_fail(res, 404, "voice_not_found", "unknown voice_id");
             return;
         }
         if (g.text.empty()) {
-            res.status = 400;
-            res.set_content("{\"error\":\"text is required\"}", "application/json");
+            api_fail(res, 400, "invalid_request", "text is required");
             return;
         }
 
-        res.set_header("X-Sample-Rate", std::to_string(sr));
-        res.set_header("X-Sample-Format", "s16le");
+        // response_format wraps the stream as a playable file, pcm keeps the raw bytes
+        const std::string format = field(req, "response_format", "pcm");
+        bool known = false;
+        for (const char * f : { "pcm", "wav", "mp3" }) known = known || format == f;
+        if (!known) {
+            api_fail(res, 400, "invalid_request", "response_format must be one of pcm, wav or mp3");
+            return;
+        }
+        std::string sent, ctype;
+        std::shared_ptr<AudioEncoder> enc = make_encoder(format, sr, sent, ctype);
+
+        // saving a design under a name, so later requests reuse it by voice_id
+        const std::string save_name = field(req, "save_voice", "");
+        if (!save_name.empty()) {
+            if (!valid_voice_name(save_name)) {
+                api_fail(res, 400, "invalid_request", "save_voice can only use letters, digits, dash and underscore");
+                return;
+            }
+            if (!g.ref_audio.empty() || !g.ref_codes.empty()) {
+                api_fail(res, 400, "invalid_request",
+                         "save_voice applies to a voice design, drop ref_audio and voice_id");
+                return;
+            }
+        }
+
+        res.set_header("X-Sample-Rate", std::to_string(enc->sample_rate(sr)));
+        res.set_header("X-Channels", "1");
+        res.set_header("X-Sample-Format", sent == "mp3" ? "mp3" : "s16le");
         res.set_header("Cache-Control", "no-store");
 
         const bool sent_ins = req.has_file("instruction") || req.has_param("instruction");
         const bool has_ref = !g.ref_audio.empty() || !g.ref_codes.empty();
         const char * mode = has_ref ? (sent_ins ? "direction" : "clone") : "design";
-        printf("gen  %s, %d chars, cfg %.1f, seed %d\n", mode, (int) g.text.size(), g.cfg_scale, g.seed);
+        printf("gen  %s, %d chars, cfg %.1f, seed %d, %s%s\n", mode, (int) g.text.size(), g.cfg_scale, g.seed,
+               sent.c_str(), save_name.empty() ? "" : ", saving voice");
         fflush(stdout);
 
         res.set_chunked_content_provider(
-            "audio/pcm",
-            [&model, &codec, &sched, g, slot, sr, verbose = opts.verbose](size_t, httplib::DataSink & sink) {
-                run_generation(model, codec, sched, g, sr, verbose, [&](const float * s, int n) {
-                    const std::vector<uint8_t> pcm = to_pcm16(s, n);
-                    return sink.write((const char *) pcm.data(), pcm.size());
-                });
+            ctype, [&model, &codec, &sched, &store, &opts, &stats, g, slot, sr, verbose = opts.verbose, enc,
+                    save_name](size_t, httplib::DataSink & sink) {
+                ChunkRef ref;
+                stream_encoded(model, codec, sched, g, sr, verbose, *enc, false, sink, &stats, &ref);
+                if (!save_name.empty() && !ref.codes.empty())
+                    save_designed_voice(store, opts.voices_dir, save_name, std::move(ref), model, sr);
                 sink.done();
                 return true;
             });
@@ -474,8 +603,7 @@ int run_server(const ServerOptions & opts) {
                    read_wav_buffer((const uint8_t *) f.content.data(), f.content.size(), sr, out);
         };
         if (!load("source", src)) {
-            res.status = 400;
-            res.set_content("{\"error\":\"a source wav file is required\"}", "application/json");
+            api_fail(res, 400, "invalid_request", "a source wav file is required");
             return;
         }
         std::string ref_text = field(req, "ref_text", "");
@@ -484,18 +612,15 @@ int run_server(const ServerOptions & opts) {
         const std::string vid = field(req, "voice_id", "");
         if (!vid.empty()) {
             if (!store.take(vid, vcodes, vframes, ref_text)) {
-                res.status = 404;
-                res.set_content("{\"error\":\"unknown voice_id\"}", "application/json");
+                api_fail(res, 404, "voice_not_found", "unknown voice_id");
                 return;
             }
         } else if (!load("ref_audio", ref)) {
-            res.status = 400;
-            res.set_content("{\"error\":\"ref_audio or voice_id is required\"}", "application/json");
+            api_fail(res, 400, "invalid_request", "ref_audio or voice_id is required");
             return;
         }
         if (ref_text.empty()) {
-            res.status = 400;
-            res.set_content("{\"error\":\"ref_text is required\"}", "application/json");
+            api_fail(res, 400, "invalid_request", "ref_text is required");
             return;
         }
 
@@ -525,12 +650,12 @@ int run_server(const ServerOptions & opts) {
             fflush(stdout);
             std::vector<uint8_t> pcm = to_pcm16(audio.data(), (int) audio.size());
             res.set_header("X-Sample-Rate", std::to_string(sr));
+            res.set_header("X-Channels", "1");
             res.set_header("X-Sample-Format", "s16le");
             res.set_content((const char *) pcm.data(), pcm.size(), "audio/pcm");
         } catch (const std::exception & e) {
             fprintf(stderr, "conversion error: %s\n", e.what());
-            res.status = 500;
-            res.set_content("{\"error\":\"conversion failed\"}", "application/json");
+            api_fail(res, 500, "internal_error", "conversion failed");
         }
     });
 
@@ -570,13 +695,29 @@ int run_server(const ServerOptions & opts) {
     }
     if (!opts.llm.empty()) add_llm_proxy(svr, opts.llm);
 
+    if (!opts.api_key.empty()) {
+        // checked before routing, so everything on the port is covered. health stays answerable
+        // for probes and an options preflight carries no credentials to check
+        svr.set_pre_routing_handler([&opts](const httplib::Request & req, httplib::Response & res) {
+            if (req.method == "OPTIONS" || req.path == "/health") return httplib::Server::HandlerResponse::Unhandled;
+            if (req.get_header_value("Authorization") == "Bearer " + opts.api_key)
+                return httplib::Server::HandlerResponse::Unhandled;
+            res.status = 401;
+            res.set_header("WWW-Authenticate", "Bearer");
+            res.set_content(api_error_body("unauthorized", "missing or invalid api key, send Authorization: Bearer <key>"),
+                            "application/json");
+            return httplib::Server::HandlerResponse::Handled;
+        });
+        printf("api key: required\n");
+    }
+
     if (!opts.cors.empty()) {
         // post routing hits every response, errors and the chunked stream included
         svr.set_post_routing_handler([&](const httplib::Request & req, httplib::Response & res) {
             const std::string origin = cors_origin(opts.cors, req);
             if (origin.empty()) return;
             res.set_header("Access-Control-Allow-Origin", origin);
-            res.set_header("Access-Control-Expose-Headers", "X-Sample-Rate, X-Sample-Format");
+            res.set_header("Access-Control-Expose-Headers", "X-Sample-Rate, X-Channels, X-Sample-Format");
             if (origin != "*") res.set_header("Vary", "Origin");
         });
         // an origin off the list still gets a 204, just without the header, so the browser refuses it

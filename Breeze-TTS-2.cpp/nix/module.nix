@@ -94,6 +94,10 @@ let
 		"--before-load"
 		(systemdArg cfg.beforeLoad)
 	]
+	++ lib.optionals (cfg.apiKey != null) [
+		"--api-key"
+		(systemdArg cfg.apiKey)
+	]
 	++ cfg.extraArgs;
 
 	# ExecStart is one string: a value with spaces has to arrive as one argument,
@@ -139,7 +143,7 @@ in
 		host = lib.mkOption {
 			type = lib.types.str;
 			default = "127.0.0.1";
-			description = "Interface to bind. The server does not authenticate; anything beyond 127.0.0.1 needs something in front handling access control.";
+			description = "Interface to bind. Unauthenticated unless apiKey is set; anything beyond 127.0.0.1 needs the key or something in front handling access control.";
 		};
 
 		port = lib.mkOption {
@@ -184,6 +188,12 @@ in
 			default = null;
 			example = "/run/current-system/sw/bin/gpu-broker make-room --for breeze-tts";
 			description = "Shell command run before every model load, startup included (--before-load), so whatever manages a shared GPU can make room first. Advisory: a failing command is logged and the load goes ahead. Use an absolute path, the unit's PATH is minimal.";
+		};
+
+		apiKey = lib.mkOption {
+			type = lib.types.nullOr lib.types.str;
+			default = null;
+			description = "Require Authorization: Bearer <key> on every request but GET /health, on the HTTP and the WebSocket port both (--api-key). null leaves the server open as before. The key lands in the unit's command line, visible in /proc; for a hidden one pass --api-key with no value through extraArgs and set BREEZE_API_KEY in the environment instead. The browser UI cannot send the header, so keep webui off here or put a proxy that injects the header in front.";
 		};
 
 		extraArgs = lib.mkOption {

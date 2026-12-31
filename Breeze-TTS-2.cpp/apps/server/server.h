@@ -23,6 +23,7 @@ struct ServerOptions {
     bool lazy = false;   // start with the model off the gpu, the first request loads it
     std::string before_load; // shell command run before every load, so something can make room on the gpu
     std::string cors; // empty turns cors off, "*" allows any origin, otherwise a comma separated allowlist
+    std::string api_key; // when set, every request but /health needs Authorization: Bearer <key>
     bool talk = false; // the voice call demo at /talk
     std::string llm; // openai compatible base url the demo talks to, proxied under /llm/
     std::string tyger = "ws://127.0.0.1:8765/ws"; // where the demo finds tyger-server

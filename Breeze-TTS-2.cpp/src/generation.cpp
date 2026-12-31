@@ -380,7 +380,7 @@ bool GenSession::speak(const std::string & text, const AudioCallback & cb, GenTi
 // long text is generated piece by piece, each one carrying the same reference so the voice does
 // not change at the seams
 void generate(BreezeModel & m, MimiCodec & codec, const GenRequest & req, const AudioCallback & cb,
-              GenTimings * timings, GenScheduler * sched) {
+              GenTimings * timings, GenScheduler * sched, ChunkRef * first_ref) {
     GenTimings sink;
     GenTimings & tm = timings ? *timings : sink;
 
@@ -395,6 +395,12 @@ void generate(BreezeModel & m, MimiCodec & codec, const GenRequest & req, const 
 
     for (const std::string & part : parts)
         if (!s.speak(part, cb, &tm)) return;
+
+    if (first_ref && s.has_anchor()) {
+        first_ref->codes = s.anchor_codes();
+        first_ref->n_frames = s.anchor_frames();
+        first_ref->text = s.anchor_text();
+    }
 }
 
 const char * warm_up_text() {

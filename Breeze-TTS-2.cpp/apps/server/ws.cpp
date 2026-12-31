@@ -166,7 +166,7 @@ bool WsConn::recv(std::string & out, bool & binary) {
 
 WsServer::~WsServer() { stop(); }
 
-bool WsServer::start(const std::string & host, int port, Handler h) {
+bool WsServer::start(const std::string & host, int port, Handler h, const std::string & api_key) {
 #ifdef _WIN32
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
@@ -187,6 +187,7 @@ bool WsServer::start(const std::string & host, int port, Handler h) {
     }
     m_listen = (uint64_t) s;
     m_handler = std::move(h);
+    m_api_key = api_key;
     m_running = true;
     m_thread = std::thread([this] { accept_loop(); });
     return true;
@@ -198,8 +199,60 @@ void WsServer::stop() {
     if (m_thread.joinable()) m_thread.join();
 }
 
+static std::string url_decode(const std::string & s) {
+    const auto hex = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    std::string out;
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] == '%' && i + 2 < s.size()) {
+            const int hi = hex(s[i + 1]), lo = hex(s[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out += (char) (hi << 4 | lo);
+                i += 2;
+                continue;
+            }
+        }
+        out += s[i] == '+' ? ' ' : s[i];
+    }
+    return out;
+}
+
+// Authorization: Bearer <key>, or a key= query parameter, which is what a browser websocket can manage
+static bool ws_authorized(const std::string & req, const std::string & lower, const std::string & api_key) {
+    const size_t at = lower.find("\r\nauthorization:");
+    if (at != std::string::npos) {
+        const size_t b = req.find_first_not_of(" \t", at + 16);
+        const size_t e = req.find("\r\n", b);
+        if (b == std::string::npos || e == std::string::npos) return false;
+        const std::string value = req.substr(b, e - b);
+        // the scheme is case insensitive, the key is not
+        std::string scheme = value.substr(0, 7);
+        for (char & c : scheme) c = (char) tolower((unsigned char) c);
+        return scheme == "bearer " && value.size() > 7 && value.substr(7) == api_key;
+    }
+    const size_t line = lower.find("\r\n");
+    const std::string request_line = lower.substr(0, line == std::string::npos ? lower.size() : line);
+    const size_t query = request_line.find('?');
+    if (query == std::string::npos) return false;
+    size_t at2 = query;
+    while ((at2 = request_line.find("key=", at2)) != std::string::npos) {
+        const char before = request_line[at2 - 1];
+        at2 += 4;
+        // only a real parameter name counts, so "monkey=" is not a key
+        if (before != '?' && before != '&') continue;
+        const size_t b = at2;
+        const size_t e = request_line.find_first_of(" &", b);
+        return url_decode(req.substr(b, (e == std::string::npos ? request_line.size() : e) - b)) == api_key;
+    }
+    return false;
+}
+
 // reads the upgrade request and answers it, leaving the socket talking websocket
-static bool handshake(SOCKET s) {
+static bool handshake(SOCKET s, const std::string & api_key) {
     std::string req;
     char buf[1024];
     while (req.find("\r\n\r\n") == std::string::npos) {
@@ -210,6 +263,22 @@ static bool handshake(SOCKET s) {
     // header names are case insensitive, and browsers do not agree on the casing
     std::string lower = req;
     for (char & c : lower) c = (char) tolower((unsigned char) c);
+
+    if (!api_key.empty() && !ws_authorized(req, lower, api_key)) {
+        const char * body = "{\"error\":{\"code\":\"unauthorized\",\"message\":"
+                            "\"missing or invalid api key, send Authorization: Bearer <key> "
+                            "or a key= query parameter\"}}";
+        char head[128];
+        snprintf(head, sizeof head,
+                 "HTTP/1.1 401 Unauthorized\r\n"
+                 "Content-Type: application/json\r\n"
+                 "WWW-Authenticate: Bearer\r\n"
+                 "Content-Length: %zu\r\n\r\n", strlen(body));
+        const std::string res = std::string(head) + body;
+        ::send(s, res.data(), (int) res.size(), 0);
+        return false;
+    }
+
     const size_t at = lower.find("sec-websocket-key:");
     if (at == std::string::npos) return false;
     size_t b = req.find_first_not_of(" \t", at + 18);
@@ -235,7 +304,7 @@ void WsServer::accept_loop() {
         int yes = 1;
         setsockopt(c, IPPROTO_TCP, TCP_NODELAY, (const char *) &yes, sizeof yes);
         std::thread([this, c] {
-            if (handshake(c)) {
+            if (handshake(c, m_api_key)) {
                 WsConn conn((uint64_t) c);
                 m_handler(conn);
             } else {

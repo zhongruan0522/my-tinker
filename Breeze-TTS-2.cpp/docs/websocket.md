@@ -24,6 +24,13 @@ without being told:
 ws://127.0.0.1:8081
 ```
 
+When the server runs with `--api-key`, the upgrade request has to carry the key,
+or it is answered `401` and closed. The usual header works:
+`Authorization: Bearer <key>`. Browsers cannot set headers on a WebSocket, so a
+`key=` query parameter is accepted too, `ws://127.0.0.1:8081?key=<key>`. See
+[Authentication](server.md#authentication) in the HTTP docs for what the flag
+does.
+
 **Text frames are JSON control messages, binary frames are audio.** WebSocket
 already distinguishes the two at the framing layer, so audio needs no envelope
 and no base64. The audio is headerless signed 16 bit little endian mono PCM at

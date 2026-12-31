@@ -126,6 +126,8 @@ std::string parse_openai_speech(const std::string & body, VoiceStore & store, in
     if (stream == "sse") out.sse = true;
     else if (!stream.empty() && stream != "audio") return "stream_format must be audio or sse";
 
+    if (!str_field(root, "save_voice", out.save_voice)) return "save_voice must be a string";
+
     // the native knobs ride along as extra fields, model and speed are accepted and ignored
     double cfg = g.cfg_scale, seed = g.seed, temp = 0, top_k = 0, top_p = 0, rep = 0, max_tok = 0;
     double split = split_chars;

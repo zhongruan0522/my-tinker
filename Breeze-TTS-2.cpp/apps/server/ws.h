@@ -42,7 +42,9 @@ public:
     using Handler = std::function<void(WsConn &)>;
 
     ~WsServer();
-    bool start(const std::string & host, int port, Handler h);
+    // api_key, when set, has the upgrade request answer 401 unless it carries it as
+    // Authorization: Bearer <key> or a key= query parameter, which is what browsers can manage
+    bool start(const std::string & host, int port, Handler h, const std::string & api_key = std::string());
     void stop();
 
 private:
@@ -50,6 +52,7 @@ private:
 
     uint64_t m_listen = 0;
     Handler m_handler;
+    std::string m_api_key;
     std::thread m_thread;
     std::atomic<bool> m_running{false};
 };
