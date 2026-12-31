@@ -32,9 +32,9 @@
     "@cherrystudio/remote-protocol": "workspace:*",
     "@libp2p/crypto": "5.2.2",
     "@libp2p/interface": "3.5.0",
-    "@libp2p/noise": "17.0.14",
+    "@libp2p/noise": "17.0.16",
     "@libp2p/peer-id": "6.0.20",
-    "@libp2p/utils": "7.4.8",
+    "@libp2p/utils": "7.4.9",
     "json-rpc-2.0": "1.8.1"
   },
   "devDependencies": {
