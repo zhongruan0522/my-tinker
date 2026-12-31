@@ -162,7 +162,8 @@ jobs:
           done
           # 构建机上只有 Vulkan SDK 的目录里带 vulkan-1.dll
           PATH="$(cygpath -u "$VULKAN_SDK")/Bin:$PATH" "build/$name/breeze-server.exe" --help
-          7z a -bso0 -bsp0 "$name.zip" "build/$name"
+          # 在 build 目录内压缩，压缩包的顶层目录才是包本身
+          (cd build && 7z a -bso0 -bsp0 "../$name.zip" "$name")
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
@@ -286,7 +287,8 @@ jobs:
             if echo "$deps" | grep -qiE "cudart|vcruntime|msvcp|libggml"; then echo "$f is not self contained"; exit 1; fi
           done
           "build/$name/breeze-server.exe" --help
-          7z a -bso0 -bsp0 "$name.zip" "build/$name"
+          # 在 build 目录内压缩，压缩包的顶层目录才是包本身
+          (cd build && 7z a -bso0 -bsp0 "../$name.zip" "$name")
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
