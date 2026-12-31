@@ -76,9 +76,15 @@ updates:
       - dependency-name: "@plantuml/mcp-js"
       - dependency-name: "@radix-ui/react-collapsible"
       - dependency-name: "@radix-ui/react-presence"
-      - dependency-name: "@tiptap/extension-drag-handle"
-      - dependency-name: "@tiptap/extension-list"
-      - dependency-name: "@tiptap/markdown"
+      # 以下依赖由 pnpm-workspace.yaml 的 overrides 固定协同版本，或需与原生制品/测试基线
+      # 一并升级；单独提升会打破版本一致性或重现已验证的回归，需手动批量更新
+      - dependency-name: "better-sqlite3"
+      - dependency-name: "@codemirror/*"
+      - dependency-name: "@opentelemetry/*"
+      - dependency-name: "@tanstack/react-virtual"
+      - dependency-name: "@tiptap/*"
+      - dependency-name: "@napi-rs/canvas*"
+      - dependency-name: "tar"
 
   - package-ecosystem: "npm"
     directory: "/rikkahub/web-ui"
