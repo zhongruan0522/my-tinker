@@ -1,0 +1,14 @@
+## Workbuddy
+
+安装方法：
+~~~shell
+git clone <地址>
+su - <magpie运行的用户>
+cd <地址>
+magpie plugin add /workspace/magpie-plugins/packages/workbuddy
+magpie plugin
+~~~
+
+上游更新commit-id：https://github.com/magpie-community/plugins/commit/f8350d407943e4ce5fc2c49ff3f3b46a9006d26e
+
+基于上述ID做了点请求头剥离

@@ -43,7 +43,7 @@ jobs:
         with:
           ref: ${{ env.BUILD_SHA }}
       # pnpm 版本由 cherry-studio/package.json 的 packageManager 字段约束
-      - uses: pnpm/action-setup@v5
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: cherry-studio/package.json
       - uses: actions/setup-node@v7
@@ -110,7 +110,7 @@ jobs:
 #         with:
 #           ref: ${{ env.BUILD_SHA }}
 #       # pnpm 版本由 cherry-studio/package.json 的 packageManager 字段约束
-#       - uses: pnpm/action-setup@v5
+#       - uses: pnpm/action-setup@v6
 #         with:
 #           package_json_file: cherry-studio/package.json
 #       - uses: actions/setup-node@v7
