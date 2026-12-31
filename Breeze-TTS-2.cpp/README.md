@@ -116,15 +116,24 @@ Vulkan 保持默认，原因和分阶段数字见 [docs/build.md](docs/build.md#
 
 ## 下载
 
-预编译的 Linux x64 Vulkan 便携包在 [Last-Breeze-TTS 预发行版](https://github.com/zhongruan0522/my-tinker/releases/tag/Last-Breeze-TTS)，由云端工作流随主分支滚动更新。它在 NVIDIA、AMD 和 Intel 显卡上运行，除了较新的显卡驱动之外不需要安装任何东西，没有 GPU 时回退到 CPU。解包，从[权重](#权重)一节取一个模型，然后运行：
+预编译的便携包在 [Last-Breeze-TTS 预发行版](https://github.com/zhongruan0522/my-tinker/releases/tag/Last-Breeze-TTS)，由云端工作流随主分支滚动更新：
+
+| 包 | 显卡 | 说明 |
+| --- | --- | --- |
+| `linux-x64-vulkan` | NVIDIA、AMD、Intel | 需要系统里有 Vulkan 加载器，任何装好显卡驱动的桌面都已经有了（Debian 和 Ubuntu 上的包名是 `libvulkan1`） |
+| `windows-x64-vulkan` | NVIDIA、AMD、Intel | `vulkan-1.dll` 由显卡驱动提供 |
+| `windows-x64-cuda` | NVIDIA，Turing 及之后 | CUDA 运行时已静态链接，cuBLAS 的 DLL 在包内 |
+| `linux-x64-cuda` | NVIDIA，Turing 及之后 | CUDA 运行库与 cuBLAS 的共享库在包内 |
+
+四个包除了较新的显卡驱动之外都不需要安装任何东西，没有 GPU 时回退到 CPU。解包，从[权重](#权重)一节取一个模型，然后运行（Windows 上是 `breeze-server.exe`）：
 
 ```
 breeze-server breeze-tts-2-q8_0.gguf --webui
 ```
 
-然后打开 http://localhost:8080/。CPU 侧需要 AVX2，大约 2013 年之后的任何 x64 CPU 都有。Linux 上需要安装 Vulkan 加载器，任何装好显卡驱动的桌面都已经有了（Debian 和 Ubuntu 上的包名是 `libvulkan1`）。
+然后打开 http://localhost:8080/。CPU 侧需要 AVX2，大约 2013 年之后的任何 x64 CPU 都有。
 
-包内附带 `breeze-cli`、`breeze-convert`、`breeze-quantize`、`libbreeze.so`、`include/` 头文件、`docs/` 与 `LICENSE`。
+包内附带 `breeze-cli`、`breeze-convert`、`breeze-quantize`、`libbreeze`（Windows 上是 `breeze.dll`）、`include/` 头文件、`docs/` 与 `LICENSE`。
 
 ## 构建
 

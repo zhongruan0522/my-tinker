@@ -7,6 +7,7 @@
 | CMake | 3.19 及以上 |
 | C++17 编译器 | mingw-w64（winlibs UCRT）、MSVC、gcc 或 clang |
 | Vulkan SDK | 仅 GPU 后端需要，提供编译着色器的 `glslc` |
+| CUDA 工具包 12.x | 仅 `-DBREEZE_CUDA=ON` 需要，Windows 上还要 MSVC |
 | Ninja | 可选，但比默认生成器快得多 |
 | Python 3.9+ | 仅用于把权重转换为 GGUF |
 
@@ -30,7 +31,16 @@ git -C third_party/shine checkout --detach <SHINE_SHA>
 
 ## 正式构建与发布
 
-构建、打包、预发行发布一律由云端工作流执行，不要在本地跑完整构建。主分支上触及本目录的 push 直接触发，`*.md`、`docs/`、`LICENSE` 的改动不会触发；补跑用 `gh workflow run breeze-tts-build.yml`。产物在 `Last-Breeze-TTS` 预发行版中，是面向 Linux x64 的 Vulkan 便携包，解包即用。
+构建、打包、预发行发布一律由云端工作流执行，不要在本地跑完整构建。主分支上触及本目录的 push 直接触发，`*.md`、`docs/`、`LICENSE` 的改动不会触发；补跑用 `gh workflow run breeze-tts-build.yml`。产物在 `Last-Breeze-TTS` 预发行版中，都是解包即用的便携包：
+
+| 包 | 后端 | 显卡 | 运行需要 |
+| --- | --- | --- | --- |
+| `linux-x64-vulkan` | Vulkan | NVIDIA、AMD、Intel | 较新的显卡驱动，Linux 上还需 Vulkan 加载器 |
+| `windows-x64-vulkan` | Vulkan | NVIDIA、AMD、Intel | 较新的显卡驱动，`vulkan-1.dll` 由驱动提供 |
+| `windows-x64-cuda` | CUDA | NVIDIA，Turing 及之后 | 较新的 NVIDIA 驱动；CUDA 运行时已静态链接，cuBLAS 的两个 DLL 在包内 |
+| `linux-x64-cuda` | CUDA | NVIDIA，Turing 及之后 | 较新的 NVIDIA 驱动；CUDA 运行库与 cuBLAS 的共享库在包内 |
+
+两个 CUDA 包面向 Turing 及之后的架构编译（sm_75 及以上），覆盖 RTX 20 系到 RTX 50 系，更早的 NVIDIA 显卡用 Vulkan 包。CUDA 包要附带 cuBLAS，压缩后约 1.2 GB，Vulkan 包约 70 MB。某个后端的构建失败不影响其余包发布。
 
 ## 本地最小化验证
 
@@ -76,14 +86,22 @@ Vulkan 保持默认。它在 Q4_K 上略快，F16 上持平，而且不需要任
 
 CUDA 过去远远落后，只有约 0.6x，原因有两个，现在都已修复：
 
-- **CUDA graph 从未被编入。** ggml 只在被 llama.cpp 构建时才默认开启它，所以 `BREEZE_CUDA` 现在会把它打开。深度解码器每帧回放一个固定图，耗时从 55 ms 降到 23 ms。要对比，可设置 `GGML_CUDA_DISABLE_GRAPHS=1`。
+- **CUDA graph 从未被编入。** ggml 只在被 llama.cpp 构建时才默认开启它，所以 `BREEZE_CUDA` 现在会把它打开。深度解码器每帧回放一个固定图，耗时从 55 ms 降到 23 ms。要对比，把根 `CMakeLists.txt` 里的 `GGML_CUDA_GRAPHS` 改为 `OFF` 重新构建。
 - **CUDA 的 `conv_transpose_1d` 核是逐采样点循环。** 100 帧解码要花约 1.6 s。声码器现在用矩阵乘加重叠相加来上采样，在 CUDA 上从每帧 62 ms 降到 7 ms，在 Vulkan 上从 12 ms 降到 6 ms。再让它在各次刷新之间保留状态，又进一步降到约 3.5 ms 和 2.3 ms。
 
 主干仍然是两者的差距所在，因为它每帧都要构建新图，CUDA 无法回放。目前只有深度解码器完整享受到了 graph 的好处。
 
 Tensor core 的速度，包括解锁后的显卡，也只作用于大批量的矩阵乘：主干预填充和声码器。深度解码与主干解码每次只乘一到两行，走的是跳过 tensor core 的路径，受限于从显存读取权重的速度。这就是为什么无论哪个后端，更小的深度解码器类型都是最快的选项：F16 在深度解码上每帧约花 42 ms，而 F16 搭配 Q4_K 深度解码器只要约 25 ms。
 
+RTX 4050 Laptop 6 GB 上，两个后端在 Q8_0 上速度相当：用 `windows-x64-vulkan` 与 `windows-x64-cuda` 两个包交错各测三次，每帧合计的中位数分别是 56.9 ms 和 57.9 ms，深度解码同为约 40 ms，CUDA 多出的时间全在声码器（5.1 ms 对 3.5 ms）。
+
 模型选择、多流并行与调优见 [performance.md](performance.md)。
+
+### Vulkan 显存分配
+
+ggml-vulkan 申请显存时优先选择 host-visible 的显存类型，好处是 CPU 可以直接写入这类缓冲区。Windows 在显存紧张的显卡上会把其中较大的分配悄悄放进系统内存，进程的专用显存计数看起来仍然正常，但权重每次读取都要经过 PCIe。RTX 4050 Laptop 6 GB 上，Q8_0 因此每帧深度解码约 550 ms，整帧只有约 0.12x 实时，`GGML_VK_PERF_LOGGER` 显示单次矩阵向量乘从正常的约 30 µs 变成约 780 µs；同一台机器上的 Q4_K 则不受影响。
+
+所以 `Backend::init` 在环境里没有 `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM` 时把它设为 `1`，让所有缓冲区只从显存分配。权重只在加载时写入一次，KV 缓存从不由 CPU 读写，所以这不损失任何速度：同一张卡上 Q8_0 的深度解码降到每帧 37.5 ms，整帧 1.56x。需要恢复 ggml 上游的行为时设 `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=0`。显存确实放不下时，换更小的量化或用 `--te-cpu`。
 
 ## 产物
 
@@ -125,6 +143,8 @@ $env:PATH = "C:\path\to\mingw64\bin;" + $env:PATH
 ```
 
 **找不到 Vulkan 设备**通常是显卡驱动过旧，或在容器、远程会话里没有 GPU 直通。这不会致命，模型会改为在 CPU 上加载，只是很慢。
+
+**Windows 上慢得离谱，每帧深度解码几百毫秒，显存占用看起来却正常**，是 host-visible 显存被放进了系统内存，见 [Vulkan 显存分配](#vulkan-显存分配)。确认环境里没有把 `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM` 设成 `0`，旧的构建则手动设为 `1`。
 
 **生成时显存不足**：换更小的量化。Q4_K 约需 3 GB 显存，F16 约需 7 GB。见 [models.md](models.md)。
 

@@ -60,6 +60,11 @@ set(BREEZE_SOURCES
 add_library(breeze_core STATIC ${BREEZE_SOURCES})
 target_include_directories(breeze_core PUBLIC include)
 target_link_libraries(breeze_core PUBLIC ggml)
+# msvc reads sources and string literals in the ansi code page unless told otherwise,
+# which mangles the utf-8 punctuation in the text splitter and the progress bar
+if(MSVC)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
+endif()
 
 # make mingw binaries self contained so they do not pick up stray runtime DLLs
 if(MINGW)
