@@ -7,7 +7,7 @@ vi.mock('systeminformation', () => ({ uuid: vi.fn() }))
 afterEach(() => vi.resetAllMocks())
 
 function systemIdentity(os: string) {
-  return { os, hardware: 'unused-serial', macs: ['00:11:22:33:44:55'] }
+  return { os, hardware: 'unused-serial', macs: ['00:11:22:33:44:55'], disks: [] }
 }
 
 it('normalizes equivalent system IDs into the same machine code', async () => {
