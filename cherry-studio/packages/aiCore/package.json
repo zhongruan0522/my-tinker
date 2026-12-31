@@ -87,7 +87,7 @@
   "devDependencies": {
     "@cherrystudio/ai-sdk-provider": "workspace:*",
     "@types/node": "^24.10.4",
-    "oxlint": "1.98.0",
+    "oxlint": "1.100.0",
     "tsdown": "^0.23.11",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^5.1.2"
