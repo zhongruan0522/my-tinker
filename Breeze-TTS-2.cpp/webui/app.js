@@ -752,6 +752,26 @@ function renderLibrary() {
 libFilter.addEventListener("input", renderLibrary);
 document.getElementById("librefresh").addEventListener("click", loadVoices);
 
+// frees the gpu on demand, the next request after this loads the model back first
+const unloadBtn = document.getElementById("unload");
+unloadBtn.addEventListener("click", async () => {
+  unloadBtn.disabled = true;
+  setStatus("status.unloading");
+  try {
+    const res = await fetch("/v1/unload", { method: "POST" });
+    const body = await res.json();
+    if (!res.ok) {
+      if (res.status === 409) setStatus("status.unloadBusy");
+      else setStatus("status.error", { msg: body.error || res.status });
+    } else {
+      setStatus("status.unloaded");
+    }
+  } catch (e) {
+    setStatus("status.error", { msg: e.message });
+  }
+  unloadBtn.disabled = false;
+});
+
 async function loadHealth() {
   try {
     const r = await fetch("/health");

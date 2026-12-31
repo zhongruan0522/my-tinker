@@ -12,9 +12,12 @@
   <header>
     <div class="head-top">
       <h1>BREEZE-TTS-2.CPP</h1>
-      <div class="lang" role="group" data-i18n-aria="lang.label" aria-label="Language">
-        <button type="button" data-lang="en" aria-pressed="true">EN</button>
-        <button type="button" data-lang="zh" aria-pressed="false">中文</button>
+      <div class="head-actions">
+        <button id="unload" type="button" class="ghost" data-i18n="btn.unload">UNLOAD MODEL WEIGHTS</button>
+        <div class="lang" role="group" data-i18n-aria="lang.label" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="zh" aria-pressed="false">中文</button>
+        </div>
       </div>
     </div>
     <p class="sub" data-i18n="header.sub">open-weight bilingual text to speech, running on ggml. voice design, cloning,
