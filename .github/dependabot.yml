@@ -2,6 +2,8 @@
 # - github-actions：根目录 .github/workflows 引用的 Action 版本
 # - npm：Cherry Studio pnpm 工作区（Electron 应用）与 RikkaHub web-ui 前端
 # - gradle：RikkaHub Android（gradle/libs.versions.toml 与各模块依赖声明）
+# - pip：Breeze-TTS-2.cpp 权重转换脚本依赖（scripts/requirements.txt）
+# - nix：Breeze-TTS-2.cpp flake.lock 输入（nixpkgs、flake-utils）
 # 安全警报（Dependabot Alerts）与自动安全修复在仓库 Settings → Code security 中开启
 version: 2
 updates:
@@ -109,3 +111,30 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  - package-ecosystem: "pip"
+    directory: "/Breeze-TTS-2.cpp/scripts"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      pip-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # 仅跟踪 flake.lock 输入；flake.nix 与构建工作流中固定 commit 的 ggml / shine
+  # 不在 Dependabot 能力范围内，随上游同步手动更新
+  - package-ecosystem: "nix"
+    directory: "/Breeze-TTS-2.cpp"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: "scope"
