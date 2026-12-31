@@ -41,3 +41,6 @@
 -dontwarn org.slf4j.**
 -dontwarn org.apache.logging.log4j.**
 -dontwarn org.ietf.jgss.**
+
+# kotlinx-datetime 的时区实现引用了 Android 不提供的桌面 JDK 类。
+-dontwarn java.time.zone.ZoneRulesProvider
