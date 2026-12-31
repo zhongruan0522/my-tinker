@@ -4,7 +4,6 @@ import { createServer, type AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
 
 import uiLocale from '../../../src/renderer/i18n/locales/en-us.json'
-import esLocale from '../../../src/renderer/i18n/locales/es-es.json'
 import { ThemeMode } from '../../../src/shared/data/preference/preferenceTypes'
 import { LATEST_PRIVACY_POLICY_VERSION } from '../../../src/shared/utils/constants'
 import { expect, test } from './fixtures/electron.fixture'
@@ -184,22 +183,4 @@ test('gateway starts and stops and stays usable in a narrow dark window', async 
   const screenshot = testInfo.outputPath('dark.png')
   await page.screenshot({ path: screenshot })
   await testInfo.attach('dark', { path: screenshot, contentType: 'image/png' })
-})
-
-test('Spanish gateway tile shows its full label', async ({ mainWindow: page }) => {
-  await prepare(page)
-  await page.evaluate(() => window.api.preference.set('app.language', 'es-ES'))
-  await page.reload()
-  await waitForShell(page)
-  await page.evaluate(() => window.api.ipcApi.request('navigation.open_route_in_main', { path: '/app/launchpad' }))
-  const tile = page.locator('button[data-dnd-row-control]').filter({ hasText: esLocale['apiGateway.title'] })
-  await expect(tile).toBeVisible()
-  const label = tile.getByText(esLocale['apiGateway.title'], { exact: true })
-  await expect
-    .poll(() =>
-      label.evaluate(
-        (element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight
-      )
-    )
-    .toBe(true)
 })

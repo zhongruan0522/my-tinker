@@ -15,7 +15,7 @@ function makeScope(): RequestScope {
     model: { id: 'm1' } as never,
     provider: { id: 'p1' } as never,
     capabilities: undefined,
-    sdkConfig: { providerId: 'p1' as never, providerOptionsKey: 'p1', providerSettings: {}, modelId: 'm1' },
+    sdkConfig: {} as never,
     replayRouteId: 'fixture-route',
     endpointType: undefined,
     aiSdkProviderId: 'openai-compatible',

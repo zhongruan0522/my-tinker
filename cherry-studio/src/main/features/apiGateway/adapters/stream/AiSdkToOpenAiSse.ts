@@ -111,7 +111,6 @@ export class AiSdkToOpenAiSse extends BaseStreamAdapter<OpenAiCompatibleChunk> {
   private toolCalls: Map<string, ToolCallState> = new Map()
   private currentToolCallIndex = 0
   private finishReason: OpenAiFinishReason = null
-  private reasoningContent = ''
 
   override getMessageId(): string {
     return `chatcmpl-${this.state.messageId}`
@@ -268,9 +267,6 @@ export class AiSdkToOpenAiSse extends BaseStreamAdapter<OpenAiCompatibleChunk> {
 
   private emitReasoningDelta(reasoningContent: string): void {
     if (!reasoningContent) return
-
-    // Track reasoning content
-    this.reasoningContent += reasoningContent
 
     // Also track in state blocks for non-streaming response
     let thinkingBlock = this.state.blocks.get(-1) // Use -1 for thinking block

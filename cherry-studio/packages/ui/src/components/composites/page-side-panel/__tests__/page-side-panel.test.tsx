@@ -144,7 +144,7 @@ describe('PageSidePanel', () => {
       await user.tab({ shift: true })
       expect(last).toHaveFocus()
       expect(screen.queryByRole('button', { name: 'Background action' })).not.toBeInTheDocument()
-      expect(dialog).toContainElement(document.activeElement as HTMLElement)
+      expect(dialog.contains(document.activeElement)).toBe(true)
     })
 
     it('allows a nested dialog to close without dismissing the panel and restores its trigger focus', async () => {
