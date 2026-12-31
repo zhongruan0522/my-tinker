@@ -182,9 +182,11 @@ function setupTooltipOrphanSweeper(): void {
             maybeSweep(node) // 刚关闭，重新走 closed 窗口
             return
           }
-          // 内容里可能有多个 role=tooltip（用户内容自身可含）：任一 id 被 trigger 引用即活实例；
-          // 无候选（数组为空）时 every 恒真，必须保留 length 判断以免误删
-          const tooltipIds = Array.from(node.querySelectorAll<HTMLElement>('[role="tooltip"][id]'))
+          // Radix 1.5 把 role/id 放在 content 自身；用户内容也可能自带 role=tooltip，任一 id 被引用即活实例
+          const tooltipIds = [
+            ...(node.matches('[role="tooltip"][id]') ? [node] : []),
+            ...Array.from(node.querySelectorAll<HTMLElement>('[role="tooltip"][id]'))
+          ]
             .map((el) => el.id)
             .filter(Boolean)
           // 仍被定位即活实例；不能只看 aria 引用——trigger 自带 aria-describedby 会覆盖 Radix 的引用

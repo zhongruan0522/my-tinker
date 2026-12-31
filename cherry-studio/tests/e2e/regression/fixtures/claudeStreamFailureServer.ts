@@ -17,7 +17,9 @@ export async function startClaudeStreamFailureServer(
         response: { content: partialText + 'This continuation must never reach the client.' },
         chunkSize: partialText.length,
         // Hold the next delta until Playwright has seen the first one and cuts the connection.
-        recordedTimings: { ttftMs: 0, interChunkDelaysMs: [0, 0, 60_000], totalDurationMs: 60_000 }
+        recordedTimings: { ttftMs: 0, interChunkDelaysMs: [0, 0, 60_000], totalDurationMs: 60_000 },
+        // aimock only replays recorded gaps when a replay speed is set.
+        replaySpeed: 1
       },
       {
         match: { model: modelId, userMessage: recoveryPrompt, predicate: ({ stream }) => stream === true },

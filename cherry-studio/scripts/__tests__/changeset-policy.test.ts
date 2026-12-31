@@ -212,7 +212,7 @@ describe('changeset release policy', () => {
     const result = check()
 
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain('could not parse changeset')
+    expect(result.stderr).toContain('Could not parse changeset')
   })
 
 })

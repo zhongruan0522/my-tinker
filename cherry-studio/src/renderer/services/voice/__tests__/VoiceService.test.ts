@@ -193,8 +193,8 @@ describe('VoiceService state ownership', () => {
       expect(await service.readSpeechPreferenceInput()).toEqual({ modelId, voice, language: initialLanguage, speed: 1 })
       language = ''
       expect(await service.readSpeechPreferenceInput()).toEqual({ modelId, voice, language: 'en-US', speed: 1 })
-      await i18n.changeLanguage('de-DE')
-      expect(await service.readSpeechPreferenceInput()).toEqual({ modelId, voice, language: 'de-DE', speed: 1 })
+      await i18n.changeLanguage('zh-CN')
+      expect(await service.readSpeechPreferenceInput()).toEqual({ modelId, voice, language: 'zh-CN', speed: 1 })
     }
   )
 

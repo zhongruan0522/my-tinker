@@ -115,6 +115,19 @@ async function read(res: Response): Promise<{ status: number; body: any }> {
   return { status: res.status, body: await res.json() }
 }
 
+/** Scalar 1.4.17 renders the config through an HTML-escaped attribute; decode entities before parsing. */
+function readScalarConfiguration(html: string): any {
+  const match = html.match(/data-configuration='(.+?)'/)
+  expect(match).toBeTruthy()
+  const decoded = match![1]
+    .replaceAll('&#39;', "'")
+    .replaceAll('&quot;', "\"")
+    .replaceAll('&gt;', ">")
+    .replaceAll('&lt;', "<")
+    .replaceAll('&amp;', "&")
+  return JSON.parse(decoded)
+}
+
 describe('API gateway routes (integration)', () => {
   let app: ReturnType<typeof buildApp>
   let internalApp: ReturnType<typeof buildApp>
@@ -196,16 +209,14 @@ describe('API gateway routes (integration)', () => {
       expect(html).toContain('apiGateway.docs.description::en-US')
       expect(html).not.toContain('apiGateway.docs.description"')
 
-      const configMatch = html.match(/data-configuration='(.+?)'/)
-      expect(configMatch).toBeTruthy()
-      const config = JSON.parse(configMatch![1])
+      const config = readScalarConfiguration(html)
       expect(config.url).toBe('http://localhost/openapi/json?lang=en-US')
       expect(config.localization).toEqual({ locale: 'en' })
     })
 
     it('pins the Scalar bundle and turns off its third-party "Ask AI" agent', async () => {
       const html = await (await get(app, '/openapi', {})).text()
-      const config = JSON.parse(html.match(/data-configuration='(.+?)'/)![1])
+      const config = readScalarConfiguration(html)
       // Unpinned, an upstream release can change defaults (1.63.0 enabled Ask AI on
       // localhost) or break the toolbar the language switcher is inserted into.
       expect(config.cdn).toMatch(/@scalar\/api-reference@\d+\.\d+\.\d+\//)
@@ -217,7 +228,7 @@ describe('API gateway routes (integration)', () => {
 
     it('GET /openapi?lang=zh-CN renders Scalar chrome + the dropdown in the requested language', async () => {
       const html = await (await get(app, '/openapi?lang=zh-CN', {})).text()
-      const config = JSON.parse(html.match(/data-configuration='(.+?)'/)![1])
+      const config = readScalarConfiguration(html)
       expect(config.url).toBe('http://localhost/openapi/json?lang=zh-CN')
       expect(config.localization).toEqual({ locale: 'zh-CN' })
       expect(html).toContain(`<option value="zh-CN" selected>中文</option>`)

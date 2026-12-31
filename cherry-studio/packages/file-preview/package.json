@@ -46,7 +46,7 @@
     "@aiden0z/pptx-renderer": "1.2.2",
     "@cherrystudio/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-virtual": "^3.15.4",
+    "@tanstack/react-virtual": "^3.13.24",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "docx-preview": "0.3.7",

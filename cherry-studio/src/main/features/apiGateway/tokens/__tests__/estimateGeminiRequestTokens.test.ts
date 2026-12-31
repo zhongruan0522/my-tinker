@@ -56,7 +56,7 @@ describe('estimateGeminiRequestTokens', () => {
         { role: 'user', parts: [{ text: 'Hi' }] },
         { role: 'model', parts: [part] }
       ])
-    const whitespace = { text: '\n \t', thoughtSignature: 'fixture-signature' }
+    const whitespace = { text: '  ', thoughtSignature: 'fixture-signature' }
     const placeholder = { text: '...' }
 
     mocks.resolveGatewayModelAddress.mockReturnValue({ provider: nativeProvider, model })

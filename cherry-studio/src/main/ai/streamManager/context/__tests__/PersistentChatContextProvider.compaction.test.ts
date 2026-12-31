@@ -349,7 +349,7 @@ describe('PersistentChatContextProvider — durable compaction integration', () 
       filename: 'notes.txt',
       providerMetadata: { cherry: { fileEntryId: 'long-text' } }
     })
-    const text = 'word '.repeat(700)
+    const text = 'word '.repeat(750)
     mockGetPathToNode.mockReturnValue([
       attached,
       fakeMsg('a1', 'assistant', text),

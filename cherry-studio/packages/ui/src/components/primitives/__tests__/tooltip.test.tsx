@@ -736,12 +736,11 @@ describe('Tooltip', () => {
             </button>
           </Tooltip>
         )
-        // Slot 以 child props 优先：trigger 自带的 aria-describedby 会覆盖 Radix 的 contentId 引用，
-        // 因此判活不能只看该引用（否则活实例会被误判为残骸）
-        expect(document.querySelector('[data-slot="tooltip-trigger"]')?.getAttribute('aria-describedby')).toBe(
-          'own-hint'
-        )
+        // Radix 将 trigger 自带的 aria-describedby 与 contentId 合并，不能只看 contentId 判活
         const content = document.querySelector('[data-slot="tooltip-content"]') as HTMLElement
+        expect(document.querySelector('[data-slot="tooltip-trigger"]')?.getAttribute('aria-describedby')).toBe(
+          `own-hint ${content.id}`
+        )
         await act(async () => {})
 
         act(() => {

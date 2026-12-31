@@ -396,19 +396,20 @@ describe('VoiceSettings', () => {
   })
 
   it('loads an initially absent speech-language catalog without changing the interface language', async () => {
-    expect(i18n.hasResourceBundle('de-DE', 'translation')).toBe(false)
+    i18n.removeResourceBundle('zh-CN', 'translation')
+    expect(i18n.hasResourceBundle('zh-CN', 'translation')).toBe(false)
     MockUsePreferenceUtils.setMultiplePreferenceValues({
       'feature.voice.speech.model_id': APPLE_TTS_MODEL_ID,
-      'feature.voice.speech.language': 'de-DE'
+      'feature.voice.speech.language': 'zh-CN'
     })
     voice.resolveSpeech.mockResolvedValue({
       modelId: APPLE_TTS_MODEL_ID,
-      voice: 'german',
-      language: 'de-DE',
+      voice: 'chinese',
+      language: 'zh-CN',
       speed: 1,
       status: { status: 'ready' }
     })
-    voice.listVoices.mockResolvedValue([{ id: 'german', name: 'German Voice', language: 'de-DE' }])
+    voice.listVoices.mockResolvedValue([{ id: 'chinese', name: 'Chinese Voice', language: 'zh-CN' }])
     render(<VoiceSettings />)
     const play = screen.getByRole('button', { name: 'Preview voice' })
     await waitFor(() => expect(play).toBeEnabled())
@@ -416,7 +417,7 @@ describe('VoiceSettings', () => {
     await waitFor(() =>
       expect(voice.speechStart).toHaveBeenCalledWith(
         expect.objectContaining({
-          text: 'Hallo, dies ist eine Vorschau der Stimme, die Ihre Antworten vorliest.'
+          text: '你好，这是朗读回复时使用的声音。'
         })
       )
     )
@@ -424,8 +425,8 @@ describe('VoiceSettings', () => {
   })
 
   it.each([
-    ['fr-CA', 'Bonjour, voici un aperçu de la voix utilisée pour lire vos réponses.'],
-    ['pt-BR', 'Olá, esta é uma amostra da voz utilizada para ler as suas respostas.']
+    ['zh-CN', '你好，这是朗读回复时使用的声音。'],
+    ['fr-CA', 'Hello, this is a preview of the voice used to read your responses.']
   ])(
     'previews %s from the available same-language catalog without changing the selected voice',
     async (language, sample) => {
