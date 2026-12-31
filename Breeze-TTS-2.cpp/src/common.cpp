@@ -7,8 +7,20 @@
 
 namespace breeze {
 
+// ggml-vulkan asks for host visible video memory first, on 6 GB cards windows moves those large
+// allocations into system memory and every weight read then crosses the bus, more than ten times slower
+static void prefer_device_local_vram() {
+    if (std::getenv("GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM")) return;
+#ifdef _WIN32
+    _putenv_s("GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM", "1");
+#else
+    setenv("GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM", "1", 1);
+#endif
+}
+
 void Backend::init(bool prefer_gpu) {
     if (prefer_gpu) {
+        prefer_device_local_vram();
         backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_GPU, nullptr);
         if (!backend) backend = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU, nullptr);
         is_gpu = backend != nullptr;

@@ -85,6 +85,12 @@ Tensor core 的速度，包括解锁后的显卡，也只作用于大批量的�
 
 模型选择、多流并行与调优见 [performance.md](performance.md)。
 
+### Vulkan 显存分配
+
+ggml-vulkan 申请显存时优先选择 host-visible 的显存类型，好处是 CPU 可以直接写入这类缓冲区。Windows 在显存紧张的显卡上会把其中较大的分配悄悄放进系统内存，进程的专用显存计数看起来仍然正常，但权重每次读取都要经过 PCIe。RTX 4050 Laptop 6 GB 上，Q8_0 因此每帧深度解码约 550 ms，整帧只有约 0.12x 实时，`GGML_VK_PERF_LOGGER` 显示单次矩阵向量乘从正常的约 30 µs 变成约 780 µs；同一台机器上的 Q4_K 则不受影响。
+
+所以 `Backend::init` 在环境里没有 `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM` 时把它设为 `1`，让所有缓冲区只从显存分配。权重只在加载时写入一次，KV 缓存从不由 CPU 读写，所以这不损失任何速度：同一张卡上 Q8_0 的深度解码降到每帧 37.5 ms，整帧 1.56x。需要恢复 ggml 上游的行为时设 `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM=0`。显存确实放不下时，换更小的量化或用 `--te-cpu`。
+
 ## 产物
 
 | 目标 | 说明 |
@@ -125,6 +131,8 @@ $env:PATH = "C:\path\to\mingw64\bin;" + $env:PATH
 ```
 
 **找不到 Vulkan 设备**通常是显卡驱动过旧，或在容器、远程会话里没有 GPU 直通。这不会致命，模型会改为在 CPU 上加载，只是很慢。
+
+**Windows 上慢得离谱，每帧深度解码几百毫秒，显存占用看起来却正常**，是 host-visible 显存被放进了系统内存，见 [Vulkan 显存分配](#vulkan-显存分配)。确认环境里没有把 `GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM` 设成 `0`，旧的构建则手动设为 `1`。
 
 **生成时显存不足**：换更小的量化。Q4_K 约需 3 GB 显存，F16 约需 7 GB。见 [models.md](models.md)。
 
