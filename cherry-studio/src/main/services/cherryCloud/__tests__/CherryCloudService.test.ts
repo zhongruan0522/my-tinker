@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@main/i18n', () => ({ t: (key: string) => key }))
 vi.mock('systeminformation', () => ({
-  uuid: vi.fn(async () => ({ os: 'abcdef12123456789abc1234567890ab', hardware: '', macs: [] }))
+  uuid: vi.fn(async () => ({ os: 'abcdef12123456789abc1234567890ab', hardware: '', macs: [], disks: [] }))
 }))
 
 vi.mock('@data/dataApiDataChange', () => ({
@@ -730,7 +730,7 @@ describe('CherryCloudService', () => {
     // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
     const originalDevice = structuredClone(mocks.savedDevice)
     mocks.netFetch.mockClear()
-    vi.mocked(uuid).mockResolvedValueOnce({ os: '12345678123456789abc1234567890ab', hardware: '', macs: [] })
+    vi.mocked(uuid).mockResolvedValueOnce({ os: '12345678123456789abc1234567890ab', hardware: '', macs: [], disks: [] })
     let restoredCode: string | null = null
     mockCloudRoute('/api/v1/product-sessions/refresh', (init) => {
       restoredCode = new Headers(init.headers).get('Cherry-Machine-Code')
@@ -769,7 +769,7 @@ describe('CherryCloudService', () => {
   })
 
   it('does not start cloud authorization when the system machine ID is missing', async () => {
-    vi.mocked(uuid).mockResolvedValueOnce({ os: '', hardware: '', macs: [] })
+    vi.mocked(uuid).mockResolvedValueOnce({ os: '', hardware: '', macs: [], disks: [] })
     const service = await createService()
     await expect(service.startLogin()).rejects.toThrow('valid system machine ID is required')
     expect(mocks.netFetch).not.toHaveBeenCalled()
