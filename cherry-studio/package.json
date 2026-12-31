@@ -423,7 +423,7 @@
     "officeparser": "5.1.1",
     "og-crd": "^0.0.2",
     "ollama-ai-provider-v2": "3.3.1",
-    "open": "^8.4.2",
+    "open": "^11.0.4",
     "opus-decoder": "0.7.12",
     "os-proxy-config": "1.1.2",
     "oxc-parser": "0.165.1",
