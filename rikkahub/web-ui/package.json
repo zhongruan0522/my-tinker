@@ -46,7 +46,7 @@
   "devDependencies": {
     "@react-router/dev": "7.18.5",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "oxfmt": "^0.85.0",
