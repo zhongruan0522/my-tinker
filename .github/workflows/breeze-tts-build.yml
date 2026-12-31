@@ -28,6 +28,9 @@ env:
   # 构建时按上游固定 commit 拉取，同步上游源码时需一并更新这两个值
   GGML_SHA: 36da57138425487184aa1da2eee2cde155909c6f
   SHINE_SHA: ab5e3526b64af1a2eaa43aa6f441a7312e013519
+  # CUDA 包面向 Turing 及之后的架构，ggml 的默认列表还带着 sm_75 之前的旧架构，
+  # 编译它们既拖长构建时间，nvcc 也会提示这种支持将在后续版本中移除
+  CUDA_ARCHS: 75-virtual;80-virtual;86-real;89-real;120a-real;121a-real
 
 permissions:
   contents: read
@@ -43,15 +46,17 @@ jobs:
       image: ubuntu:22.04
     timeout-minutes: 60
     steps:
-      # 容器内为 root，无需 sudo；checkout 依赖 git、apt-key 依赖 gnupg，须先装
+      # 容器内为 root，无需 sudo；checkout 依赖 git，须先装。
+      # 软件源的签名密钥放进 keyring 文件并由 sources.list 以 signed-by 引用，apt-key 已弃用
       - name: Install build dependencies
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update -y
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build git gnupg ca-certificates wget
-          wget -qO - https://packages.lunarg.com/lunarg-signing-key-pub.asc | apt-key add -
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build git ca-certificates wget
+          wget -qO /usr/share/keyrings/lunarg-signing-key-pub.asc https://packages.lunarg.com/lunarg-signing-key-pub.asc
           wget -qO /etc/apt/sources.list.d/lunarg-vulkan-jammy.list https://packages.lunarg.com/vulkan/lunarg-vulkan-jammy.list
+          sed -i -E 's#^deb(-src)? #deb\1 [signed-by=/usr/share/keyrings/lunarg-signing-key-pub.asc] #' /etc/apt/sources.list.d/lunarg-vulkan-jammy.list
           apt-get update -y
           apt-get install -y vulkan-sdk
       - uses: actions/checkout@v7
@@ -70,7 +75,7 @@ jobs:
         working-directory: Breeze-TTS-2.cpp
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
             -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
             -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
           cmake --build build -j "$(nproc)"
@@ -89,14 +94,222 @@ jobs:
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
-          name: breeze-tts-portable
+          name: breeze-tts-portable-linux-vulkan
           path: Breeze-TTS-2.cpp/breeze-tts-2-latest-linux-x64-vulkan.tar.gz
+          if-no-files-found: error
+
+  # Windows x64 Vulkan 便携包：与上游 Windows 版相同的 winlibs mingw-w64 工具链，运行库静态链接，
+  # 除显卡驱动自带的 vulkan-1.dll 外不依赖任何东西，解包即用
+  breeze-tts-vulkan-windows:
+    name: Breeze TTS windows-x64-vulkan
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      # 构建机既没有 Vulkan SDK 也没有 mingw：SDK 取 LunarG 的静默安装，编译器取上游 Windows 版同款的 winlibs UCRT
+      - name: Install Vulkan SDK
+        shell: bash
+        run: |
+          curl -sSL -o vulkan-sdk.exe https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe
+          ./vulkan-sdk.exe --accept-licenses --default-answer --confirm-command install
+          sdk="$(ls -d /c/VulkanSDK/*/ | sort -V | tail -n 1)"
+          echo "VULKAN_SDK=$(cygpath -m "$sdk")" >> "$GITHUB_ENV"
+          echo "$(cygpath -m "$sdk")Bin" >> "$GITHUB_PATH"
+      - name: Install mingw-w64 toolchain
+        shell: bash
+        run: |
+          curl -fsSL -o winlibs.zip https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-14.0.0-ucrt-r2/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r2.zip
+          root="$(cygpath -u "$RUNNER_TEMP")/winlibs"
+          7z x -bso0 -bsp0 -o"$(cygpath -m "$root")" winlibs.zip
+          bin="$(dirname "$(find "$root" -name gcc.exe -print -quit)")"
+          [ -x "$bin/gcc.exe" ] || { echo "gcc.exe not found under $root"; exit 1; }
+          echo "MINGW_BIN=$bin" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+      - name: Fetch pinned third_party deps
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          git init third_party/ggml
+          git -C third_party/ggml fetch --depth=1 https://github.com/ggml-org/ggml.git "$GGML_SHA"
+          git -C third_party/ggml checkout --detach FETCH_HEAD
+          git init third_party/shine
+          git -C third_party/shine fetch --depth=1 https://github.com/toots/shine.git "$SHINE_SHA"
+          git -C third_party/shine checkout --detach FETCH_HEAD
+      - name: Build
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          # 工具链目录必须排在 PATH 最前：ggml 生成着色器的小程序动态链接运行库，
+          # PATH 里其他目录的同名 DLL 被抢先加载时版本对不上，程序以 0xc0000139 退出
+          export PATH="$MINGW_BIN:$PATH"
+          # 先编译并运行一个小程序，确认这套工具链产出的程序在本步骤的 PATH 下能正常启动
+          check="$(cygpath -u "$RUNNER_TEMP")/toolchain_check"
+          printf '#include <iostream>\nint main() { std::cout << "ok\\n"; }\n' > "$check.cpp"
+          g++ "$check.cpp" -o "$check.exe"
+          "$check.exe"
+          gcc --version | head -n 1
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
+            -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+          cmake --build build -j "$(nproc)"
+      - name: Package
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          export PATH="$MINGW_BIN:$PATH"
+          name="breeze-tts-2-latest-windows-x64-vulkan"
+          bash scripts/package_release.sh build "$name"
+          # 编译器运行库已静态链接，除系统 DLL 与显卡驱动自带的 vulkan-1.dll 外不应再依赖任何东西
+          for f in "build/$name"/breeze-*.exe "build/$name"/libbreeze.dll; do
+            deps="$(objdump -p "$f" | tr -d '\r' | sed -n 's/^.*DLL Name: *//p')"
+            if echo "$deps" | grep -qiE "libstdc\+\+|libgcc|libwinpthread|libgomp|libggml"; then echo "$f is not self contained"; exit 1; fi
+          done
+          # 构建机上只有 Vulkan SDK 的目录里带 vulkan-1.dll
+          PATH="$(cygpath -u "$VULKAN_SDK")/Bin:$PATH" "build/$name/breeze-server.exe" --help
+          # 在 build 目录内压缩，压缩包的顶层目录才是包本身
+          (cd build && 7z a -bso0 -bsp0 "../$name.zip" "$name")
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: breeze-tts-portable-windows-vulkan
+          path: Breeze-TTS-2.cpp/breeze-tts-2-latest-windows-x64-vulkan.zip
+          if-no-files-found: error
+
+  # Linux x64 CUDA 便携包：cuBLAS 等运行库随包分发，除显卡驱动外不依赖系统上的 CUDA，解包即用
+  breeze-tts-cuda-linux:
+    name: Breeze TTS linux-x64-cuda
+    runs-on: ubuntu-24.04
+    # 与 Vulkan 包同样在 22.04 容器中构建，保持一致的 glibc 运行门槛
+    container:
+      image: nvidia/cuda:12.9.2-devel-ubuntu22.04
+    timeout-minutes: 180
+    steps:
+      # 容器内为 root，无需 sudo；CUDA 架构列表含 Blackwell 的 120a/121a 后缀，
+      # 22.04 自带的 CMake 3.22 不识别这种后缀，改从 Kitware 源安装新版。
+      # 签名密钥放进 keyring 文件并由 sources.list 以 signed-by 引用，apt-key 已弃用
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -y
+          apt-get install -y --no-install-recommends build-essential ninja-build git ca-certificates wget
+          wget -qO /usr/share/keyrings/kitware-archive-keyring.asc https://apt.kitware.com/keys/kitware-archive-latest.asc
+          echo "deb [signed-by=/usr/share/keyrings/kitware-archive-keyring.asc] https://apt.kitware.com/ubuntu/ jammy main" > /etc/apt/sources.list.d/kitware.list
+          apt-get update -y
+          apt-get install -y --no-install-recommends cmake
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+      - name: Fetch pinned third_party deps
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          git init third_party/ggml
+          git -C third_party/ggml fetch --depth=1 https://github.com/ggml-org/ggml.git "$GGML_SHA"
+          git -C third_party/ggml checkout --detach FETCH_HEAD
+          git init third_party/shine
+          git -C third_party/shine fetch --depth=1 https://github.com/toots/shine.git "$SHINE_SHA"
+          git -C third_party/shine checkout --detach FETCH_HEAD
+      - name: Build
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          # cuBLAS 自己还依赖 cublasLt，老式的 DT_RPATH 会沿依赖链传递搜索路径，RUNPATH 不会
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF \
+            -DCMAKE_CUDA_ARCHITECTURES="$CUDA_ARCHS" \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CUDA_NO_VMM=ON -DGGML_CCACHE=OFF \
+            -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH='$ORIGIN' \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--disable-new-dtags" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--disable-new-dtags"
+          cmake --build build -j "$(nproc)"
+      - name: Package
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          name="breeze-tts-2-latest-linux-x64-cuda"
+          BREEZE_CUDA_BIN_DIR=/usr/local/cuda/lib64 bash scripts/package_release.sh build "$name"
+          # 镜像把工具包目录放进了 LD_LIBRARY_PATH，检查与试运行前先去掉，确认 CUDA 库确实从包内加载
+          for f in "build/$name"/breeze-* "build/$name"/libbreeze.so; do
+            deps="$(env -u LD_LIBRARY_PATH ldd "$f")"
+            if echo "$deps" | grep -q "not found"; then echo "$f has unresolved libraries"; exit 1; fi
+            if echo "$deps" | grep -E "libcublas|libcudart" | grep -qv "/$name/"; then echo "$f loads CUDA libraries from outside the package"; exit 1; fi
+          done
+          env -u LD_LIBRARY_PATH "build/$name/breeze-server" --help
+          tar -C build -czf "$name.tar.gz" "$name"
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: breeze-tts-portable-linux-cuda
+          path: Breeze-TTS-2.cpp/breeze-tts-2-latest-linux-x64-cuda.tar.gz
+          if-no-files-found: error
+
+  # Windows x64 CUDA 便携包：cudart 静态链接，cuBLAS 的两个 DLL 随包分发，解包即用
+  breeze-tts-cuda-windows:
+    name: Breeze TTS windows-x64-cuda
+    runs-on: windows-2022
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+      - name: Fetch pinned third_party deps
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          git init third_party/ggml
+          git -C third_party/ggml fetch --depth=1 https://github.com/ggml-org/ggml.git "$GGML_SHA"
+          git -C third_party/ggml checkout --detach FETCH_HEAD
+          git init third_party/shine
+          git -C third_party/shine fetch --depth=1 https://github.com/toots/shine.git "$SHINE_SHA"
+          git -C third_party/shine checkout --detach FETCH_HEAD
+      - name: Select MSVC toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      # network 安装器只拉取列出的子包：nvcc、运行库、cuBLAS 及其开发文件、CCCL 头文件
+      - name: Install CUDA toolkit
+        uses: Jimver/cuda-toolkit@v0.2.36
+        with:
+          cuda: '12.9.2'
+          method: 'network'
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "thrust", "visual_studio_integration"]'
+      - name: Build
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF \
+            -DCMAKE_CUDA_ARCHITECTURES="$CUDA_ARCHS" \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_STATIC=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
+            -DGGML_CUDA_NO_VMM=ON -DCMAKE_CUDA_RUNTIME_LIBRARY=Static -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+          cmake --build build -j "$(nproc)"
+      - name: Package
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          name="breeze-tts-2-latest-windows-x64-cuda"
+          BREEZE_CUDA_BIN_DIR="$(cygpath -u "$CUDA_PATH")/bin" bash scripts/package_release.sh build "$name"
+          # cudart 与 VC 运行库都已静态链接，剩余的 CUDA 依赖只有随包分发的 cuBLAS
+          for f in "build/$name"/breeze-*.exe "build/$name"/breeze.dll; do
+            deps="$(dumpbin -nologo -dependents "$f" | tr -d '\r')"
+            if echo "$deps" | grep -qiE "cudart|vcruntime|msvcp|libggml"; then echo "$f is not self contained"; exit 1; fi
+          done
+          "build/$name/breeze-server.exe" --help
+          # 在 build 目录内压缩，压缩包的顶层目录才是包本身
+          (cd build && 7z a -bso0 -bsp0 "../$name.zip" "$name")
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: breeze-tts-portable-windows-cuda
+          path: Breeze-TTS-2.cpp/breeze-tts-2-latest-windows-x64-cuda.zip
           if-no-files-found: error
 
   # 覆盖发布 Last-Breeze-TTS 预发行版，正文包含构建时间与相对上次构建的 Breeze-TTS-2.cpp 差异
   publish:
     name: Publish Last-Breeze-TTS prerelease
-    needs: [breeze-tts]
+    needs: [breeze-tts, breeze-tts-vulkan-windows, breeze-tts-cuda-linux, breeze-tts-cuda-windows]
+    # 任一构建成功就发布已有的包，某个后端构建失败不拖累其余产物
+    if: ${{ !cancelled() && (needs.breeze-tts.result == 'success' || needs.breeze-tts-vulkan-windows.result == 'success' || needs.breeze-tts-cuda-linux.result == 'success' || needs.breeze-tts-cuda-windows.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

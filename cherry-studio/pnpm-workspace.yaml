@@ -91,6 +91,8 @@ overrides:
   prosemirror-model: "1.25.9"
   prosemirror-view: "1.42.3"
   prosemirror-transform: "1.12.0"
+  # Keep OpenTelemetry's API on the 1.9.x line required by every 2.x SDK package (including Sentry's optional peers).
+  "@opentelemetry/api": "1.9.1"
   "@tanstack/react-virtual": "3.13.24"
   esbuild: "^0.25.0"
   node-abi: "4.40.0"

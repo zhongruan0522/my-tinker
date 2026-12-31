@@ -395,8 +395,8 @@ describe('VoiceSettings', () => {
     expect(screen.queryByRole('button', { name: 'Use custom preview text' })).not.toBeInTheDocument()
   })
 
-  it('loads an initially absent speech-language catalog without changing the interface language', async () => {
-    expect(i18n.hasResourceBundle('zh-CN', 'translation')).toBe(false)
+  it('loads the speech-language catalog without changing the interface language', async () => {
+    const loadLanguages = vi.spyOn(i18n, 'loadLanguages')
     MockUsePreferenceUtils.setMultiplePreferenceValues({
       'feature.voice.speech.model_id': APPLE_TTS_MODEL_ID,
       'feature.voice.speech.language': 'zh-CN'
@@ -420,6 +420,7 @@ describe('VoiceSettings', () => {
         })
       )
     )
+    expect(loadLanguages).toHaveBeenCalledWith('zh-CN')
     expect(i18n.language).toBe('en-US')
   })
 

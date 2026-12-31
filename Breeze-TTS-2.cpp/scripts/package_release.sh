@@ -9,9 +9,13 @@ out="$build/$name"
 
 ext=""
 lib="libbreeze.so"
+imports=(libbreeze.dll.a)
 if [ -f "$build/breeze-cli.exe" ]; then
     ext=".exe"
-    lib="libbreeze.dll"
+    # msvc drops the lib prefix and names the import library after the target, mingw keeps both
+    lib="breeze.dll"
+    [ -f "$build/libbreeze.dll" ] && lib="libbreeze.dll"
+    imports+=(breeze.lib)
 fi
 
 rm -rf "$out"
@@ -20,7 +24,19 @@ for app in breeze-cli breeze-server breeze-convert breeze-quantize; do
     cp "$build/$app$ext" "$out/"
 done
 cp "$build/$lib" "$out/"
-[ -f "$build/libbreeze.dll.a" ] && cp "$build/libbreeze.dll.a" "$out/"
+for imp in "${imports[@]}"; do
+    [ -f "$build/$imp" ] && cp "$build/$imp" "$out/"
+done
+
+# the cuda backend loads cublas through shared libraries, they travel along so nothing is needed
+# but a graphics driver; windows links cudart statically, linux ships its shared library too
+if [ -n "${BREEZE_CUDA_BIN_DIR:-}" ]; then
+    for lib in cublas64_*.dll cublasLt64_*.dll libcudart.so.12 libcublas.so.12 libcublasLt.so.12; do
+        for f in "$BREEZE_CUDA_BIN_DIR"/$lib; do
+            [ -e "$f" ] && cp -L "$f" "$out/"
+        done
+    done
+fi
 cp -r "$root/include" "$out/"
 cp "$root/README.md" "$root/LICENSE" "$out/"
 mkdir -p "$out/docs"
