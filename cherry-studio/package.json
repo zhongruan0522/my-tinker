@@ -139,7 +139,7 @@
     "cross-spawn": "7.0.6",
     "font-list": "2.1.0",
     "graceful-fs": "4.2.12",
-    "jsdom": "26.1.0",
+    "jsdom": "31.3.0",
     "node-screenshots": "^0.2.9",
     "onnxruntime-common": "1.31.1",
     "onnxruntime-node": "1.25.1",
