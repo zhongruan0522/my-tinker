@@ -12,7 +12,7 @@ Breeze TTS 2（英中双语 TTS）的 C++17 / ggml 推理实现：文本经 T5Ge
 
 构建、打包、预发行发布一律由云端工作流执行，本地不要跑完整构建，验证看 Actions 与 `Last-Breeze-TTS` 预发行版。主分支上触及本目录的 push 直接触发；`*.md`、`docs/`、`LICENSE` 的改动不会触发构建。补跑用 `gh workflow run breeze-tts-build.yml`。
 
-工作流产出三个便携包：Linux Vulkan、Windows CUDA、Linux CUDA。CUDA 包的构建参数（`-DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF` 等）由工作流传入，三者统一用 `scripts/package_release.sh` 打包，Windows CUDA 包通过 `BREEZE_CUDA_BIN_DIR` 带上 cuBLAS 的 DLL。
+工作流产出四个便携包：Windows 与 Linux 各有 Vulkan 和 CUDA 包。Windows Vulkan 包用 winlibs mingw-w64 构建，产物为 `libbreeze.dll`；CUDA 包的构建参数（`-DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF` 等）由工作流传入，四者统一用 `scripts/package_release.sh` 打包，Windows CUDA 包通过 `BREEZE_CUDA_BIN_DIR` 带上 cuBLAS 的 DLL。
 
 如需在本地做最小化编译验证，使用与云端一致的配置：
 

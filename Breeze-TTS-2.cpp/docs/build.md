@@ -36,6 +36,7 @@ git -C third_party/shine checkout --detach <SHINE_SHA>
 | 包 | 后端 | 显卡 | 运行需要 |
 | --- | --- | --- | --- |
 | `linux-x64-vulkan` | Vulkan | NVIDIA、AMD、Intel | 较新的显卡驱动，Linux 上还需 Vulkan 加载器 |
+| `windows-x64-vulkan` | Vulkan | NVIDIA、AMD、Intel | 较新的显卡驱动，`vulkan-1.dll` 由驱动提供 |
 | `windows-x64-cuda` | CUDA | NVIDIA | 较新的 NVIDIA 驱动；CUDA 运行时已静态链接，cuBLAS 的两个 DLL 在包内 |
 | `linux-x64-cuda` | CUDA | NVIDIA | 较新的 NVIDIA 驱动；CUDA 运行库与 cuBLAS 的共享库在包内 |
 

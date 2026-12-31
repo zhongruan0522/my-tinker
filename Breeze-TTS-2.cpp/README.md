@@ -121,10 +121,11 @@ Vulkan 保持默认，原因和分阶段数字见 [docs/build.md](docs/build.md#
 | 包 | 显卡 | 说明 |
 | --- | --- | --- |
 | `linux-x64-vulkan` | NVIDIA、AMD、Intel | 需要系统里有 Vulkan 加载器，任何装好显卡驱动的桌面都已经有了（Debian 和 Ubuntu 上的包名是 `libvulkan1`） |
+| `windows-x64-vulkan` | NVIDIA、AMD、Intel | `vulkan-1.dll` 由显卡驱动提供 |
 | `windows-x64-cuda` | NVIDIA | CUDA 运行时已静态链接，cuBLAS 的 DLL 在包内 |
 | `linux-x64-cuda` | NVIDIA | CUDA 运行库与 cuBLAS 的共享库在包内 |
 
-三个包除了较新的显卡驱动之外都不需要安装任何东西，没有 GPU 时回退到 CPU。解包，从[权重](#权重)一节取一个模型，然后运行（Windows 上是 `breeze-server.exe`）：
+四个包除了较新的显卡驱动之外都不需要安装任何东西，没有 GPU 时回退到 CPU。解包，从[权重](#权重)一节取一个模型，然后运行（Windows 上是 `breeze-server.exe`）：
 
 ```
 breeze-server breeze-tts-2-q8_0.gguf --webui
