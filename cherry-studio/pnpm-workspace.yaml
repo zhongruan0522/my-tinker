@@ -39,8 +39,9 @@ overrides:
   "@codemirror/language": "6.12.2"
   "@codemirror/lint": "6.9.5"
   "@lezer/common": "1.5.1"
-  # Keep one micromark-util-types so remarkLatexMath's TokenTypeMap augmentation applies to every markdown consumer.
+  # Keep single micromark-util-types / mdast-util-from-markdown so remarkLatexMath augmentations reach all markdown consumers.
   micromark-util-types: "2.0.3"
+  mdast-util-from-markdown: "2.1.0"
   prosemirror-model: "1.25.9"
   prosemirror-view: "1.42.3"
   prosemirror-transform: "1.12.0"
