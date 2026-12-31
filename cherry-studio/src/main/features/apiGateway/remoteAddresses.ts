@@ -1,9 +1,9 @@
 import type { NetworkInterfaceInfo } from 'node:os'
 
-import { networkInterfaces, type Systeminformation } from 'systeminformation'
+import { networkInterfaces } from 'systeminformation'
 
 type InterfaceMetadata = Pick<
-  Systeminformation.NetworkInterfacesData,
+  Awaited<ReturnType<typeof networkInterfaces>>[number],
   'iface' | 'ifaceName' | 'type' | 'virtual' | 'default'
 >
 

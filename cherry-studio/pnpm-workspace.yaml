@@ -199,6 +199,8 @@ allowBuilds:
   esbuild: true
   msw: true
   node-mac-permissions: true
+  # code-inspector-plugin 的可选终端依赖，开发期不执行其原生构建脚本
+  node-pty: false
   onnxruntime-node: true
   protobufjs: true
   registry-js: true
