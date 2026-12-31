@@ -52,6 +52,11 @@ async function showCrop(shape: 'square' | 'round' = 'square', size = { width: 3,
     result = AvatarCropPopup.show({ file, shape })
   })
   await screen.findByRole('dialog', { name: 'Crop avatar' })
+  // react-easy-crop 6.3 起从 computed style 读取容器布局尺寸，jsdom 没有布局引擎，需显式写入
+  const container = document.querySelector('.reactEasyCrop_Container') as HTMLElement
+  container.style.width = `${BOX}px`
+  container.style.height = `${BOX}px`
+  container.style.boxSizing = 'border-box'
   return { result }
 }
 
