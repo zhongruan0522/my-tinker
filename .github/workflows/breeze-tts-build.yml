@@ -46,11 +46,13 @@ jobs:
       image: ubuntu:22.04
     timeout-minutes: 60
     steps:
-      # 容器内为 root，无需 sudo；checkout 依赖 git，须先装
+      # 容器内为 root，无需 sudo；checkout 依赖 git、apt-key 依赖 gnupg，须先装
       - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update -y
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build git ca-certificates wget
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build git gnupg ca-certificates wget
           wget -qO - https://packages.lunarg.com/lunarg-signing-key-pub.asc | apt-key add -
           wget -qO /etc/apt/sources.list.d/lunarg-vulkan-jammy.list https://packages.lunarg.com/vulkan/lunarg-vulkan-jammy.list
           apt-get update -y
