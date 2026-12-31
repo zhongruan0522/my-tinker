@@ -84,9 +84,10 @@ overrides:
   "@tiptap/starter-kit": "3.26.1"
   "@tiptap/suggestion": "3.26.1"
   "@tiptap/y-tiptap": "3.0.5"
-  # Keep single micromark-util-types / mdast-util-from-markdown so remarkLatexMath augmentations reach all markdown consumers.
+  # Keep single micromark-util-types / modern mdast-util-from-markdown so remarkLatexMath augmentations reach all markdown consumers;
+  # legacy remark-parse@9 (bundled by @tryfabric/martian) keeps its 0.8.x CJS dependency.
   micromark-util-types: "2.0.3"
-  mdast-util-from-markdown: "2.1.0"
+  "mdast-util-from-markdown@>=1.0.0": "2.1.0"
   prosemirror-model: "1.25.9"
   prosemirror-view: "1.42.3"
   prosemirror-transform: "1.12.0"

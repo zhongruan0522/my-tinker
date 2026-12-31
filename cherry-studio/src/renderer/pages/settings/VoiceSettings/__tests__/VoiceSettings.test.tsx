@@ -396,7 +396,6 @@ describe('VoiceSettings', () => {
   })
 
   it('loads an initially absent speech-language catalog without changing the interface language', async () => {
-    i18n.removeResourceBundle('zh-CN', 'translation')
     expect(i18n.hasResourceBundle('zh-CN', 'translation')).toBe(false)
     MockUsePreferenceUtils.setMultiplePreferenceValues({
       'feature.voice.speech.model_id': APPLE_TTS_MODEL_ID,
