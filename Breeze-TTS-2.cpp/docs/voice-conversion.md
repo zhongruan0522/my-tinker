@@ -1,88 +1,68 @@
-# Voice conversion
+# 音色转换
 
-Conversion respeaks an existing recording in another voice. The words and their
-timing come from the source recording, the voice comes from the reference. No
-transcript of the source is needed.
+转换用另一个音色重说已有录音。词句及其时间来自源录音，音色来自参考。不需要源录音的转写。
 
-This is a different operation from cloning. Cloning reads text you supply in a
-cloned voice. Conversion takes audio you already have and changes who is saying
-it, keeping the original delivery's timing.
+这与克隆是不同的操作。克隆用克隆的音色读你提供的文本。转换拿你已有的音频，改变说话的人，同时保留原演绎的时间。
 
-## How it works
+## 工作原理
 
-The codec splits into two stages that are trained together but stored
-separately: a semantic codebook that carries what is being said, and fifteen
-acoustic codebooks that carry how it sounds.
+编解码器分成两个一起训练但分开存储的阶段：一个承载"说了什么"的语义 codebook，和十五个承载"听起来怎样"的声学 codebook。
 
-Conversion encodes the source, forces the backbone to emit the source's semantic
-codes frame by frame, and lets the depth decoder regenerate all fifteen acoustic
-codebooks conditioned on the reference voice. Content is preserved because it is
-copied, identity changes because it is regenerated.
+转换对源录音编码，强制主干逐帧输出源录音的语义 codes，再让深度解码器在参考音色的条件下重新生成全部十五个声学 codebook。内容得以保留是因为它是复制来的，身份得以改变是因为它是重新生成的。
 
-The backbone still needs text to read. With an empty prompt it goes degenerate
-and forcing codes against that state comes out mumbled, so a filler passage sized
-to the clip is generated automatically. What the filler says does not matter,
-only that there is roughly a clip's worth of it. Measured on a 14 word sentence:
+主干仍然需要文本来读。提示为空时它会退化，在这种状态下强制 codes 出来的是含混不清的声音，所以会自动生成一段与音频长度相称的填充文字。填充文字说了什么并不重要，重要的只是它大致有一段音频的量。在一句 14 个词的句子上实测：
 
-| Text supplied | Words intact |
+| 提供的文本 | 完好的词 |
 | --- | --- |
-| None at all | 7 / 14 |
+| 完全不提供 | 7 / 14 |
 | `Hello.` | 10 / 14 |
-| Generic filler, right length | 13 / 14 |
-| Deliberately wrong text, right length | 13 / 14 |
-| The correct transcript | 14 / 14 |
-| Automatic filler | 14 / 14 |
+| 通用填充，长度正确 | 13 / 14 |
+| 故意错误的文本，长度正确 | 13 / 14 |
+| 正确的转写 | 14 / 14 |
+| 自动填充 | 14 / 14 |
 
-Wrong text scoring the same as generic filler is the useful result: the words
-come from the forced codes, not from the prompt. Supplying the real transcript
-with `--text` still helps slightly on difficult material.
+错误的文本与通用填充得分相同，这是有用的结论：词来自被强制的 codes，而不是来自提示。用 `--text` 提供真实转写在困难素材上仍略有帮助。
 
-## Command line
+## 命令行
 
 ```
 breeze-convert <model.gguf> --source <in.wav> --ref-audio <voice.wav> --ref-text <s> --output <out.wav>
 ```
 
-| Flag | Default | Meaning |
+| 参数 | 默认值 | 含义 |
 | --- | --- | --- |
-| `--source <wav>` | required | Recording to convert. Any rate or channel count. |
-| `--output <wav>` | `convert.wav` | Output path. |
-| `--ref-audio <wav>` | required | Target voice. |
-| `--ref-text <s>` | required | Exact transcript of the reference. |
-| `--text <s>` | filler | Transcript of the source, if you have it. |
-| `--temp <f>` | `0.3` | Depth sampling temperature. |
-| `--top-k <n>` | `1` | Depth top-k. |
-| `--keep-acoustic <n>` | `0` | Acoustic codebooks taken from the source instead of regenerated. |
-| `--cfg-scale <f>` | `1.0` | Guidance toward the target voice. |
-| `--seed <n>` | `42` | RNG seed. |
-| `--cpu` | off | Force the CPU backend. |
+| `--source <wav>` | 必填 | 要转换的录音。任意采样率与声道数。 |
+| `--output <wav>` | `convert.wav` | 输出路径。 |
+| `--ref-audio <wav>` | 必填 | 目标音色。 |
+| `--ref-text <s>` | 必填 | 参考音频的逐字文本。 |
+| `--text <s>` | 填充文字 | 源录音的转写，如果有的话。 |
+| `--temp <f>` | `0.3` | 深度解码采样温度。 |
+| `--top-k <n>` | `1` | 深度解码 top-k。 |
+| `--keep-acoustic <n>` | `0` | 从源录音直接取用而非重新生成的声学 codebook 数量。 |
+| `--cfg-scale <f>` | `1.0` | 朝向目标音色的引导强度。 |
+| `--seed <n>` | `42` | 随机种子。 |
+| `--cpu` | 关 | 强制使用 CPU 后端。 |
 
-Two more exist for digging into what the codec is doing rather than for normal
-use. `--feed-source` feeds the original frames back to the backbone instead of
-the converted ones, which leaks the source voice back in. `--keep <n>` rebuilds
-the audio from only the first `n` codebooks with no voice change at all.
+另有两个参数用于探究编解码器的行为而非日常使用。`--feed-source` 把原始帧而不是转换后的帧回送给主干，这会让源音色漏回来。`--keep <n>` 只用前 `n` 个 codebook 重建音频，完全不换音色。
 
 ## `POST /v1/audio/convert`
 
-Same operation over HTTP. Takes `multipart/form-data`.
+同一操作的 HTTP 版本。接受 `multipart/form-data`。
 
-| Field | Type | Default | Meaning |
+| 字段 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `source` | file | required | Recording to convert. |
-| `ref_audio` | file | required unless `voice_id` | Target voice WAV. |
-| `ref_text` | string | required unless `voice_id` | Exact transcript of the reference. |
-| `voice_id` | string | none | Saved or cached voice to use instead of uploading one. |
-| `text` | string | filler | Transcript of the source, if known. |
-| `temperature` | float | `0.3` | Depth sampling temperature. |
-| `top_k` | int | `1` | Depth top-k. |
-| `cfg_scale` | float | `1.0` | Guidance toward the target voice. |
-| `keep_acoustic` | int | `0` | Acoustic codebooks kept from the source. |
-| `seed` | int | `42` | RNG seed. |
+| `source` | file | 必填 | 要转换的录音。 |
+| `ref_audio` | file | 除 `voice_id` 外必填 | 目标音色 WAV。 |
+| `ref_text` | string | 除 `voice_id` 外必填 | 参考音频的逐字文本。 |
+| `voice_id` | string | 无 | 用已保存或已缓存的音色代替上传。 |
+| `text` | string | 填充文字 | 源录音的转写，如果知道的话。 |
+| `temperature` | float | `0.3` | 深度解码采样温度。 |
+| `top_k` | int | `1` | 深度解码 top-k。 |
+| `cfg_scale` | float | `1.0` | 朝向目标音色的引导强度。 |
+| `keep_acoustic` | int | `0` | 从源录音保留的声学 codebook 数量。 |
+| `seed` | int | `42` | 随机种子。 |
 
-Unlike `/v1/audio/speech` this returns the whole clip in one response rather than
-streaming, because conversion needs the entire source encoded before it can
-start. Headers are the same: `X-Sample-Rate` and `X-Sample-Format`, raw s16le
-PCM in the body.
+与 `/v1/audio/speech` 不同，它在一个响应中返回整段音频而不是流式传输，因为转换需要整个源录音编码完毕才能开始。响应头相同：`X-Sample-Rate` 和 `X-Sample-Format`，响应体为原始 s16le PCM。
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/audio/convert \
@@ -91,87 +71,60 @@ curl -X POST http://127.0.0.1:8137/v1/audio/convert \
   -o converted.pcm
 ```
 
-Note the asymmetry: the HTTP endpoint accepts a saved `voice_id`, but
-`breeze-convert` only takes a clip with `--ref-audio`. Converting from the
-command line always re-encodes the reference.
+注意这里的不对称：HTTP 端点接受已保存的 `voice_id`，而 `breeze-convert` 只接受带 `--ref-audio` 的音频片段。从命令行转换总是会重新编码参考。
 
-## Sampling is deliberately narrow
+## 采样刻意收窄
 
-The defaults are close to greedy, which is unusual for this model. Opening
-sampling up lets the source voice bleed back through, because speaker identity
-lives in the acoustic residual that sampling randomises.
+默认值接近贪心，这对这个模型来说不寻常。放开采样会让源音色渗回来，因为说话人身份就存在于被采样随机化的声学残差里。
 
-Measured as similarity of the converted output to each speaker, converting a male
-source into a female target:
+以转换后的输出与各自的说话人的相似度计，把一段男声源转换到女声目标：
 
-| Setting | To target | To source | Separation |
+| 设置 | 与目标 | 与源 | 分离度 |
 | --- | --- | --- | --- |
 | `temp 0.3, top_k 1` | 0.9760 | 0.7648 | **0.2112** |
 | `temp 0.3, top_k 10` | 0.9840 | 0.7978 | 0.1862 |
 | `temp 0.6, top_k 20` | 0.9815 | 0.7852 | 0.1963 |
 | `temp 0.9, top_k 50` | 0.9761 | 0.8263 | 0.1498 |
 
-Leakage climbs steadily as sampling opens. The default is the cleanest
-separation. If a difficult source drops words, `--temp 0.6 --top-k 20` is a
-gentler middle ground than going all the way to the model's normal settings.
+采样越放开，泄漏稳步上升。默认值是分离最干净的。如果困难的源录音丢词，`--temp 0.6 --top-k 20` 是比一路放到模型常规设置更温和的折中。
 
-## Melody is hit and miss
+## 旋律时好时坏
 
-Pitch is regenerated along with everything else, so the target voice supplies its
-own intonation rather than copying the source's. On a sung source the result is
-re-sung in the target's natural register instead of at the original pitch.
+音高和其他一切一样是重新生成的，所以目标音色提供它自己的语调，而不是照搬源录音的。对歌唱素材，结果是以目标音色的自然音域重新唱出来，而不是在原来的音高上。
 
-Whether the tune actually survives varies a lot between clips, so test yours
-rather than trusting a rule. Two sources measured against their originals:
+曲调是否真的保住了，在不同片段之间差异很大，所以要测试你自己的素材，而不是相信某条规则。两段源录音与各自的原始版本对比：
 
-A 12.7 s singing clip, where the tune was lost without help:
+一段 12.7 s 的歌唱片段，曲调在没有帮助时丢失：
 
-| Path | Median F0 | Contour correlation |
+| 路径 | 中位 F0 | 轮廓相关性 |
 | --- | --- | --- |
-| Source through the codec and back | 275.9 Hz | +0.901 |
-| Converted, `keep_acoustic 0` | 258.1 Hz | -0.200 |
-| Converted, `keep_acoustic 1` | 266.7 Hz | +0.580 |
-| Converted, `keep_acoustic 2` | 272.7 Hz | +0.725 |
+| 源录音经编解码器往返 | 275.9 Hz | +0.901 |
+| 转换，`keep_acoustic 0` | 258.1 Hz | -0.200 |
+| 转换，`keep_acoustic 1` | 266.7 Hz | +0.580 |
+| 转换，`keep_acoustic 2` | 272.7 Hz | +0.725 |
 
-A 5.3 s pop vocal, where it came out clearly sung either way:
+一段 5.3 s 的流行人声，无论怎么设置都明显是唱出来的：
 
-| Path | Median F0 | Contour correlation |
+| 路径 | 中位 F0 | 轮廓相关性 |
 | --- | --- | --- |
-| Source | 229.7 Hz | |
-| Converted, `keep_acoustic 0` | 187.5 Hz | +0.065 |
-| Converted, `keep_acoustic 1` | 269.7 Hz | -0.208 |
+| 源录音 | 229.7 Hz | |
+| 转换，`keep_acoustic 0` | 187.5 Hz | +0.065 |
+| 转换，`keep_acoustic 1` | 269.7 Hz | -0.208 |
 
-Note the second case: both takes were unmistakably singing on listening, yet the
-correlation numbers are near zero or negative. That is the transposition showing
-up. The take follows the shape of the tune in a different register, which a
-frame by frame pitch correlation scores as unrelated. **Judge this feature by
-ear. The correlation number alone will mislead you.**
+注意第二个案例：两段听上去都无可错认是在唱，但相关性数字接近零或为负。这就是移调的体现。那一遍在另一个音域里跟随了曲调的形状，而逐帧的音高相关性把它评成无关。**用耳朵评判这个功能。单看相关性数字会误导你。**
 
-`keep_acoustic` copies that many low acoustic codebooks straight from the source
-instead of regenerating them. Pitch lives in the low ones, so 1 or 2 pulls more
-of the original contour through while the voice still comes out as the target.
+`keep_acoustic` 从源录音直接复制那么多个低层声学 codebook，而不是重新生成。音高在低层里，所以 1 或 2 能把更多原始轮廓带过来，同时音色仍然出来的是目标。
 
-Past 2 it gets unstable, and on ordinary speech it is worse than useless. The
-same setting applied to a spoken clip widened the pitch spread from 107 Hz to
-320 Hz and produced audible warbling. **Leave it at 0 for speech. For singing,
-try 0 first and reach for 1 or 2 if the tune flattens out.**
+超过 2 就不稳定，对普通语音更是毫无用处。同样的设置用在一段口语上，把音高跨度从 107 Hz 拉宽到 320 Hz，产生可听的颤音。**语音请保持 0。歌唱先试 0，曲调变平了再用 1 或 2。**
 
-Supplying `--text` matters more on singing than anywhere else. The same clip
-converted textless came back as "Does it pinch I? Send my tears", and with the
-lyrics passed in became "drink it up, I have no fear" exactly.
+提供 `--text` 在歌唱上比在任何其他地方都重要。同一段片段不带文本转换回来的是 "Does it pinch I? Send my tears"，传入歌词后精确地变成 "drink it up, I have no fear"。
 
-## Length
+## 长度
 
-Long sources work. A 141 s recording converts in about 137 s on an RTX 3060 at
-Q8_0, roughly realtime, and holds pitch across the whole thing.
+长源录音可以工作。一段 141 s 的录音在 RTX 3060 上以 Q8_0 约 137 s 转换完，大致实时，并且全程保持音高。
 
-The vocoder decodes the result in windows rather than all at once, because a
-single graph over a long clip asks for gigabytes of memory in one allocation.
-The source encode is still done in one pass, so a recording several times longer
-than that may still run out of memory on a busy GPU.
+声码器按窗口而不是一次性解码结果，因为对一段长音频建单个图会一次性申请数 GB 内存。源编码仍是一次完成的，所以比这还长几倍的录音在繁忙的 GPU 上仍可能内存不足。
 
-## The web UI
+## WebUI
 
-The VOICE CHANGER tab exposes the same thing, with `keep_acoustic` as the KEEP
-MELODY control. It stays on HTTP rather than the WebSocket, since conversion
-returns the whole clip in one piece and has nothing to stream.
+音色转换标签页提供同样的功能，`keep_acoustic` 对应"保留韵律"控件。它走 HTTP 而不是 WebSocket，因为转换一次返回整段音频，没有可流式传输的东西。

@@ -1,17 +1,14 @@
-# Models
+# 模型
 
-## Getting the weights
+## 获取权重
 
-The upstream checkpoint lives at
-[BreezeBlue/Breeze-TTS-2](https://huggingface.co/BreezeBlue/Breeze-TTS-2). It is
-about 6.5 GB and the download must include the `audio_tokenizer/` subdirectory,
-which holds the vocoder. The converter refuses to run without it.
+上游检查点位于 [BreezeBlue/Breeze-TTS-2](https://huggingface.co/BreezeBlue/Breeze-TTS-2)，约 6.5 GB，下载时必须包含 `audio_tokenizer/` 子目录，声码器就在那里。没有它转换脚本会拒绝运行。
 
 ```
 huggingface-cli download BreezeBlue/Breeze-TTS-2 --local-dir ./Breeze-TTS-2
 ```
 
-The layout the converter expects:
+转换脚本期望的目录布局：
 
 ```
 Breeze-TTS-2/
@@ -23,92 +20,66 @@ Breeze-TTS-2/
     model.safetensors
 ```
 
-## Converting to GGUF
+现成的 GGUF 在 [HoppouAI/Breeze-TTS-2.cpp (HF)](https://huggingface.co/HoppouAI/Breeze-TTS-2.cpp)，可直接下载使用，同样要带上 `audio_tokenizer/` 目录。
+
+## 转换为 GGUF
 
 ```
 pip install -r scripts/requirements.txt
 python scripts/convert_hf_to_gguf.py ./Breeze-TTS-2 -o breeze-tts-2-f16.gguf --dtype f16
 ```
 
-Only `numpy` and `gguf` are needed. The converter reads safetensors directly
-with a memory mapped reader and decodes BF16 by hand, so there is no torch
-dependency and the peak memory stays low.
+只需要 `numpy` 和 `gguf`。转换脚本用内存映射读取器直接读 safetensors，并手工解码 BF16，因此不依赖 torch，内存峰值也很低。
 
-`--dtype f32` produces an unquantized model at roughly double the size. It is
-useful as a reference for debugging but not for normal use; measurements put
-the difference against F16 at around 78 dB SNR, which is inaudible.
+`--dtype f32` 生成未量化的模型，体积大约翻倍。它适合作为调试时的参考，不适合日常使用；实测与 F16 的差距约为 78 dB 信噪比，听不出来。
 
-### What the converter does
+### 转换脚本做了什么
 
-Beyond a straight tensor copy it applies a few transforms that the runtime
-depends on:
+除了直接复制张量之外，它还做了几项运行时依赖的变换：
 
-- **Gemma RMSNorm offset.** `T5Gemma2RMSNorm` computes `x_norm * (1 + w)` while
-  the weights are stored centred on zero. The converter bakes the `+1` into
-  every `te.*_norm.weight` so the runtime can use a plain RMSNorm.
-- **Codebook reconstruction.** Quantizer codebooks are stored as
-  `embedding_sum` and `cluster_usage`. The converter precomputes
-  `embedding_sum / max(cluster_usage, 1e-5)`.
-- **Depthwise kernel repacking.** ggml convolutions have no group support, so
-  the ConvNeXt depthwise kernels are stored transposed as `(K, C)` and applied
-  in the runtime as a shift and multiply rather than expanded into a block
-  diagonal matrix, which would have cost 59 MB for no benefit.
-- **Head transpose.** `codebooks_head` is transposed from `(15, 1024, 2051)` to
-  `(15, 2051, 1024)` so each slice is a ready to use matmul weight.
-- **Precision pinning.** Convolution kernels, embeddings, codebooks, norms and
-  biases stay F32 regardless of `--dtype`. The Vulkan convolution kernels reject
-  F16 inputs, and the elementwise parameters are too small to be worth
-  shrinking.
+- **Gemma RMSNorm 偏移。** `T5Gemma2RMSNorm` 计算 `x_norm * (1 + w)`，而权重是以零为中心存储的。转换脚本把 `+1` 烘焙进每个 `te.*_norm.weight`，运行时就能用普通的 RMSNorm。
+- **Codebook 重建。** 量化器的 codebook 以 `embedding_sum` 和 `cluster_usage` 存储。转换脚本预先算好 `embedding_sum / max(cluster_usage, 1e-5)`。
+- **深度可分离卷积核重排。** ggml 的卷积不支持分组，所以 ConvNeXt 的深度可分离卷积核以 `(K, C)` 的转置形式存储，运行时用移位相乘的方式应用，而不是展开成分块对角矩阵，那样会白白多花 59 MB。
+- **输出头转置。** `codebooks_head` 从 `(15, 1024, 2051)` 转置为 `(15, 2051, 1024)`，每个切片都是可直接使用的矩阵乘权重。
+- **精度固定。** 卷积核、嵌入、codebook、归一化和偏置无论 `--dtype` 为何都保持 F32。Vulkan 卷积核拒绝 F16 输入，而逐元素参数太小，不值得压缩。
 
-The in checkpoint Mimi codec is skipped entirely. The reference implementation
-never uses it at inference time; it loads `audio_tokenizer/` instead.
+检查点内的 Mimi 编解码器被完全跳过。参考实现在推理时从不使用它，而是加载 `audio_tokenizer/`。
 
-## Quantizing
+## 量化
 
 ```
 breeze-quantize breeze-tts-2-f16.gguf breeze-tts-2-q4_k.gguf q4_k
 ```
 
-Accepts `f16`, `q8_0`, `q6_k`, `q4_k`, `q3_k` or `q2_k`.
+接受 `f16`、`q8_0`、`q6_k`、`q4_k`、`q3_k` 或 `q2_k`。
 
-| Variant | Size | Approximate VRAM |
+| 变体 | 体积 | 显存约需 |
 | --- | --- | --- |
 | F16 | 5.9 GB | ~7 GB |
 | Q8_0 | 3.3 GB | ~4 GB |
 | Q6_K | 2.9 GB | ~3.5 GB |
 | Q4_K | 2.4 GB | ~3 GB |
 
-The quantizer is deliberately conservative:
+量化器刻意保守：
 
-- Tensors already stored as F32 are left alone, so the vocoder is bit identical
-  across every variant. Quantizing the network that writes the waveform is what
-  makes a TTS model sound gritty, so it never happens here.
-- Token and audio embeddings drop to Q8_0 at most.
-- K-quants require a row length divisible by 256. Rows that do not divide fall
-  back to Q8_0, then F16.
-- 1D tensors, norms, biases and the 3D codebooks head are never quantized.
+- 已经以 F32 存储的张量原样保留，所以声码器在所有变体中逐位相同。对写出波形的网络做量化正是 TTS 模型听起来发糙的原因，这里从不对它下手。
+- 词嵌入与音频嵌入最多降到 Q8_0。
+- K-quant 要求行长能被 256 整除。不满足的行退回 Q8_0，再退回 F16。
+- 一维张量、归一化、偏置和三维的 codebooks 头从不量化。
 
-Q4_K is a reasonable default. The quality loss lands in the backbone and text
-encoder, which affects phrasing more than timbre.
+Q4_K 是合理的默认值。质量损失落在主干和文本编码器上，影响的是断句而非音色。
 
-### Quantizing the depth decoder separately
+### 单独量化深度解码器
 
-`--depth` gives the depth decoder its own type:
+`--depth` 给深度解码器单独指定类型：
 
 ```
 breeze-quantize breeze-tts-2-f16.gguf breeze-tts-2-q4_k-dd2.gguf q4_k --depth q2_k
 ```
 
-This buys throughput cheaply. The depth decoder runs 15 sequential single token
-passes per frame and is the largest single cost in generation. The table below
-was measured before the depth decoder moved to one graph per frame, when most of
-its time was dispatch overhead. That overhead is gone now and what remains is
-mostly weight reading, so every row is faster than shown and a smaller depth type
-should save more than this suggests. With the current build Q8_0 with a Q4_K depth
-decoder spends 23.86 ms per frame in depth. Measured on an RTX 3060 over five
-runs, median, before the change:
+这是一个便宜的吞吐提升。深度解码器每帧要跑 15 次串行的单 token 前向，是生成中最大的单项开销。下表在深度解码器改为每帧单图之前测得，当时它的大部分时间是调度开销。现在这部分开销已经消失，剩下的主要是读权重，所以每一行都比表中更快，更小的深度类型也应该比表中省得更多。当前构建下，Q8_0 搭配 Q4_K 深度解码器在深度解码上每帧花 23.86 ms。在 RTX 3060 上测得的五次中位数，改动之前：
 
-| Model | Depth type | Size | Depth per frame | Total per frame | Real time factor |
+| 模型 | 深度类型 | 体积 | 深度解码每帧 | 每帧合计 | 实时率 |
 | --- | --- | --- | --- | --- | --- |
 | Q8_0 | Q8_0 | 3.3 GB | 42.96 ms | 64.20 ms | 1.25x |
 | Q8_0 | Q4_K | 3.2 GB | 38.92 ms | 59.28 ms | 1.35x |
@@ -116,65 +87,49 @@ runs, median, before the change:
 | Q4_K | Q4_K | 2.4 GB | 39.20 ms | 58.64 ms | 1.30x |
 | Q4_K | Q2_K | 2.3 GB | 36.89 ms | 55.71 ms | 1.44x |
 
-Dropping the depth decoder to Q2_K is worth about 15% throughput for roughly
-70 MB.
+把深度解码器降到 Q2_K，约 70 MB 的代价换来约 15% 的吞吐。
 
-### It costs more than it first appears
+### 代价要比看上去的大
 
-Short clips hide the damage. A Q2_K depth decoder sounds fine for a sentence and
-then falls apart over half a minute of continuous speech, going muffled and then
-tinny. Measured mean energy above 6 kHz on the same passage and seed, where the
-only difference between the middle two rows is the depth decoder:
+短句会掩盖损害。Q2_K 深度解码器说一句话听着没问题，但连续说半分钟后就会垮掉，先是发闷，然后发尖。在同一段文字、同一个种子下测得 6 kHz 以上的平均能量，中间两行唯一的区别就是深度解码器：
 
-| Model | Depth type | Energy above 6 kHz |
+| 模型 | 深度类型 | 6 kHz 以上能量 |
 | --- | --- | --- |
 | F16 | F16 | 2.2% |
 | Q8_0 | Q8_0 | 13% |
 | Q8_0 | Q2_K | 0.5% |
 | Q4_K | Q2_K | 1.9% |
 
-Two things are going on. The depth decoder predicts codebooks 1 to 15, the
-residual detail on top of the coarse codebook the backbone chose, so quantizing
-it strips the top of the spectrum directly. Worse, every frame it emits is fed
-back into the backbone as the next input, so the error is inside the feedback
-loop and accumulates the longer a passage runs. That is why it degrades with
-time rather than uniformly, and why it recovers at the start of each piece of
-split text, where the context restarts.
+这里有两件事在起作用。深度解码器预测 codebook 1 到 15，也就是在主干选定的粗 codebook 之上的残差细节，所以量化它会直接削掉频谱顶端。更糟的是，它每帧的输出都会作为下一帧的输入回送到主干，误差在反馈回路里，段落越长累积越多。这就是为什么它随时间劣化而不是均匀劣化，也是为什么它在每段切分文本的开头会恢复，因为上下文在那里重新开始。
 
-Use `--depth` when you want throughput on short utterances. For anything long or
-anything where fidelity matters, leave the depth decoder at the base type. `Q8_0`
-throughout is the safe choice.
+想要短句的吞吐就用 `--depth`。任何长文本、任何在意保真度的场合，让深度解码器保持基础类型。全 Q8_0 是安全的选择。
 
-`q3_k` and `q2_k` are accepted for the whole model too, but there is little
-reason to use them. The backbone is bandwidth bound and degrades in ways you can
-hear.
+`q3_k` 和 `q2_k` 也接受用于整个模型，但几乎没理由这么做。主干受带宽限制，而且劣化是听得出来的。
 
-## Tensor naming
+## 张量命名
 
-GGUF tensor names are grouped by stage.
+GGUF 张量名按阶段分组。
 
-| Prefix | Stage |
+| 前缀 | 阶段 |
 | --- | --- |
-| `te.*` | T5Gemma2 text encoder |
-| `bb.*` | Qwen3 backbone |
-| `dd.*` | Depth decoder |
-| `audio_embd.weight` | Audio embedding, shared between backbone and depth decoder |
-| `codec.enc.*`, `codec.enct.*` | Vocoder encoder, used only for voice cloning |
-| `codec.sq.*`, `codec.aq.*` | Encoder semantic and acoustic quantizers |
-| `codec.dq.*` | Decoder split residual quantizer |
-| `codec.dpre.*`, `codec.dtf.*` | Decoder pre convolution and transformer |
-| `codec.dup.*` | ConvNeXt upsampling blocks |
-| `codec.dhead.*`, `codec.dblk.*`, `codec.dfin.*` | Decoder blocks and output head |
+| `te.*` | T5Gemma2 文本编码器 |
+| `bb.*` | Qwen3 主干 |
+| `dd.*` | 深度解码器 |
+| `audio_embd.weight` | 音频嵌入，主干与深度解码器共享 |
+| `codec.enc.*`、`codec.enct.*` | 声码器编码器，仅用于音色克隆 |
+| `codec.sq.*`、`codec.aq.*` | 编码器的语义与声学量化器 |
+| `codec.dq.*` | 解码器的分割残差量化器 |
+| `codec.dpre.*`、`codec.dtf.*` | 解码器的前置卷积与 transformer |
+| `codec.dup.*` | ConvNeXt 上采样块 |
+| `codec.dhead.*`、`codec.dblk.*`、`codec.dfin.*` | 解码器块与输出头 |
 
-Metadata keys live under `breeze.`, with per stage groups such as
-`breeze.te.*`, `breeze.bb.*`, `breeze.dd.*`, `breeze.codec.*` and
-`breeze.codec.dec.*`.
+元数据键位于 `breeze.` 之下，按阶段分组，如 `breeze.te.*`、`breeze.bb.*`、`breeze.dd.*`、`breeze.codec.*` 和 `breeze.codec.dec.*`。
 
-## Sampling defaults
+## 采样默认值
 
-Stored in the GGUF metadata and matching the reference implementation:
+存储在 GGUF 元数据中，与参考实现一致：
 
-| Key | Value |
+| 键 | 值 |
 | --- | --- |
 | `breeze.temperature` | 0.9 |
 | `breeze.top_k` | 50 |

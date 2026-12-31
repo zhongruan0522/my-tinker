@@ -1,264 +1,168 @@
-# Architecture
+# 架构
 
-This is a from scratch C++ port of Breeze-TTS-2 on top of ggml. Where the
-reference uses PyTorch modules, this repo builds ggml graphs; the maths is meant
-to match exactly.
+这是在 ggml 之上从头开始的 Breeze-TTS-2 C++ 移植。参考实现用 PyTorch 模块的地方，本仓库构建 ggml 计算图；数学上力求完全一致。
 
-## Pipeline
+## 流水线
 
 ```mermaid
 flowchart TD
-    A[text + instruction] --> B[Gemma BPE tokenizer]
-    B --> C[T5Gemma2 text encoder<br/>26 layers, 1152 hidden]
-    C --> D[projection 1152 to 2048]
-    D --> E[Qwen3 backbone<br/>28 layers, 2048 hidden]
-    E -->|codebook 0| F[depth decoder<br/>12 layers, 1024 hidden]
-    F -->|codebooks 1 to 15| G[vocoder]
-    E -->|last hidden state| F
-    G --> H[24 kHz waveform]
+    A[文本 + 指令] --> B[Gemma BPE 分词器]
+    B --> C[T5Gemma2 文本编码器<br/>26 层，隐层 1152]
+    C --> D[投影 1152 到 2048]
+    D --> E[Qwen3 主干<br/>28 层，隐层 2048]
+    E -->|codebook 0| F[深度解码器<br/>12 层，隐层 1024]
+    F -->|codebook 1 到 15| G[声码器]
+    E -->|最后隐状态| F
+    G --> H[24 kHz 波形]
 ```
 
-One backbone step produces one frame. A frame is 16 codebook entries and
-becomes 1920 samples, so generation runs at 12.5 frames per second.
+主干每一步产出一帧。一帧是 16 个 codebook 条目，变成 1920 个采样点，所以生成以每秒 12.5 帧运行。
 
-## Text encoder
+## 文本编码器
 
-T5Gemma2, 26 layers, hidden 1152, 4 query heads over 1 KV head, head dim 256,
-FFN 6912, `gelu_pytorch_tanh`.
+T5Gemma2，26 层，隐层 1152，4 个查询头对 1 个 KV 头，头维 256，FFN 6912，`gelu_pytorch_tanh`。
 
-Two details are easy to get wrong and both produce speech that is intelligible
-but paced incorrectly:
+有两个细节容易弄错，而且都会产生听得懂但节奏不对的语音：
 
-**Attention is bidirectional.** `T5Gemma2SelfAttention` sets `is_causal=False`.
-The sliding layers use an asymmetric bidirectional window: with
-`left = (w + 1) / 2` and `right = w / 2 + 1`, a key at distance `d = q - kv` is
-visible when `0 <= d < left` or `0 < -d < right`. Applying a causal mask here
-makes the model emit far too few frames for the text.
+**注意力是双向的。** `T5Gemma2SelfAttention` 设 `is_causal=False`。滑动层使用非对称的双向窗口：`left = (w + 1) / 2`、`right = w / 2 + 1`，距离 `d = q - kv` 处的 key 在 `0 <= d < left` 或 `0 < -d < right` 时可见。在这里套用因果掩码会让模型为文本输出少得多的帧。
 
-**RMSNorm is Gemma style.** `T5Gemma2RMSNorm` computes `x_norm * (1 + w)`, and
-the weights are stored centred on zero. The converter bakes the `+1` in so the
-runtime uses a plain RMSNorm.
+**RMSNorm 是 Gemma 风格。** `T5Gemma2RMSNorm` 计算 `x_norm * (1 + w)`，而权重以零为中心存储。转换脚本把 `+1` 烘焙进去，运行时用的就是普通 RMSNorm。
 
-Layers alternate between sliding window and full attention, with full attention
-every sixth layer, and the two kinds use different RoPE settings: theta 1e6 with
-a linear factor of 8 for full layers, theta 1e4 for sliding layers.
+各层在滑动窗口注意力与全注意力之间交替，每六层一次全注意力，两种类型使用不同的 RoPE 设置：全注意力层 theta 1e6 且线性因子为 8，滑动层 theta 1e4。
 
-## Backbone
+## 主干
 
-Qwen3, 28 layers, hidden 2048, 16 query heads over 8 KV heads, head dim 128,
-FFN 6144, RoPE theta 1e6, with QK normalisation.
+Qwen3，28 层，隐层 2048，16 个查询头对 8 个 KV 头，头维 128，FFN 6144，RoPE theta 1e6，带 QK 归一化。
 
-It reads the projected encoder output plus the running audio embedding and
-predicts codebook 0 through a 2048 to 2052 head. Token 2051 ends the utterance;
-tokens 2048 to 2050 are suppressed during sampling.
+它读取投影后的编码器输出加上累积的音频嵌入，通过一个 2048 到 2052 的输出头预测 codebook 0。token 2051 结束一句话；token 2048 到 2050 在采样时被抑制。
 
-The audio embedding for a frame is the sum of the 16 codebook embeddings, each
-looked up at `codebook_index * vocab_size + token` in one shared table.
+一帧的音频嵌入是 16 个 codebook 嵌入之和，每个都在一张共享表里按 `codebook_index * vocab_size + token` 查表得到。
 
-## Depth decoder
+## 深度解码器
 
-12 layers, hidden 1024, 8 query heads over 2 KV heads, head dim 128, FFN 8192,
-RoPE theta 5e5 with llama3 scaling. No QK normalisation.
+12 层，隐层 1024，8 个查询头对 2 个 KV 头，头维 128，FFN 8192，RoPE theta 5e5 并使用 llama3 缩放。没有 QK 归一化。
 
-For every frame it runs 15 short autoregressive steps to fill codebooks 1 to 15.
-The KV cache is cleared at the start of each frame.
+它为每一帧运行 15 次短小的自回归步骤来填满 codebook 1 到 15。KV 缓存在每帧开始时清空。
 
-Position 0 takes the backbone's last hidden state as its input embedding.
-Position `p` for `p >= 1` takes the token of codebook `p - 1`, offset by
-`(p - 1) * vocab_size` into the shared embedding table, and the logits at that
-position use head `p - 1`. The head weight is a `(15, 2051, 1024)` tensor sliced
-per codebook.
+位置 0 以主干的最后隐状态作为输入嵌入。位置 `p`（`p >= 1`）取 codebook `p - 1` 的 token，在共享嵌入表中按 `(p - 1) * vocab_size` 偏移查表，而该位置的 logits 使用输出头 `p - 1`。输出头权重是一个 `(15, 2051, 1024)` 的张量，按 codebook 切片。
 
-All 15 steps and their sampling are built into one graph, so a frame is one
-submit and one tiny readback instead of 15 round trips. Inside that graph the KV
-cache just grows by concat. Sampling is top-k plus Gumbel noise that the CPU draws
-from the seed up front, which gives the same distribution as softmax sampling over
-the top k. Top-p below 1, forced codes and top-k above 256 fall back to one graph
-per step.
+全部 15 步及其采样都构建进一张图，所以一帧是一次提交和一次极小的回读，而不是 15 次往返。在图内部，KV 缓存只通过 concat 增长。采样是 top-k 加上由 CPU 预先从种子抽取的 Gumbel 噪声，这与在 top k 上做 softmax 采样分布相同。top-p 低于 1、强制 codes 以及 top-k 高于 256 时，退回每步一张图。
 
-## Vocoder
+## 声码器
 
-The vocoder is `Qwen3TTSTokenizerV2`, loaded from the `audio_tokenizer/`
-directory. The Mimi codec inside the main checkpoint is dead weight; the
-reference never touches it at inference time, and using it produces garbled
-audio.
+声码器是 `Qwen3TTSTokenizerV2`，从 `audio_tokenizer/` 目录加载。主检查点内的 Mimi 编解码器是死重量；参考实现在推理时从不碰它，用它会产出乱掉的音频。
 
-Its encoder is a Mimi model (SEANet plus transformer plus split RVQ) and is only
-needed for voice cloning. Its decoder is a different network entirely:
+它的编码器是一个 Mimi 模型（SEANet 加 transformer 加分割 RVQ），只在音色克隆时需要。它的解码器是完全不同的网络：
 
 ```
 codes [16, T]
-  split residual quantizer      first codebook + sum of the other 15, both projected to 512
-  causal conv 512 to 1024, k=3
-  transformer                   8 layers, hidden 512, 16 heads, head dim 64,
-                                SwiGLU, per branch layer scale, causal
-                                sliding window 72, RoPE theta 1e4
-  2x ConvNeXt upsample          transposed conv stride 2, then depthwise k=7,
-                                LayerNorm, 1024 to 4096 to 1024, gamma scale
-  causal conv 1024 to 1536, k=7
-  4x decoder block              SnakeBeta, transposed conv at rates 8, 5, 4, 3,
-                                then 3 residual units at dilations 1, 3, 9
-  SnakeBeta, causal conv 96 to 1, k=7
-  clamp to [-1, 1]
+  分割残差量化器            第一个 codebook + 其余 15 个之和，两者都投影到 512
+  因果卷积 512 到 1024，k=3
+  transformer               8 层，隐层 512，16 头，头维 64，
+                            SwiGLU，逐分支 layer scale，因果
+                            滑动窗口 72，RoPE theta 1e4
+  2x ConvNeXt 上采样        转置卷积步幅 2，然后深度可分离 k=7，
+                            LayerNorm，1024 到 4096 到 1024，gamma 缩放
+  因果卷积 1024 到 1536，k=7
+  4x 解码器块               SnakeBeta，转置卷积速率 8, 5, 4, 3，
+                            然后 3 个残差单元，膨胀率 1, 3, 9
+  SnakeBeta，因果卷积 96 到 1，k=7
+  截断到 [-1, 1]
 ```
 
-Total upsampling is `8 * 5 * 4 * 3 * 2 * 2 = 1920`, matching one frame.
+总上采样率为 `8 * 5 * 4 * 3 * 2 * 2 = 1920`，正好对应一帧。
 
-SnakeBeta is `x + sin(x * alpha)^2 / beta`, where `alpha` and `beta` are stored
-in log space and exponentiated at runtime.
+SnakeBeta 是 `x + sin(x * alpha)^2 / beta`，其中 `alpha` 和 `beta` 以对数空间存储，运行时取指数。
 
-Causal convolutions left pad by `(k - 1) * dilation - (stride - 1)` and never
-pad on the right. Causal transposed convolutions run the transpose then trim
-`k - stride` from the right, which is the same as keeping the first
-`L * stride` samples.
+因果卷积左侧填充 `(k - 1) * dilation - (stride - 1)`，右侧从不填充。因果转置卷积先做转置，再从右侧裁掉 `k - stride`，等价于保留前 `L * stride` 个采样点。
 
-## Classifier free guidance
+## 无分类器引导
 
-When `cfg_scale != 1` the text encoder, backbone and depth decoder all run twice,
-once on the conditioned prompt and once on a negative prompt that drops the
-instruction. Logits combine as:
+当 `cfg_scale != 1` 时，文本编码器、主干和深度解码器都运行两次，一次在带条件的提示上，一次在去掉指令的负向提示上。logits 按下式合并：
 
 $$\text{logits} = \text{uncond} + s \cdot (\text{cond} - \text{uncond})$$
 
-The depth decoder runs both branches in **one graph**, not two. Each weight is
-read once for both branches, so the second one costs about 40% rather than a
-doubling: 23.5 ms per frame at `cfg_scale` 1 against 32.3 ms at 3.
+深度解码器把两条分支跑在**一张图**里，而不是两张。每个权重为两条分支各读一次，所以第二条分支的代价约为 40% 而非翻倍：`cfg_scale` 1 时每帧 23.5 ms，3 时 32.3 ms。
 
-The two branches share one KV cache, interleaved as
-`slot = pos * n_branch + branch`. That keeps the tokens written each step
-contiguous, so the cache append is a single copy, and
-`build_branch_causal_mask` makes each query causal within its own branch and
-blind to the other.
+两条分支共享一个 KV 缓存，按 `slot = pos * n_branch + branch` 交错。这样每步写入的 token 保持连续，缓存追加是一次复制，而 `build_branch_causal_mask` 让每个查询在自己分支内因果，对另一分支不可见。
 
-The backbone runs its branches as rows of one batch. The conditioned and
-unconditioned prompts have different lengths and do not interleave cleanly, so
-each row keeps its own cache, positions and mask. That is the remaining cost of
-guidance, worth about 4 ms per frame.
+主干把它的分支作为一个批次的各行来运行。带条件与不带条件的提示长度不同，无法干净地交错，所以每一行有自己的缓存、位置和掩码。这就是引导剩下的代价，约每帧 4 ms。
 
-Measured end to end for voice design on an RTX 3060, Q8_0 with a Q4_K depth
-decoder:
+在 RTX 3060 上以 Q8_0 搭配 Q4_K 深度解码器，对音色设计端到端实测：
 
-| `cfg_scale` | Backbone | Depth | Vocoder | Total per frame | Real time factor |
+| `cfg_scale` | 主干 | 深度 | 声码器 | 每帧合计 | 实时率 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 8.83 ms | 23.46 ms | 2.22 ms | 34.51 ms | 2.32x |
 | 3 | 12.65 ms | 32.30 ms | 2.42 ms | 47.37 ms | 1.69x |
 
-Cloning adds a one off reference encode of roughly 650 ms, which lands on time to
-first audio and not on throughput.
+克隆多一次约 650 ms 的一次性参考编码，它落在首段音频延迟上，不影响吞吐。
 
-## Streaming
+## 流式
 
-Audio is flushed in growing chunks. The first is as small as the GPU can stay ahead
-with, usually 1 frame (80 ms), and each flush grows by a third up to 25 frames (2 s)
-by default. On an RTX 3060 at Q4_K a warmed up server reaches first audio in about
-80 ms. Both ends of the ramp are configurable, see [performance.md](performance.md).
+音频按逐渐增大的分块刷出。第一块小到 GPU 跟得上的极限，通常是 1 帧（80 ms），每次刷新增长三分之一，默认直到 25 帧（2 s）。在 RTX 3060 上以 Q4_K，预热后的服务端约 80 ms 到达首段音频。增长过程的两端都可配置，见 [performance.md](performance.md)。
 
-The vocoder keeps its state between flushes in `VocoderStream`, so a flush only
-decodes the new frames. The state is held in persistent GPU tensors: the history of
-every causal and depthwise convolution, the overlap tail of every transposed
-convolution, and the transformer's keys and values for its attention window. Each
-tensor is read through a concat and written back with a copy inside the same graph.
-A one shot decode goes through a throwaway stream, and since a cleared state equals
-the zero padding it used before, its output did not change.
+声码器在 `VocoderStream` 中在各次刷新之间保留状态，所以一次刷新只解码新帧。状态保存在持久的 GPU 张量中：每个因果卷积和深度可分离卷积的历史、每个转置卷积的重叠尾部，以及 transformer 注意力窗口的 key 与 value。每个张量通过 concat 读取，并在同一张图内用 copy 写回。一次性解码走一个用完即弃的流，而清零的状态等于它过去使用的零填充，所以它的输出没有变化。
 
-A flush costs about 8.5 ms plus 1.1 ms per frame on Vulkan: 9.1 ms for 1 frame, 17.7
-ms for 8 and 40 ms for 25. Chunked output matches a one shot decode apart from
-rounding, because `ggml_conv_1d` rounds through F16 and GPU matmuls round too. It is
-about 40 dB down on real speech. With F32 convolutions on the CPU every flush pattern
-matched to 106 dB, which is what shows the state itself is right.
+一次刷新在 Vulkan 上约花 8.5 ms 加每帧 1.1 ms：1 帧 9.1 ms，8 帧 17.7 ms，25 帧 40 ms。分块输出与一次性解码除舍入外完全一致，因为 `ggml_conv_1d` 经 F16 舍入，GPU 矩阵乘也有舍入。在真实语音上约低 40 dB。在 CPU 上以 F32 卷积，每种刷新模式都匹配到 106 dB，这说明状态本身是对的。
 
-Chunking also shapes what the client has to do. The queue drains continuously but
-refills once per chunk, so a client needs to hold more audio than a chunk takes
-to produce, not merely delay its first chunk. Producing 25 frames takes about
-1 s, so a client sitting on 0.5 s can run dry even when the average rate is well
-ahead of playback. The server sends early to cover most of this, see
-[server.md](server.md#queue-depth).
+分块也决定了客户端必须做什么。队列持续消耗，但每个分块补充一次，所以客户端要持有的音频必须多于一个分块的生成时间，而不只是推迟它的第一个分块。产出 25 帧约需 1 s，所以只攥着 0.5 s 的客户端可能断流，即使平均速率远领先于播放。服务端会提前发送以覆盖大部分情况，见 [server.md](server.md#队列深度)。
 
-## Several streams
+## 多路流
 
-`GenScheduler` runs all GPU work on one thread. With `--parallel` above 1 it steps
-every active `SpeechJob` by one frame at a time through `step_jobs`:
+`GenScheduler` 在一个线程上运行所有 GPU 工作。`--parallel` 大于 1 时，它通过 `step_jobs` 让每个活跃的 `SpeechJob` 一次前进一帧：
 
-- **Depth decoder.** One fused graph for the whole batch, cached by the number of plain
-  streams, the number of guided streams and top k. Plain streams take one row each and
-  guided streams take two. Each stream keeps its own random numbers, guidance scale
-  and temperature, so requests with different settings can share a batch.
-- **Backbone.** One batch with a row per branch, each with its own cache, positions
-  and mask, since the streams are at different lengths.
-- **Vocoder.** Runs per stream, on its own `VocoderStream`, when that stream's chunk
-  fills.
+- **深度解码器。** 整个批次一张融合图，按普通流数量、引导流数量和 top k 缓存。普通流各占一行，引导流占两行。每路流有自己的随机数、引导强度和温度，所以不同设置的请求可以共用一个批次。
+- **主干。** 一个批次，每条分支一行，各有自己的缓存、位置和掩码，因为各路流长度不同。
+- **声码器。** 每路流在其分块填满时在自己的 `VocoderStream` 上运行。
 
-Sharing a batch reads each weight once for every row, which is why three streams cost
-far less than three times one. Audio callbacks run on the request's own thread through
-a queue, so a slow client only holds up itself. Other GPU work, like encoding a
-reference voice, runs between frames.
+共用一个批次意味着每个权重对每一行只读一次，这就是三路流的代价远低于三倍一路流的原因。音频回调通过一个队列在请求自己的线程上运行，所以慢客户端只会拖住它自己。其他 GPU 工作，如编码参考音色，在帧之间运行。
 
-Slots are counted, not streams, and a guided stream costs two. A new request's prompt
-and prefill wait up to 400 ms while a paced stream has under 250 ms of audio left. The
-first chunk is sized from how long frames have recently taken at that number of rows.
+计数的是槽位而不是流，引导流占两个。新请求的提示与预填充最多等待 400 ms，让一条受控流在音频剩余不到 250 ms 时先领先。第一个分块的尺寸根据近期在该行数下每帧的耗时决定。
 
-## Where the time goes
+## 时间花在哪里
 
-Measured on an RTX 3060 at Q8_0 with a Q4_K depth decoder, per frame of audio
-(80 ms):
+在 RTX 3060 上以 Q8_0 搭配 Q4_K 深度解码器实测，每帧音频（80 ms）：
 
-| Stage | Per frame | Share |
+| 阶段 | 每帧 | 占比 |
 | --- | --- | --- |
-| Backbone decode | 8.83 ms | 26% |
-| Depth decode | 23.46 ms | 68% |
-| Vocoder | 2.22 ms | 6% |
+| 主干解码 | 8.83 ms | 26% |
+| 深度解码 | 23.46 ms | 68% |
+| 声码器 | 2.22 ms | 6% |
 
-The depth decoder dominates because it runs 15 sequential steps per frame, one
-per codebook, and each step is a full 12 layer forward pass over a single token.
+深度解码器占大头，因为它每帧跑 15 次串行步骤，每个 codebook 一次，每一步都是对单个 token 的完整 12 层前向。
 
-It used to be bound by dispatch count, with a CPU round trip per step and the GPU
-idle between them. With the whole frame in one graph that overhead is gone, and
-the Vulkan profiler puts about 26 ms of kernel time on each frame, most of it in
-the FFN matmuls. What is left is reading the depth decoder's weights 15 times per
-frame, so the depth type now matters more for speed than it used to.
+它过去受调度次数限制，每步一次 CPU 往返，GPU 在中间空转。整帧进一张图之后，这个开销没有了，Vulkan 分析器把每帧约 26 ms 的核时间放在其中，大部分在 FFN 矩阵乘里。剩下的是每帧读 15 次深度解码器的权重，所以深度类型对速度的影响比过去更大。
 
-## ggml notes
+## ggml 注意事项
 
-Things worth knowing if you touch the graph code.
+如果你要改计算图代码，这些值得知道。
 
-**Graph pattern.** Build the graph, call `ggml_gallocr_alloc_graph`, then set
-input tensor data, then compute. Inputs cannot be written before allocation
-because their backing memory does not exist yet. `Graph` in
-[common.h](../include/breeze/common.h) stashes pending inputs and writes them at
-the right moment.
+**计算图模式。** 构建计算图，调用 `ggml_gallocr_alloc_graph`，然后设置输入张量数据，再计算。输入不能在分配之前写入，因为它们的内存还不存在。[common.h](../include/breeze/common.h) 中的 `Graph` 暂存待写入的输入，并在正确的时机写入它们。
 
-**No grouped convolutions.** ggml convolution ops ignore groups. Depthwise
-kernels are applied as a shift and multiply over `k` shifted views instead of
-being expanded into a block diagonal matrix.
+**没有分组卷积。** ggml 的卷积算子忽略 groups。深度可分离卷积核以在 `k` 个移位视图上移位相乘的方式应用，而不是展开成分块对角矩阵。
 
-**Convolution kernels must be F32.** The Vulkan `conv_transpose_1d` path rejects
-F16 inputs, so the converter pins every convolution kernel to F32 regardless of
-the requested dtype.
+**卷积核必须是 F32。** Vulkan 的 `conv_transpose_1d` 路径拒绝 F16 输入，所以转换脚本无论请求的 dtype 为何，都把每个卷积核固定为 F32。
 
-**`ggml_conv_1d` uses an F16 im2col.** Activations round to F16 inside every
-convolution. Measured against a full F32 path the difference is about 78 dB SNR,
-which is inaudible, so it is left alone.
+**`ggml_conv_1d` 使用 F16 im2col。** 每次卷积内部激活值都会舍入到 F16。与完整 F32 路径相比实测差距约 78 dB 信噪比，听不出来，所以放着不管。
 
-**Tensor layouts.** Convolution stages use `[length, channels]` with time in
-`ne0`. Transformer stages use `[hidden, tokens]` with hidden in `ne0`. Transpose
-between them, matching the reference's `transpose(1, 2)` and `permute(0, 2, 1)`.
+**张量布局。** 卷积阶段使用 `[length, channels]`，时间在 `ne0`。Transformer 阶段使用 `[hidden, tokens]`，隐层在 `ne0`。在两者之间转置，对应参考实现的 `transpose(1, 2)` 和 `permute(0, 2, 1)`。
 
-## Source map
+## 源码地图
 
-| File | Contents |
+| 文件 | 内容 |
 | --- | --- |
-| `src/common.cpp` | Backend init, KV cache, graph helper, attention, masks |
-| `src/gguf_loader.cpp` | GGUF loading and backend tensor allocation |
-| `src/config.cpp` | Metadata to config structs |
-| `src/tokenizer.cpp` | Gemma BPE with byte fallback |
-| `src/text_encoder.cpp` | T5Gemma2 encoder |
-| `src/backbone.cpp` | Qwen3 backbone and audio embedding |
-| `src/depth_decoder.cpp` | Depth decoder and llama3 RoPE scaling |
-| `src/codec.cpp` | Vocoder entry points |
-| `src/codec_conv.cpp` | Causal convolution helpers and the SEANet encoder |
-| `src/codec_transformer.cpp` | Mimi encoder transformer and vocoder transformer |
-| `src/codec_decoder.cpp` | Quantizer decode, ConvNeXt, SnakeBeta, decoder blocks, the stateful `VocoderStream` |
-| `src/sampling.cpp` | Repetition penalty, temperature, top-k, top-p |
-| `src/generation.cpp` | Prompt assembly, `SpeechJob`, batched frame steps, chunked flush |
-| `src/scheduler.cpp` | `GenScheduler`: the GPU thread, slots, warm up |
-| `src/c_api.cpp` | C ABI wrapper |
+| `src/common.cpp` | 后端初始化、KV 缓存、计算图辅助、注意力、掩码 |
+| `src/gguf_loader.cpp` | GGUF 加载与后端张量分配 |
+| `src/config.cpp` | 元数据到配置结构体 |
+| `src/tokenizer.cpp` | 带字节回退的 Gemma BPE |
+| `src/text_encoder.cpp` | T5Gemma2 编码器 |
+| `src/backbone.cpp` | Qwen3 主干与音频嵌入 |
+| `src/depth_decoder.cpp` | 深度解码器与 llama3 RoPE 缩放 |
+| `src/codec.cpp` | 声码器入口 |
+| `src/codec_conv.cpp` | 因果卷积辅助与 SEANet 编码器 |
+| `src/codec_transformer.cpp` | Mimi 编码器 transformer 与声码器 transformer |
+| `src/codec_decoder.cpp` | 量化器解码、ConvNeXt、SnakeBeta、解码器块、有状态的 `VocoderStream` |
+| `src/sampling.cpp` | 重复惩罚、温度、top-k、top-p |
+| `src/generation.cpp` | 提示组装、`SpeechJob`、批量帧步进、分块刷出 |
+| `src/scheduler.cpp` | `GenScheduler`：GPU 线程、槽位、预热 |
+| `src/c_api.cpp` | C ABI 封装 |

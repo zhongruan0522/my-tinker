@@ -1,26 +1,23 @@
-# Server API
+# 服务端 API
 
-`breeze-server` is a single binary HTTP server built on cpp-httplib. It loads
-one model, serves it over HTTP, and streams raw PCM as the audio is generated
-rather than waiting for the whole clip.
+`breeze-server` 是基于 cpp-httplib 的单文件 HTTP 服务端。它加载一个模型，通过 HTTP 对外服务，并在音频生成过程中流式输出原始 PCM，而不是等整段合成完毕。
 
-| Endpoint | Purpose |
+| 端点 | 用途 |
 | --- | --- |
-| `GET /health` | Liveness, load and model info, whether the model is on the GPU |
-| `POST /v1/unload` | Take the model off the GPU without stopping the server, see [Freeing video memory](#freeing-video-memory) |
-| `POST /v1/load` | Load it back ahead of the next request |
-| `POST /v1/audio/speech` | Generate speech, streamed. Also takes OpenAI style JSON, see [OpenAI compatible requests](#openai-compatible-requests) |
-| `POST /v1/audio/convert` | Respeak a recording in another voice, see [voice-conversion.md](voice-conversion.md) |
-| `POST /v1/voices` | Register or save a reference voice, see [voices.md](voices.md) |
-| `GET /v1/voices` | List cached and saved voices |
-| `GET /v1/voices/<id>` | One voice, with its description and metadata |
-| `PATCH /v1/voices/<id>` | Change a voice's description and metadata, see [voices.md](voices.md#descriptions-and-metadata) |
-| `DELETE /v1/voices/<id>` | Drop a voice from memory |
+| `GET /health` | 存活探针、负载与模型信息、模型是否在 GPU 上 |
+| `POST /v1/unload` | 不停止服务端的情况下把模型移出 GPU，见[释放显存](#释放显存) |
+| `POST /v1/load` | 在下一个请求之前预先把模型加载回来 |
+| `POST /v1/audio/speech` | 生成语音并流式返回。也接受 OpenAI 风格的 JSON，见 [OpenAI 兼容请求](#openai-兼容请求) |
+| `POST /v1/audio/convert` | 用另一个音色重说录音，见 [voice-conversion.md](voice-conversion.md) |
+| `POST /v1/voices` | 注册或保存参考音色，见 [voices.md](voices.md) |
+| `GET /v1/voices` | 列出缓存的与已保存的音色 |
+| `GET /v1/voices/<id>` | 单个音色，含描述与元数据 |
+| `PATCH /v1/voices/<id>` | 修改音色的描述与元数据，见 [voices.md](voices.md#描述与元数据) |
+| `DELETE /v1/voices/<id>` | 从内存中移除音色 |
 
-A separate WebSocket listener handles incremental text, mid stream direction
-changes and interruption. It is documented in [websocket.md](websocket.md).
+另有一个独立的 WebSocket 监听器负责增量文本、流中途的指令变更与打断，文档见 [websocket.md](websocket.md)。
 
-## Starting the server
+## 启动服务端
 
 ```
 breeze-server <model.gguf> [--host H] [--port P] [--webui] [--cpu]
@@ -31,47 +28,39 @@ breeze-server <model.gguf> [--host H] [--port P] [--webui] [--cpu]
                            [--idle-unload SECONDS] [--lazy] [--before-load CMD]
 ```
 
-| Flag | Default | Meaning |
+| 参数 | 默认值 | 含义 |
 | --- | --- | --- |
-| `--host` | `127.0.0.1` | Interface to bind. Use `0.0.0.0` to accept remote connections. |
-| `--port` | `8080` | TCP port. |
-| `--webui` | off | Also serve the browser UI at `/`. |
-| `--cpu` | off | Force the CPU backend instead of Vulkan. |
-| `--te-cpu` | off | Run the text encoder on the CPU and keep its weights in system memory, saving about 1 GB of video memory. Adds about 0.7 s before each piece of text, about 1.3 s with guidance. Do not combine it with `--parallel`, it pauses the other streams. See [performance.md](performance.md#short-on-video-memory). |
-| `--chunk-first` | `1` | Fewest frames in the first streamed chunk. It goes up on its own when the GPU is too busy to stay ahead with that few. |
-| `--chunk-max` | `25` | Frames the chunk ramps up to. |
-| `--verbose` | off | Add a per stage timing breakdown after each request. |
-| `--voices-dir` | `voices` | Folder of saved `.breeze` voices to load at startup. See [voices.md](voices.md). |
-| `--ws-port` | HTTP port + 1 | Port for streaming sessions. `-1` disables it. See [websocket.md](websocket.md). |
-| `--split-chars` | `600` | Default length long text is broken up at. `0` sends the whole thing through in one pass. A request can still override it. |
-| `--cors` | off | Let browser pages on other origins call the API. On its own it allows any origin; give a comma separated list to allow only those. See [Cross origin requests](#cross-origin-requests). |
-| `--api-key` | off | Require `Authorization: Bearer <key>` on every request but `GET /health`, on both ports. Give the key as an argument, or run `--api-key` with no value to take it from the `BREEZE_API_KEY` environment variable. See [Authentication](#authentication). |
-| `--no-warmup` | off | Skip the warm up at startup. See below. |
-| `--parallel` | `1` | Streams generating at once. A stream using guidance counts as two. See [performance.md](performance.md#running-several-streams). |
-| `--talk` | off | Serve the voice call demo at `/talk`. See [Voice call demo](#voice-call-demo). |
-| `--llm` | `http://127.0.0.1:1234/v1` with `--talk` | OpenAI compatible server the demo gets its replies from, passed through under `/llm/`. |
-| `--tyger` | `ws://127.0.0.1:8765/ws` | tyger-server websocket the demo uses for turn taking. |
-| `--idle-unload` | `0` | Take the model off the GPU after this many seconds with nothing generating. `0` never does. See [Freeing video memory](#freeing-video-memory). |
-| `--lazy` | off | Start with the model off the GPU, the first request loads it. |
-| `--before-load` | none | Shell command run before every load, startup included. See [Freeing video memory](#freeing-video-memory). |
+| `--host` | `127.0.0.1` | 绑定的网卡。用 `0.0.0.0` 接受远程连接。 |
+| `--port` | `8080` | TCP 端口。 |
+| `--webui` | 关 | 同时在 `/` 提供浏览器界面。 |
+| `--cpu` | 关 | 强制使用 CPU 后端而非 Vulkan。 |
+| `--te-cpu` | 关 | 在 CPU 上运行文本编码器并把其权重留在系统内存，约省 1 GB 显存。每段文本前约增加 0.7 s，带引导时约 1.3 s。不要与 `--parallel` 同用，它会让其他流暂停。见 [performance.md](performance.md#显存不足)。 |
+| `--chunk-first` | `1` | 首个流式分块的最少帧数。GPU 忙到这几帧跟不上时，它会自行上调。 |
+| `--chunk-max` | `25` | 分块增长到的最大帧数。 |
+| `--verbose` | 关 | 每个请求之后追加逐阶段的耗时分解。 |
+| `--voices-dir` | `voices` | 启动时加载的 `.breeze` 音色目录。见 [voices.md](voices.md)。 |
+| `--ws-port` | HTTP 端口 + 1 | 流式会话的端口。`-1` 为禁用。见 [websocket.md](websocket.md)。 |
+| `--split-chars` | `600` | 长文本切分的默认长度。`0` 表示整段一次通过。单个请求仍可覆盖。 |
+| `--cors` | 关 | 允许其他来源的浏览器页面调用 API。单独使用时允许任意来源；给出逗号分隔的列表则只允许列出的那些。见[跨域请求](#跨域请求)。 |
+| `--api-key` | 关 | 除 `GET /health` 外的每个请求都要求 `Authorization: Bearer <key>`，两个端口都生效。可直接给参数值，或不带值运行 `--api-key` 从 `BREEZE_API_KEY` 环境变量读取。见[鉴权](#鉴权)。 |
+| `--no-warmup` | 关 | 跳过启动时的预热。见下文。 |
+| `--parallel` | `1` | 同时生成的流数量。使用引导的流算作两路。见 [performance.md](performance.md#多流并行)。 |
+| `--talk` | 关 | 在 `/talk` 提供语音通话演示。见[语音通话演示](#语音通话演示)。 |
+| `--llm` | 启用 `--talk` 时为 `http://127.0.0.1:1234/v1` | 演示获取回复所用的 OpenAI 兼容服务端，经 `/llm/` 透传。 |
+| `--tyger` | `ws://127.0.0.1:8765/ws` | 演示用于轮次处理的 tyger-server WebSocket。 |
+| `--idle-unload` | `0` | 这么多秒内没有生成就把模型移出 GPU。`0` 为从不。见[释放显存](#释放显存)。 |
+| `--lazy` | 关 | 启动时模型不进 GPU，首个请求再加载。 |
+| `--before-load` | 无 | 每次加载前运行的 shell 命令，包括启动时那次。见[释放显存](#释放显存)。 |
 
 ```
 breeze-server breeze-tts-2-q4_k.gguf --port 8137 --webui
 ```
 
-Before it starts listening the server runs a short throwaway generation for every
-mix of streams its `--parallel` setting allows, with and without guidance, and
-decodes a few sizes of audio chunk. That sets up the GPU pipelines the first real
-request would otherwise have to build. The first request after startup then reaches
-first audio in about 200 to 350 ms on an RTX 3060, and later ones in about 80 ms. It
-adds about 3 s to startup at `--parallel 1` and about 8 s at `--parallel 4`.
-`--no-warmup` skips it.
+在开始监听之前，服务端会针对 `--parallel` 允许的每一种流的组合，带引导和不带引导各一次，跑一段一次性的生成，并解码几种尺寸的音频分块。这样就把 GPU 管线提前建好，否则要由第一个真实请求来承担。启动后的第一个请求在 RTX 3060 上约 200 到 350 ms 到达首段音频，之后的约 80 ms。预热在 `--parallel 1` 时约增加 3 s 启动时间，`--parallel 4` 时约 8 s。`--no-warmup` 跳过它。
 
-## Freeing video memory
+## 释放显存
 
-The model stays on the GPU for as long as the server runs, about 2.9 GB at Q4_K.
-When something else needs that memory, the server can give it back without being
-stopped:
+只要服务端在运行，模型就一直留在 GPU 上，Q4_K 约 2.9 GB。当别的东西需要这块显存时，服务端可以不停止就把它让出来：
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/unload
@@ -81,46 +70,29 @@ curl -X POST http://127.0.0.1:8137/v1/unload
 {"loaded":false}
 ```
 
-The weights, the generation caches and the Vulkan backend are released, which
-leaves the process holding a few tens of MB. Everything else stays: the listeners,
-open WebSocket sessions, and every cached and saved voice, since a voice is kept as
-encoded codes in system memory. The next request that needs the model loads it back
-first, warm up included unless `--no-warmup` is set, so it pays about 2 to 4 s
-before its audio starts. Requests that arrive while that load runs wait for it, then
-get a slot or a `409` like any other request.
+权重、生成缓存和 Vulkan 后端都被释放，进程只剩几十 MB。其他一切都保留：监听器、已打开的 WebSocket 会话，以及所有缓存和已保存的音色，因为音色是以编码后的 codes 存在系统内存里的。下一个需要模型的请求会先把它加载回来，除非设了 `--no-warmup`，否则连预热一起，所以在音频开始前要多等约 2 到 4 s。加载期间到达的请求会等待，然后和其他请求一样拿到槽位或 `409`。
 
-`POST /v1/load` does the load ahead of time, for when a client knows it is about to
-speak. Both are safe to repeat: unloading an unloaded model or loading a loaded one
-just reports the state.
+`POST /v1/load` 提前完成加载，适合客户端知道自己马上要说话的时候。两者都可以安全重复：卸载一个已卸载的模型或加载一个已加载的模型，只是报告状态。
 
-| Status | `error.code` | Cause |
+| 状态码 | `error.code` | 原因 |
 | --- | --- | --- |
-| `409` | `busy` | `/v1/unload` while something is generating. Nothing is interrupted, try again once it finishes. |
-| `503` | `model_unavailable` | The model was off the GPU and loading it back failed, usually because another process is holding the memory. Any request that needs the model answers this way until a load succeeds. |
+| `409` | `busy` | 有东西正在生成时调用 `/v1/unload`。不会打断任何东西，等它结束再试。 |
+| `503` | `model_unavailable` | 模型已移出 GPU 且加载回来失败，通常是别的进程占着显存。在加载成功之前，任何需要模型的请求都这样回答。 |
 
-`--idle-unload SECONDS` does the unload on its own once nothing has generated for
-that long, the same idea as unloading an idle model in an LLM server. `--lazy` starts
-the server with the model already off the GPU. It still reads the model once at
-startup, for the sample rate and the voice format, then releases it.
+`--idle-unload SECONDS` 在这么久没有生成之后自动卸载，和在 LLM 服务端里卸载空闲模型是同一个思路。`--lazy` 让服务端启动时模型就不在 GPU 上。启动时它仍会读一次模型，获取采样率和音色格式，然后释放。
 
-`GET /health` reports which state the model is in under `loaded`, and keeps
-answering `200` either way, since the server itself is up.
+`GET /health` 在 `loaded` 字段中报告模型当前处于哪种状态，两种情况下都回答 `200`，因为服务端本身是活着的。
 
-When several services share one GPU, `--before-load CMD` runs a shell command
-before every load, the one at startup included, so whatever manages the GPU can
-make room first. The server waits for it and then loads. The command only
-advises: a non zero exit is logged and the load goes ahead anyway, so a failure
-there costs at most a `503` that would have happened without it.
+多个服务共用一块 GPU 时，`--before-load CMD` 在每次加载前运行一条 shell 命令，包括启动时那次，让管理 GPU 的程序先腾出空间。服务端等它结束再加载。这条命令只是建议：退出码非零会被记进日志，加载照常进行，所以它失败最多导致一个本来也会发生的 `503`。
 
 ```
 breeze-server breeze-tts-2-q4_k.gguf --lazy --idle-unload 900 \
     --before-load "gpu-broker make-room --for breeze-tts"
 ```
 
-## Console output
+## 控制台输出
 
-Each request prints a progress bar that fills as audio is streamed, then a
-summary.
+每个请求打印一条随音频流式输出而填充的进度条，然后是摘要。
 
 ```
 gen  design, 291 chars, cfg 1.0, seed 7
@@ -129,201 +101,120 @@ gen  design, 291 chars, cfg 1.0, seed 7
      242 frames in 11 flushes, first audio 588 ms
 ```
 
-The total is estimated from the text, since the model decides for itself when to
-stop, so the bar can reach 100% early or run past its estimate. The last line
-rewrites it with the real figure. `fps` is frames generated per second against
-12.5 frames of audio per second, so the trailing number is the real time factor
-and anything above `1.00x` is faster than playback.
+总量是从文本估算的，因为模型自行决定何时停止，所以进度条可能提前到达 100%，也可能超出估算。最后一行用真实数字改写它。`fps` 是每秒生成的帧数，而音频每秒 12.5 帧，所以末尾那个数就是实时率，高于 `1.00x` 即快过播放。
 
-With `--parallel` above 1 the moving bar is left out, because several streams would
-write over each other. The final bar and the summary still print for each request.
+`--parallel` 大于 1 时省去滚动进度条，因为多条流会互相覆盖。最终进度条和摘要仍会为每个请求打印。
 
-Without `--api-key` there is no authentication and no rate limiting, on either the
-HTTP port or the WebSocket one. Do not expose them directly to the internet; put
-them behind a reverse proxy that handles both, or set a key, see
-[Authentication](#authentication).
+不设 `--api-key` 时，HTTP 端口和 WebSocket 端口都没有鉴权，也没有限流。不要把它们直接暴露到互联网；放到同时处理这两者的反向代理后面，或者设置密钥，见[鉴权](#鉴权)。
 
-## Authentication
+## 鉴权
 
-By default both ports are open. `--api-key` adds a shared secret check:
+默认两个端口都是开放的。`--api-key` 增加一个共享密钥校验：
 
 ```
 breeze-server model.gguf --api-key s3cret-value
 BREEZE_API_KEY=s3cret-value breeze-server model.gguf --api-key
 ```
 
-Every request but `GET /health` then needs `Authorization: Bearer <key>`, or it
-gets a `401` with a `WWW-Authenticate: Bearer` header and a structured error body:
+除 `GET /health` 外的每个请求都需要 `Authorization: Bearer <key>`，否则得到 `401`，附带 `WWW-Authenticate: Bearer` 头和一个结构化的错误体：
 
 ```json
 {"error":{"code":"unauthorized","message":"missing or invalid api key, send Authorization: Bearer <key>"}}
 ```
 
-The WebSocket listener checks the same way, so it accepts the header too. Browsers
-cannot set headers on a WebSocket, so it also takes a `key=` query parameter, for
-example `ws://127.0.0.1:8081?key=s3cret-value`. The key part is case sensitive, the
-`Bearer` scheme is not.
+WebSocket 监听器以同样方式校验，所以也接受该请求头。浏览器无法在 WebSocket 上设置请求头，因此也接受 `key=` 查询参数，例如 `ws://127.0.0.1:8081?key=s3cret-value`。密钥部分区分大小写，`Bearer` 方案名不区分。
 
-`GET /health` stays answerable without the header, so a probe can tell the server
-is up, and CORS preflight `OPTIONS` requests pass through since they carry no
-credentials. Everything else on the HTTP port is behind the check, the web UI and
-the voice call demo included. A browser page cannot send the `Authorization`
-header on its own, so with a key set the bundled UI works only behind a reverse
-proxy that injects it, or not at all.
+`GET /health` 不带请求头也能回答，这样探针可以判断服务端是否在线；CORS 预检的 `OPTIONS` 请求也会放行，因为它们不携带凭据。HTTP 端口上的其他一切都处于校验之后，WebUI 和语音通话演示也不例外。浏览器页面无法自行发送 `Authorization` 头，所以设了密钥之后，内置界面只有在注入该请求头的反向代理后面才能工作，否则完全不可用。
 
-The check is a single shared secret, not per-client accounts, compared with a
-plain string equality. It is one layer of insurance for a server exposed to a
-private network such as a Tailscale mesh, not a replacement for a fronting proxy.
+该校验是单一的共享密钥，不是按客户端区分的账号，用普通的字符串相等比较。它是给暴露在 Tailscale 这类私有网络里的服务端上的一道保险，不能替代前置代理。
 
-## Cross origin requests
+## 跨域请求
 
-The bundled web UI is served from the same origin as the API, so it needs
-nothing. A page served from anywhere else, a Vite dev server or a separate front
-end for instance, is blocked by the browser unless the server sends CORS
-headers. It does not by default. Turn them on with `--cors`:
+内置 WebUI 与 API 同源，所以它什么都不需要。从其他任何地方提供的页面，比如 Vite 开发服务器或独立前端，除非服务端发送 CORS 头，否则会被浏览器拦住。默认不发。用 `--cors` 打开：
 
 ```
 breeze-server model.gguf --cors
 breeze-server model.gguf --cors http://localhost:5173,https://app.example.com
 ```
 
-On its own the flag answers every origin with `Access-Control-Allow-Origin: *`.
-With a list it reflects the request's `Origin` only when it matches an entry
-exactly, scheme and port included, and adds `Vary: Origin` so caches keep the
-answers apart. An origin that is not on the list gets no CORS headers and the
-browser refuses the response.
+单独使用该参数时，对所有来源都回答 `Access-Control-Allow-Origin: *`。给出列表时，只有请求的 `Origin` 与某一项完全一致（包括协议和端口）才回显，并加上 `Vary: Origin`，让缓存把不同的回答分开保存。不在列表上的来源拿不到 CORS 头，浏览器会拒绝该响应。
 
-`X-Sample-Rate`, `X-Channels` and `X-Sample-Format` are listed in
-`Access-Control-Expose-Headers`, so a cross origin page can read the sample rate
-and channel count the same way the bundled UI does. Preflight `OPTIONS` requests,
-which the browser sends before `DELETE` and `PATCH` on `/v1/voices/<id>`, are
-answered with `204` and cached for a day.
+`X-Sample-Rate`、`X-Channels` 和 `X-Sample-Format` 列在 `Access-Control-Expose-Headers` 中，所以跨域页面可以像内置界面一样读取采样率和声道数。浏览器在 `/v1/voices/<id>` 上发 `DELETE` 和 `PATCH` 之前会先发预检 `OPTIONS` 请求，服务端以 `204` 回答并缓存一天。
 
-The WebSocket port is not affected. Browsers do not apply CORS to WebSockets,
-and the socket accepts a connection from any page regardless of this flag, as
-[websocket.md](websocket.md) notes.
+WebSocket 端口不受影响。浏览器不对 WebSocket 应用 CORS，无论此参数如何，套接字都接受来自任何页面的连接，[websocket.md](websocket.md) 中有说明。
 
-## Streaming without stutter
+## 流式播放不卡顿
 
-Two numbers decide whether a stream plays cleanly, and they fail in different
-ways. Getting one right does not save you from the other.
+两个数字决定一条流能否干净地播放，而它们以不同的方式失效。只搞定一个救不了另一个。
 
-### Real time factor
+### 实时率
 
-The real time factor is seconds of audio produced per second of wall clock. Above
-1.0 the model outruns playback, below it no amount of buffering will help because
-the client drains faster than the server fills.
+实时率是每秒墙钟时间产出的音频秒数。高于 1.0 模型快过播放，低于它则多少缓冲都没用，因为客户端消耗得比服务端填充得快。
 
-Measure it against your own hardware rather than assuming:
+在自己的硬件上实测，不要假设：
 
 ```
 curl -s -o out.pcm -w "%{time_total}\n" \
-  --form-string "text=<a sentence long enough to take several seconds>" \
+  --form-string "text=<一句长到需要好几秒的话>" \
   http://127.0.0.1:8137/v1/audio/speech
 ```
 
-Audio seconds are `bytes / 2 / 24000`, so the factor is that divided by
-`time_total`. On an RTX 3060 a long clip measures about 2.4x at Q4_K and 2x at
-Q8_0 with the defaults. A busy GPU still eats into that, and so do other streams,
-see [performance.md](performance.md#running-several-streams).
+音频秒数等于 `bytes / 2 / 24000`，实时率就是它除以 `time_total`。在 RTX 3060 上，默认设置下一段长音频在 Q4_K 约 2.4x，Q8_0 约 2x。GPU 繁忙时会侵蚀这个数字，其他流也一样，见 [performance.md](performance.md#多流并行)。
 
-Guidance costs less than it looks like it should. `cfg_scale` above 1 adds a
-second forward pass, but the depth decoder batches both branches into one graph,
-so a 16 second passage at `cfg_scale` 3 measures 1.74x at Q4_K and 1.59x at
-Q8_0, still comfortably above realtime. Cloning also adds a one off
-reference encode of roughly 650 ms, which shows up in time to first audio rather
-than in the rate.
+引导的开支比直觉上小。`cfg_scale` 大于 1 会增加第二次前向，但深度解码器把两条分支合进一个图里，所以 16 秒的段落以 `cfg_scale` 3 在 Q4_K 实测 1.74x，Q8_0 为 1.59x，仍然稳稳快过实时。克隆还会多一次约 650 ms 的参考音频编码，它体现在首段音频的延迟上，而不是速率上。
 
-If you land near or below 1.0, no client setting will fix it. Drop to a smaller
-quantisation, lower `--parallel`, or use a faster device. Raising `--chunk-max` no
-longer helps here. Quantising the depth
-decoder with `--depth` also helps, but it damages the high end and the damage
-grows over a long passage, so weigh it against the numbers in
-[models.md](models.md).
+如果落在 1.0 附近或以下，任何客户端设置都救不了。换更小的量化、降低 `--parallel`，或者换更快的设备。调高 `--chunk-max` 在这里不再有帮助。用 `--depth` 量化深度解码器也有帮助，但它会损害高频，而且损害随段落长度增长，所以要对照 [models.md](models.md) 中的数字权衡。
 
-### Queue depth
+### 队列深度
 
-This is the one that actually causes stutter on a machine whose real time factor
-looks fine.
+在一台实时率看着没问题的机器上，真正导致卡顿的其实是这个。
 
-The client's queue drains continuously but refills in one lump per chunk, so the
-queue has to be deeper than the time it takes to produce a whole chunk. At
-`--chunk-max 40` a chunk is 3.2 s of audio that takes roughly 2 s to generate,
-so a client holding only 0.5 s of audio runs dry waiting for it, even though the
-average rate is comfortably ahead.
+客户端的队列持续消耗，但每个分块一次性补充，所以队列必须比生成整个分块所需的时间更深。在 `--chunk-max 40` 下，一个分块是 3.2 s 音频，大约需要 2 s 生成，所以只持有 0.5 s 音频的客户端会在等待中断流，尽管平均速率稳稳领先。
 
-The server now handles most of this itself. It assumes playback starts the
-moment each chunk lands and keeps track of when that audio will run out. If
-waiting to fill the current chunk would leave the client with nothing to play,
-it sends the frames it already has early instead, and holds the chunk size until
-the cushion builds back up. It only does this when the short chunk plays for
-longer than it takes to generate and decode, because otherwise a run of tiny
-chunks would fall further behind rather than catch up. The time it goes by includes
-any other streams sharing the GPU.
+现在服务端自己处理了大部分情况。它假定每个分块一到达就开始播放，并跟踪那段音频何时播完。如果为了填满当前分块而等待会让客户端无东西可播，它会提前把手头已有的帧发出去，并保持分块尺寸不变，直到缓冲垫重新积累起来。它只在短分块的播放时长超过生成和解码所需时间时才这样做，否则一连串极小的分块会越落越远而不是追上来。它依据的时间包括共用这块 GPU 的其他流。
 
-Measured on an RTX 3060 at Q8_0, when early flushing went in, with a client that
-starts playing on the very first packet and buffers nothing, reading a 21 second
-passage at `cfg_scale` 3, the slowest common case:
+在 RTX 3060 上以 Q8_0 实测，早期刷出功能加入时，客户端从第一个数据包就开始播放且不做任何缓冲，朗读 21 秒的段落，`cfg_scale` 3，这是最慢的常见情形：
 
-| `--chunk-max` | Before | Early flushing | Plus the one graph depth decoder |
+| `--chunk-max` | 之前 | 早期刷出 | 再加单图深度解码器 |
 | --- | --- | --- | --- |
-| 25 | 5 gaps, 222 ms of silence | none | none |
-| 40 | 6 gaps, 308 ms | 1 gap, 73 ms | none |
-| 60 | 7 gaps, 442 ms | 1 gap, 18 ms | none |
+| 25 | 5 次断流，222 ms 静音 | 无 | 无 |
+| 40 | 6 次断流，308 ms | 1 次断流，73 ms | 无 |
+| 60 | 7 次断流，442 ms | 1 次断流，18 ms | 无 |
 
-Without guidance there were no gaps in any of them. The early flushes cost a few
-percent of throughput under guidance, 1.17x against 1.22x at the default, and the
-faster depth decoder more than wins it back at 1.33x. The current build reads a 16
-second passage this way at 1.59x with no gaps.
+不带引导时，这些情形都没有断流。早期刷出在引导下损失几个百分点的吞吐，默认设置下 1.17x 对比 1.22x，而更快的深度解码器以 1.33x 远远补了回来。当前构建下，16 秒的段落这样读是 1.59x，没有断流。
 
-The old rule still gives the most margin: **buffer more audio than the slowest
-chunk takes to produce.** The bundled UI prebuffers 1.25 s. It just matters much
-less now, and a client that cannot buffer at all will mostly get away with it.
+老经验仍然给出最大余量：**缓冲的音频要多于最慢的分块生成所需的时间。** 内置界面预缓冲 1.25 s。只是它现在重要得多了，完全不能缓冲的客户端大多也能应付。
 
-Note the difference between prebuffering and delaying. Starting the first chunk
-half a second late does not create a cushion, it only shifts the start; the queue
-still holds one chunk. Accumulate chunks until you are actually holding N seconds
-of audio, then play them back to back. The bundled UI does this and exposes N as
-the buffer slider.
+注意预缓冲和延迟启动的区别。把第一个分块晚半秒开始并不会创造缓冲垫，它只是推迟开始；队列里仍然只有一个分块。要积累分块直到真正持有 N 秒音频，然后连续播放。内置界面就是这么做的，并把 N 作为缓冲滑块暴露出来。
 
-### Tuning the chunk ramp
+### 调整分块增长
 
-Audio is vocoded in chunks of whole frames at 12.5 frames per second. The first
-chunk sets how long the client waits for sound, so the chunk starts small and
-grows by a third each flush until it reaches `--chunk-max`.
+音频按整帧分块送入声码器，每秒 12.5 帧。第一个分块决定客户端等待声音的时长，所以分块从小开始，每次刷新增长三分之一，直到达到 `--chunk-max`。
 
-The vocoder keeps its state between flushes and only decodes the new frames, so
-small chunks are cheap now and raising the ceiling no longer buys anything. Measured
-on an RTX 3060 at Q8_0 over an 18 second clip:
+声码器在各次刷新之间保留状态，只解码新帧，所以小分块现在很便宜，调高上限不再换来任何东西。在 RTX 3060 上以 Q8_0 对一段 18 秒的音频实测：
 
-| `--chunk-max` | Flushes | Vocoder per frame |
+| `--chunk-max` | 刷新次数 | 声码器每帧 |
 | --- | --- | --- |
 | 8 | 31 | 2.90 ms |
 | 25 | 15 | 2.17 ms |
 | 50 | 13 | 2.16 ms |
 
-Lowering it is the useful direction if a client wants a smaller buffer. Going to 8
-costs about 2% of total speed.
+如果客户端想要更小的缓冲，调低它才是有用的方向。降到 8 大约损失 2% 的总速度。
 
-`--chunk-first` is a minimum, and the default of 1 frame is the fastest start. The
-server raises the first chunk by itself when the GPU is too busy for that. Setting 4
-took first audio from 278 ms to 394 ms in `breeze-cli` at Q8_0, and saved only 0.14 ms
-per frame.
+`--chunk-first` 是下限，默认的 1 帧是最快的启动。GPU 忙到跟不上时，服务端会自行调大第一个分块。在 `breeze-cli` 上以 Q8_0 设为 4，首段音频从 278 ms 变为 394 ms，每帧只省了 0.14 ms。
 
-Setting both flags to the same value disables the ramp and streams a fixed size.
-[performance.md](performance.md#tuning-settings) has the rest.
+两个参数设成同一个值会关闭增长过程，以固定尺寸流式输出。其余见 [performance.md](performance.md#调优设置)。
 
-### Summary
+### 小结
 
-- Leave `--chunk-max` at the default, or lower it if you want a smaller client buffer.
-- The server sends early when a client is about to run dry, so a small buffer is
-  enough. Around 1 s still gives the most margin under guidance.
-- Prebuffer by fill level, not by delay.
-- Check the real time factor first if it stutters no matter what you buffer.
+- `--chunk-max` 保持默认，或者想要更小的客户端缓冲就调低。
+- 客户端快断流时服务端会提前发送，所以小缓冲就够。引导下 1 s 左右仍给出最大余量。
+- 按填充量预缓冲，而不是按延迟。
+- 无论怎么缓冲都卡顿时，先检查实时率。
 
 ## `GET /health`
 
-Liveness probe. Returns once the model is loaded and ready.
+存活探针。模型加载并就绪后才会响应。
 
 ```
 curl http://127.0.0.1:8137/health
@@ -334,215 +225,157 @@ curl http://127.0.0.1:8137/health
  "slots_in_use":0,"slots_total":1,"quant":"q8_0","rtf_avg":2.31,"idle_seconds":42}
 ```
 
-The server does not accept connections until loading finishes, so a successful
-response also means the model is warm. Poll this after startup instead of
-guessing at a delay.
+加载完成之前服务端不接受连接，所以成功响应也意味着模型已预热。启动后轮询这里，而不是靠猜一个延迟。
 
-`ws_port` is where the streaming socket ended up, or `0` when it is disabled, so
-clients can discover it rather than being configured with it.
+`ws_port` 是流式套接字实际所在的端口，禁用时为 `0`，客户端可以据此发现它，而不是靠配置。
 
-`loaded` is `false` while the model is off the GPU, see
-[Freeing video memory](#freeing-video-memory). `busy` is `true` while anything holds a
-generation slot (speech, conversion, encoding a voice), and `idle_seconds` is how long
-nothing has, `0` while busy. Together they let something sharing the GPU tell an idle
-server from a working one without asking it to unload.
+`loaded` 在模型不在 GPU 上时为 `false`，见[释放显存](#释放显存)。只要有东西占着生成槽位（语音、转换、编码音色），`busy` 就是 `true`；`idle_seconds` 是已经空闲了多久，忙碌时为 `0`。两者合在一起，让共用 GPU 的程序能区分空闲的服务端和正在干活的服务端，而不用要求它卸载。
 
-`slots_in_use` and `slots_total` are the same load as a number: how many of the
-`--parallel` slots are taken right now, so a caller can see how close to the
-ceiling it is and back off or queue before getting a `409`. `quant` is the weight
-type most of the model carries, as ggml names it, `q8_0` or `q4_K` for instance;
-`rtf_avg` is the average real time factor over every generation this process has
-done, seconds of audio per second of wall clock, so a caller can judge whether
-long jobs will keep up or whether it should lower `cfg_scale` or queue. Both stay
-answered after an unload, and `rtf_avg` starts at `0` until the first generation
-finishes.
+`slots_in_use` 和 `slots_total` 是同一负载的数字形式：`--parallel` 个槽位中当前占了多少，调用方可以据此看出离上限有多近，在拿到 `409` 之前主动退让或排队。`quant` 是模型大部分权重所用的类型，按 ggml 的命名，例如 `q8_0` 或 `q4_K`；`rtf_avg` 是本进程完成的所有生成的平均实时率，即每秒墙钟时间产出的音频秒数，调用方可以据此判断长任务能否跟上，或者是否应该降低 `cfg_scale` 或排队。卸载后两者仍然回答，`rtf_avg` 在首次生成完成之前为 `0`。
 
 ## `POST /v1/audio/speech`
 
-Generates speech and streams it back.
+生成语音并流式返回。
 
-Accepts `multipart/form-data` (needed for the reference audio upload) or
-`application/x-www-form-urlencoded`.
+接受 `multipart/form-data`（上传参考音频时需要）或 `application/x-www-form-urlencoded`。
 
-### Fields
+### 字段
 
-| Field | Type | Default | Meaning |
+| 字段 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `text` | string | required | Text to speak, UTF-8. |
-| `instruction` | string | `Speak clearly and naturally.` | Voice description or delivery direction. |
-| `ref_audio` | file | none | Reference WAV for cloning. Any sample rate or channel count; resampled to mono at the model rate. Identical repeated uploads (same bytes and transcript) reuse the reference encode from the in-memory hash cache instead of re-encoding; see [voices.md](voices.md). |
-| `ref_text` | string | empty | Exact transcript of `ref_audio`. Required whenever `ref_audio` is present. |
-| `voice_id` | string | none | A saved or cached voice to clone instead of uploading a clip. Skips the reference encode. See [voices.md](voices.md). |
-| `cfg_scale` | float | `1.0` | Classifier free guidance. `1.0` disables it. |
-| `seed` | int | `42` | RNG seed. |
-| `temperature` | float | model default | Sampling temperature. `0` keeps whatever the GGUF was built with. |
-| `top_k` | int | model default | Sampling top-k. `0` keeps the model default. |
-| `top_p` | float | model default | Sampling top-p. `0` keeps the model default. |
-| `repetition_penalty` | float | model default | Repetition penalty. `0` keeps the model default. |
-| `split_chars` | int | `--split-chars` | Long text is split on sentence boundaries into pieces of about this size and generated one at a time. `0` generates in one pass. |
-| `max_new_tokens` | int | model default | Frame cap per piece, 12.5 frames per second. `0` uses the model default of 750. |
-| `response_format` | string | `pcm` | `pcm` streams headerless raw audio as before; `wav` and `mp3` wrap the same stream as a playable file, see [Response](#response). |
-| `save_voice` | string | none | Save this generation as a named voice when it is a voice design, see [Saving a designed voice](#saving-a-designed-voice). |
+| `text` | string | 必填 | 要朗读的文本，UTF-8。 |
+| `instruction` | string | `Speak clearly and naturally.` | 音色描述或表达指令。 |
+| `ref_audio` | file | 无 | 用于克隆的参考 WAV。任意采样率与声道数；会重采样为模型采样率的单声道。重复上传完全相同的音频（字节与文本都相同）会直接复用内存哈希缓存中的参考编码，不再重新编码；见 [voices.md](voices.md)。 |
+| `ref_text` | string | 空 | `ref_audio` 的逐字文本。只要有 `ref_audio` 就必填。 |
+| `voice_id` | string | 无 | 用一个已保存或已缓存的音色克隆，而不是上传音频。跳过参考编码。见 [voices.md](voices.md)。 |
+| `cfg_scale` | float | `1.0` | 无分类器引导。`1.0` 为关闭。 |
+| `seed` | int | `42` | 随机种子。 |
+| `temperature` | float | 模型默认值 | 采样温度。`0` 表示沿用 GGUF 自带的值。 |
+| `top_k` | int | 模型默认值 | 采样 top-k。`0` 表示沿用模型默认值。 |
+| `top_p` | float | 模型默认值 | 采样 top-p。`0` 表示沿用模型默认值。 |
+| `repetition_penalty` | float | 模型默认值 | 重复惩罚。`0` 表示沿用模型默认值。 |
+| `split_chars` | int | `--split-chars` | 长文本在句子边界切成分段，每段约这么多字符，逐段生成。`0` 表示一次性生成。 |
+| `max_new_tokens` | int | 模型默认值 | 每段的帧数上限，每秒 12.5 帧。`0` 使用模型默认值 750。 |
+| `response_format` | string | `pcm` | `pcm` 与之前一样流式输出无头原始音频；`wav` 和 `mp3` 把同一条流封装成可播放的文件，见[响应](#响应)。 |
+| `save_voice` | string | 无 | 当本次是音色设计时，把这次生成结果保存为命名音色，见[保存设计出的音色](#保存设计出的音色)。 |
 
-Every sampling field treats `0` as "use the model default", so leaving them out
-behaves exactly as before rather than forcing a zero.
+所有采样字段都把 `0` 当作"使用模型默认值"，所以省略它们的行为与之前完全一致，而不是强制设成零。
 
-There is no length limit on `text`. Anything past the budget is split and
-generated piece by piece, each conditioned on the first so the voice does not
-change partway. Generating minutes in a single pass is what `split_chars 0`
-does, and the model loses track of the text well before it runs out of frames,
-so leave splitting on unless you have a reason not to. Starting the server with
-`--split-chars 0` turns it off for every request that does not set its own.
+`text` 没有长度限制。超出预算的部分会被切分并逐段生成，每段都以第一段为条件，这样音色不会中途改变。一次性生成几分钟就是 `split_chars 0` 做的事，而模型早在帧数耗尽之前就会丢掉文本，所以除非有理由，否则保持切分开启。以 `--split-chars 0` 启动服务端会对所有没有自行设置的请求关闭切分。
 
-### Response
+### 响应
 
-`200 OK` with a chunked body.
+`200 OK`，分块传输的响应体。
 
-| Header | Value |
+| 头 | 值 |
 | --- | --- |
-| `Content-Type` | `audio/pcm` by default, `audio/wav` or `audio/mpeg` for those formats |
+| `Content-Type` | 默认 `audio/pcm`，对应格式为 `audio/wav` 或 `audio/mpeg` |
 | `Transfer-Encoding` | `chunked` |
-| `X-Sample-Rate` | The rate the bytes really play at, `24000` for pcm and wav, `48000` for mp3 |
-| `X-Channels` | `1`, always mono |
-| `X-Sample-Format` | `s16le` for pcm and wav, `mp3` for mp3 |
+| `X-Sample-Rate` | 字节实际播放的采样率，pcm 与 wav 为 `24000`，mp3 为 `48000` |
+| `X-Channels` | `1`，始终单声道 |
+| `X-Sample-Format` | pcm 与 wav 为 `s16le`，mp3 为 `mp3` |
 | `Cache-Control` | `no-store` |
 
-With the default `response_format=pcm` the body is **headerless** signed 16 bit
-little endian mono PCM. It is not a WAV file. Wrap it yourself if you need one,
-use `response_format=wav` to have the server do it, or use the CLI which writes
-WAV directly.
+默认 `response_format=pcm` 时，响应体是**无头**的有符号 16 位小端单声道 PCM。它不是 WAV 文件。需要 WAV 就自己封装，用 `response_format=wav` 让服务端来做，或者用直接写 WAV 的 CLI。
 
-`response_format=wav` streams the same audio wrapped in a WAV header whose length
-fields are set to the maximum, because the length is not known yet; players and
-ffmpeg read that to the end of the stream. `response_format=mp3` encodes with
-[shine](https://github.com/toots/shine) at 80 kbps mono, upsampled to 48 kHz first
-because Chrome and Edge reject the frames shine writes at 24 kHz, so
-`X-Sample-Rate` says 48000 there. A build without the MP3 encoder, or one
-configured with `-DBREEZE_MP3=OFF`, sends WAV when asked for `mp3` as well, and
-the console line for each request says what actually went out.
+`response_format=wav` 流式输出同样的音频，只是套了一层 WAV 头，长度字段设为最大值，因为此时长度未知；播放器和 ffmpeg 会读到流的末尾。`response_format=mp3` 用 [shine](https://github.com/toots/shine) 以 80 kbps 单声道编码，并先上采样到 48 kHz，因为 Chrome 和 Edge 拒绝 shine 在 24 kHz 下写出的帧，所以那里 `X-Sample-Rate` 显示 48000。不含 MP3 编码器的构建，或以 `-DBREEZE_MP3=OFF` 配置的构建，在要求 `mp3` 时也返回 WAV，每个请求的控制台行会说明实际发出的是什么。
 
-Chunks arrive roughly every 2 seconds of generated audio, so playback can start
-long before generation finishes, whatever the format.
+分块大约每 2 秒生成音频到达一次，所以无论什么格式，播放都可以远在生成结束之前开始。
 
-### Saving a designed voice
+### 保存设计出的音色
 
-A voice design is invented from an instruction and a seed, so playing the same
-voice again means carrying both around and hoping nothing changes. `save_voice`
-names the voice instead: the codes the design was anchored on are written to the
-voices directory as a `.breeze` file and cached, so later requests pass the name
-as `voice_id` and get the same voice, exactly as with a saved clone:
+音色设计是从一条指令和一个种子凭空生成的，所以要把同一个音色再放一遍，意味着要随身带着这两样并指望什么都不变。`save_voice` 改为给音色起个名字：设计所依据的 codes 被作为 `.breeze` 文件写进音色目录并缓存，之后的请求把名字作为 `voice_id` 传入就能得到同一个音色，与保存的克隆完全一样：
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/audio/speech \
-  --form-string "text=Welcome aboard. Your journey begins now." \
-  --form-string "instruction=A warm, thoughtful young woman with a clear, calm delivery." \
+  --form-string "text=欢迎登机，你的旅程现在开始。" \
+  --form-string "instruction=温暖细腻的年轻女声，吐字清晰，语气平静。" \
   --form-string "save_voice=harbour" \
   -o speech.pcm
 
-# every later request, no instruction or seed needed
+# 之后的每个请求，不再需要指令和种子
 curl -X POST http://127.0.0.1:8137/v1/audio/speech \
-  --form-string "text=Your table is ready." \
+  --form-string "text=您的餐点已经备好。" \
   --form-string "voice_id=harbour" \
   -o next.pcm
 ```
 
-It applies to voice design only: a request that clones or directs through
-`ref_audio` or `voice_id` gets a `400`, since saving those would just copy their
-reference. For long text, the first piece, the one the rest of the generation is
-conditioned on, is what gets saved, which is what keeps the voice steady across
-pieces anyway. A name that already exists is overwritten. The saved voice loads
-like any other, see [voices.md](voices.md).
+它只对音色设计生效：通过 `ref_audio` 或 `voice_id` 克隆或指挥的请求会得到 `400`，因为保存那些只会复制它们的参考。对长文本，保存的是第一段，也就是其余生成都以之为条件的那一段，这正是让音色在各段之间保持稳定的机制。已存在的名字会被覆盖。保存的音色和其他音色一样加载，见 [voices.md](voices.md)。
 
-### Errors
+### 错误
 
-Errors on the native paths carry a machine readable code in a structured body,
-so an agent can branch on `error.code` instead of parsing messages. `busy` and
-`model_unavailable` are worth retrying with backoff, the rest are not.
+原生路径上的错误在结构化的响应体中带有机器可读的代码，agent 可以根据 `error.code` 分支，而不必解析消息文本。`busy` 和 `model_unavailable` 值得带退避重试，其余的不值得。
 
-| Status | `error.code` | Cause |
+| 状态码 | `error.code` | 原因 |
 | --- | --- | --- |
-| `400` | `invalid_request` | A field is missing, empty or malformed, `text` or `response_format` included. |
-| `404` | `voice_not_found` | No cached or saved voice by that name. |
-| `409` | `busy` | Every generation slot is taken. Retryable. |
-| `503` | `model_unavailable` | The model was unloaded and could not be loaded back, see [Freeing video memory](#freeing-video-memory). Retryable. |
+| `400` | `invalid_request` | 字段缺失、为空或格式错误，包括 `text` 和 `response_format`。 |
+| `404` | `voice_not_found` | 没有这个名字的缓存或已保存音色。 |
+| `409` | `busy` | 所有生成槽位都被占用。可重试。 |
+| `503` | `model_unavailable` | 模型已卸载且加载不回来，见[释放显存](#释放显存)。可重试。 |
 
 ```json
 {"error":{"code":"voice_not_found","message":"unknown voice_id"}}
 ```
 
-The same body shape comes from `/v1/audio/convert`, `/v1/voices` and the load
-and unload routes, with `unauthorized` on a `401` when `--api-key` is set.
+`/v1/audio/convert`、`/v1/voices` 以及加载和卸载路由返回同样结构的响应体，设了 `--api-key` 时 `401` 对应 `unauthorized`。
 
-The server holds one model and by default serves one request at a time. `--parallel`
-raises that, and a request using guidance takes two slots, see
-[performance.md](performance.md#running-several-streams). A request that does not
-fit is rejected immediately with `409` rather than queued, so clients should retry
-with backoff. The WebSocket endpoint queues instead of refusing, which is one reason
-to prefer it for anything conversational.
+服务端持有一个模型，默认一次服务一个请求。`--parallel` 可以提高它，使用引导的请求占两个槽位，见 [performance.md](performance.md#多流并行)。放不下的请求立即以 `409` 拒绝而不是排队，所以客户端应带退避重试。WebSocket 端点则排队而不拒绝，这是对话类场景优先选它的原因之一。
 
-Because the response is streamed, a failure that happens **after** the first
-chunk cannot change the status code. The connection is closed early instead, so
-treat a truncated body as an error.
+由于响应是流式的，第一个分块**之后**发生的失败无法改变状态码。连接会被提前关闭，所以把截断的响应体当作错误处理。
 
-### Examples
+### 示例
 
-Send text fields with `--form-string`, not `-F`. `curl` reads a value that starts
-with `(` as the opening of a multipart group, so `-F "text=(sigh) ..."` posts an
-empty field and the model ends up reading the multipart boundary out loud.
+文本字段用 `--form-string` 发送，不要用 `-F`。`curl` 会把以 `(` 开头的值当作 multipart 分组的开始，所以 `-F "text=(sigh) ..."` 会发送一个空字段，模型最终会把 multipart 的边界字符串念出来。
 
-Voice design:
+音色设计：
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/audio/speech \
-  --form-string "text=Welcome aboard. Your journey begins now." \
-  --form-string "instruction=A warm, thoughtful young woman with a clear, calm delivery." \
+  --form-string "text=欢迎登机，你的旅程现在开始。" \
+  --form-string "instruction=温暖细腻的年轻女声，吐字清晰，语气平静。" \
   --form-string "cfg_scale=1" \
   --form-string "seed=42" \
   -o speech.pcm
 ```
 
-Voice clone:
+音色克隆：
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/audio/speech \
-  --form-string "text=It is good to hear your voice again." \
+  --form-string "text=隔了这么久，能再次听到你的声音真好。" \
   -F "ref_audio=@reference.wav" \
-  --form-string "ref_text=This is the exact transcript of the reference audio." \
+  --form-string "ref_text=这是参考音频的逐字文本。" \
   -o clone.pcm
 ```
 
-Voice direction, which is a clone plus an instruction:
+风格指令，即克隆加一条指令：
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/audio/speech \
-  --form-string "text=We need to discuss what happened last night." \
-  --form-string "instruction=Speak slowly with a restrained, serious tone." \
+  --form-string "text=我们需要谈谈昨晚发生的事。" \
+  --form-string "instruction=放慢语速，语气克制而严肃。" \
   -F "ref_audio=@reference.wav" \
-  --form-string "ref_text=This is the exact transcript of the reference audio." \
+  --form-string "ref_text=这是参考音频的逐字文本。" \
   --form-string "cfg_scale=1" \
   -o direction.pcm
 ```
 
-Play the raw stream straight out of `curl`:
+把 `curl` 的原始流直接播放出来：
 
 ```
 curl -sN -X POST http://127.0.0.1:8137/v1/audio/speech --form-string "text=Hello there." \
   | ffplay -f s16le -ar 24000 -ac 1 -nodisp -autoexit -
 ```
 
-Convert to WAV:
+转换为 WAV：
 
 ```
 ffmpeg -f s16le -ar 24000 -ac 1 -i speech.pcm speech.wav
 ```
 
-## OpenAI compatible requests
+## OpenAI 兼容请求
 
-`POST /v1/audio/speech` also takes the JSON body of OpenAI's speech API, so
-apps built for it, like SillyTavern or the official OpenAI SDKs, can point at
-the server as they are. The `Content-Type` header decides which one you get:
-`application/json` gets the behaviour described here, a form post gets the
-native behaviour above.
+`POST /v1/audio/speech` 也接受 OpenAI 语音 API 的 JSON 请求体，所以为它开发的应用，比如 SillyTavern 或官方 OpenAI SDK，可以原样指向本服务端。`Content-Type` 头决定走哪条路径：`application/json` 得到这里描述的行为，表单提交得到上面的原生行为。
 
 ```
 curl http://127.0.0.1:8137/v1/audio/speech \
@@ -551,7 +384,7 @@ curl http://127.0.0.1:8137/v1/audio/speech \
   -o speech.mp3
 ```
 
-With the Python SDK:
+用 Python SDK：
 
 ```python
 from openai import OpenAI
@@ -563,54 +396,39 @@ with client.audio.speech.with_streaming_response.create(
     r.stream_to_file("speech.mp3")
 ```
 
-### Fields
+### 字段
 
-| Field | Type | Default | Meaning |
+| 字段 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `input` | string | required | Text to speak, UTF-8. |
-| `voice` | string or `{"id": ...}` | none | A saved or cached voice, the same ids `voice_id` takes. Leave it out to design a voice from `instructions` instead. |
-| `instructions` | string | `Speak clearly and naturally.` | Voice description when designing, delivery direction when cloning. |
-| `response_format` | string | `mp3` | `mp3`, `wav` or `pcm`. `opus`, `aac` and `flac` are accepted but sent as WAV. |
-| `stream_format` | string | `audio` | `audio` streams the file itself, `sse` wraps it in server sent events. |
-| `save_voice` | string | none | Save the design as a named voice, same as the native field above. Only applies when `voice` is left out. |
-| `model` | string | ignored | Accepted so clients that always send one keep working. |
-| `speed` | number | ignored | The model has no speed control. |
+| `input` | string | 必填 | 要朗读的文本，UTF-8。 |
+| `voice` | string 或 `{"id": ...}` | 无 | 一个已保存或已缓存的音色，与 `voice_id` 接受的 id 相同。省略则根据 `instructions` 设计音色。 |
+| `instructions` | string | `Speak clearly and naturally.` | 设计时为音色描述，克隆时为表达指令。 |
+| `response_format` | string | `mp3` | `mp3`、`wav` 或 `pcm`。`opus`、`aac` 和 `flac` 也接受，但以 WAV 发送。 |
+| `stream_format` | string | `audio` | `audio` 流式发送文件本身，`sse` 把它包进服务器发送事件。 |
+| `save_voice` | string | 无 | 把设计结果保存为命名音色，与上面的原生字段相同。仅在省略 `voice` 时生效。 |
+| `model` | string | 忽略 | 接受它是为了那些总是会发送它的客户端能继续工作。 |
+| `speed` | number | 忽略 | 模型没有语速控制。 |
 
-The native fields `cfg_scale`, `seed`, `temperature`, `top_k`, `top_p`,
-`repetition_penalty`, `max_new_tokens` and `split_chars` are accepted as extra
-JSON fields, with the same meaning and defaults as above.
+原生的 `cfg_scale`、`seed`、`temperature`、`top_k`、`top_p`、`repetition_penalty`、`max_new_tokens` 和 `split_chars` 作为额外的 JSON 字段被接受，含义与默认值同上。
 
-OpenAI's own voice names such as `alloy` or `nova` are not built in, and a name
-the server does not know is a `404`. If a client insists on those names, save
-voices under them with `POST /v1/voices` (see [voices.md](voices.md)) and they
-work like any other.
+OpenAI 自己的音色名如 `alloy` 或 `nova` 并未内置，服务端不认识的名字会得到 `404`。如果客户端坚持使用那些名字，用 `POST /v1/voices`（见 [voices.md](voices.md)）以它们为名保存音色，就能像其他音色一样工作。
 
-### Formats
+### 格式
 
-| `response_format` | Sent as | `Content-Type` |
+| `response_format` | 实际发送 | `Content-Type` |
 | --- | --- | --- |
-| `mp3` | MP3, 80 kbps mono at 48 kHz | `audio/mpeg` |
-| `wav` | 16 bit mono WAV at 24 kHz | `audio/wav` |
-| `pcm` | Headerless s16le mono at 24 kHz, the same as the native endpoint and OpenAI's own `pcm` | `audio/pcm` |
-| `opus`, `aac`, `flac` | WAV | `audio/wav` |
+| `mp3` | MP3，80 kbps 单声道，48 kHz | `audio/mpeg` |
+| `wav` | 16 位单声道 WAV，24 kHz | `audio/wav` |
+| `pcm` | 无头 s16le 单声道，24 kHz，与原生端点和 OpenAI 自己的 `pcm` 相同 | `audio/pcm` |
+| `opus`、`aac`、`flac` | WAV | `audio/wav` |
 
-Every format streams as it is generated, so playback can start on the first
-chunk. The WAV header goes out first with its length fields set to the maximum,
-because the length is not known yet. Browsers and ffmpeg read that to the end
-of the stream.
+每种格式都是边生成边流式发送，所以第一个分块就能开始播放。WAV 头最先发出，长度字段设为最大值，因为此时长度未知。浏览器和 ffmpeg 会读到流的末尾。
 
-MP3 is encoded with [shine](https://github.com/toots/shine), which builds from
-the `third_party/shine` submodule. It is upsampled to 48 kHz first, because Chrome
-and Edge reject the frames shine writes at 24 kHz, so `X-Sample-Rate` says 48000
-on an MP3 response. A build without it, or one configured with
-`-DBREEZE_MP3=OFF`, sends WAV when asked for `mp3` as well. The console line for
-each request says what actually went out, for example `openai wav for opus`.
+MP3 由 [shine](https://github.com/toots/shine) 编码，它从 `third_party/shine` 目录构建。编码前先上采样到 48 kHz，因为 Chrome 和 Edge 拒绝 shine 在 24 kHz 下写出的帧，所以 MP3 响应上 `X-Sample-Rate` 显示 48000。不含它的构建，或以 `-DBREEZE_MP3=OFF` 配置的构建，在要求 `mp3` 时也返回 WAV。每个请求的控制台行会说明实际发出的是什么，例如 `openai wav for opus`。
 
-### Server sent events
+### 服务器发送事件
 
-With `"stream_format": "sse"` the response is `text/event-stream`. Each chunk
-arrives as a `speech.audio.delta` event carrying the next bytes of the file in
-`response_format`, base64 encoded, and a `speech.audio.done` event ends it.
+带 `"stream_format": "sse"` 时响应为 `text/event-stream`。每个分块作为 `speech.audio.delta` 事件到达，携带 `response_format` 格式文件的下一段字节，base64 编码；最后以 `speech.audio.done` 事件结束。
 
 ```
 data: {"type":"speech.audio.delta","audio":"//NIxAAAAAAAAAAAAFhpbmcAAAAPAAAA..."}
@@ -618,45 +436,38 @@ data: {"type":"speech.audio.delta","audio":"//NIxAAAAAAAAAAAAFhpbmcAAAAPAAAA..."
 data: {"type":"speech.audio.done","usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}
 ```
 
-Decoding the deltas and joining them gives the same file a plain request
-returns. The token counts are always zero.
+把各个 delta 解码后拼接起来，与普通请求返回的文件完全相同。token 计数始终为零。
 
-### Errors
+### 错误
 
-Errors on this path use OpenAI's error shape, so clients show the message
-instead of a bare status code.
+这条路径上的错误使用 OpenAI 的错误结构，所以客户端能显示消息，而不是只看到一个裸状态码。
 
 ```json
 {"error":{"message":"input is required","type":"invalid_request_error","param":null,"code":null}}
 ```
 
-| Status | Cause |
+| 状态码 | 原因 |
 | --- | --- |
-| `400` | The body is not a JSON object, `input` is missing, or a field has the wrong type or an unknown value. |
-| `404` | `voice` is not a saved or cached voice. |
-| `409` | Every generation slot is taken. The OpenAI SDKs retry this on their own. |
+| `400` | 请求体不是 JSON 对象、缺少 `input`，或某个字段类型错误、取值未知。 |
+| `404` | `voice` 不是已保存或已缓存的音色。 |
+| `409` | 所有生成槽位都被占用。OpenAI SDK 会自行重试。 |
 
-Without `--api-key` the `Authorization` header is ignored, so any API key works
-and the OpenAI SDKs plug in as they are. With one set, this path checks it like
-every other route, and the SDKs take `api_key="s3cret-value"` at construction, see
-[Authentication](#authentication).
+不设 `--api-key` 时 `Authorization` 头被忽略，所以任意 API key 都能用，OpenAI SDK 原样接入即可。设了之后，这条路径和其他路由一样校验它，SDK 在构造时传入 `api_key="s3cret-value"`，见[鉴权](#鉴权)。
 
 ### SillyTavern
 
-Open the TTS extension, pick **OpenAI Compatible** as the provider and fill in:
+打开 TTS 扩展，选择 **OpenAI Compatible** 作为提供商，并填写：
 
-| Setting | Value |
+| 设置 | 值 |
 | --- | --- |
 | Provider Endpoint | `http://127.0.0.1:8137/v1/audio/speech` |
-| API Key | Anything, it is ignored. |
-| Model | Anything, it is ignored. |
-| Available Voices | The voice ids you want, comma separated, e.g. `narrator,harbour`. The list from `GET /v1/voices` has them all. |
+| API Key | 任意，会被忽略。 |
+| Model | 任意，会被忽略。 |
+| Available Voices | 想要的音色 id，逗号分隔，例如 `narrator,harbour`。`GET /v1/voices` 的列表包含全部。 |
 
-The default voice list is OpenAI's names, which will all come back `404` until
-you replace it. Speed does nothing. SillyTavern asks for MP3, which is what it
-gets.
+默认音色列表是 OpenAI 的名字，在你替换之前全部会得到 `404`。Speed 无效。SillyTavern 要求 MP3，它拿到的就是 MP3。
 
-## Streaming client sketch
+## 流式客户端示例
 
 ```python
 import struct
@@ -680,112 +491,57 @@ with urllib.request.urlopen(req) as r:
         play(samples, rate)
 ```
 
-Buffer any odd trailing byte between reads, since a chunk boundary can land in
-the middle of a sample.
+每次读取之间要保留落单的奇数个字节，因为分块边界可能落在一个采样点的中间。
 
-## Web UI
+## WebUI
 
-`--webui` mounts a dark brutalist single page UI that mirrors the reference
-Gradio demo.
+`--webui` 挂载一个深色粗野主义风格的单页界面，对应参考实现的 Gradio 演示。
 
-| Route | Serves |
+| 路由 | 提供 |
 | --- | --- |
 | `GET /` | `index.html` |
-| `GET /style.css` | stylesheet |
-| `GET /app.js` | client script |
+| `GET /style.css` | 样式表 |
+| `GET /app.js` | 客户端脚本 |
 
-It has three tabs matching the three generation modes, and it posts to the same
-`/v1/audio/speech` endpoint.
+界面有中英双语切换，标签页对应三种生成模式，外加音色转换与音色库；所有请求都发到同一个 `/v1/audio/speech` 端点。
 
-**Stream while generating** is on by default. The UI reads the response body
-incrementally and schedules each PCM chunk through the Web Audio API as it
-arrives, so playback starts about a second in rather than after the whole clip is
-rendered. A running counter shows how much audio has been produced, and appends a
-rebuffer count if the queue ever ran dry. When generation finishes the same PCM
-is wrapped into a WAV blob for the player and the download link.
+**边生成边播放**默认开启。界面增量读取响应体，每个 PCM 分块一到就通过 Web Audio API 排入播放，所以播放大约一秒后就开始，而不是等整段渲染完。运行中的计数器显示已产出的音频量，队列曾断流时会附带重新缓冲次数。生成结束后，同一份 PCM 被封装成 WAV blob 供播放器和下载链接使用。
 
-**Buffer** is how much audio the UI holds before it starts playing, not how long
-it waits. Chunks accumulate until that much is queued, then play back to back.
-The default of 1.25 s covers the defaults here; raise it if you raised
-`--chunk-max` or see rebuffers, lower it if you want a faster start and your real
-time factor has room. If the queue does run dry the UI widens its own buffer for
-the rest of that clip rather than stuttering repeatedly.
+**缓冲**是界面开始播放前持有的音频量，而不是等待的时长。分块积累到这么多进入队列，然后连续播放。默认的 1.25 s 覆盖了这里的默认设置；调高了 `--chunk-max` 或看到重新缓冲就调高它，想要更快启动且实时率有余量就调低。如果队列真的断了，界面会在那一段剩余时间里自行加大缓冲，而不是反复卡顿。
 
-Turn the toggle off to buffer the whole response first and play it back from the
-`<audio>` element, which is the better choice if you want to scrub the result
-rather than hear it as early as possible.
+关掉这个开关会先缓冲整个响应，再通过 `<audio>` 元素播放，如果你想要拖动进度条而不是尽早听到，这是更好的选择。
 
-The assets are compiled into the binary at build time from the
-[webui](../webui) folder by `cmake/embed_webui.cmake`, so there is no static
-directory to deploy. Editing a file there and rebuilding is enough to pick up
-changes.
+静态资源在构建时由 `cmake/embed_webui.cmake` 从 [webui](../webui) 目录编译进二进制，所以没有需要部署的静态目录。在那里修改文件并重新构建即可生效。
 
-## Voice call demo
+## 语音通话演示
 
-`--talk` serves a voice call page at `/talk`. You pick a character, it picks up,
-and you talk to it out loud. It needs two other things running:
+`--talk` 在 `/talk` 提供一个语音通话页面。你选一个角色，它接听，然后你大声和它交谈。它还需要另外两样东西在运行：
 
-- [tyger-server](https://github.com/HoppouAI/tyger.cpp) for speech recognition and
-  turn taking. It decides when you finished talking, when you are interrupting, and
-  when a short "mm-hmm" fits.
-- Any OpenAI compatible chat server, such as LM Studio, Ollama or llama.cpp's
-  server, for the replies. The page calls it through `/llm/` on this server, so
-  the chat server does not need CORS.
+- [tyger-server](https://github.com/HoppouAI/tyger.cpp) 负责语音识别和轮次处理。它判断你说完了没有、你是否在打断，以及什么时候适合来一声短短的"嗯哼"。
+- 任意 OpenAI 兼容的聊天服务端，如 LM Studio、Ollama 或 llama.cpp 的 server，负责回复。页面通过本服务端的 `/llm/` 调用它，所以聊天服务端不需要 CORS。
 
 ```
 tyger-server -m models/tyger-q8_0.gguf --port 8765
 breeze-server breeze-tts-2-q4_k.gguf --talk --llm http://127.0.0.1:1234/v1
 ```
 
-Then open http://127.0.0.1:8080/talk. Headphones work best, since the page has
-no echo cancellation of its own beyond what the browser does.
+然后打开 http://127.0.0.1:8080/talk。戴耳机效果最好，因为除了浏览器自带的之外，页面本身没有回声消除。
 
-The page reaches everything through the address you opened it on. The speech
-socket goes to that host, the chat server goes through `/llm/` on this server,
-and a loopback `--tyger` address like the default is swapped for that host
-too. To use it from another device, start both servers with `--host 0.0.0.0`.
-Browsers only allow the microphone on https or on localhost, so from another
-device the page has to be served over https, for example behind a reverse
-proxy. Behind https the sockets switch to `wss://` on their own.
+页面通过你打开它所用的地址访问所有东西。语音套接字连到那个主机，聊天服务端经本服务端的 `/llm/` 中转，像默认值那样的回环 `--tyger` 地址也会被替换成那个主机。要从其他设备使用，把两个服务端都以 `--host 0.0.0.0` 启动。浏览器只允许在 https 或 localhost 上使用麦克风，所以从其他设备访问时页面必须通过 https 提供，比如放在反向代理后面。在 https 之下，套接字会自动切换到 `wss://`。
 
-| Route | Serves |
+| 路由 | 提供 |
 | --- | --- |
-| `GET /talk` | the page |
-| `GET /talk/config` | websocket port, tyger address and sample rate for the page |
-| `GET, POST /llm/...` | passed through to the `--llm` server, streaming |
+| `GET /talk` | 页面 |
+| `GET /talk/config` | 页面所需的 WebSocket 端口、tyger 地址和采样率 |
+| `GET, POST /llm/...` | 透传到 `--llm` 服务端，流式 |
 
-Replies stream from the chat server straight into a [WebSocket](websocket.md)
-session. The first clause goes out with `flush` so speech starts before the
-sentence is finished, and the rest follows as `text`. When you talk over the
-character the session is cancelled, and only the part you actually heard goes
-into the chat history, ending in "..." so the model knows it was cut off.
+回复从聊天服务端直接流进一个 [WebSocket](websocket.md) 会话。第一个子句以 `flush` 发出，这样话音在整句结束之前就开始，其余作为 `text` 跟进。当你说着话盖过角色时会话被取消，只有你真正听到的部分进入聊天历史，并以 "..." 结尾，让模型知道它被打断了。
 
-Everything is set in the page under Settings and kept in the browser:
+一切都在页面上的 Settings 中设置，并保存在浏览器里：
 
-- **Characters.** Name, color, personality and an optional opening line. The
-  voice is either a saved voice or a description for voice design. A saved voice
-  sounds the same every call; a designed one changes a little each time. The
-  page can also clone a new voice from a file or a recording, transcribing it
-  with tyger.
-- **Speaking rules.** Added after every character's personality. The defaults
-  keep replies short and casual, use "..." for pauses, and allow vocal event tags
-  like `(laugh)` or `(sigh)` so the voice can actually laugh.
-- **Turn taking.** How long to wait before replying, whether you can interrupt
-  and how easily, and backchannels. tyger's own interrupt score misses short
-  ones like "wait, hold on", so talking over the character for about a second
-  stops it too. When an interruption turns out to be just "mm-hmm" or nothing
-  at all, the character picks up where it stopped. Backchannels are short
-  phrases made once per call in the character's voice; with no saved voice
-  they start after the first reply, cloned from it. They can also be written
-  by the chat model from what you are saying, which fits better but takes
-  about a second each.
-- **Voice.** Guidance and temperature for the speech model.
-- **Screen sharing.** The Share screen button in a call lets the character see
-  your screen, like a video call. While you share, a fresh picture of the
-  screen goes with everything you say, and only the newest one is sent, so the
-  chat history stays text. It needs a chat model that takes images. If yours
-  does not, the page says so and the character answers without the picture.
-  The picture size setting trades readable small text against time before
-  each reply.
-- **Conversation.** Which chat model, temperature, reply length, an API key for
-  hosted servers, and whether to skip the thinking step on reasoning models.
+- **角色。** 名字、颜色、性格和可选的开场白。音色要么是一个已保存的音色，要么是一段用于音色设计的描述。已保存的音色每次通话听起来都一样；设计出的音色每次会有些许变化。页面也可以从文件或录音克隆新音色，用 tyger 转写。
+- **说话规则。** 追加在每个角色的性格之后。默认值让回复简短随意，用 "..." 表示停顿，并允许 `(laugh)` 或 `(sigh)` 这样的语气事件标签，让声音真的能笑出来。
+- **轮次处理。** 回复前等多久、能否打断以及打断的难易程度，还有附和语。tyger 自己的打断评分会漏掉 "wait, hold on" 这样的短句，所以对着角色说大约一秒也会让它停下来。当一次打断结果只是 "嗯哼" 或者什么都没有时，角色会从停下的地方接着说。附和语是每次通话中以角色音色生成一次的短语；没有已保存音色时，它们在第一次回复之后开始，从那次回复克隆。也可以由聊天模型根据你说的话来写，更贴切，但每条大约要一秒。
+- **语音。** 语音模型的引导强度与温度。
+- **屏幕共享。** 通话中的 Share screen 按钮让角色看到你的屏幕，像视频通话一样。共享期间，你每说一句话都会附带一张最新的屏幕截图，而且只发送最新的那张，所以聊天历史保持为文本。它需要一个能接收图像的聊天模型。如果你的模型不支持，页面会说明，角色会在没有截图的情况下回答。截图尺寸设置在小字可读性与每次回复前的等待时间之间取舍。
+- **对话。** 使用哪个聊天模型、温度、回复长度、托管服务端的 API key，以及是否跳过推理模型的思考步骤。

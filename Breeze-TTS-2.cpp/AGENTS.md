@@ -37,7 +37,7 @@ GPU 用例在无可用 GPU 时以返回码 77 跳过而非失败。测试以随�
 
 对齐上游手写风格：4 空格缩进，`namespace breeze`，成员 `m_` 前缀，`ggml_tensor *` 指针左侧带空格，注释只用单行 `//` 讲"为什么"（协议陷阱、边界情况、反直觉假设），不复述代码在做什么。本仓库没有 `.clang-format`，以周边代码为准。
 
-改动图代码前先读 [docs/architecture.md](docs/architecture.md) 的 ggml notes（输入须在 `ggml_gallocr_alloc_graph` 之后写入、卷积核固定 F32、卷积阶段与 Transformer 阶段的张量布局差异）。
+改动图代码前先读 [docs/architecture.md](docs/architecture.md) 的「ggml 注意事项」一节（输入须在 `ggml_gallocr_alloc_graph` 之后写入、卷积核固定 F32、卷积阶段与 Transformer 阶段的张量布局差异）。
 
 ## 文档
 

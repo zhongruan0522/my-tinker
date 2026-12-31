@@ -1,319 +1,209 @@
-# Performance and tuning
+# 性能与调优
 
-How fast this runs, what changed recently, and which settings are worth touching.
+它跑得多快、最近改了什么、哪些设置值得动。
 
-Every number here was measured on one RTX 3060 12 GB with its tensor core limit
-unlocked, on Vulkan unless a row says otherwise. The [RTX 3080](#rtx-3080) sections
-are a stock card. The speed is the real time factor:
-seconds of audio per second of wall clock, so anything above `1.00x` is faster than
-playback. Repeat runs move by a few percent, and other programs using the GPU move them
-further, so measure your own card before you size anything from these tables.
-[Measuring](#measuring) shows how.
+这里的每个数字都在一块解除了 tensor core 限制的 RTX 3060 12 GB 上测得，除非某行另有说明，否则都在 Vulkan 上。[RTX 3080](#rtx-3080) 各节是一块未解锁的原厂卡。速度即实时率：每秒墙钟时间产出的音频秒数，所以高于 `1.00x` 就是快过播放。重复运行的波动在几个百分点之内，其他程序占用 GPU 会让它进一步变化，所以在按这些表格做任何规划之前，先量一量你自己的卡。[测量](#测量)一节讲怎么做。
 
-## What's new in v0.1.6
+## v0.1.6 的新变化
 
-- **The vocoder only decodes new frames.** It used to decode about 88 frames of old
-  audio again on every flush and throw that output away. It now keeps its state
-  between flushes, so a flush only does the new work. At the default chunk sizes that
-  took it from about 6.6 ms to about 2.4 ms per frame. With small chunks, 1 up to 8
-  frames, it went from 14.95 ms to 2.74 ms.
-- **First audio is about twice as fast.** On a warmed up server at Q4_K it went from
-  181 ms to about 80 ms, because the first chunk can now be 1 frame without slowing
-  the rest of the clip down.
-- **The first chunk sizes itself.** `--chunk-first` now defaults to 1 and acts as a
-  minimum. When the GPU is too busy for 1 frame to stay ahead of playback, the first
-  chunk goes up to 2, 4 or 8 frames on its own.
-- **Several streams at once.** `--parallel N` lets one server generate up to N streams
-  together. They share one GPU batch per frame, so three streams cost far less than
-  three times one stream. Streams with and without guidance can run together.
-- **The WebSocket waits for a free slot.** A session only reports `queued` when every
-  slot is taken, and it no longer holds the whole GPU while it speaks.
+- **声码器只解码新帧。** 过去它每次刷新都要把大约 88 帧旧音频重新解码一遍并丢掉结果。现在它在各次刷新之间保留状态，所以一次刷新只做新的那部分工作。在默认分块尺寸下，这让它从每帧约 6.6 ms 降到约 2.4 ms。小块时，1 到 8 帧，从 14.95 ms 降到 2.74 ms。
+- **首段音频快了约一倍。** 预热后的服务端在 Q4_K 上从 181 ms 降到约 80 ms，因为第一个分块现在可以是 1 帧，又不会让其余部分变慢。
+- **第一个分块自行定尺寸。** `--chunk-first` 现在默认为 1，并作为下限。GPU 忙到 1 帧跟不上播放时，第一个分块会自行升到 2、4 或 8 帧。
+- **多流并行。** `--parallel N` 让一个服务端同时生成最多 N 路流。它们每帧共用一个 GPU 批次，所以三路流的代价远低于一路流的三倍。带引导与不带引导的流可以一起跑。
+- **WebSocket 等待空闲槽位。** 会话只在所有槽位都被占用时报告 `queued`，而且不再在朗读时独占整块 GPU。
 
-One stream on Vulkan, v0.1.5 and v0.1.6 run back to back, averaged over 4
-seeds. All of the gain is in the vocoder, the backbone and depth decoder did not change:
+Vulkan 上一路流，v0.1.5 与 v0.1.6 连续运行，4 个种子平均。全部收益都在声码器，主干和深度解码器没有变化：
 
-| Model | `cfg_scale` | v0.1.5 | v0.1.6 |
+| 模型 | `cfg_scale` | v0.1.5 | v0.1.6 |
 | --- | --- | --- | --- |
 | Q4_K | 1 | 2.15x | 2.41x |
 | Q4_K | 3 | 1.53x | 1.74x |
 | Q8_0 | 1 | 1.78x | 1.99x |
 | Q8_0 | 3 | 1.46x | 1.58x |
 
-## The short version
+## 简短版
 
-1. **Leave `--chunk-first` and `--chunk-max` alone.** The defaults are now the best
-   numbers measured here. Raising `--chunk-max` no longer helps.
-2. **Use `--parallel` if you need more than one stream.** `--parallel 3` is the safe
-   setting on a 12 GB RTX 3060 with Q8_0 or Q4_K.
-3. **Keep `cfg_scale` at 1 unless you need guidance.** It costs about 25% of the speed
-   and a stream using it takes two slots.
-4. **Pick a smaller model if you are short on speed.** The depth decoder takes about
-   two thirds of every frame, so its weight type matters more than anything else.
-5. **Leave the warm up on.** It costs a few seconds at startup and saves that time on
-   the requests your users are waiting for.
-6. **Do not judge the first run.** See [The first run is slower](#the-first-run-is-slower).
-7. **Out of video memory?** `BREEZE_TE_EMBED_CPU=1` saves about 300 MB for free, and
-   `--te-cpu` about 1 GB, but not together with `--parallel`. See
-   [Short on video memory](#short-on-video-memory).
+1. **别动 `--chunk-first` 和 `--chunk-max`。** 默认值现在就是这里测出的最佳数字。调高 `--chunk-max` 不再有帮助。
+2. **需要多路流就用 `--parallel`。** 在 12 GB 的 RTX 3060 上用 Q8_0 或 Q4_K，`--parallel 3` 是安全的设置。
+3. **不需要引导就把 `cfg_scale` 保持为 1。** 它花费约 25% 的速度，使用它的流占两个槽位。
+4. **速度不够就换更小的模型。** 深度解码器占每帧约三分之二，所以它的权重类型比其他任何东西都重要。
+5. **保持预热开启。** 它在启动时花几秒，在用户正在等待的请求上把这段时间省回来。
+6. **不要以第一次运行下结论。** 见[第一次运行更慢](#第一次运行更慢)。
+7. **显存不足？** `BREEZE_TE_EMBED_CPU=1` 免费省约 300 MB，`--te-cpu` 省约 1 GB，但都不要与 `--parallel` 同用。见[显存不足](#显存不足)。
 
-## Picking a model
+## 选择模型
 
-One stream, per frame of audio (80 ms):
+一路流，每帧音频（80 ms）：
 
-| Model | File size | `cfg_scale` 1 | `cfg_scale` 3 |
+| 模型 | 文件大小 | `cfg_scale` 1 | `cfg_scale` 3 |
 | --- | --- | --- | --- |
 | Q4_K | 2.5 GB | 2.41x | 1.74x |
-| Q8_0 with a Q4_K depth decoder | 3.4 GB | 2.32x | 1.69x |
+| Q8_0 搭配 Q4_K 深度解码器 | 3.4 GB | 2.32x | 1.69x |
 | Q8_0 | 3.6 GB | 1.99x | 1.58x |
 | F16 | 6.3 GB | 1.42x | |
 
 ### RTX 3080
 
-The same build on a stock RTX 3080 12 GB, with no tensor core unlock, on Vulkan. Median
-of 4 seeds, with first audio from `breeze-cli` after a warm run:
+同一构建在未解锁的原厂 RTX 3080 12 GB 上，Vulkan。4 个种子的中位数，首段音频来自预热后 `breeze-cli` 的运行：
 
-| Model | `cfg_scale` 1 | `cfg_scale` 3 | First audio |
+| 模型 | `cfg_scale` 1 | `cfg_scale` 3 | 首段音频 |
 | --- | --- | --- | --- |
-| Q4_K | 3.50x | 2.81x | about 140 ms |
-| Q6_K | 3.67x | 2.87x | about 130 ms |
-| Q8_0 with a Q4_K depth decoder | 3.72x | 2.83x | about 80 ms |
-| Q8_0 | 3.16x | 2.71x | about 145 ms |
-| F16 | 2.71x | 2.32x | about 140 ms |
+| Q4_K | 3.50x | 2.81x | 约 140 ms |
+| Q6_K | 3.67x | 2.87x | 约 130 ms |
+| Q8_0 搭配 Q4_K 深度解码器 | 3.72x | 2.83x | 约 80 ms |
+| Q8_0 | 3.16x | 2.71x | 约 145 ms |
+| F16 | 2.71x | 2.32x | 约 140 ms |
 
-Per frame at Q8_0 that is 5.7 ms backbone, 17.9 ms depth decoder and 1.8 ms vocoder.
-The 3080 has about 2.5 times the memory bandwidth of the 3060, so the weight type matters much less: Q8_0 is only about 10% behind Q4_K,
-Q6_K is as fast as Q4_K, and F16 is faster than Q4_K was on the 3060. About one run in
-four had one slow vocoder flush, from other programs on the GPU, which is why these are
-medians.
+Q8_0 下每帧是 5.7 ms 主干、17.9 ms 深度解码器和 1.8 ms 声码器。3080 的内存带宽约为 3060 的 2.5 倍，所以权重类型重要得多：Q8_0 只比 Q4_K 慢约 10%，Q6_K 与 Q4_K 一样快，F16 比 Q4_K 在 3060 上还快。大约每四次运行中有一次会出现一次缓慢的声码器刷新，来自 GPU 上的其他程序，这就是这里取中位数的原因。
 
-Quantising the depth decoder is the biggest single speed gain, and it holds up well
-with several streams, but it damages the high end of the audio and the damage grows
-over a long passage. Listen to it first, the numbers are in [models.md](models.md).
-The per stage numbers, and how CUDA compares, are in [build.md](build.md#vulkan-or-cuda).
+量化深度解码器是单项最大的速度收益，在多流下也站得住，但它损害音频的高频端，而且损害随段落长度增长。先听一听，数字在 [models.md](models.md)。分阶段数字以及 CUDA 的对比在 [build.md](build.md#vulkan-还是-cuda)。
 
-## Running several streams
+## 多流并行
 
 ```
 breeze-server breeze-tts-2-q8_0.gguf --parallel 3
 ```
 
-`--parallel N` sets how many slots the server has. It defaults to 1. A stream takes
-one slot, or two if its `cfg_scale` is above or below 1, because guidance generates
-two versions of every frame. At `--parallel 1` a stream using guidance still fits.
+`--parallel N` 设定服务端有多少个槽位，默认为 1。一路流占一个槽位，`cfg_scale` 不等于 1 时占两个，因为引导要为每帧生成两个版本。`--parallel 1` 下使用引导的一路流仍然放得下。
 
-These are all with streams starting one second apart, and a client that starts
-playing on the first packet and buffers nothing:
+以下都是流之间间隔一秒启动，客户端从第一个数据包就开始播放且不做缓冲：
 
-| Streams | Model | Backend | Speed of each stream | Gaps |
+| 流数 | 模型 | 后端 | 每路流的速度 | 断流 |
 | --- | --- | --- | --- | --- |
-| 1 | Q8_0 | Vulkan | 1.86x to 2.15x | none |
-| 1 with guidance | Q8_0 | Vulkan | 1.59x | none |
-| 3 | Q8_0 | Vulkan | 1.24x to 1.32x | none |
-| 4 | Q8_0 | Vulkan | 1.08x to 1.20x | none, or up to 224 ms |
-| 3 | Q8_0 with Q4_K depth | Vulkan | 1.42x to 1.51x | none |
-| 4 | Q8_0 with Q4_K depth | Vulkan | 1.18x to 1.32x | none |
-| 3 | Q4_K | CUDA | 1.38x to 1.52x | none |
-| 2 | F16 | Vulkan | 1.26x to 1.29x | none |
-| 1 with guidance, 1 without | Q8_0 | Vulkan | 1.23x to 1.36x | none |
-| 1 with guidance, 2 without | Q8_0 | Vulkan | 1.15x to 1.28x | none |
-| 1 with guidance, 2 without | Q4_K | Vulkan | 1.09x to 1.18x | none |
-| 2 with guidance | Q8_0 | Vulkan | 1.16x to 1.19x | none |
-| 3 with guidance | Q8_0 | Vulkan | 0.87x to 0.95x | **about 3 s, does not keep up** |
+| 1 | Q8_0 | Vulkan | 1.86x 到 2.15x | 无 |
+| 1，带引导 | Q8_0 | Vulkan | 1.59x | 无 |
+| 3 | Q8_0 | Vulkan | 1.24x 到 1.32x | 无 |
+| 4 | Q8_0 | Vulkan | 1.08x 到 1.20x | 无，或最多 224 ms |
+| 3 | Q8_0 搭配 Q4_K 深度解码器 | Vulkan | 1.42x 到 1.51x | 无 |
+| 4 | Q8_0 搭配 Q4_K 深度解码器 | Vulkan | 1.18x 到 1.32x | 无 |
+| 3 | Q4_K | CUDA | 1.38x 到 1.52x | 无 |
+| 2 | F16 | Vulkan | 1.26x 到 1.29x | 无 |
+| 1 带引导，1 不带 | Q8_0 | Vulkan | 1.23x 到 1.36x | 无 |
+| 1 带引导，2 不带 | Q8_0 | Vulkan | 1.15x 到 1.28x | 无 |
+| 1 带引导，2 不带 | Q4_K | Vulkan | 1.09x 到 1.18x | 无 |
+| 2 带引导 | Q8_0 | Vulkan | 1.16x 到 1.19x | 无 |
+| 3 带引导 | Q8_0 | Vulkan | 0.87x 到 0.95x | **约 3 s，跟不上** |
 
-Three streams with guidance need 6 slots, so the settings recommended here refuse that
-load instead of letting it stutter.
+三路带引导的流需要 6 个槽位，所以这里推荐的设置宁可拒绝这种负载，也不让它卡顿。
 
-**How many slots to set on a 12 GB RTX 3060:**
+**12 GB RTX 3060 上该设多少个槽位：**
 
-| Model | `--parallel` | Notes |
+| 模型 | `--parallel` | 说明 |
 | --- | --- | --- |
-| Q8_0 or Q4_K | `3` | Plenty of margin without guidance. |
-| Q8_0 or Q4_K | `4` | Works, and also fits 2 streams with guidance. The speed gets close enough to 1x that other GPU use can cause gaps. |
-| Q8_0 with Q4_K depth | `4` | Still 1.18x or better on every stream. |
+| Q8_0 或 Q4_K | `3` | 不带引导时余量充足。 |
+| Q8_0 或 Q4_K | `4` | 可用，也放得下 2 路带引导的流。速度接近 1x，其他 GPU 占用可能导致断流。 |
+| Q8_0 搭配 Q4_K 深度解码器 | `4` | 每路流仍有 1.18x 或更好。 |
 | F16 | `2` | |
 
-### Several streams on an RTX 3080
+### RTX 3080 上的多路流
 
-The stock RTX 3080 at `--parallel 6`, the same way: streams one second apart, a client
-that plays from the first packet and buffers nothing, about 15 to 20 s of audio each:
+原厂 RTX 3080 在 `--parallel 6` 下，同样的方式：流间隔一秒启动，客户端从第一个数据包播放且不做缓冲，每路约 15 到 20 s 音频：
 
-| Streams | Q4_K | Q8_0 with Q4_K depth | Q8_0 | F16 |
+| 流数 | Q4_K | Q8_0 搭配 Q4_K 深度解码器 | Q8_0 | F16 |
 | --- | --- | --- | --- | --- |
-| 3 | 2.30x to 2.39x | 1.93x to 2.12x | 1.84x to 1.92x | 1.95x to 2.14x |
-| 4 | 1.94x to 2.13x | 1.92x to 2.08x | 1.59x to 1.70x | 1.60x to 1.69x |
-| 5 | 1.70x to 1.91x | 1.69x to 1.93x | 1.46x to 1.68x | 1.47x to 1.61x |
-| 1 with guidance, 2 without | 1.95x to 2.29x | 1.81x to 1.95x | 1.75x to 1.88x | 1.67x to 1.72x |
-| 2 with guidance | 1.82x to 1.85x | 1.89x to 1.97x | 1.78x | 1.70x to 1.71x |
-| 3 with guidance | 1.46x to 1.69x | 1.49x to 1.58x | 1.42x to 1.51x | 1.24x to 1.28x |
+| 3 | 2.30x 到 2.39x | 1.93x 到 2.12x | 1.84x 到 1.92x | 1.95x 到 2.14x |
+| 4 | 1.94x 到 2.13x | 1.92x 到 2.08x | 1.59x 到 1.70x | 1.60x 到 1.69x |
+| 5 | 1.70x 到 1.91x | 1.69x 到 1.93x | 1.46x 到 1.68x | 1.47x 到 1.61x |
+| 1 带引导，2 不带 | 1.95x 到 2.29x | 1.81x 到 1.95x | 1.75x 到 1.88x | 1.67x 到 1.72x |
+| 2 带引导 | 1.82x 到 1.85x | 1.89x 到 1.97x | 1.78x | 1.70x 到 1.71x |
+| 3 带引导 | 1.46x 到 1.69x | 1.49x 到 1.58x | 1.42x 到 1.51x | 1.24x 到 1.28x |
 
-None of these had gaps, apart from one 18 ms gap in five streams of Q8_0 with Q4_K
-depth. Three streams with guidance, which could not keep up on the 3060, now run at
-about 1.5x. So on a 3080, `--parallel 6` is safe with any of these models, and it
-fits 5 streams without guidance or 3 with it.
+这些都没有断流，只有 Q8_0 搭配 Q4_K 深度解码器的五路流里有一次 18 ms 的断流。在 3060 上跟不上的三路带引导的流，现在约以 1.5x 运行。所以在 3080 上，这些模型中任何一个配 `--parallel 6` 都安全，放得下 5 路不带引导的流或 3 路带引导的流。
 
-On another card, start from how fast one stream runs. Batching helps more than you
-would guess because the streams share each read of the weights: F16 runs one stream at
-about 1.4x and two streams at about 1.3x each. Set a slot count, run that many requests
-at once, and read the `x` figure the server prints for each one.
+在别的卡上，从一路流跑多快开始。批处理的收益比你猜的要大，因为各路流共享每一次权重读取：F16 一路流约 1.4x，两路流各约 1.3x。设一个槽位数，同时发那么多请求，读服务端为每个请求打印的 `x` 数字。
 
-**Memory.** Three streams at Q8_0 used about 4.3 GB of video memory, and at Q4_K about
-3.2 GB.
+**内存。** 三路流在 Q8_0 下约用 4.3 GB 显存，Q4_K 下约 3.2 GB。
 
-**Requests that start together.** Starting a request pauses the other streams for its
-prompt, so the server gives a stream that is about to run out of audio up to 400 ms to
-get ahead first. Simultaneous requests still play cleanly, but the last one can wait
-about 1 s for its first audio. With guidance in the mix, a burst was the one case that
-needed a client buffer: up to about 1 s of gaps with nothing buffered. The bundled UI
-already buffers 1.25 s.
+**同时启动的请求。** 启动一个请求会让其他流为它的提示词暂停，所以服务端给即将耗尽音频的流最多 400 ms 先领先。同时到达的请求仍能干净播放，只是最后一个的首段音频可能要等约 1 s。混有引导时，突发是唯一需要客户端缓冲的情形：不做缓冲时最多约 1 s 的断流。内置界面已经缓冲 1.25 s。
 
-**When the slots are full.** The HTTP routes answer `409` straight away, and a
-WebSocket session sends `queued` and waits. Each WebSocket piece takes its slots
-separately, so sessions take turns between pieces. Voice conversion takes every slot,
-so it needs the server idle and blocks new streams until it finishes. Registering a
-voice runs between frames, so every stream waits for that encode, about 650 ms.
+**槽位满了。** HTTP 路由立即回答 `409`，WebSocket 会话发送 `queued` 并等待。每个 WebSocket 片段各自占用槽位，所以会话在片段之间轮换。音色转换占用全部槽位，所以它需要服务端空闲，并阻塞新流直到完成。注册音色在帧之间运行，所以每路流都要等那次编码，约 650 ms。
 
-**The same seed gives different audio in a batch.** Each stream keeps its own random
-numbers, but GPU rounding differs slightly with the batch size and that can change what
-gets sampled. The speech is just as good, it just is not the same take. If you need
-exactly repeatable output, use `--parallel 1` and generate one request at a time.
+**同一个种子在批处理中产生不同的音频。** 每路流有自己的随机数，但 GPU 的舍入随批次大小略有不同，可能改变采到的结果。语音一样好，只是不是同一遍。需要严格可重复的输出，就用 `--parallel 1` 并一次只生成一个请求。
 
-## Short on video memory
+## 显存不足
 
-`--te-cpu` keeps the text encoder's weights in system memory and runs it on the CPU.
-The backbone, depth decoder and vocoder stay on the GPU. The text encoder only reads
-the text before any audio comes out, so it is the one part that can leave the GPU
-without making the stream itself slower. It is meant for 4 to 6 GB cards, or for
-sharing a card with something like a local LLM. On a card with room to spare, leave
-it off.
+`--te-cpu` 把文本编码器的权重留在系统内存中，在 CPU 上运行它。主干、深度解码器和声码器仍在 GPU 上。文本编码器只在任何音频出来之前读一遍文本，所以它是唯一可以离开 GPU 而不拖慢流本身的部分。它面向 4 到 6 GB 的卡，或者与本地 LLM 之类的东西共用一张卡。卡上有富余就别开。
 
-`BREEZE_TE_THREADS` sets how many CPU threads it uses, by default half your cores. The
-C API and the Python bindings have no flag for it, set `BREEZE_TE_CPU=1` in the
-environment instead.
+`BREEZE_TE_THREADS` 设定它使用的 CPU 线程数，默认为核心数的一半。C API 和 Python 绑定没有对应参数，改在环境里设 `BREEZE_TE_CPU=1`。
 
-One stream at Q8_0 on the RTX 3060, 6 threads, a passage split into two pieces. The
-video memory is what the model used, with other programs taken off:
+RTX 3060 上 Q8_0 的一路流，6 线程，一段文字切成两段。显存是模型占用的量，已排除其他程序：
 
-| `cfg_scale` | Text encoder | Video memory | Encoding, both pieces | First audio |
+| `cfg_scale` | 文本编码器 | 显存 | 两段编码合计 | 首段音频 |
 | --- | --- | --- | --- | --- |
-| 1 | GPU | 3.7 to 3.9 GB | 0.1 s | 0.3 to 0.4 s |
+| 1 | GPU | 3.7 到 3.9 GB | 0.1 s | 0.3 到 0.4 s |
 | 1 | CPU | 2.7 GB | 1.5 s | 0.5 s |
 | 3 | GPU | 4.0 GB | 0.1 s | 0.3 s |
-| 3 | CPU | 2.8 to 2.9 GB | 2.4 to 2.7 s | 0.8 to 1.0 s |
+| 3 | CPU | 2.8 到 2.9 GB | 2.4 到 2.7 s | 0.8 到 1.0 s |
 
-So it saves about 1 GB at Q8_0, and about 0.9 GB at Q4_K. Once audio is coming out the
-speed is the same as without it. What it costs is time before audio:
+所以它在 Q8_0 下省约 1 GB，Q4_K 下约 0.9 GB。音频出来之后，速度与不开它一样。它的代价是音频之前的时间：
 
-- **Every piece pays for it.** Long text is split into pieces, see
-  [`--split-chars`](#--split-chars), and each one is encoded when it starts. That is
-  about 0.7 s per piece, and about 1.3 s with guidance, because guidance encodes the
-  text twice. The first piece adds it to the wait for first audio. Later pieces start
-  while one stream is normally well ahead of playback, so the pause is usually covered
-  by audio the client already has.
-- **The same seed gives slightly different audio.** The CPU rounds a little
-  differently, so the clip changes but the voice does not.
+- **每一段都要付。** 长文本会切成段，见 [`--split-chars`](#--split-chars)，每一段在开始时编码。每段约 0.7 s，带引导时约 1.3 s，因为引导要把文本编码两次。第一段把它加到首段音频的等待里。后面的段在流通常已远领先于播放时开始，所以那次暂停通常被客户端已有的音频盖住。
+- **同一个种子产生略有不同的音频。** CPU 的舍入略有不同，所以这一遍会变，但音色不变。
 
-**Do not combine it with `--parallel`.** The server encodes text on the same thread that
-generates every stream, so while it encodes, all the other streams stop. With
-`--te-cpu` every new request and every new piece of a long text would stop the others
-for 0.7 to 1.3 s. Streams sharing the GPU only run about 1.1 to 1.3x faster than
-playback, so they cannot make that up and you would hear gaps. This combination has not
-been measured, so if you have to use both, test it with your own clients first.
+**不要与 `--parallel` 同用。** 服务端在生成每一路流的同一个线程上编码文本，所以它编码时，其他所有流都停。带 `--te-cpu` 时，每个新请求和长文本的每个新段落都会让其他流停 0.7 到 1.3 s。共用 GPU 的流只比播放快约 1.1 到 1.3x，所以它们补不回来，你会听到断流。这个组合没有测过，如果不得不两者都用，先用自己的客户端测试。
 
-**A smaller saving that costs nothing.** `BREEZE_TE_EMBED_CPU=1` moves only the text
-encoder's word table into system memory, about 306 MB at Q8_0. The text encoder itself
-stays on the GPU, and the CPU only looks up the rows for the words in your text and
-sends them over. On the RTX 3080 at Q8_0 it saved about 300 to 440 MB, the audio was
-identical byte for byte, and first audio did not change. Any value except `0` turns it
-on, and since it is an environment setting it works the same for the CLI, the server,
-the C API and the Python bindings. If `--te-cpu` or `BREEZE_TE_CPU` is set too, that
-wins, because it moves the whole text encoder anyway.
+**一个零代价的更小节省。** `BREEZE_TE_EMBED_CPU=1` 只把文本编码器的词表移到系统内存，Q8_0 下约 306 MB。文本编码器本身留在 GPU 上，CPU 只查出你文本中那些词对应的行并发过去。在 RTX 3080 上以 Q8_0 它省了约 300 到 440 MB，音频逐字节相同，首段音频没有变化。除 `0` 以外任何值都打开它，由于它是环境设置，对 CLI、服务端、C API 和 Python 绑定都一样生效。如果同时设了 `--te-cpu` 或 `BREEZE_TE_CPU`，那个优先，因为它把整个文本编码器都移走了。
 
-## Tuning settings
+## 调优设置
 
 ### `--chunk-max`
 
-The largest chunk, default 25 frames (2 s). This used to be the main thing to tune,
-because every flush threw away a fixed amount of vocoder work. That cost is gone, so
-now it only decides how often audio arrives. An 18 second clip at Q8_0:
+最大的分块，默认 25 帧（2 s）。它过去是主要的调优项，因为每次刷新都要扔掉固定数量的声码器工作。这个代价已经没了，所以现在它只决定音频到达的频率。一段 18 秒的音频在 Q8_0 下：
 
-| `--chunk-max` | Flushes | Vocoder per frame |
+| `--chunk-max` | 刷新次数 | 声码器每帧 |
 | --- | --- | --- |
 | 8 | 31 | 2.90 ms |
 | 25 | 15 | 2.17 ms |
 | 50 | 13 | 2.16 ms |
 
-- **Raising it above 25 gains nothing** and makes a client wait longer between chunks.
-  If you set `--chunk-max 40` on an older version, take it off.
-- **Lowering it is cheap.** Going down to 8 costs about 2% of total speed, and a client
-  then needs far less buffer, because the longest wait for a chunk drops from about 1 s
-  to about 300 ms.
+- **调到 25 以上得不到任何东西**，还让客户端在分块之间等得更久。在老版本上设了 `--chunk-max 40` 的，把它去掉。
+- **调低很便宜。** 降到 8 大约损失 2% 的总速度，而客户端需要的缓冲少得多，因为等待一个分块的最长时间从约 1 s 降到约 300 ms。
 
 ### `--chunk-first`
 
-The smallest allowed first chunk, default 1 frame (80 ms). The server picks the real
-size from how long frames are taking at the current load:
+允许的最小首分块，默认 1 帧（80 ms）。服务端根据当前负载下每帧的耗时选出真实尺寸：
 
-| Recent speed at this load | First chunk |
+| 该负载下的近期速度 | 首分块 |
 | --- | --- |
-| 1.9x or better | 1 frame |
-| 1.5x to 1.9x | 2 frames |
-| 1.15x to 1.5x | 4 frames |
-| Below 1.15x | 8 frames |
+| 1.9x 或更好 | 1 帧 |
+| 1.5x 到 1.9x | 2 帧 |
+| 1.15x 到 1.5x | 4 帧 |
+| 低于 1.15x | 8 帧 |
 
-Raise it only if a client cannot handle very small packets, because it delays the first
-sound. In `breeze-cli` at Q8_0, a value of 4 had first audio at 394 ms against 278 ms for
-the default, and saved only 0.14 ms per frame. Setting both flags to the same number
-turns the ramp off and streams one fixed size.
+只在客户端处理不了极小数据包时才调高它，因为它会推迟第一个声音。在 `breeze-cli` 上以 Q8_0，设为 4 时首段音频为 394 ms，而默认是 278 ms，每帧只省了 0.14 ms。两个参数设成同一个数会关闭增长过程，以一个固定尺寸流式输出。
 
 ### `cfg_scale`
 
-Guidance costs about 25% of the speed for one stream. The depth decoder runs both
-versions of a frame in one graph, so it is much less than double. Values of 2 and 3 cost
-the same as each other, and only 1 is free.
+引导花费一路流约 25% 的速度。深度解码器在一个图里运行一帧的两个版本，所以远不到翻倍。2 和 3 的代价彼此相同，只有 1 是免费的。
 
 ### `--split-chars`
 
-This is about long text, not speed. Asked for several minutes in one pass the model loses
-the text, so long text gets broken up, see [cli.md](cli.md). Each piece starts a new
-prompt, and with `--parallel` that pauses the other streams briefly, so very small values
-make those pauses more frequent. The default is 600.
+这关乎长文本，不关乎速度。一次性要求生成几分钟，模型会丢掉文本，所以长文本会被切分，见 [cli.md](cli.md)。每一段都开始一个新提示，而配 `--parallel` 时那会让其他流短暂暂停，所以太小的值让那些暂停更频繁。默认是 600。
 
 ### `--no-warmup`
 
-The warm up runs every mix of streams your slot count allows, so it takes longer with
-more slots. Time until the server was ready at Q8_0:
+预热会跑遍槽位数允许的每一种流组合，所以槽位越多它越久。Q8_0 下服务端就绪的时间：
 
-| Setting | Ready after |
+| 设置 | 就绪耗时 |
 | --- | --- |
-| `--no-warmup` | about 3 s |
-| `--parallel 1` | about 6 to 7 s |
-| `--parallel 3` | about 9 s |
-| `--parallel 4` | about 11 s |
+| `--no-warmup` | 约 3 s |
+| `--parallel 1` | 约 6 到 7 s |
+| `--parallel 3` | 约 9 s |
+| `--parallel 4` | 约 11 s |
 
-With the warm up on, the first request after startup reaches first audio in about 200 to
-350 ms, and later ones in about 80 ms. Without it, the first request and the first time
-each mix of streams shows up all build their GPU pipelines while someone is listening.
+开着预热时，启动后的第一个请求约 200 到 350 ms 到达首段音频，之后的约 80 ms。不开的话，第一个请求以及每种流组合第一次出现时，都要在有人听着的情况下建 GPU 管线。
 
-### Client buffer
+### 客户端缓冲
 
-With one stream, or a few started apart, the server now sends audio early when a client
-is about to run out, and the tests above had no gaps with nothing buffered. A buffer is
-still the cheapest protection against other GPU use and against bursts. Fill it to a
-level instead of delaying the start, see
-[Streaming without stutter](server.md#streaming-without-stutter).
+一路流，或者几路错开启动的流，服务端现在会在客户端快耗尽时提前发送音频，上面的测试在不做缓冲时都没有断流。缓冲仍是最便宜的保护，防的是其他 GPU 占用和突发。按填充量而不是延迟启动来缓冲，见[流式播放不卡顿](server.md#流式播放不卡顿)。
 
-## The first run is slower
+## 第一次运行更慢
 
-The GPU driver compiles a new pipeline the first time it sees a new tensor shape and
-type, then keeps it in a disk cache. That shows up as a one off stall, and it can be
-large: the vocoder measured 44 ms per frame at Q4_K and 177 ms at F16 on their first
-runs, against 2.28 ms and 2.49 ms on the second. Updating the GPU driver can bring it
-back. `breeze-server` does most of this during its warm up, but `breeze-cli` has no warm
-up, so run it twice and go by the second one.
+GPU 驱动第一次遇到新的张量形状与类型时会编译一条新管线，然后把它存进磁盘缓存。这表现为一次性的卡顿，而且可能很大：声码器在第一次运行时 Q4_K 测得每帧 44 ms，F16 为 177 ms，第二次则是 2.28 ms 和 2.49 ms。更新 GPU 驱动可能让它回来。`breeze-server` 在预热中完成了大部分，但 `breeze-cli` 没有预热，所以跑两次，以第二次为准。
 
-## Measuring
+## 测量
 
-`breeze-cli --timings` prints one request stage by stage:
+`breeze-cli --timings` 逐阶段打印一次请求：
 
 ```
 time to first audio 190 ms over 9 flushes
@@ -327,28 +217,21 @@ time to first audio 190 ms over 9 flushes
   76 frames, 6.08 s audio
 ```
 
-The real time factor is `80 / (backbone + depth + vocoder per frame)`. Vocoder time per
-frame looks higher on short clips like this one, since a flush has a fixed cost of about
-8.5 ms and a short clip has more small flushes.
+实时率等于 `80 / (backbone + depth + vocoder per frame)`。像这一段这样的短音频上，声码器每帧看起来更高，因为一次刷新有约 8.5 ms 的固定开销，而短音频有更多的小刷新。
 
-`breeze-server --verbose` prints the same per frame numbers after each request, and the
-line above them has the speed that request got, like `1.29x`. Look at that one under
-load, since per frame stage numbers do not show time spent waiting on other streams.
+`breeze-server --verbose` 在每个请求之后打印同样的每帧数字，它们上面那一行是那个请求拿到的速度，比如 `1.29x`。负载下看那一个，因为每帧的阶段数字不显示等待其他流的时间。
 
-If a run looks much slower than usual, check what else is on the GPU before changing
-anything, and run it again. Bad runs here, with Q8_0 at 1.53x and F16 at 0.95x, came back
-to normal on a rerun with the same settings, and the GPU has shown 46% load here with
-the server idle.
+如果一次运行看起来比平时慢得多，先检查 GPU 上还有什么，再改任何东西，然后再跑一次。这里糟糕的运行，Q8_0 在 1.53x、F16 在 0.95x，在同样设置下重跑就恢复正常了，而服务端空闲时 GPU 也显示过 46% 的负载。
 
-## When it stutters
+## 卡顿时
 
-| What you see | Likely cause | What to do |
+| 看到的现象 | 可能原因 | 怎么办 |
 | --- | --- | --- |
-| Gaps, and the speed is under `1.00x` | The GPU cannot keep up | Use a smaller model, turn off guidance, lower `--parallel`, or close other GPU programs |
-| Gaps, and the speed is well over `1.00x` | The client buffer is too small for the chunk size | Buffer more, or lower `--chunk-max` |
-| Gaps only when several streams run | Too many streams for this card | Lower `--parallel` or use a smaller model |
-| Gaps only when requests start together | The burst case above | Buffer about 1 s, or space out the requests |
-| Slow first request, fine after that | Pipelines being built | Leave the warm up on, see above |
-| `409` from the HTTP routes | Every slot is taken | Raise `--parallel`, retry, or use the WebSocket, which waits |
-| Gaps whenever a request or a new piece starts, with `--te-cpu` | The CPU text encoder pauses the other streams | Use `--te-cpu` only at `--parallel 1` |
-| A run much slower than the last one | Other programs on the GPU | Check GPU load and run it again |
+| 断流，且速度低于 `1.00x` | GPU 跟不上 | 换更小的模型、关掉引导、降低 `--parallel`，或关掉其他 GPU 程序 |
+| 断流，且速度远高于 `1.00x` | 客户端缓冲对分块尺寸来说太小 | 多缓冲，或降低 `--chunk-max` |
+| 只有多路流时断流 | 这张卡流太多 | 降低 `--parallel` 或换更小的模型 |
+| 只在请求同时启动时断流 | 上文的突发情形 | 缓冲约 1 s，或把请求错开 |
+| 第一个请求慢，之后正常 | 正在建管线 | 保持预热开启，见上文 |
+| HTTP 路由返回 `409` | 所有槽位都被占用 | 提高 `--parallel`、重试，或用会等待的 WebSocket |
+| 每次请求或新段开始时断流，且开了 `--te-cpu` | CPU 文本编码器让其他流暂停 | 只在 `--parallel 1` 时用 `--te-cpu` |
+| 某次运行比上一次慢得多 | GPU 上的其他程序 | 检查 GPU 负载并重跑 |

@@ -1,43 +1,30 @@
-# Voices
+# 音色
 
-Cloning needs the reference clip run through the codec before anything can be
-generated from it. That encode is the single largest part of the wait before the
-first audio arrives, and it produces the same result every time, so it is worth
-doing once and keeping.
+克隆需要先把参考音频过一遍编解码器，才能从中生成任何东西。那次编码是首段音频到来之前等待时间中最大的单项，而且每次结果都一样，所以值得做一次然后留着。
 
-Measured on an RTX 3060 at Q8_0 with a 5.4 s reference:
+在 RTX 3060 上以 Q8_0 对一段 5.4 s 的参考音频实测：
 
-| Reference supplied as | Reference encode | Time to first audio |
+| 参考的提供方式 | 参考编码 | 首段音频 |
 | --- | --- | --- |
-| Uploaded WAV | 548 ms | 906 ms |
-| Cached voice | 0 ms | 276 ms |
+| 上传 WAV | 548 ms | 906 ms |
+| 缓存的音色 | 0 ms | 276 ms |
 
-Nothing else about the request changes. The same seed produces byte identical
-audio either way, so this only removes repeated work.
+请求的其他部分没有任何变化。同一个种子在两种方式下产生逐字节相同的音频，所以这只是省掉了重复劳动。
 
-## Two kinds of voice
+## 两种音色
 
-**Cached** voices live in memory. They appear when a clip is posted without a
-name, are keyed by a hash of the clip and its transcript, and disappear when the
-server restarts. Posting the same clip twice returns the same id and skips the
-encode, so a client that registers on every startup costs nothing after the
-first time. Raw clips uploaded to `/v1/audio/speech` enter this cache as well:
-the handler hashes the upload with its transcript and reuses the stored codes on
-a hit, so plain repeated uploads pay the encode only once per clip.
+**缓存的**音色存在于内存中。它们在不带名字上传音频时出现，以音频及其文本的哈希为键，服务端重启即消失。同一段音频上传两次返回同一个 id 并跳过编码，所以每次启动都注册一遍的客户端在第一次之后不花任何代价。上传到 `/v1/audio/speech` 的原始音频也会进入这个缓存：处理程序把上传内容与其文本一起哈希，命中时复用已存的 codes，所以普通的重复上传每段音频只付一次编码。
 
-**Saved** voices are files. They are created with a name, written to the voices
-folder as `<name>.breeze`, loaded at startup, and never evicted. The CLI, the
-server and the web UI all read the same folder, so a voice made in one shows up
-in the others.
+**已保存的**音色是文件。它们以一个名字创建，作为 `<name>.breeze` 写入音色目录，启动时加载，永不淘汰。CLI、服务端和 WebUI 读的是同一个目录，在一个地方做的音色会出现在其他地方。
 
-## Making a saved voice
+## 制作已保存的音色
 
-From the CLI:
+从 CLI：
 
 ```
 breeze-cli model.gguf \
   --ref-audio reference.wav \
-  --ref-text "This is the exact transcript of the reference audio." \
+  --ref-text "这是参考音频的逐字文本。" \
   --save-voice harbour
 ```
 
@@ -45,72 +32,54 @@ breeze-cli model.gguf \
 wrote voices/harbour.breeze (67 frames, 5.36 s)
 ```
 
-Over HTTP, by adding a `name` to a registration:
+通过 HTTP，在注册时加一个 `name`：
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/voices \
   -F "ref_audio=@reference.wav" \
-  --form-string "ref_text=This is the exact transcript of the reference audio." \
+  --form-string "ref_text=这是参考音频的逐字文本。" \
   --form-string "name=harbour"
 ```
 
-A design can be saved straight from the speech endpoint, with no clip anywhere in
-the request. Adding `save_voice` to a voice design on `/v1/audio/speech` stores
-the codes it was anchored on under that name, so the next requests only pass
-`voice_id` and the instruction and seed become unnecessary:
+音色设计可以直接从语音端点保存，请求中不需要任何音频片段。在 `/v1/audio/speech` 的音色设计中加上 `save_voice`，会把设计所依据的 codes 以该名字存储，之后的请求只传 `voice_id`，指令和种子都不再需要：
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/audio/speech \
-  --form-string "text=Welcome aboard. Your journey begins now." \
-  --form-string "instruction=A warm, thoughtful young woman with a clear, calm delivery." \
+  --form-string "text=欢迎登机，你的旅程现在开始。" \
+  --form-string "instruction=温暖细腻的年轻女声，吐字清晰，语气平静。" \
   --form-string "save_voice=harbour"
 ```
 
-The OpenAI JSON path takes the same field. Saving applies to voice design only,
-and for long text the first piece is what gets kept. See
-[server.md](server.md#saving-a-designed-voice) for the details.
+OpenAI JSON 路径接受同样的字段。保存只对音色设计生效，长文本保留的是第一段。细节见 [server.md](server.md#保存设计出的音色)。
 
-In the web UI, fill in the reference fields, type a name next to SAVE AS and
-press SAVE VOICE. It appears in the dropdown on every panel straight away.
+在 WebUI 中，填好参考音频各字段，在"保存为"旁边输入一个名字，点击"保存音色"。它会立刻出现在每个面板的下拉列表里。
 
-A designed voice is a new person every time it is generated, so one worth keeping
-has to be saved. On the **VOICE DESIGN** tab, generate until a take sounds right,
-type a name next to SAVE LAST TAKE AS and press SAVE VOICE. The take becomes the
-reference clip, its text the transcript and the voice description its
-description, so later requests clone that same person. A take stopped partway is
-not kept, and starting a new one forgets the last, so what gets saved is always
-the take that was just heard in full.
+设计出的音色每次生成都是一个新的人，所以值得留下的那种必须保存。在**音色设计**标签页，生成到有一段听起来满意为止，在"将上次生成保存为"旁边输入名字，点击"保存音色"。这一段会成为参考音频，它的文本成为转写，音色描述成为描述，之后的请求克隆的就是同一个人。中途停止的那一段不会被保留，而开始新生成会忘掉上一段，所以保存下来的永远是刚刚完整听到的那一段。
 
-Any of the three can attach a description at the same time, see
-[Descriptions and metadata](#descriptions-and-metadata).
+三种方式都可以同时附上描述，见[描述与元数据](#描述与元数据)。
 
-Names allow letters, digits, dash and underscore, up to 64 characters. They
-become filenames, so anything looser would let a request write outside the
-folder.
+名字允许字母、数字、短横线和下划线，最长 64 个字符。它们会成为文件名，更宽松的规则会让请求写到目录之外。
 
-## Using one
+## 使用音色
 
-Everywhere a reference clip is accepted, a voice id is accepted instead.
+任何接受参考音频的地方，都接受用音色 id 代替。
 
 ```
-breeze-cli model.gguf --voice harbour --text "It is good to hear your voice again."
+breeze-cli model.gguf --voice harbour --text "隔了这么久，能再次听到你的声音真好。"
 ```
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/audio/speech \
-  --form-string "text=It is good to hear your voice again." \
+  --form-string "text=隔了这么久，能再次听到你的声音真好。" \
   --form-string "voice_id=harbour" \
   -o clone.pcm
 ```
 
-The transcript travels with the voice, so `ref_text` is not needed. Sending one
-anyway overrides the stored copy for that request.
+转写随音色一起保存，所以不需要 `ref_text`。仍然发送的话，会为那次请求覆盖已存储的版本。
 
-An unknown id is a `404`, not a silent fallback to voice design. A typo in a
-voice id would otherwise produce a completely different voice and look like a
-model problem.
+未知的 id 是 `404`，而不是静默回退到音色设计。否则音色 id 里的一个笔误会产出一个完全不同的音色，看起来像是模型的问题。
 
-## Listing and removing
+## 列出与移除
 
 ```
 breeze-cli model.gguf --list-voices
@@ -118,118 +87,87 @@ breeze-cli model.gguf --list-voices
 
 ```
 harbour                    5.36 s  The harbour lights came on one by one as the evening tide began to turn.
-                                   Calm older narrator, slow and warm.
+                                   平静的年长旁白，缓慢而温暖。
 young_woman                4.00 s  The harbour lights came on one by one as the evening tide began to turn.
 ```
 
-A voice with a description gets it on a second line.
+带描述的音色会把它显示在第二行。
 
-This one does not load the model, so it returns immediately.
+这个命令不加载模型，所以立即返回。
 
-`GET /v1/voices` returns the same information as JSON, including the cached ones:
+`GET /v1/voices` 以 JSON 返回同样的信息，包括缓存的音色：
 
 ```json
 [{"id":"harbour","frames":67,"seconds":5.36,"encode_ms":0,"saved":true,"ref_text":"...",
-  "description":"Calm older narrator, slow and warm.","metadata":{"accent":"british"}}]
+  "description":"平静的年长旁白，缓慢而温暖。","metadata":{"accent":"british"}}]
 ```
 
-`GET /v1/voices/<id>` returns a single voice in the same shape, or `404`.
+`GET /v1/voices/<id>` 返回单个音色，结构相同，或者 `404`。
 
-`DELETE /v1/voices/<id>` drops a voice from memory and answers with
-`{"deleted":"harbour","file_kept":true}`. It deliberately does **not** delete the
-file, so a saved voice returns on the next restart. Removing a voice for good
-means deleting the `.breeze` file yourself.
+`DELETE /v1/voices/<id>` 从内存中移除音色并回答 `{"deleted":"harbour","file_kept":true}`。它刻意**不**删除文件，所以已保存的音色会在下次重启时回来。要永久移除一个音色，自己删掉那个 `.breeze` 文件。
 
-## Descriptions and metadata
+## 描述与元数据
 
-Every voice can carry an optional description, plain text up to 4096 bytes, plus
-up to 32 extra fields of your own as name and value pairs. None of it affects
-generation. It is there so you can tell your voices apart and so other tools can
-filter them.
+每个音色都可以带一个可选的描述，纯文本最长 4096 字节，外加最多 32 个自定义的名称与值字段。它们都不影响生成。它们的作用是让你能分清自己的音色，并让其他工具能按它们筛选。
 
-Set a description when saving:
+保存时设置描述：
 
 ```
 breeze-cli model.gguf --ref-audio reference.wav --ref-text "..." \
-  --save-voice harbour --description "Calm older narrator, slow and warm."
+  --save-voice harbour --description "平静的年长旁白，缓慢而温暖。"
 ```
 
 ```
 curl -X POST http://127.0.0.1:8137/v1/voices \
   -F "ref_audio=@reference.wav" \
-  --form-string "ref_text=This is the exact transcript of the reference audio." \
+  --form-string "ref_text=这是参考音频的逐字文本。" \
   --form-string "name=harbour" \
-  --form-string "description=Calm older narrator, slow and warm." \
+  --form-string "description=平静的年长旁白，缓慢而温暖。" \
   --form-string 'metadata={"accent":"british","source":"audiobook sample"}'
 ```
 
-Saving over an existing name keeps its description and fields unless the new
-request sends its own.
+覆盖已有名字保存时，除非新请求自带，否则保留原有的描述与字段。
 
-Change them later with `PATCH /v1/voices/<id>`, which takes JSON:
+之后用 `PATCH /v1/voices/<id>` 修改，接受 JSON：
 
 ```
 curl -X PATCH http://127.0.0.1:8137/v1/voices/harbour \
   -H "Content-Type: application/json" \
-  -d '{"description":"Calm older narrator.","metadata":{"accent":"scottish","source":null}}'
+  -d '{"description":"平静的年长旁白。","metadata":{"accent":"scottish","source":null}}'
 ```
 
-Only what you send changes. `metadata` merges into the existing fields, and a
-field set to `null` or an empty string is removed. `"description": null` or
-`""` clears the description. The answer is the updated voice in the same shape
-as `GET`. Form fields work too, with `metadata` sent as a JSON string.
+只有你发送的部分会改变。`metadata` 合并进已有字段，设为 `null` 或空字符串的字段被移除。`"description": null` 或 `""` 清空描述。响应是更新后的音色，结构与 `GET` 相同。表单字段也可以，`metadata` 以 JSON 字符串发送。
 
-Field names allow letters, digits, dot, dash and underscore, up to 64
-characters, and `description` is reserved. Values are strings of up to 1024
-bytes. A request that breaks any limit is a `400` and changes nothing.
+字段名允许字母、数字、点、短横线和下划线，最长 64 个字符，`description` 为保留名。值为最长 1024 字节的字符串。违反任一限制的请求得到 `400`，且什么都不改变。
 
-For a saved voice the `.breeze` file is rewritten straight away. A cached voice
-keeps its description in memory only, so it is lost on restart like the voice
-itself.
+对已保存的音色，`.breeze` 文件会立即重写。缓存的音色只把描述留在内存中，所以它随音色本身一起在重启后丢失。
 
-In the web UI the **VOICE LIBRARY** tab lists every voice with its transcript.
-Edit the description, add or remove fields with **+ FIELD** and **X**, then press
-**SAVE CHANGES** (or Ctrl+Enter in the description). **USE** picks the voice in the
-clone tab. The description also shows under the SAVED VOICE dropdown whenever
-that voice is selected, and the save row on each panel has an optional
-description box.
+在 WebUI 中，**音色库**标签页列出每个音色及其转写。编辑描述，用 **+ 字段** 和 **X** 增删字段，然后点击**保存修改**（或在描述框中按 Ctrl+Enter）。**使用**会在克隆标签页选中该音色。选中某个音色时，描述也会显示在"已保存音色"下拉框下方，每个面板的保存行都有一个可选的描述框。
 
-## The `.breeze` file
+## `.breeze` 文件
 
-A small binary container holding the encoded codes and the transcript. Roughly
-800 bytes per second of reference, so a normal clip is a few kilobytes.
+一个小的二进制容器，存放编码后的 codes 和转写。每秒参考音频约 800 字节，所以正常的一段只有几 KB。
 
-| Offset | Size | Contents |
+| 偏移 | 大小 | 内容 |
 | --- | --- | --- |
-| 0 | 4 | Magic `BRZV` |
-| 4 | 4 | Format version, 1 or 2 |
-| 8 | 4 | Sample rate the codes were made at |
-| 12 | 4 | Codebook count |
-| 16 | 4 | Frame count |
-| 20 | 4 | Transcript length in bytes |
-| 24 | n | Transcript, UTF-8 |
-| 24+n | | Version 2 only: the description and fields, see below |
-| | frames × codebooks × 4 | Codes, little endian int32, frame major |
+| 0 | 4 | 魔数 `BRZV` |
+| 4 | 4 | 格式版本，1 或 2 |
+| 8 | 4 | 生成这些 codes 时的采样率 |
+| 12 | 4 | codebook 数量 |
+| 16 | 4 | 帧数 |
+| 20 | 4 | 转写长度，字节 |
+| 24 | n | 转写，UTF-8 |
+| 24+n | | 仅版本 2：描述与字段，见下文 |
+| | 帧 × codebook × 4 | codes，小端 int32，以帧为主序 |
 
-Version 2 inserts, after the transcript, a 4 byte description length and the
-description, a 4 byte field count, and then for each field a 4 byte name length,
-the name, a 4 byte value length and the value. All strings are UTF-8 and all
-lengths are little endian.
+版本 2 在转写之后插入一个 4 字节的描述长度和描述，一个 4 字节的字段计数，然后每个字段依次是 4 字节名称长度、名称、4 字节值长度和值。所有字符串都是 UTF-8，所有长度都是小端。
 
-A voice with no description and no fields is still written as version 1, so
-files that do not use metadata stay readable by v0.1.2 and older. A version 2
-file needs this build or newer. Edits write to a temporary file first and then
-replace the original, so a failed save cannot damage an existing voice.
+没有描述也没有字段的音色仍以版本 1 写出，所以不使用元数据的文件在 v0.1.2 及更早版本中保持可读。版本 2 的文件需要本构建或更新的版本。编辑先写入临时文件再替换原文件，所以保存失败不会损坏已有音色。
 
-The codebook count is checked against the loaded model on startup. A voice made
-for a different model is skipped with a warning rather than loaded into garbage.
+codebook 数量会在启动时与已加载的模型核对。为另一个模型制作的音色会被跳过并给出警告，而不是加载成垃圾数据。
 
-These are codes, not audio. They cannot be played, and they are tied to the
-codec the model was built with, so treat them as a cache you can rebuild from
-the original WAV rather than as an archive format. Keep the WAV.
+这些是 codes，不是音频。它们无法播放，并且与模型所用的编解码器绑定，所以把它们当作可以从原始 WAV 重建的缓存，而不是归档格式。保留好 WAV。
 
-## Where they live
+## 存放位置
 
-The default folder is `voices` next to the working directory. Both binaries take
-`--voices-dir <path>` to point somewhere else. The folder is created on demand
-when the first voice is saved.
+默认目录是工作目录旁的 `voices`。两个二进制都接受 `--voices-dir <path>` 指向别处。保存第一个音色时按需创建目录。

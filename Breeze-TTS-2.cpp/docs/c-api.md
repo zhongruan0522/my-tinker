@@ -1,31 +1,24 @@
 # C API
 
-The shared library exposes a small C ABI declared in
-[include/breeze/breeze.h](../include/breeze/breeze.h). It is the intended entry
-point for bindings in any language.
+动态库暴露一个小型 C ABI，声明在 [include/breeze/breeze.h](../include/breeze/breeze.h)。它是任何语言做绑定的推荐入口。
 
-Build it with `-DBREEZE_BUILD_SHARED=ON` (the default). The output is
-`breeze.dll` on MSVC, `libbreeze.dll` on mingw, `libbreeze.so` on Linux and
-`libbreeze.dylib` on macOS.
+用 `-DBREEZE_BUILD_SHARED=ON`（默认）构建。产物在 MSVC 上是 `breeze.dll`，mingw 上是 `libbreeze.dll`，Linux 上是 `libbreeze.so`，macOS 上是 `libbreeze.dylib`。
 
-On mingw the library is linked statically against the compiler runtime, so the
-only non system dependency is `vulkan-1.dll`, which ships with the GPU driver.
+mingw 构建静态链接编译器运行时，所以唯一的非系统依赖是 `vulkan-1.dll`，它随显卡驱动提供。
 
-## Header
+## 头文件
 
 ```c
 #include "breeze/breeze.h"
 ```
 
-Everything is `extern "C"` and safe to include from C or C++.
+一切都是 `extern "C"`，从 C 或 C++ 引入都安全。
 
-## Types
+## 类型
 
 ### `breeze_context`
 
-An opaque handle holding the loaded model, the compute backend and the
-tokenizer. Creating one allocates several gigabytes, so create it once and keep
-it for the lifetime of the process.
+一个不透明句柄，持有已加载的模型、计算后端和分词器。创建一个要分配数 GB 内存，所以创建一次，在进程的生命周期内一直持有。
 
 ### `breeze_audio_cb`
 
@@ -33,15 +26,11 @@ it for the lifetime of the process.
 typedef int (*breeze_audio_cb)(const float * samples, int n_samples, void * user);
 ```
 
-Called on the calling thread every time a chunk of audio is ready. `samples`
-points to `n_samples` mono floats in the range -1 to 1 at the model sample
-rate. The buffer is only valid for the duration of the call, so copy it if you
-need to keep it.
+每当一块音频就绪，就在调用线程上被调用。`samples` 指向 `n_samples` 个单声道 float，范围 -1 到 1，采样率为模型采样率。该缓冲区只在调用期间有效，需要保留就复制它。
 
-Return `0` to keep generating. Return anything else to stop early; the
-in flight frame finishes and `breeze_generate` returns normally.
+返回 `0` 继续生成。返回其他任何值提前停止；正在处理的那一帧会完成，`breeze_generate` 正常返回。
 
-`user` is passed straight through from `breeze_generate`.
+`user` 从 `breeze_generate` 原样透传。
 
 ### `breeze_request`
 
@@ -63,23 +52,23 @@ typedef struct {
 } breeze_request;
 ```
 
-| Field | Meaning |
+| 字段 | 含义 |
 | --- | --- |
-| `text` | The text to speak. Required. UTF-8. |
-| `instruction` | Voice description or delivery direction. `NULL` uses `Speak clearly and naturally.` |
-| `ref_text` | Exact transcript of `ref_audio`. Required when cloning, otherwise `NULL`. |
-| `ref_audio` | Mono reference samples at the model sample rate, or `NULL`. |
-| `ref_audio_len` | Number of floats in `ref_audio`. |
-| `cfg_scale` | Classifier free guidance. `1.0` disables it and skips the second pass. |
-| `seed` | RNG seed. The same seed and inputs reproduce the same audio. |
-| `max_new_tokens` | Frame cap per piece. `0` uses the model default of 750 frames, about 60 seconds. |
-| `split_chars` | Size of the pieces long text is broken into. `0` uses the default of 600. Negative generates in one pass, which caps you at `max_new_tokens` and degrades past a minute or so. |
-| `temperature` | Sampling temperature. `0` keeps whatever the GGUF was built with. |
-| `top_k` | Sampling top-k. `0` keeps the model default. |
-| `top_p` | Sampling top-p. `0` keeps the model default. |
-| `repetition_penalty` | Repetition penalty. `0` keeps the model default. |
+| `text` | 要朗读的文本。必填。UTF-8。 |
+| `instruction` | 音色描述或表达指令。`NULL` 使用 `Speak clearly and naturally.`。 |
+| `ref_text` | `ref_audio` 的逐字文本。克隆时必填，否则为 `NULL`。 |
+| `ref_audio` | 模型采样率的单声道参考采样，或 `NULL`。 |
+| `ref_audio_len` | `ref_audio` 中的 float 数量。 |
+| `cfg_scale` | 无分类器引导。`1.0` 关闭它并跳过第二次前向。 |
+| `seed` | 随机种子。同样的种子与输入复现同样的音频。 |
+| `max_new_tokens` | 每段的帧数上限。`0` 使用模型默认的 750 帧，约 60 秒。 |
+| `split_chars` | 长文本切分的段大小。`0` 使用默认的 600。负数表示一次性生成，这会把上限压到 `max_new_tokens`，并且大约一分钟之后会劣化。 |
+| `temperature` | 采样温度。`0` 沿用 GGUF 自带的值。 |
+| `top_k` | 采样 top-k。`0` 沿用模型默认值。 |
+| `top_p` | 采样 top-p。`0` 沿用模型默认值。 |
+| `repetition_penalty` | 重复惩罚。`0` 沿用模型默认值。 |
 
-Zero initialise the struct before filling it so future fields default sanely:
+填充前先把结构体零初始化，这样将来的字段也会有合理的默认值：
 
 ```c
 breeze_request req = {0};
@@ -88,9 +77,9 @@ req.cfg_scale = 1.0f;
 req.seed = 42;
 ```
 
-Supplying `ref_audio` without `ref_text` (or the reverse) is rejected.
+提供 `ref_audio` 而没有 `ref_text`（或反过来）会被拒绝。
 
-## Functions
+## 函数
 
 ### `breeze_init`
 
@@ -98,10 +87,9 @@ Supplying `ref_audio` without `ref_text` (or the reverse) is rejected.
 breeze_context * breeze_init(const char * gguf_path, int use_gpu);
 ```
 
-Loads a GGUF model. Pass `1` for `use_gpu` to try Vulkan first and fall back to
-CPU if no device is usable, or `0` to force CPU.
+加载一个 GGUF 模型。`use_gpu` 传 `1` 先尝试 Vulkan，没有可用设备时回退到 CPU；传 `0` 强制 CPU。
 
-Returns `NULL` on failure; call `breeze_last_error` for the reason.
+失败时返回 `NULL`；调用 `breeze_last_error` 获取原因。
 
 ### `breeze_free`
 
@@ -109,7 +97,7 @@ Returns `NULL` on failure; call `breeze_last_error` for the reason.
 void breeze_free(breeze_context * ctx);
 ```
 
-Releases the model and backend. Safe to call with `NULL`.
+释放模型和后端。传 `NULL` 也安全。
 
 ### `breeze_sample_rate`
 
@@ -117,9 +105,7 @@ Releases the model and backend. Safe to call with `NULL`.
 int breeze_sample_rate(breeze_context * ctx);
 ```
 
-Output sample rate in Hz, read from the model metadata. Currently 24000. Use
-this rather than hardcoding, and resample reference audio to match before
-passing it in.
+输出采样率，单位 Hz，从模型元数据读取。目前是 24000。用这个而不是硬编码，并在传入前把参考音频重采样到一致。
 
 ### `breeze_generate`
 
@@ -128,12 +114,9 @@ int breeze_generate(breeze_context * ctx, const breeze_request * req,
                     breeze_audio_cb cb, void * user);
 ```
 
-Runs the full pipeline and streams audio to `cb` as it is produced. Returns `0`
-on success, non zero on failure.
+运行完整流水线，音频边产生边流式送到 `cb`。成功返回 `0`，失败返回非零。
 
-The call blocks until generation finishes. Audio arrives in chunks that start at 1
-frame (80 ms) and grow to 25 frames (2 seconds), except for the final chunk, which
-holds whatever is left.
+调用阻塞直到生成结束。音频按从 1 帧（80 ms）开始、增长到 25 帧（2 秒）的分块到达，最后一个分块除外，它装的是剩余部分。
 
 ### `breeze_generate_wav`
 
@@ -142,8 +125,7 @@ int breeze_generate_wav(breeze_context * ctx, const breeze_request * req,
                         const char * out_path);
 ```
 
-Same as `breeze_generate` but buffers everything and writes a 16 bit PCM WAV.
-Returns `0` on success.
+与 `breeze_generate` 相同，但把一切缓冲起来并写出一个 16 位 PCM WAV。成功返回 `0`。
 
 ### `breeze_last_error`
 
@@ -151,39 +133,25 @@ Returns `0` on success.
 const char * breeze_last_error(void);
 ```
 
-Message for the most recent failure on the current thread. The pointer stays
-valid until the next failing call on that thread.
+当前线程最近一次失败的消息。该指针直到该线程下一次失败调用之前都有效。
 
-## Thread safety
+## 线程安全
 
-A `breeze_context` is **not** reentrant. One generation at a time per context.
-Guard it with a mutex, or create one context per worker if you have the memory
-for it, since each holds its own copy of the weights.
+`breeze_context` **不可**重入。每个上下文一次只能生成一路。用互斥锁保护它，或者如果内存够用，每个工作线程各建一个上下文，因为每个都持有自己的一份权重。
 
-`breeze_init` and `breeze_free` are safe to call concurrently for different
-contexts. `breeze_last_error` is thread local.
+`breeze_init` 和 `breeze_free` 对不同的上下文可以并发调用。`breeze_last_error` 是线程局部的。
 
-## Streaming to a live output
+## 流式输出到实时设备
 
-`breeze_generate` calls back with chunks as they are vocoded, so it can drive a
-sound device directly. Two things matter if you do that.
+`breeze_generate` 在每块音频声码化之后就回调，所以它可以直接驱动音频设备。如果这么做，有两件事要注意。
 
-The callback runs on the calling thread and generation is blocked until it
-returns, so do not do anything slow in it. Copy into a ring buffer and let the
-audio device drain that on its own thread.
+回调在调用线程上运行，生成在它返回之前一直阻塞，所以不要在回调里做任何慢的事。复制到环形缓冲区，让音频设备在自己的线程上排空它。
 
-Size that ring buffer by production time, not by chunk count. Chunks arrive in
-growing sizes, and the queue drains continuously while the next one is being
-generated, so it needs to hold more audio than one chunk takes to produce. On an
-RTX 3060 at Q8_0 that is upwards of a second. The reasoning and the measurements
-are in [server.md](server.md#streaming-without-stutter), and they apply to any
-client, not just the browser one.
+环形缓冲区按生成时间而不是分块数来定尺寸。分块以递增的尺寸到达，而队列在下一个分块生成期间持续消耗，所以它要装得下比一个分块生成时间更多的音频。在 RTX 3060 上以 Q8_0，那是一秒以上。推理过程和测量数据在 [server.md](server.md#流式播放不卡顿)，它们对任何客户端都适用，不只是浏览器那一个。
 
-Chunk sizes are the library defaults here. `breeze_request` has no field for
-them, so a C consumer cannot tune the ramp the way `breeze-cli` and
-`breeze-server` can; compensate on the client buffer instead.
+分块尺寸在这里是库的默认值。`breeze_request` 没有对应的字段，所以 C 使用者无法像 `breeze-cli` 和 `breeze-server` 那样调整增长过程；改为在客户端缓冲区上补偿。
 
-## Complete example
+## 完整示例
 
 ```c
 #include "breeze/breeze.h"
@@ -207,8 +175,8 @@ int main(void) {
     }
 
     breeze_request req = {0};
-    req.text = "The build finished without a single warning.";
-    req.instruction = "A calm narrator with a warm tone.";
+    req.text = "构建完成，没有一条警告。";
+    req.instruction = "平静温暖的旁白。";
     req.cfg_scale = 1.0f;
     req.seed = 42;
 
@@ -222,7 +190,7 @@ int main(void) {
 }
 ```
 
-Compile against the static core instead if you would rather not ship a DLL:
+如果不想随程序分发 DLL，可以改为链接静态核心库：
 
 ```
 gcc example.c -Iinclude -Lbuild -lbreeze_core -lggml -lstdc++ -o example

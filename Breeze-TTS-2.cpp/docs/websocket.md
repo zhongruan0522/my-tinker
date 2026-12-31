@@ -1,20 +1,12 @@
 # WebSocket API
 
-The HTTP endpoint already streams audio and already stops generating when the
-client disconnects, so the socket exists for the things chunked HTTP cannot do:
-feeding text in as it arrives, retuning delivery partway through, interrupting
-without tearing the connection down, and holding a session open across many
-lines.
+HTTP 端点已经能流式输出音频，也已经在客户端断开时停止生成，所以套接字的存在是为了那些分块 HTTP 做不到的事：文本到了就喂进去、中途调整表达方式、不拆连接就打断，以及让一个会话跨越许多句话保持打开。
 
-cpp-httplib has no WebSocket support and does not hand over the socket after an
-upgrade, so this is RFC 6455 implemented directly on its own listener. That is
-why it is a second port rather than a route.
+cpp-httplib 没有 WebSocket 支持，也不在 upgrade 之后交出套接字，所以这是在它自己的监听器上直接实现的 RFC 6455。这就是它是一个独立端口而不是一条路由的原因。
 
-## Connecting
+## 连接
 
-The port defaults to the HTTP port plus one. `--ws-port` moves it, `--ws-port -1`
-turns it off. `GET /health` reports where it ended up so clients can find it
-without being told:
+端口默认为 HTTP 端口加一。`--ws-port` 可以移动它，`--ws-port -1` 关闭它。`GET /health` 会报告它最终所在的端口，客户端无需被告知就能找到它：
 
 ```json
 {"status":"ok","sample_rate":24000,"ws_port":8081}
@@ -24,128 +16,90 @@ without being told:
 ws://127.0.0.1:8081
 ```
 
-When the server runs with `--api-key`, the upgrade request has to carry the key,
-or it is answered `401` and closed. The usual header works:
-`Authorization: Bearer <key>`. Browsers cannot set headers on a WebSocket, so a
-`key=` query parameter is accepted too, `ws://127.0.0.1:8081?key=<key>`. See
-[Authentication](server.md#authentication) in the HTTP docs for what the flag
-does.
+服务端以 `--api-key` 运行时，升级请求必须携带密钥，否则得到 `401` 并被关闭。常规的请求头有效：`Authorization: Bearer <key>`。浏览器无法在 WebSocket 上设置请求头，所以也接受 `key=` 查询参数，`ws://127.0.0.1:8081?key=<key>`。关于该参数的作用，见 HTTP 文档中的[鉴权](server.md#鉴权)。
 
-**Text frames are JSON control messages, binary frames are audio.** WebSocket
-already distinguishes the two at the framing layer, so audio needs no envelope
-and no base64. The audio is headerless signed 16 bit little endian mono PCM at
-the rate given in the `ready` message, exactly like the HTTP body.
+**文本帧是 JSON 控制消息，二进制帧是音频。** WebSocket 本来就在分帧层区分这两者，所以音频不需要信封，也不需要 base64。音频是无头的有符号 16 位小端单声道 PCM，采样率为 `ready` 消息中给出的那个，与 HTTP 响应体完全一样。
 
-## Messages you send
+## 你发送的消息
 
-| `type` | Fields | Meaning |
+| `type` | 字段 | 含义 |
 | --- | --- | --- |
-| `start` | `voice_id`, `instruction`, `ref_text`, `cfg_scale`, `seed`, `temperature`, `top_k`, `split_chars` | Opens a session. Encodes the reference once for all of it. |
-| `text` | `text` | Adds text. Whole sentences are spoken as they complete, the rest waits. |
-| `flush` | `text` | Speaks everything buffered plus this text as one piece, sentence ending or not. Use it when the client has already split the text itself. |
-| `instruction` | `instruction` | Changes delivery for every piece queued after it. |
-| `cancel` | | Stops mid sentence and throws away anything buffered. |
-| `end` | `text` | Adds any last text, speaks everything, then reports `done`. |
+| `start` | `voice_id`、`instruction`、`ref_text`、`cfg_scale`、`seed`、`temperature`、`top_k`、`split_chars` | 打开一个会话。参考音频只为整个会话编码一次。 |
+| `text` | `text` | 追加文本。整句完成时即朗读，其余等待。 |
+| `flush` | `text` | 把缓冲的全部内容加上这段文本作为一段朗读，不管句子是否结束。客户端已经自己切分好文本时用它。 |
+| `instruction` | `instruction` | 改变此后每一段排队文本的表达方式。 |
+| `cancel` | | 句中停止并丢弃缓冲的一切。 |
+| `end` | `text` | 追加最后一段文本，朗读全部内容，然后报告 `done`。 |
 
-`start` takes a `voice_id`, not a file. Reference clips are uploaded over HTTP to
-`POST /v1/voices`, which hands back an id. See [voices.md](voices.md). Leaving
-`voice_id` out gives voice design driven by `instruction`.
+`start` 接受的是 `voice_id`，不是文件。参考音频通过 HTTP 上传到 `POST /v1/voices`，由它返回一个 id。见 [voices.md](voices.md)。省略 `voice_id` 则得到由 `instruction` 驱动的音色设计。
 
-## Messages you receive
+## 你收到的消息
 
-| `type` | Fields | Meaning |
+| `type` | 字段 | 含义 |
 | --- | --- | --- |
-| `ready` | `sample_rate`, `format` | Connection is up. Send `start`. |
-| `started` | `voice_id` | Session is open. |
-| `speaking` | `text` | The piece about to be generated. |
-| `queued` | | Every generation slot is taken. Waiting, not refused. |
-| `instruction_set` | | The new delivery applies to text sent from here on. |
-| `cancelled` | | Generation was interrupted. |
-| `done` | | Everything buffered has been spoken. |
-| `error` | `message` | Something was wrong with the request, or the model was off the GPU and could not be loaded back (`the model could not be loaded`), in which case that piece is skipped. |
+| `ready` | `sample_rate`、`format` | 连接已建立。发送 `start`。 |
+| `started` | `voice_id` | 会话已打开。 |
+| `speaking` | `text` | 即将生成的那一段。 |
+| `queued` | | 所有生成槽位都被占用。等待中，不是拒绝。 |
+| `instruction_set` | | 新的表达方式从此刻起发送的文本开始生效。 |
+| `cancelled` | | 生成被打断。 |
+| `done` | | 缓冲的一切都已朗读。 |
+| `error` | `message` | 请求有问题，或者模型不在 GPU 上且加载不回来（`the model could not be loaded`），此时那一段被跳过。 |
 
-## A session
+## 一次会话
 
 ```json
 -> {"type":"start","voice_id":"harbour","seed":7}
 <- {"type":"started","voice_id":"harbour"}
--> {"type":"text","text":"The harbour was quiet that morning. "}
-<- {"type":"speaking","text":"The harbour was quiet that morning."}
-<- <binary audio>
--> {"type":"instruction","instruction":"Speak in an urgent, alarmed whisper."}
+-> {"type":"text","text":"那天早晨港口很安静。 "}
+<- {"type":"speaking","text":"那天早晨港口很安静。"}
+<- <二进制音频>
+-> {"type":"instruction","instruction":"用急促、惊慌的耳语说。"}
 <- {"type":"instruction_set"}
--> {"type":"end","text":"Then the alarm went off."}
-<- {"type":"speaking","text":"Then the alarm went off."}
-<- <binary audio>
+-> {"type":"end","text":"然后警报响了。"}
+<- {"type":"speaking","text":"然后警报响了。"}
+<- <二进制音频>
 <- {"type":"done"}
 ```
 
-## Feeding text as it arrives
+## 文本到了就喂
 
-Text is buffered and drained on sentence boundaries, so a fragment that does not
-finish a sentence is held rather than spoken. Sending an LLM's output verbatim as
-it streams produces one piece per sentence with no extra work.
+文本被缓冲并在句子边界处排空，所以一个没有完成句子的片段会被暂存而不朗读。把 LLM 的输出在流式到达时原样发过来，不需要额外处理就会每句一段。
 
-If the buffer grows past `split_chars` without a sentence ending, it breaks on a
-space instead, so text with no punctuation still gets spoken. `flush` forces
-whatever is waiting. It defaults to the server's `--split-chars`, but unlike the
-HTTP endpoint it cannot be turned off, since draining needs a size to aim at.
-`0` falls back to 600 here.
+如果缓冲区增长超过 `split_chars` 仍未出现句尾，它会改为在空格处断开，所以没有标点的文字也能被朗读。`flush` 强制朗读等待中的一切。它默认取服务端的 `--split-chars`，但与 HTTP 端点不同，它不能关闭，因为排空需要一个目标尺寸。这里 `0` 回退为 600。
 
-While there is no reference clip, the opening piece doubles as the reference for
-everything after it, so it is capped near a normal clip length. A long first
-piece makes the model start skipping sentences later.
+没有参考音频时，开头那一段会兼作其后一切内容的参考，所以它被限制在正常音频片段的长度附近。过长的第一段会让模型之后开始跳过句子。
 
-## Changing delivery partway
+## 中途改变表达方式
 
-An `instruction` message applies to every piece queued **after** it. Each piece
-remembers the instruction that was live when it was queued, so pieces already
-waiting, and the one being generated, finish with the delivery they were sent
-under. That means a direction dropped between two sentences lands on exactly the
-sentence that follows it, even when text is arriving faster than the GPU is
-speaking it and the queue is several pieces deep.
+一条 `instruction` 消息作用于**此后**排队的每一段。每一段都记得它排队时生效的指令，所以已经在等待的段和正在生成的那一段，会以它们被发送时的表达方式完成。这意味着在两句话之间投下的一条指令正好落在紧随其后的那一句话上，即使文本到达得比 GPU 朗读得快、队列里已经积了好几段。
 
-The effect is real but it is a nudge, not a transformation. Same sentence, same
-seed, measured on the isolated piece:
+效果是真实的，但它是一种微调，而不是脱胎换骨。同一句话、同一个种子，在隔离的那一段上测得：
 
-| Instruction | RMS | Spectral centroid |
+| 指令 | RMS | 频谱质心 |
 | --- | --- | --- |
 | `Speak clearly and naturally.` | 0.1438 | 1733 Hz |
 | `Speak in a breathy, hushed whisper.` | 0.1126 | 1895 Hz |
 
-Quieter and brighter, which is what a whisper should do. With a cloned reference
-the model deliberately protects the reference's timbre, so instructions move
-delivery rather than rebuild the voice. Voice design sessions, which have no
-reference, respond more strongly.
+更轻、更亮，耳语就该是这样。有克隆参考时，模型会有意保护参考的音色，所以指令改变的是表达方式而不是重建音色。没有参考的音色设计会话反应更强。
 
-## Interrupting
+## 打断
 
-`cancel` stops the current piece part way through rather than after it finishes,
-and clears anything still buffered. The audio already sent stays valid, so a
-client can keep and play what it received.
+`cancel` 在当前那一段的中途而不是结束后停止，并清空仍在缓冲的一切。已经发出的音频仍然有效，客户端可以保留并播放它收到的内容。
 
-The session stays open. Send more text and it carries on with the same voice.
+会话保持打开。再发文本，它会以同一个音色继续。
 
-## Concurrency
+## 并发
 
-The server generates as many streams at once as its `--parallel` setting allows,
-one by default, and a session using guidance counts as two. Unlike the HTTP
-endpoints, which answer `409` when full, a socket session **waits its turn** and
-reports `queued` while it does. Each piece takes its slots separately, so connections
-interleave between pieces instead of one blocking the others for an entire passage.
-See [performance.md](performance.md#running-several-streams).
+服务端同时生成的流数量由 `--parallel` 设置决定，默认为一，使用引导的会话算作两路。与 HTTP 端点满了就回答 `409` 不同，套接字会话**排队等待**，并在等待期间报告 `queued`。每一段各自占用槽位，所以各个连接在段与段之间交替，而不是一个连接阻塞其他连接整整一段。见 [performance.md](performance.md#多流并行)。
 
-Each connection reads and generates on separate threads, which is what lets
-`cancel` and `instruction` arrive while audio is still being produced.
+每个连接在独立的线程上读取和生成，这才让 `cancel` 和 `instruction` 能在音频仍在生成时到达。
 
-## Security
+## 安全
 
-There is no authentication, no origin check and no rate limit on the socket. It
-binds to `--host`, which defaults to `127.0.0.1`. Binding it to `0.0.0.0` hands
-anyone on the network unrestricted use of the GPU. Put it behind a reverse proxy
-that terminates TLS and handles auth before exposing it.
+套接字本身没有鉴权、没有来源检查、没有限流。它绑定到 `--host`，默认为 `127.0.0.1`。绑定到 `0.0.0.0` 等于把 GPU 的无限制使用权交给网络上的任何人。暴露之前放到终止 TLS 并处理鉴权的反向代理后面。`--api-key` 的校验对 WebSocket 同样生效，见 [server.md](server.md#鉴权)。
 
-## Client sketch
+## 客户端示例
 
 ```python
 import asyncio, json, websockets

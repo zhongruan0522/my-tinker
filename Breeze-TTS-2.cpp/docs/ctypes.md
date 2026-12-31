@@ -1,15 +1,12 @@
-# Binding from Python with ctypes
+# 用 ctypes 从 Python 绑定
 
-There is no Python package. The shared library exposes a plain C ABI, so
-`ctypes` is enough. This page is a working reference you can paste into a
-project.
+没有 Python 包。动态库暴露的是普通的 C ABI，所以 `ctypes` 就够了。本页是一份可以直接贴进项目的工作参考。
 
-Read [c-api.md](c-api.md) first for what each function actually does.
+每个函数究竟做什么，先读 [c-api.md](c-api.md)。
 
-## Loading the library
+## 加载动态库
 
-Since Python 3.8, Windows ignores `PATH` when resolving DLL dependencies. Use
-`os.add_dll_directory` for the folder holding the library.
+自 Python 3.8 起，Windows 在解析 DLL 依赖时忽略 `PATH`。用 `os.add_dll_directory` 指向存放动态库的目录。
 
 ```python
 import ctypes
@@ -38,10 +35,9 @@ def load(lib_dir):
     raise FileNotFoundError(f"no breeze library in {lib_dir}")
 ```
 
-mingw builds link the compiler runtime statically, so the only external
-dependency is `vulkan-1.dll` from the GPU driver.
+mingw 构建静态链接编译器运行时，所以唯一的外部依赖是显卡驱动提供的 `vulkan-1.dll`。
 
-## Declarations
+## 声明
 
 ```python
 class BreezeRequest(ctypes.Structure):
@@ -81,11 +77,9 @@ def bind(lib):
     return lib
 ```
 
-`breeze_init` must be declared `c_void_p` rather than left at the default
-`c_int`, otherwise the 64 bit handle gets truncated and the process crashes on
-the first call that uses it.
+`breeze_init` 必须声明为 `c_void_p`，而不是留在默认的 `c_int`，否则 64 位句柄会被截断，进程在第一次使用它的调用上崩溃。
 
-## Minimal wrapper
+## 最小封装
 
 ```python
 import numpy as np
@@ -147,28 +141,26 @@ class Breeze:
         return np.concatenate(out) if out else np.zeros(0, dtype=np.float32)
 ```
 
-Two things that bite:
+两个容易踩的坑：
 
-- Keep a reference to the `AUDIO_CB` object for the whole call. If Python
-  collects it while C still holds the pointer, the process dies.
-- Keep a reference to the reference audio array too. `ctypes` stores a raw
-  pointer and does not own the buffer.
+- 在整个调用期间保持对 `AUDIO_CB` 对象的引用。如果 Python 在 C 仍持有该指针时把它回收了，进程会直接死掉。
+- 同样保持对参考音频数组的引用。`ctypes` 存的是裸指针，不拥有缓冲区。
 
-## Usage
+## 用法
 
 ```python
 import soundfile as sf
 
 with Breeze("breeze-tts-2-q4_k.gguf", "build") as tts:
     audio = tts.generate(
-        "The build finished without a single warning.",
-        instruction="A calm narrator with a warm tone.",
+        "构建完成，没有一条警告。",
+        instruction="平静温暖的旁白。",
         seed=42,
     )
     sf.write("out.wav", audio, tts.sample_rate)
 ```
 
-Streaming to a sound device as chunks arrive:
+音频分块到达时直接流式送到音频设备：
 
 ```python
 import sounddevice as sd
@@ -176,27 +168,26 @@ import sounddevice as sd
 with Breeze("breeze-tts-2-q4_k.gguf", "build") as tts:
     stream = sd.OutputStream(samplerate=tts.sample_rate, channels=1, dtype="float32")
     stream.start()
-    tts.generate("Streaming straight to the speakers.", on_chunk=stream.write)
+    tts.generate("直接流式输出到扬声器。", on_chunk=stream.write)
     stream.stop()
 ```
 
-Voice cloning, resampling the reference to the model rate first:
+音色克隆，先把参考音频重采样到模型采样率：
 
 ```python
 import librosa
 
 ref, _ = librosa.load("reference.wav", sr=tts.sample_rate, mono=True)
 audio = tts.generate(
-    "It is good to hear your voice again.",
+    "隔了这么久，能再次听到你的声音真好。",
     ref_audio=ref,
-    ref_text="This is the exact transcript of the reference audio.",
+    ref_text="这是参考音频的逐字文本。",
 )
 ```
 
-## Stopping early
+## 提前停止
 
-Return non zero from the callback to stop generation. The current frame
-finishes and `breeze_generate` returns normally.
+从回调返回非零值即可停止生成。当前帧完成后，`breeze_generate` 正常返回。
 
 ```python
 def cb(samples, n, _user):
@@ -204,19 +195,12 @@ def cb(samples, n, _user):
     return 1 if sum(len(b) for b in out) >= limit else 0
 ```
 
-## Threading
+## 线程
 
-A context is not reentrant, so serialise calls with a lock. `breeze_generate`
-blocks and holds the GIL only while your callback runs, so other Python threads
-keep making progress during the compute.
+上下文不可重入，所以用锁串行化调用。`breeze_generate` 阻塞，并且只在他的回调运行期间持有 GIL，所以计算期间其他 Python 线程继续推进。
 
-If you want real parallelism, run one `breeze-server` with `--parallel`, which
-shares the weights and one GPU batch between streams, see
-[performance.md](performance.md#running-several-streams). Each extra context here
-loads its own copy of the weights.
+如果想要真正的并行，运行一个带 `--parallel` 的 `breeze-server`，它在多路流之间共享权重和同一个 GPU 批次，见 [performance.md](performance.md#多流并行)。这里每多一个上下文就多加载一份权重。
 
-## Other languages
+## 其他语言
 
-The same ABI works anywhere with an FFI. The pieces to translate are: an opaque
-pointer handle, the eight field request struct with its natural C alignment,
-and a callback taking `(const float *, int, void *)` and returning `int`.
+同样的 ABI 在任何有 FFI 的地方都能用。需要翻译的部分是：一个不透明的指针句柄、带自然 C 对齐的九字段请求结构体，以及一个接受 `(const float *, int, void *)` 并返回 `int` 的回调。
