@@ -91,6 +91,7 @@ struct GenTimings {
 };
 
 class GenScheduler;
+struct ChunkRef;
 
 // a stream runs inline when no scheduler is passed. first_ref, when asked for, comes back with
 // the codes the first piece was anchored on, which a voice design can be saved from
