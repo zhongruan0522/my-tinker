@@ -39,7 +39,7 @@ mcp_server
 stats.html
 .eslintcache
 release-bundle.json
-
+.tmp-pnpm
 # Yarn (cherry-studio)
 .pnp.*
 .yarn-cache
