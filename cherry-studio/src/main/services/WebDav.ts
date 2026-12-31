@@ -117,12 +117,13 @@ export default class WebDav {
     }
   }
 
-  public createReadStream = (filename: string, options?: CreateReadStreamOptions) => {
+  public createReadStream = (filename: string, options?: CreateReadStreamOptions): Stream.Readable => {
     if (!this.instance) {
       throw new Error('WebDAV client not initialized')
     }
 
-    return this.instance.createReadStream(path.posix.join(this.webdavPath, filename), options)
+    // webdav 的 Node 入口始终返回 Node PassThrough 流；其公开类型是浏览器与 Node 共用的平台中立结构类型
+    return this.instance.createReadStream(path.posix.join(this.webdavPath, filename), options) as Stream.Readable
   }
 
   public getDirectoryContents = async (signal?: AbortSignal) => {

@@ -84,6 +84,8 @@ updates:
       - dependency-name: "@tanstack/react-virtual"
       - dependency-name: "@tiptap/*"
       - dependency-name: "@napi-rs/canvas*"
+      # fetch-socks 1.3.3 起要求 undici >= 7，与项目固定的 undici 6.27.0 冲突，需随 undici 一并升级
+      - dependency-name: "fetch-socks"
       - dependency-name: "tar"
 
   - package-ecosystem: "npm"
