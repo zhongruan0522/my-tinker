@@ -11,8 +11,17 @@
 1. rikkahub:一个原生Android LLM 聊天客户端，支持切换不同的供应商进行聊天，有独立的AGENTS.md。
 2. cherry-studio:一款适用于PC的人工智能工作站。你可以在一个平台上与多款模型对话、使用智能体、构建知识库、生成图像以及自动化日常任务，有独立的AGENTS.md。
 3. claude-desktop:针对ClaudeDesktop的汉化脚本，针对ClaudeDesktop、ClaudeCode第三方供应商启动CodeMode的脚本
-4. linux-shell:Linux系统相关的脚本，所有系统脚本均需要按照适配ubuntu26.04和26.04LTS 
+4. linux-shell:Linux系统相关的脚本，所有系统脚本均需要按照适配ubuntu26.04和26.04LTS
 5. magpie-plugins:magpie的插件
+6. Breeze-TTS-2.cpp:Breeze TTS 2（英中双语 TTS）的 C++ 推理实现，按上游源码平铺收录，构建与发布由云端工作流负责。
+
+## 云端构建规范
+
+cherry-studio、rikkahub、Breeze-TTS-2.cpp 三个项目均已接入根目录 `.github/workflows/` 下的云端工作流，构建、打包、预发行发布一律上云执行，不要在本地构建（避免本地产生编译缓存与环境污染）：
+
+1. 代码改完直接 commit + push：cherry-studio / rikkahub 由各自 CI 通过后链式触发 Latest Build；Breeze-TTS-2.cpp 由 push 直接触发 Latest Build。三者均覆盖发布各自的 `Last-*` 预发行版。
+2. 需要补跑时手动触发：在 Actions 页运行对应 "Latest Build" 工作流，或 `gh workflow run cherry-studio-build.yml` / `rikkahub-build.yml` / `breeze-tts-build.yml`。
+3. 验证构建结果看 Actions 运行与 Releases，不要为验证而在本地跑完整构建。
 
 ## 行为反模式警示：拒绝纠错残留
 
