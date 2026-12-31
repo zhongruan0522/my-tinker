@@ -11,9 +11,6 @@ on:
       - '!Breeze-TTS-2.cpp/**/*.md'
       - '!Breeze-TTS-2.cpp/docs/**'
       - '!Breeze-TTS-2.cpp/LICENSE'
-      - '!Breeze-TTS-2.cpp/.gitignore'
-      - '!Breeze-TTS-2.cpp/.gitattributes'
-      - '!Breeze-TTS-2.cpp/.gitmodules'
       - '!Breeze-TTS-2.cpp/.agents/**'
       - '!Breeze-TTS-2.cpp/.claude/**'
   # 手动触发随时补一次构建发布
