@@ -40,7 +40,7 @@ git -C third_party/shine checkout --detach <SHINE_SHA>
 | `windows-x64-cuda` | CUDA | NVIDIA | 较新的 NVIDIA 驱动；CUDA 运行时已静态链接，cuBLAS 的两个 DLL 在包内 |
 | `linux-x64-cuda` | CUDA | NVIDIA | 较新的 NVIDIA 驱动；CUDA 运行库与 cuBLAS 的共享库在包内 |
 
-两个 CUDA 包按 ggml 的默认架构列表编译，覆盖 Maxwell 到 Blackwell，包含 RTX 40 系与 50 系。某个后端的构建失败不影响其余包发布。
+两个 CUDA 包按 ggml 的默认架构列表编译，覆盖 Maxwell 到 Blackwell，包含 RTX 40 系与 50 系。CUDA 包要附带 cuBLAS，压缩后约 1.2 GB，Vulkan 包约 70 MB。某个后端的构建失败不影响其余包发布。
 
 ## 本地最小化验证
 
@@ -86,12 +86,14 @@ Vulkan 保持默认。它在 Q4_K 上略快，F16 上持平，而且不需要任
 
 CUDA 过去远远落后，只有约 0.6x，原因有两个，现在都已修复：
 
-- **CUDA graph 从未被编入。** ggml 只在被 llama.cpp 构建时才默认开启它，所以 `BREEZE_CUDA` 现在会把它打开。深度解码器每帧回放一个固定图，耗时从 55 ms 降到 23 ms。要对比，可设置 `GGML_CUDA_DISABLE_GRAPHS=1`。
+- **CUDA graph 从未被编入。** ggml 只在被 llama.cpp 构建时才默认开启它，所以 `BREEZE_CUDA` 现在会把它打开。深度解码器每帧回放一个固定图，耗时从 55 ms 降到 23 ms。要对比，把根 `CMakeLists.txt` 里的 `GGML_CUDA_GRAPHS` 改为 `OFF` 重新构建。
 - **CUDA 的 `conv_transpose_1d` 核是逐采样点循环。** 100 帧解码要花约 1.6 s。声码器现在用矩阵乘加重叠相加来上采样，在 CUDA 上从每帧 62 ms 降到 7 ms，在 Vulkan 上从 12 ms 降到 6 ms。再让它在各次刷新之间保留状态，又进一步降到约 3.5 ms 和 2.3 ms。
 
 主干仍然是两者的差距所在，因为它每帧都要构建新图，CUDA 无法回放。目前只有深度解码器完整享受到了 graph 的好处。
 
 Tensor core 的速度，包括解锁后的显卡，也只作用于大批量的矩阵乘：主干预填充和声码器。深度解码与主干解码每次只乘一到两行，走的是跳过 tensor core 的路径，受限于从显存读取权重的速度。这就是为什么无论哪个后端，更小的深度解码器类型都是最快的选项：F16 在深度解码上每帧约花 42 ms，而 F16 搭配 Q4_K 深度解码器只要约 25 ms。
+
+RTX 4050 Laptop 6 GB 上，两个后端在 Q8_0 上速度相当：用 `windows-x64-vulkan` 与 `windows-x64-cuda` 两个包交错各测三次，每帧合计的中位数分别是 56.9 ms 和 57.9 ms，深度解码同为约 40 ms，CUDA 多出的时间全在声码器（5.1 ms 对 3.5 ms）。
 
 模型选择、多流并行与调优见 [performance.md](performance.md)。
 

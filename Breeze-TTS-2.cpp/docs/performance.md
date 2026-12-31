@@ -74,6 +74,8 @@ Q8_0 下每帧是 5.7 ms 主干、17.9 ms 深度解码器和 1.8 ms 声码器。
 
 这张卡上显存分配方式的影响比任何其他设置都大，Q8_0 在 host-visible 显存下只有约 0.12x，见 [build.md 的 Vulkan 显存分配](build.md#vulkan-显存分配)。
 
+CUDA 后端在这张卡上没有速度优势。Windows 的 Vulkan 包与 CUDA 包交错各测三次，Q8_0 每帧合计的中位数是 Vulkan 56.9 ms、CUDA 57.9 ms，深度解码两者同为约 40 ms，见 [build.md 的 Vulkan 还是 CUDA](build.md#vulkan-还是-cuda)。
+
 ## 多流并行
 
 ```
