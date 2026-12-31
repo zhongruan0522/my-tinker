@@ -10,7 +10,9 @@ const BlockErrorFallback: ComponentType<FallbackProps> = ({ error }) => {
   return (
     <div className="rounded-lg border border-dashed border-error-border bg-error-subtle px-3 py-2 text-xs text-error-subtle-foreground">
       <div>{t('error.render.block', { defaultValue: 'This content block failed to render' })}</div>
-      {!isProd && error && <div className="mt-1 font-mono break-all">{error.message}</div>}
+      {!isProd && error ? (
+        <div className="mt-1 font-mono break-all">{error instanceof Error ? error.message : String(error)}</div>
+      ) : null}
     </div>
   )
 }

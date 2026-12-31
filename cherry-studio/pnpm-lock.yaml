@@ -888,8 +888,8 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       '@vitest/ui':
-        specifier: ^5.0.1
-        version: 5.0.1(vitest@5.1.2)
+        specifier: ^5.1.2
+        version: 5.1.2(vitest@5.1.2)
       '@vitest/web-worker':
         specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
@@ -1393,7 +1393,7 @@ importers:
         version: 8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.0.1)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
       voyage-ai-provider:
         specifier: ^3.0.0
         version: 3.0.0(zod@4.6.7)
@@ -1922,7 +1922,7 @@ importers:
         version: 0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@hookform/resolvers':
         specifier: ^5.0.0
-        version: 5.2.2(react-hook-form@7.75.0(react@19.3.1))
+        version: 5.2.2(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))
       '@lezer/common':
         specifier: 1.5.1
         version: 1.5.1
@@ -2038,8 +2038,8 @@ importers:
         specifier: ^14.3.8
         version: 14.4.1(react@19.3.1)
       react-hook-form:
-        specifier: ^7.55.0
-        version: 7.75.0(react@19.3.1)
+        specifier: ^7.94.0
+        version: 7.94.0(@types/react@19.3.4)(react@19.3.1)
       react-resizable-panels:
         specifier: ^4.27.6
         version: 4.28.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8647,9 +8647,6 @@ packages:
   '@vitest/pretty-format@3.2.4':
     resolution: {integrity: sha512-IVNZik8IVRJRTr9fxlitMKeJeXFFFN0JaB9PHPGQ8NKQbGpfjlTx9zO4RefN8gp7eqjNy8nyK3NZmBzOPeIxtA==}
 
-  '@vitest/pretty-format@5.0.1':
-    resolution: {integrity: sha512-6guWwj5d9bguuefTOvJoq387tfpkzSv554YdUEGzjJH2PnnmvzTLQ1UQSuAk5wBFVhf2CUmy/S/palOcb6dmpA==}
-
   '@vitest/pretty-format@5.1.2':
     resolution: {integrity: sha512-aaeiHM63x1qrqbna6ojDhSc4IVZ7oTLPlpeqkkt2YwHTMo/uM6FhcCJiCeW75yFgn9i6yrUcIdZSRFv0YjqxTg==}
 
@@ -8659,11 +8656,6 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@vitest/ui@5.0.1':
-    resolution: {integrity: sha512-7PvQu/X9/pQoHYfNLAYL22qsD4/+sx2k7zpUA7XvjW0sc40r3/r0lGZ2fsEyOHMuO8Q1KjiO1QQVjJdnWUy/WQ==}
-    peerDependencies:
-      vitest: 5.0.1
-
   '@vitest/ui@5.1.2':
     resolution: {integrity: sha512-BLWlcNBuk8vb8RyJYU3ccizWsCRjB5vcuIKMSLK46ClZOR0d1z6PyyfmJ6bJHgWdJSDHTUjCIncni0Tlp2bkhw==}
     peerDependencies:
@@ -8671,9 +8663,6 @@ packages:
 
   '@vitest/utils@3.2.4':
     resolution: {integrity: sha512-fB2V0JFrQSMsCo9HiSq3Ezpdv4iYaXRG1Sx8edX3MwxfyNn83mKiGzOcH+Fkxt4MHxr3y42fQi1oeAInqgX2QA==}
-
-  '@vitest/utils@5.0.1':
-    resolution: {integrity: sha512-E9+yEA+jsfaoxZcUHFzEqUrQcoNh2EwrPT5efIqkUPUwD5Ua2Li9BRWaYeRwvzvdLgTSVrre8oKNeyrfg7KkdQ==}
 
   '@vitest/utils@5.1.2':
     resolution: {integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==}
@@ -13374,12 +13363,6 @@ packages:
       '@types/react':
         optional: true
 
-  react-hook-form@7.75.0:
-    resolution: {integrity: sha512-Ovv94H+0p3sJ7B9B5QxPuCP1u8V/cHuVGyH55cSwodYDtoJwK+fqk3vjfIgSX59I2U/bU4z0nRJ9HMLpNiWEmw==}
-    engines: {node: '>=18.0.0'}
-    peerDependencies:
-      react: ^16.8.0 || ^17 || ^18 || ^19
-
   react-hook-form@7.94.0:
     resolution: {integrity: sha512-ebG11u+E3Lu652Gvm5aoX6UjUnbXttjXfdUWMPYnrw8qzEnYHvicgruSyX0ITOxhKABm6Mzaswbe568ZUzDvEA==}
     engines: {node: '>=18.0.0'}
@@ -14358,10 +14341,6 @@ packages:
 
   tinyrainbow@2.0.0:
     resolution: {integrity: sha512-op4nsTR47R6p0vMUUoYl/a+ljLFVtlfaXkLQmqfLR1qHma1h/ysYk4hEXZ880bf2CYgTskvTa/e196Vd5dDQXw==}
-    engines: {node: '>=14.0.0'}
-
-  tinyrainbow@3.1.1:
-    resolution: {integrity: sha512-yau8yJdTt989Mm0Bd/236QnzEiPf2xLLTqUZRUJOo/3CB078LSwzei343DgtJVmfJKJE3TMINY1u42SQsP6mXw==}
     engines: {node: '>=14.0.0'}
 
   tinyrainbow@3.2.1:
@@ -16389,7 +16368,7 @@ snapshots:
 
   '@copilotkit/aimock@1.60.0(vitest@5.1.2)':
     optionalDependencies:
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.0.1)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
 
   '@croct/json5-parser@0.2.2':
     dependencies:
@@ -17012,11 +16991,6 @@ snapshots:
   '@hono/node-server@1.19.10(hono@4.12.25)':
     dependencies:
       hono: 4.12.25
-
-  '@hookform/resolvers@5.2.2(react-hook-form@7.75.0(react@19.3.1))':
-    dependencies:
-      '@standard-schema/utils': 0.3.0
-      react-hook-form: 7.75.0(react@19.3.1)
 
   '@hookform/resolvers@5.2.2(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))':
     dependencies:
@@ -21937,7 +21911,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.0.1)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
       ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
@@ -21955,7 +21929,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.0.1)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
     optionalDependencies:
       '@vitest/browser': 5.1.2(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))(vitest@5.1.2)
 
@@ -22007,10 +21981,6 @@ snapshots:
     dependencies:
       tinyrainbow: 2.0.0
 
-  '@vitest/pretty-format@5.0.1':
-    dependencies:
-      tinyrainbow: 3.1.1
-
   '@vitest/pretty-format@5.1.2':
     dependencies:
       tinyrainbow: 3.2.1
@@ -22021,16 +21991,6 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@vitest/ui@5.0.1(vitest@5.1.2)':
-    dependencies:
-      '@vitest/utils': 5.0.1
-      fflate: 0.8.3
-      flatted: 3.4.4
-      pathe: 2.0.3
-      sirv: 3.0.2
-      tinyrainbow: 3.1.1
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.0.1)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
-
   '@vitest/ui@5.1.2(vitest@5.1.2)':
     dependencies:
       '@vitest/utils': 5.1.2
@@ -22039,19 +21999,13 @@ snapshots:
       pathe: 2.0.3
       sirv: 3.0.2
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.0.1)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
 
   '@vitest/utils@3.2.4':
     dependencies:
       '@vitest/pretty-format': 3.2.4
       loupe: 3.2.1
       tinyrainbow: 2.0.0
-
-  '@vitest/utils@5.0.1':
-    dependencies:
-      '@vitest/pretty-format': 5.0.1
-      convert-source-map: 2.0.0
-      tinyrainbow: 3.1.1
 
   '@vitest/utils@5.1.2':
     dependencies:
@@ -22062,7 +22016,7 @@ snapshots:
   '@vitest/web-worker@5.1.2(vitest@5.1.2)':
     dependencies:
       obug: 3.0.0
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.0.1)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
 
   '@viz-js/lang-dot@1.0.6':
     dependencies:
@@ -27592,10 +27546,6 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  react-hook-form@7.75.0(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-
   react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       react: 19.3.1
@@ -28772,8 +28722,6 @@ snapshots:
 
   tinyrainbow@2.0.0: {}
 
-  tinyrainbow@3.1.1: {}
-
   tinyrainbow@3.2.1: {}
 
   tinyspy@4.0.4: {}
@@ -29442,31 +29390,6 @@ snapshots:
       '@types/node': 22.20.4
       '@vitest/coverage-v8': 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       '@vitest/ui': 5.1.2(vitest@5.1.2)
-      jsdom: 26.1.0(supports-color@8.1.1)
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.10.4)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.0.1)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(vite@8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.4
-      std-env: 4.3.0
-      tinybench: 6.2.6
-      tinyexec: 1.3.1
-      tinyglobby: 0.2.17
-      vite: 8.4.5(@types/node@24.10.4)(esbuild@0.25.12)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.8.2)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@opentelemetry/api': 1.10.0
-      '@types/node': 24.10.4
-      '@vitest/coverage-v8': 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
-      '@vitest/ui': 5.0.1(vitest@5.1.2)
       jsdom: 26.1.0(supports-color@8.1.1)
     transitivePeerDependencies:
       - msw

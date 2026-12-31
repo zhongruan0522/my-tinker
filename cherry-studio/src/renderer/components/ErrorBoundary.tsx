@@ -46,10 +46,10 @@ const ErrorBoundaryCustomized = ({
 }: {
   children: ReactNode
   fallbackComponent?: ComponentType<FallbackProps>
-  onError?: (error: Error, info: ErrorInfo) => void
+  onError?: (error: unknown, info: ErrorInfo) => void
 }) => {
-  const handleError = (error: Error, info: ErrorInfo) => {
-    logger.error('Caught a render error', error, {
+  const handleError = (error: unknown, info: ErrorInfo) => {
+    logger.error('Caught a render error', error instanceof Error ? error : new Error(String(error)), {
       componentStack: info.componentStack,
       operation: 'react.render',
       failure: { source: 'application', kind: 'defect', reason: 'render_failed', outcome: 'failed' }

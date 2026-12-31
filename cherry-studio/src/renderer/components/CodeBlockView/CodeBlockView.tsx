@@ -397,7 +397,9 @@ export const CodeBlockView: React.FC<Props> = memo((props) => {
     <ErrorBoundary
       fallback={viewer}
       resetKeys={[document.epoch]}
-      onError={(error) => logger.error('Code editor unavailable', error)}>
+      onError={(error) =>
+        logger.error('Code editor unavailable', error instanceof Error ? error : new Error(String(error)))
+      }>
       <LazyCodeEditor
         key={document.epoch}
         className="source-view"

@@ -154,11 +154,15 @@ function FilePreviewPluginRenderer({
       resetKeys={[refreshKey]}
       FallbackComponent={PluginErrorFallback}
       onError={(error, info) =>
-        logger.error(`Failed to render file preview plugin: ${plugin.descriptor.id}`, error, {
-          componentStack: info.componentStack,
-          operation: 'react.render',
-          failure: { source: 'application', kind: 'defect', reason: 'render_failed', outcome: 'failed' }
-        })
+        logger.error(
+          `Failed to render file preview plugin: ${plugin.descriptor.id}`,
+          error instanceof Error ? error : new Error(String(error)),
+          {
+            componentStack: info.componentStack,
+            operation: 'react.render',
+            failure: { source: 'application', kind: 'defect', reason: 'render_failed', outcome: 'failed' }
+          }
+        )
       }>
       <PluginPreview
         filePath={filePath}
