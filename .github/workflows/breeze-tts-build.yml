@@ -43,15 +43,17 @@ jobs:
       image: ubuntu:22.04
     timeout-minutes: 60
     steps:
-      # 容器内为 root，无需 sudo；checkout 依赖 git、apt-key 依赖 gnupg，须先装
+      # 容器内为 root，无需 sudo；checkout 依赖 git，须先装。
+      # 软件源的签名密钥放进 keyring 文件并由 sources.list 以 signed-by 引用，apt-key 已弃用
       - name: Install build dependencies
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update -y
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build git gnupg ca-certificates wget
-          wget -qO - https://packages.lunarg.com/lunarg-signing-key-pub.asc | apt-key add -
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build git ca-certificates wget
+          wget -qO /usr/share/keyrings/lunarg-signing-key-pub.asc https://packages.lunarg.com/lunarg-signing-key-pub.asc
           wget -qO /etc/apt/sources.list.d/lunarg-vulkan-jammy.list https://packages.lunarg.com/vulkan/lunarg-vulkan-jammy.list
+          sed -i -E 's#^deb(-src)? #deb\1 [signed-by=/usr/share/keyrings/lunarg-signing-key-pub.asc] #' /etc/apt/sources.list.d/lunarg-vulkan-jammy.list
           apt-get update -y
           apt-get install -y vulkan-sdk
       - uses: actions/checkout@v7
@@ -70,7 +72,7 @@ jobs:
         working-directory: Breeze-TTS-2.cpp
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
             -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
             -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
           cmake --build build -j "$(nproc)"
@@ -145,7 +147,7 @@ jobs:
           "$check.exe"
           gcc --version | head -n 1
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
             -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
           cmake --build build -j "$(nproc)"
       - name: Package
@@ -181,15 +183,16 @@ jobs:
     timeout-minutes: 180
     steps:
       # 容器内为 root，无需 sudo；ggml 默认架构列表含 Blackwell 的 120a/121a 后缀，
-      # 22.04 自带的 CMake 3.22 不识别这种后缀，改从 Kitware 源安装新版
+      # 22.04 自带的 CMake 3.22 不识别这种后缀，改从 Kitware 源安装新版。
+      # 签名密钥放进 keyring 文件并由 sources.list 以 signed-by 引用，apt-key 已弃用
       - name: Install build dependencies
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update -y
-          apt-get install -y --no-install-recommends build-essential ninja-build git ca-certificates gnupg wget
-          wget -qO - https://apt.kitware.com/keys/kitware-archive-latest.asc | apt-key add -
-          echo "deb https://apt.kitware.com/ubuntu/ jammy main" > /etc/apt/sources.list.d/kitware.list
+          apt-get install -y --no-install-recommends build-essential ninja-build git ca-certificates wget
+          wget -qO /usr/share/keyrings/kitware-archive-keyring.asc https://apt.kitware.com/keys/kitware-archive-latest.asc
+          echo "deb [signed-by=/usr/share/keyrings/kitware-archive-keyring.asc] https://apt.kitware.com/ubuntu/ jammy main" > /etc/apt/sources.list.d/kitware.list
           apt-get update -y
           apt-get install -y --no-install-recommends cmake
       - uses: actions/checkout@v7
@@ -210,7 +213,7 @@ jobs:
           # cuBLAS 自己还依赖 cublasLt，老式的 DT_RPATH 会沿依赖链传递搜索路径，RUNPATH 不会
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF \
-            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CUDA_NO_VMM=ON \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CUDA_NO_VMM=ON -DGGML_CCACHE=OFF \
             -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH='$ORIGIN' \
             -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--disable-new-dtags" \
             -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--disable-new-dtags"
@@ -271,7 +274,7 @@ jobs:
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF \
-            -DBUILD_SHARED_LIBS=OFF -DGGML_STATIC=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_STATIC=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
             -DGGML_CUDA_NO_VMM=ON -DCMAKE_CUDA_RUNTIME_LIBRARY=Static -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
             -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
           cmake --build build -j "$(nproc)"
