@@ -28,6 +28,9 @@ env:
   # 构建时按上游固定 commit 拉取，同步上游源码时需一并更新这两个值
   GGML_SHA: 36da57138425487184aa1da2eee2cde155909c6f
   SHINE_SHA: ab5e3526b64af1a2eaa43aa6f441a7312e013519
+  # CUDA 包面向 Turing 及之后的架构，ggml 的默认列表还带着 sm_75 之前的旧架构，
+  # 编译它们既拖长构建时间，nvcc 也会提示这种支持将在后续版本中移除
+  CUDA_ARCHS: 75-virtual;80-virtual;86-real;89-real;120a-real;121a-real
 
 permissions:
   contents: read
@@ -182,7 +185,7 @@ jobs:
       image: nvidia/cuda:12.9.2-devel-ubuntu22.04
     timeout-minutes: 180
     steps:
-      # 容器内为 root，无需 sudo；ggml 默认架构列表含 Blackwell 的 120a/121a 后缀，
+      # 容器内为 root，无需 sudo；CUDA 架构列表含 Blackwell 的 120a/121a 后缀，
       # 22.04 自带的 CMake 3.22 不识别这种后缀，改从 Kitware 源安装新版。
       # 签名密钥放进 keyring 文件并由 sources.list 以 signed-by 引用，apt-key 已弃用
       - name: Install build dependencies
@@ -213,6 +216,7 @@ jobs:
           # cuBLAS 自己还依赖 cublasLt，老式的 DT_RPATH 会沿依赖链传递搜索路径，RUNPATH 不会
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF \
+            -DCMAKE_CUDA_ARCHITECTURES="$CUDA_ARCHS" \
             -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CUDA_NO_VMM=ON -DGGML_CCACHE=OFF \
             -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH='$ORIGIN' \
             -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--disable-new-dtags" \
@@ -274,6 +278,7 @@ jobs:
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF \
+            -DCMAKE_CUDA_ARCHITECTURES="$CUDA_ARCHS" \
             -DBUILD_SHARED_LIBS=OFF -DGGML_STATIC=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
             -DGGML_CUDA_NO_VMM=ON -DCMAKE_CUDA_RUNTIME_LIBRARY=Static -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
             -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl

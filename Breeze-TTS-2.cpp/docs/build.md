@@ -37,10 +37,10 @@ git -C third_party/shine checkout --detach <SHINE_SHA>
 | --- | --- | --- | --- |
 | `linux-x64-vulkan` | Vulkan | NVIDIA、AMD、Intel | 较新的显卡驱动，Linux 上还需 Vulkan 加载器 |
 | `windows-x64-vulkan` | Vulkan | NVIDIA、AMD、Intel | 较新的显卡驱动，`vulkan-1.dll` 由驱动提供 |
-| `windows-x64-cuda` | CUDA | NVIDIA | 较新的 NVIDIA 驱动；CUDA 运行时已静态链接，cuBLAS 的两个 DLL 在包内 |
-| `linux-x64-cuda` | CUDA | NVIDIA | 较新的 NVIDIA 驱动；CUDA 运行库与 cuBLAS 的共享库在包内 |
+| `windows-x64-cuda` | CUDA | NVIDIA，Turing 及之后 | 较新的 NVIDIA 驱动；CUDA 运行时已静态链接，cuBLAS 的两个 DLL 在包内 |
+| `linux-x64-cuda` | CUDA | NVIDIA，Turing 及之后 | 较新的 NVIDIA 驱动；CUDA 运行库与 cuBLAS 的共享库在包内 |
 
-两个 CUDA 包按 ggml 的默认架构列表编译，覆盖 Maxwell 到 Blackwell，包含 RTX 40 系与 50 系。CUDA 包要附带 cuBLAS，压缩后约 1.2 GB，Vulkan 包约 70 MB。某个后端的构建失败不影响其余包发布。
+两个 CUDA 包面向 Turing 及之后的架构编译（sm_75 及以上），覆盖 RTX 20 系到 RTX 50 系，更早的 NVIDIA 显卡用 Vulkan 包。CUDA 包要附带 cuBLAS，压缩后约 1.2 GB，Vulkan 包约 70 MB。某个后端的构建失败不影响其余包发布。
 
 ## 本地最小化验证
 
