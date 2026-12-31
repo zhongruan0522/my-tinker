@@ -2,7 +2,7 @@
 
 本文件是仓库级统一入口。子目录中更近的 `AGENTS.md` 会补充或覆盖这里的规则；用户在对话中的明确要求优先级最高。整套体系的编写与维护约定见 `docs/AGENTS.md完全使用指南.md`（本地参考，`docs/` 不入库）。
 
-当前工作区为融合项目，请在涉及到对应任务的时候查阅相关的指导文件：[rikkahub](./rikkahub/AGENTS.md)、[cherry-studio](./cherry-studio/AGENTS.md)
+当前工作区为融合项目，请在涉及到对应任务的时候查阅相关的指导文件：[rikkahub](./rikkahub/AGENTS.md)、[cherry-studio](./cherry-studio/AGENTS.md)、[Breeze-TTS-2.cpp](./Breeze-TTS-2.cpp/AGENTS.md)
 
 ## 基础项目介绍
 
@@ -13,7 +13,7 @@
 3. claude-desktop:针对ClaudeDesktop的汉化脚本，针对ClaudeDesktop、ClaudeCode第三方供应商启动CodeMode的脚本
 4. linux-shell:Linux系统相关的脚本，所有系统脚本均需要按照适配ubuntu26.04和26.04LTS
 5. magpie-plugins:magpie的插件
-6. Breeze-TTS-2.cpp:Breeze TTS 2（英中双语 TTS）的 C++ 推理实现，按上游源码平铺收录，构建与发布由云端工作流负责。
+6. Breeze-TTS-2.cpp:Breeze TTS 2（英中双语 TTS）的 C++ 推理实现，按上游源码平铺收录，构建与发布由云端工作流负责，有独立的AGENTS.md。
 
 ## 云端构建规范
 
