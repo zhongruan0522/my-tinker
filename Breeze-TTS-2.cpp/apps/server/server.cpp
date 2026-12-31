@@ -128,8 +128,8 @@ static void run_generation(BreezeModel & model, MimiCodec & codec, GenScheduler 
         fprintf(stderr, "\ngeneration error: %s\n", e.what());
     }
     const double secs = (double) total / sr, wall = elapsed();
-    printf("\r%3.0f%%|%s| %.1f/%.1fs [%s, %.1f fps, %.2fx]        \n",
-           100.0, bar(1, 24).c_str(), secs, secs, mmss(wall).c_str(),
+    printf("\r100%%|%s| %.1fs, est %.1fs [%s, %.1f fps, %.2fx]        \n",
+           bar(1, 24).c_str(), secs, est, mmss(wall).c_str(),
            wall > 0 ? secs * 12.5 / wall : 0.0, wall > 0 ? secs / wall : 0.0);
     printf("     %d frames in %d flushes, first audio %.0f ms\n",
            tm.frames, tm.flushes, tm.first_audio);
