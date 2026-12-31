@@ -89,14 +89,140 @@ jobs:
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
-          name: breeze-tts-portable
+          name: breeze-tts-portable-linux-vulkan
           path: Breeze-TTS-2.cpp/breeze-tts-2-latest-linux-x64-vulkan.tar.gz
+          if-no-files-found: error
+
+  # Linux x64 CUDA 便携包：cuBLAS 等运行库随包分发，除显卡驱动外不依赖系统上的 CUDA，解包即用
+  breeze-tts-cuda-linux:
+    name: Breeze TTS linux-x64-cuda
+    runs-on: ubuntu-24.04
+    # 与 Vulkan 包同样在 22.04 容器中构建，保持一致的 glibc 运行门槛
+    container:
+      image: nvidia/cuda:12.9.2-devel-ubuntu22.04
+    timeout-minutes: 180
+    steps:
+      # 容器内为 root，无需 sudo；ggml 默认架构列表含 Blackwell 的 120a/121a 后缀，
+      # 22.04 自带的 CMake 3.22 不识别这种后缀，改从 Kitware 源安装新版
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -y
+          apt-get install -y --no-install-recommends build-essential ninja-build git ca-certificates gnupg wget
+          wget -qO - https://apt.kitware.com/keys/kitware-archive-latest.asc | apt-key add -
+          echo "deb https://apt.kitware.com/ubuntu/ jammy main" > /etc/apt/sources.list.d/kitware.list
+          apt-get update -y
+          apt-get install -y --no-install-recommends cmake
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+      - name: Fetch pinned third_party deps
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          git init third_party/ggml
+          git -C third_party/ggml fetch --depth=1 https://github.com/ggml-org/ggml.git "$GGML_SHA"
+          git -C third_party/ggml checkout --detach FETCH_HEAD
+          git init third_party/shine
+          git -C third_party/shine fetch --depth=1 https://github.com/toots/shine.git "$SHINE_SHA"
+          git -C third_party/shine checkout --detach FETCH_HEAD
+      - name: Build
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          # cuBLAS 自己还依赖 cublasLt，老式的 DT_RPATH 会沿依赖链传递搜索路径，RUNPATH 不会
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CUDA_NO_VMM=ON \
+            -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH='$ORIGIN' \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--disable-new-dtags" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--disable-new-dtags"
+          cmake --build build -j "$(nproc)"
+      - name: Package
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          name="breeze-tts-2-latest-linux-x64-cuda"
+          BREEZE_CUDA_BIN_DIR=/usr/local/cuda/lib64 bash scripts/package_release.sh build "$name"
+          # 镜像把工具包目录放进了 LD_LIBRARY_PATH，检查与试运行前先去掉，确认 CUDA 库确实从包内加载
+          for f in "build/$name"/breeze-* "build/$name"/libbreeze.so; do
+            deps="$(env -u LD_LIBRARY_PATH ldd "$f")"
+            if echo "$deps" | grep -q "not found"; then echo "$f has unresolved libraries"; exit 1; fi
+            if echo "$deps" | grep -E "libcublas|libcudart" | grep -qv "/$name/"; then echo "$f loads CUDA libraries from outside the package"; exit 1; fi
+          done
+          env -u LD_LIBRARY_PATH "build/$name/breeze-server" --help
+          tar -C build -czf "$name.tar.gz" "$name"
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: breeze-tts-portable-linux-cuda
+          path: Breeze-TTS-2.cpp/breeze-tts-2-latest-linux-x64-cuda.tar.gz
+          if-no-files-found: error
+
+  # Windows x64 CUDA 便携包：cudart 静态链接，cuBLAS 的两个 DLL 随包分发，解包即用
+  breeze-tts-cuda-windows:
+    name: Breeze TTS windows-x64-cuda
+    runs-on: windows-2022
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BUILD_SHA }}
+      - name: Fetch pinned third_party deps
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          git init third_party/ggml
+          git -C third_party/ggml fetch --depth=1 https://github.com/ggml-org/ggml.git "$GGML_SHA"
+          git -C third_party/ggml checkout --detach FETCH_HEAD
+          git init third_party/shine
+          git -C third_party/shine fetch --depth=1 https://github.com/toots/shine.git "$SHINE_SHA"
+          git -C third_party/shine checkout --detach FETCH_HEAD
+      - name: Select MSVC toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      # network 安装器只拉取列出的子包：nvcc、运行库、cuBLAS 及其开发文件、CCCL 头文件
+      - name: Install CUDA toolkit
+        uses: Jimver/cuda-toolkit@v0.2.36
+        with:
+          cuda: '12.9.2'
+          method: 'network'
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "thrust", "visual_studio_integration"]'
+      - name: Build
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DBREEZE_CUDA=ON -DBREEZE_VULKAN=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_STATIC=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+            -DGGML_CUDA_NO_VMM=ON -DCMAKE_CUDA_RUNTIME_LIBRARY=Static -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+          cmake --build build -j "$(nproc)"
+      - name: Package
+        shell: bash
+        working-directory: Breeze-TTS-2.cpp
+        run: |
+          name="breeze-tts-2-latest-windows-x64-cuda"
+          BREEZE_CUDA_BIN_DIR="$(cygpath -u "$CUDA_PATH")/bin" bash scripts/package_release.sh build "$name"
+          # cudart 与 VC 运行库都已静态链接，剩余的 CUDA 依赖只有随包分发的 cuBLAS
+          for f in "build/$name"/breeze-*.exe "build/$name"/breeze.dll; do
+            deps="$(dumpbin -nologo -dependents "$f" | tr -d '\r')"
+            if echo "$deps" | grep -qiE "cudart|vcruntime|msvcp|libggml"; then echo "$f is not self contained"; exit 1; fi
+          done
+          "build/$name/breeze-server.exe" --help
+          7z a -bso0 -bsp0 "$name.zip" "build/$name"
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: breeze-tts-portable-windows-cuda
+          path: Breeze-TTS-2.cpp/breeze-tts-2-latest-windows-x64-cuda.zip
           if-no-files-found: error
 
   # 覆盖发布 Last-Breeze-TTS 预发行版，正文包含构建时间与相对上次构建的 Breeze-TTS-2.cpp 差异
   publish:
     name: Publish Last-Breeze-TTS prerelease
-    needs: [breeze-tts]
+    needs: [breeze-tts, breeze-tts-cuda-linux, breeze-tts-cuda-windows]
+    # 任一构建成功就发布已有的包，某个后端构建失败不拖累其余产物
+    if: ${{ !cancelled() && (needs.breeze-tts.result == 'success' || needs.breeze-tts-cuda-linux.result == 'success' || needs.breeze-tts-cuda-windows.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

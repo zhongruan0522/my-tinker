@@ -7,6 +7,7 @@
 | CMake | 3.19 及以上 |
 | C++17 编译器 | mingw-w64（winlibs UCRT）、MSVC、gcc 或 clang |
 | Vulkan SDK | 仅 GPU 后端需要，提供编译着色器的 `glslc` |
+| CUDA 工具包 12.x | 仅 `-DBREEZE_CUDA=ON` 需要，Windows 上还要 MSVC |
 | Ninja | 可选，但比默认生成器快得多 |
 | Python 3.9+ | 仅用于把权重转换为 GGUF |
 
@@ -30,7 +31,15 @@ git -C third_party/shine checkout --detach <SHINE_SHA>
 
 ## 正式构建与发布
 
-构建、打包、预发行发布一律由云端工作流执行，不要在本地跑完整构建。主分支上触及本目录的 push 直接触发，`*.md`、`docs/`、`LICENSE` 的改动不会触发；补跑用 `gh workflow run breeze-tts-build.yml`。产物在 `Last-Breeze-TTS` 预发行版中，是面向 Linux x64 的 Vulkan 便携包，解包即用。
+构建、打包、预发行发布一律由云端工作流执行，不要在本地跑完整构建。主分支上触及本目录的 push 直接触发，`*.md`、`docs/`、`LICENSE` 的改动不会触发；补跑用 `gh workflow run breeze-tts-build.yml`。产物在 `Last-Breeze-TTS` 预发行版中，都是解包即用的便携包：
+
+| 包 | 后端 | 显卡 | 运行需要 |
+| --- | --- | --- | --- |
+| `linux-x64-vulkan` | Vulkan | NVIDIA、AMD、Intel | 较新的显卡驱动，Linux 上还需 Vulkan 加载器 |
+| `windows-x64-cuda` | CUDA | NVIDIA | 较新的 NVIDIA 驱动；CUDA 运行时已静态链接，cuBLAS 的两个 DLL 在包内 |
+| `linux-x64-cuda` | CUDA | NVIDIA | 较新的 NVIDIA 驱动；CUDA 运行库与 cuBLAS 的共享库在包内 |
+
+两个 CUDA 包按 ggml 的默认架构列表编译，覆盖 Maxwell 到 Blackwell，包含 RTX 40 系与 50 系。某个后端的构建失败不影响其余包发布。
 
 ## 本地最小化验证
 
