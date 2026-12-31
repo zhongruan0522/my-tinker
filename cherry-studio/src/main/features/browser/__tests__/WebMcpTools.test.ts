@@ -9,6 +9,7 @@ import { createGuest } from './guestFixture'
 
 const sessions: GuestSession[] = []
 const tool: Protocol.WebMCP.Tool = {
+  toolId: 'tool-1',
   name: 'lookup',
   description: 'Look up a product',
   frameId: 'main',
