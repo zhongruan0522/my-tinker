@@ -112,10 +112,12 @@ jobs:
       - name: Install mingw-w64 toolchain
         shell: bash
         run: |
-          curl -sSL -o winlibs.zip https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-14.0.0-ucrt-r2/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r2.zip
+          curl -fsSL -o winlibs.zip https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-14.0.0-ucrt-r2/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r2.zip
           root="$(cygpath -u "$RUNNER_TEMP")/winlibs"
           7z x -bso0 -bsp0 -o"$(cygpath -m "$root")" winlibs.zip
-          echo "$(dirname "$(find "$root" -name gcc.exe | head -n 1)" | cygpath -m)" >> "$GITHUB_PATH"
+          bin="$(dirname "$(find "$root" -name gcc.exe -print -quit)")"
+          [ -x "$bin/gcc.exe" ] || { echo "gcc.exe not found under $root"; exit 1; }
+          echo "MINGW_BIN=$bin" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.BUILD_SHA }}
@@ -133,6 +135,15 @@ jobs:
         shell: bash
         working-directory: Breeze-TTS-2.cpp
         run: |
+          # 工具链目录必须排在 PATH 最前：ggml 生成着色器的小程序动态链接运行库，
+          # PATH 里其他目录的同名 DLL 被抢先加载时版本对不上，程序以 0xc0000139 退出
+          export PATH="$MINGW_BIN:$PATH"
+          # 先编译并运行一个小程序，确认这套工具链产出的程序在本步骤的 PATH 下能正常启动
+          check="$(cygpath -u "$RUNNER_TEMP")/toolchain_check"
+          printf '#include <iostream>\nint main() { std::cout << "ok\\n"; }\n' > "$check.cpp"
+          g++ "$check.cpp" -o "$check.exe"
+          "$check.exe"
+          gcc --version | head -n 1
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
             -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
@@ -141,6 +152,7 @@ jobs:
         shell: bash
         working-directory: Breeze-TTS-2.cpp
         run: |
+          export PATH="$MINGW_BIN:$PATH"
           name="breeze-tts-2-latest-windows-x64-vulkan"
           bash scripts/package_release.sh build "$name"
           # 编译器运行库已静态链接，除系统 DLL 与显卡驱动自带的 vulkan-1.dll 外不应再依赖任何东西
@@ -148,7 +160,8 @@ jobs:
             deps="$(objdump -p "$f" | tr -d '\r' | sed -n 's/^.*DLL Name: *//p')"
             if echo "$deps" | grep -qiE "libstdc\+\+|libgcc|libwinpthread|libgomp|libggml"; then echo "$f is not self contained"; exit 1; fi
           done
-          "build/$name/breeze-server.exe" --help
+          # 构建机上只有 Vulkan SDK 的目录里带 vulkan-1.dll
+          PATH="$(cygpath -u "$VULKAN_SDK")/Bin:$PATH" "build/$name/breeze-server.exe" --help
           7z a -bso0 -bsp0 "$name.zip" "build/$name"
       - name: Upload package
         uses: actions/upload-artifact@v7
