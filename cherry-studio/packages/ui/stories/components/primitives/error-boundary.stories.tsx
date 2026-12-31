@@ -171,7 +171,7 @@ export const CustomFallback: Story = {
         <div className="rounded-lg bg-gradient-to-r from-purple-400 to-pink-400 p-6 text-center text-white">
           <h2 className="mb-2 text-xl font-bold">😵 哎呀！</h2>
           <p className="mb-4">看起来出了点小问题...</p>
-          <p className="mb-4 text-sm opacity-90">{error?.message}</p>
+          <p className="mb-4 text-sm opacity-90">{error instanceof Error ? error.message : String(error)}</p>
           <div className="flex justify-center gap-2">
             {onDebugClick && (
               <Button size="sm" variant="outline" onClick={onDebugClick}>
