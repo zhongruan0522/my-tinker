@@ -489,7 +489,7 @@
     "virtua": "^0.54.2",
     "vite": "8.2.2",
     "vitest": "^5.0.1",
-    "voyage-ai-provider": "^3.0.0",
+    "voyage-ai-provider": "^5.0.0",
     "webdav": "^5.9.0",
     "which": "6.0.1",
     "winston": "^3.17.0",
