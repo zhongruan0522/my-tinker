@@ -1,15 +1,25 @@
 #!/bin/bash
 # =============================================================================
-# init_ubuntu.sh — VPS 一键初始化(Ubuntu / Debian)
+# init_ubuntu.sh — Ubuntu / Debian 一键初始化 + 桌面精简(服务器/桌面通吃)
 #
 # 适配版本: Ubuntu 26.04 LTS / 24.04 LTS(含 ssh.socket 套接字激活), Debian 12+
+# 场景: 服务器 VPS 与桌面虚拟机(如 VMware 中的 Ubuntu Desktop)按用途分支处理
 #
-# 流程: 环境检查 → apt 镜像源(可选国内) → 时间与时区 → 系统更新与极简组件
+# 流程: 环境检查(含桌面/VMware 探测) → apt 镜像源(可选国内 CERNET) → 时间与时区
+#       → 系统更新与极简组件 → 用途分支(桌面可选精简或仅装 Edge, 服务器亦可精简)
 #       → 用户与 sudo → SSH 加固 → UFW(IPv6 双栈) → Fail2ban
-#       → Swap 与 BBR → journal 日志限额 → 自动安全更新
-#       → Docker(可选) → 1Panel(可选, 非交互) → 汇总
+#       → Swap 与 BBR → journal 日志限额 → 自动安全更新 → Docker(可选)
+#       → 1Panel(可选, 非交互) → 汇总
 #
 # 关键设计:
+#   * 用途分支: 自动探测已安装桌面会话(GNOME/XFCE)与 VMware 虚拟化, 作为默认选项
+#   * 桌面精简流程: 先停 unattended-upgrades 并等待退出(避免 dpkg 锁冲突) →
+#     安装 XFCE/lightdm/Remmina → VMware 桌面可选安装 vm-autofit 分辨率自适应
+#     助手(询问式, 仅桌面分支询问) → Edge → apt-mark 保护关键组件 →
+#     移除全部 Snap 并 hold → purge GNOME 核心 → 清理残留应用(safe list) → autoremove
+#   * 精简后 unattended-upgrades 已停用, "自动安全更新"询问默认改为不启用
+#   * apt 镜像源为询问式(默认保持系统源), 同意后仅切换 CERNET 联合镜像站,
+#     失败自动回滚默认源; 时间同步国内源用阿里 NTP
 #   * Ubuntu >=22.10 的 ssh.socket 套接字激活已兼容: daemon-reload +
 #     restart ssh.socket, 未生效则回退传统 ssh.service, 仍失败则回滚配置
 #   * UFW 的 SSH 放行端口跟随本脚本配置的 SSH 端口; UFW 已在运行时保留
@@ -17,7 +27,6 @@
 #     ufw disable, 防止锁死
 #   * IPv6: 内核支持且未禁用时确保 /etc/default/ufw 的 IPV6=yes(规则
 #     双栈生效); 内核不支持则仅配置 IPv4 并明确提示
-#   * 国内镜像源切换失败自动回滚默认源; 时间同步国内源用阿里 NTP
 #   * Swap 默认 1G(btrfs 跳过自动创建); BBR 仅在内核支持时启用(fq+bbr);
 #     进阶 TCP 调优(tcpfit 等)风险高, 不在本脚本内自动执行
 #   * 重启 sshd 不影响当前会话(ssh.service 为 KillMode=process), 脚本
@@ -155,8 +164,123 @@ restart_sshd() {
     wait_port_listening "$want_port"
 }
 
+# 安装 Microsoft Edge(微软官方 apt 源, amd64), 已装则跳过
+install_edge() {
+    if command -v microsoft-edge-stable >/dev/null 2>&1; then
+        ok "Microsoft Edge 已安装, 跳过"
+        EDGE_READY=true
+        return 0
+    fi
+    msg "[4/14] 安装 Microsoft Edge"
+    srun install -d -m 0755 /usr/share/keyrings
+    wget -qO- https://packages.microsoft.com/keys/microsoft.asc \
+        | srun gpg --dearmor -o /usr/share/keyrings/microsoft-edge.gpg \
+        || die "Edge GPG 密钥获取失败"
+    printf 'deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge/ stable main\n' \
+        | srun tee /etc/apt/sources.list.d/microsoft-edge.list >/dev/null
+    srun apt-get update
+    srun env DEBIAN_FRONTEND=noninteractive apt-get -y install microsoft-edge-stable \
+        || die "Microsoft Edge 安装失败, 请检查上方 apt 日志"
+    EDGE_READY=true
+    ok "Microsoft Edge 已安装: $(microsoft-edge-stable --version 2>/dev/null || echo unknown)"
+}
+
+# 精简流程: XFCE 替代 GNOME / 清除 Snap / Edge + Remmina
+run_slim() {
+    local i s m p pass
+    msg "[4/14] 精简: 停止自动更新并修复 dpkg 状态"
+    srun systemctl stop unattended-upgrades 2>/dev/null || true
+    for i in $(seq 1 10); do
+        pgrep -f 'unattended-upgr' >/dev/null 2>&1 || break
+        sleep 3
+    done
+    srun dpkg --configure -a || true
+
+    msg "[4/14] 精简: 安装 XFCE + lightdm + Remmina"
+    printf 'lightdm shared/default-x-display-manager select lightdm\n' | srun debconf-set-selections
+    srun env DEBIAN_FRONTEND=noninteractive apt-get -y \
+        -o Dpkg::Options::="--force-confdef" \
+        -o Dpkg::Options::="--force-confold" \
+        install xfce4 xfce4-goodies lightdm lightdm-gtk-greeter remmina \
+        || die "XFCE/lightdm/Remmina 安装失败, 请检查上方 apt 日志"
+    printf '/usr/sbin/lightdm\n' | srun tee /etc/X11/default-display-manager >/dev/null
+
+    if [ "$IS_DESKTOP" = true ] && [ "$IS_VMWARE" = true ]; then
+        if ask_yn "是否安装 VMware 分辨率自适应助手(vm-autofit, XFCE 下随宿主窗口自动调分辨率)? [Y/n]: " y; then
+            msg "[4/14] 精简: 安装 VMware 分辨率自适应助手"
+            # GNOME/mutter 会自动应用宿主窗口调整后的首选分辨率, XFCE 不会,
+            # 用轮询器在 XFCE 会话内代为执行 xrandr --auto
+            srun tee /usr/local/bin/vm-autofit >/dev/null <<'AF'
+#!/bin/bash
+sleep 8
+while true; do
+  INFO=$(xrandr --current 2>/dev/null) || { sleep 3; continue; }
+  OUT=$(grep -E ' connected' <<< "$INFO" | head -n1 | awk '{print $1}')
+  [ -n "$OUT" ] || { sleep 3; continue; }
+  PREF=$(grep -E '^[[:space:]]*[0-9]+x[0-9]+' <<< "$INFO" | grep -F '+' | head -n1 | awk '{print $1}')
+  CURR=$(grep -E '^[[:space:]]*[0-9]+x[0-9]+' <<< "$INFO" | grep -F '*' | head -n1 | awk '{print $1}')
+  if [ -n "$PREF" ] && [ "$PREF" != "$CURR" ]; then
+    xrandr --output "$OUT" --auto >/dev/null 2>&1
+  fi
+  sleep 2
+done
+AF
+            srun chmod +x /usr/local/bin/vm-autofit
+            srun tee /etc/xdg/autostart/vm-autofit.desktop >/dev/null <<'AFD'
+[Desktop Entry]
+Type=Application
+Name=VMware autofit
+Comment=Apply preferred display mode when host window changes
+Exec=/usr/local/bin/vm-autofit
+NotShowIn=GNOME;
+NoDisplay=true
+AFD
+            VM_AUTOFIT_DONE=true
+            ok "vm-autofit 已安装(下次登录 XFCE 自启)"
+        else
+            warn "跳过 vm-autofit, 分辨率可在 XFCE 显示设置中手动调整"
+        fi
+    fi
+
+    install_edge
+
+    msg "[4/14] 精简: 保护关键组件不被 autoremove 误删"
+    for p in open-vm-tools open-vm-tools-desktop libgl1-mesa-dri fcitx5 fcitx5-chinese-addons update-manager; do
+        srun apt-mark manual "$p" 2>/dev/null || true
+    done
+
+    msg "[4/14] 精简: 移除全部 Snap"
+    for pass in 1 2 3 4; do
+        for s in $(srun snap list 2>/dev/null | tail -n +2 | awk '{print $1}' | grep -vx 'snapd' || true); do
+            srun snap remove "$s" 2>/dev/null || true
+        done
+    done
+    for i in $(seq 1 10); do
+        pgrep -f 'unattended-upgr' >/dev/null 2>&1 || break
+        sleep 3
+    done
+    srun apt-get purge -y snapd || true
+    for m in $(mount | grep ' /snap/' | awk '{print $3}'); do
+        srun umount "$m" 2>/dev/null || true
+    done
+    srun rm -rf /var/lib/snapd /var/snap /snap
+    srun apt-mark hold snapd || true
+
+    msg "[4/14] 精简: 移除 GNOME 核心"
+    srun apt-get purge -y ubuntu-desktop ubuntu-desktop-minimal gnome-shell gnome-session gdm3 || true
+    srun apt-get autoremove --purge -y || true
+
+    msg "[4/14] 精简: 清理残留应用(仅安全清单)"
+    srun apt-get purge -y xfce4-notes-plugin xfce4-sensors-plugin xfce4-dict xfce4-clipman-plugin xfburn sysprof || true
+    srun apt-get purge -y gnome-disk-utility gnome-logs baobab gnome-font-viewer gnome-characters gnome-calculator gnome-clocks seahorse gnome-initial-setup gnome-session-canberra gnome-remote-desktop gnome-user-docs gnome-user-docs-zh-hans gnome-text-editor gnome-bluetooth-sendto gnome-bluetooth-3-common gnome-online-accounts || true
+    srun apt-get purge -y nautilus ptyxis loupe yelp rygel tecla papers || true
+    srun apt-get purge -y 'libreoffice-*' || true
+    srun apt-get autoremove --purge -y || true
+    ok "精简流程完成"
+}
+
 # =============================================================================
-msg "[0/13] 环境检查"
+msg "[0/14] 环境检查"
 if [ -r /etc/os-release ]; then
     . /etc/os-release
 else
@@ -187,8 +311,23 @@ else
     warn "IPv6: 内核未启用或已禁用(本次仅配置 IPv4 规则)"
 fi
 
+# 桌面 / 虚拟化探测(供 [4/14] 用途分支确定默认值)
+DESKTOP_DETECTED=false
+if command -v gnome-shell >/dev/null 2>&1 \
+    || ls /usr/share/xsessions/ 2>/dev/null | grep -Eqi 'ubuntu|gnome|xfce'; then
+    DESKTOP_DETECTED=true
+    ok "桌面: 检测到已安装桌面会话(用途分支默认选「桌面」)"
+else
+    ok "桌面: 未检测到桌面会话(用途分支默认选「服务器」)"
+fi
+IS_VMWARE=false
+if command -v systemd-detect-virt >/dev/null 2>&1 && [ "$(systemd-detect-virt)" = "vmware" ]; then
+    IS_VMWARE=true
+    ok "虚拟化: VMware(桌面精简时可选择安装分辨率自适应助手)"
+fi
+
 # =============================================================================
-msg "[1/13] apt 镜像源"
+msg "[1/14] apt 镜像源"
 APT_MIRROR_CN=false
 if ask_yn "是否切换为国内镜像源(中科大 CERNET, Ubuntu 自动选优)? [y/N]: " n; then
     APT_CODE="${VERSION_CODENAME:-}"
@@ -292,7 +431,7 @@ else
 fi
 
 # =============================================================================
-msg "[2/13] 时间与时区"
+msg "[2/14] 时间与时区"
 if ask_yn "是否将时区设置为 Asia/Shanghai? [Y/n]: " y; then
     srun timedatectl set-timezone Asia/Shanghai
 fi
@@ -314,7 +453,7 @@ fi
 ok "时区: $(srun timedatectl show -p Timezone --value 2>/dev/null) / NTP 已同步: $(srun timedatectl show -p NTPSynchronized --value 2>/dev/null)"
 
 # =============================================================================
-msg "[3/13] 系统更新与基础组件"
+msg "[3/14] 系统更新与基础组件"
 srun apt-get update
 srun env DEBIAN_FRONTEND=noninteractive apt-get -y \
     -o Dpkg::Options::="--force-confdef" \
@@ -322,7 +461,39 @@ srun env DEBIAN_FRONTEND=noninteractive apt-get -y \
 apt_install curl ca-certificates wget gnupg lsb-release
 
 # =============================================================================
-msg "[4/13] 用户检查"
+msg "[4/14] 用途分支(服务器 / 桌面)"
+SLIM_DONE=false
+EDGE_READY=false
+VM_AUTOFIT_DONE=false
+if [ "$DESKTOP_DETECTED" = true ]; then AUTO_MODE=2; AUTO_LABEL="桌面"; else AUTO_MODE=1; AUTO_LABEL="服务器"; fi
+while true; do
+    read -rp "当前机器用途: [1]服务器 [2]桌面 (回车=自动识别为${AUTO_LABEL}): " MODE_CH
+    [ -z "$MODE_CH" ] && MODE_CH="$AUTO_MODE"
+    case "$MODE_CH" in
+        1) IS_DESKTOP=false; ok "按服务器流程处理"; break ;;
+        2) IS_DESKTOP=true;  ok "按桌面流程处理"; break ;;
+        *) warn "请输入 1 或 2" ;;
+    esac
+done
+
+if [ "$IS_DESKTOP" = true ]; then
+    if ask_yn "是否执行桌面精简(安装 XFCE 替代 GNOME / 清除 Snap / 加装 Edge+Remmina)? [y/N]: " n; then
+        run_slim
+        SLIM_DONE=true
+    else
+        install_edge
+    fi
+else
+    if ask_yn "服务器是否也执行精简(安装 XFCE 轻量桌面 / 清除 Snap, 一般不需要)? [y/N]: " n; then
+        run_slim
+        SLIM_DONE=true
+    else
+        ok "跳过精简, 继续服务器初始化"
+    fi
+fi
+
+# =============================================================================
+msg "[5/14] 用户检查"
 TARGET_USER="root"
 if [ "$(id -u)" -eq 0 ] && [ -z "${SUDO_USER:-}" ]; then
     if ask_yn "当前为 root, 是否创建新的普通用户(强烈推荐)? [Y/n]: " y; then
@@ -343,7 +514,7 @@ fi
 command -v sudo >/dev/null 2>&1 || apt_install sudo
 
 # =============================================================================
-msg "[5/13] SSH 加固"
+msg "[6/14] SSH 加固"
 SSHD_CONF="/etc/ssh/sshd_config"
 SSHD_BAK="${SSHD_CONF}.bak.$(date +%Y%m%d%H%M%S)"
 srun cp "$SSHD_CONF" "$SSHD_BAK"
@@ -410,7 +581,7 @@ else
 fi
 
 # =============================================================================
-msg "[6/13] 防火墙 UFW"
+msg "[7/14] 防火墙 UFW"
 apt_install ufw
 UFW_IPV6_CHANGED=false
 if [ "$IPV6_SUPPORTED" = true ]; then
@@ -460,7 +631,7 @@ else
 fi
 
 # =============================================================================
-msg "[7/13] Fail2ban"
+msg "[8/14] Fail2ban"
 apt_install fail2ban
 srun tee /etc/fail2ban/jail.local >/dev/null <<'EOF'
 [DEFAULT]
@@ -480,7 +651,7 @@ srun fail2ban-client status || true
 srun fail2ban-client status sshd || true
 
 # =============================================================================
-msg "[8/13] Swap 与 BBR"
+msg "[9/14] Swap 与 BBR"
 if srun swapon --show=NAME --noheadings 2>/dev/null | grep -q .; then
     srun swapon --show 2>/dev/null || true
     ok "已有 Swap, 跳过创建"
@@ -525,7 +696,7 @@ EOF
 fi
 
 # =============================================================================
-msg "[9/13] 日志与磁盘保护"
+msg "[10/14] 日志与磁盘保护"
 if ask_yn "是否限制 systemd journal 日志容量(防占满磁盘)? [Y/n]: " y; then
     srun mkdir -p /etc/systemd/journald.conf.d
     srun tee /etc/systemd/journald.conf.d/00-initvps.conf >/dev/null <<'EOF'
@@ -539,8 +710,13 @@ EOF
 fi
 
 # =============================================================================
-msg "[10/13] 自动安全更新"
-if ask_yn "是否启用自动安全更新(不自动重启服务器)? [Y/n]: " y; then
+msg "[11/14] 自动安全更新"
+AUTOUP_DEF=y
+if [ "$SLIM_DONE" = true ]; then
+    AUTOUP_DEF=n
+    warn "精简流程已停用 unattended-upgrades, 默认不再启用(确需可显式输入 y)"
+fi
+if ask_yn "是否启用自动安全更新(不自动重启服务器)? [$([ "$AUTOUP_DEF" = "y" ] && echo Y/n || echo y/N)]: " "$AUTOUP_DEF"; then
     apt_install unattended-upgrades
     srun tee /etc/apt/apt.conf.d/20auto-upgrades >/dev/null <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
@@ -557,7 +733,7 @@ EOF
 fi
 
 # =============================================================================
-msg "[11/13] Docker"
+msg "[12/14] Docker"
 DOCKER_READY=false
 if command -v docker >/dev/null 2>&1; then
     ok "Docker 已安装, 跳过"
@@ -580,7 +756,7 @@ if [ "$DOCKER_READY" = true ]; then
 fi
 
 # =============================================================================
-msg "[12/13] 1Panel"
+msg "[13/14] 1Panel"
 PANEL_PORT="未安装"
 if command -v 1panel >/dev/null 2>&1; then
     ok "1Panel 已安装, 跳过"
@@ -653,9 +829,10 @@ elif ask_yn "是否安装 1Panel 面板? [y/N]: " n; then
 fi
 
 # =============================================================================
-msg "[13/13] 初始化完成"
+msg "[14/14] 初始化完成"
 SWAP_INFO=$(srun swapon --show=NAME --noheadings 2>/dev/null | tr '\n' ' ')
 echo "------------------------------------------------------------"
+echo " 用途模式      : $([ "$IS_DESKTOP" = true ] && echo 桌面 || echo 服务器)$( [ "$SLIM_DONE" = true ] && echo " (已精简)")"
 echo " 用户          : ${TARGET_USER}"
 echo " SSH 端口      : ${SSH_PORT}"
 echo " UFW           : 已启用(SSH ${SSH_PORT}/tcp, IPv6 双栈: $([ "$IPV6_SUPPORTED" = true ] && echo 是 || echo 否))"
@@ -668,14 +845,28 @@ echo " TCP 拥塞控制  : $(srun sysctl -n net.ipv4.tcp_congestion_control 2>/d
 echo " 自动安全更新  : $(srun dpkg -s unattended-upgrades >/dev/null 2>&1 && echo 已启用 || echo 未启用)"
 echo " Docker        : $([ "$DOCKER_READY" = true ] && echo 已安装 || echo 未安装)"
 echo " 1Panel        : ${PANEL_PORT}"
+if [ "$SLIM_DONE" = true ] || [ "$EDGE_READY" = true ]; then
+    EDGE_VER="$(microsoft-edge-stable --version 2>/dev/null)"
+    REMMINA_VER="$(remmina --version 2>/dev/null | head -n1)"
+    echo " 显示管理器    : $(cat /etc/X11/default-display-manager 2>/dev/null || echo 未设置)"
+    echo " 桌面会话      : $(ls /usr/share/xsessions/ 2>/dev/null | tr '\n' ' ')"
+    echo " Snapd         : $(dpkg -l 2>/dev/null | grep -Eq '^ii +snapd' && echo 仍存在 || echo 已移除)"
+    echo " Edge          : ${EDGE_VER:-未安装}"
+    echo " Remmina       : ${REMMINA_VER:-未安装}"
+    echo " VMware 自适应 : $([ "$VM_AUTOFIT_DONE" = true ] && echo 已安装 || echo 未安装)"
+fi
 echo "------------------------------------------------------------"
 warn "收尾检查:"
-echo "  1. 云厂商安全组放行: ${SSH_PORT}/tcp$( [ "$PANEL_PORT" != "未安装" ] && [ "$PANEL_PORT" != "已安装(跳过)" ] && echo "、${PANEL_PORT}/tcp")"
-echo "  2. 新终端验证: ssh -p ${SSH_PORT} ${TARGET_USER}@<服务器IP>"
+TIP=1
+echo "  ${TIP}. 云厂商安全组放行: ${SSH_PORT}/tcp$( [ "$PANEL_PORT" != "未安装" ] && [ "$PANEL_PORT" != "已安装(跳过)" ] && echo "、${PANEL_PORT}/tcp")"; TIP=$((TIP+1))
+echo "  ${TIP}. 新终端验证: ssh -p ${SSH_PORT} ${TARGET_USER}@<服务器IP>"; TIP=$((TIP+1))
 if [ "$DOCKER_READY" = true ] && [ "$TARGET_USER" != "root" ]; then
-    echo "  3. ${TARGET_USER} 重新登录后 docker 免 sudo 生效"
+    echo "  ${TIP}. ${TARGET_USER} 重新登录后 docker 免 sudo 生效"; TIP=$((TIP+1))
 fi
-echo "  4. 进阶 TCP 调优(tcpfit 等)风险高, 有明确瓶颈再手动运行, 勿与 BBR 叠加乱调"
-echo "  5. IPv6 被禁用的机器, 恢复 IPv6 后需重新核对 UFW 双栈放行"
+if [ "$SLIM_DONE" = true ]; then
+    echo "  ${TIP}. 精简已完成, 建议 sudo reboot 后在 lightdm 登录界面选择 Xfce Session"; TIP=$((TIP+1))
+fi
+echo "  ${TIP}. 进阶 TCP 调优(tcpfit 等)风险高, 有明确瓶颈再手动运行, 勿与 BBR 叠加乱调"; TIP=$((TIP+1))
+echo "  ${TIP}. IPv6 被禁用的机器, 恢复 IPv6 后需重新核对 UFW 双栈放行"
 warn "脚本结束, 当前会话仍保持连接。"
 exit 0

@@ -1,4 +1,8 @@
-init_ubuntu.sh：初始化配置
-slim_ubuntu.sh：对desktop版本做精简
+init_ubuntu.sh：一键初始化（服务器 / 桌面通吃）
+  - 自动识别当前是服务器还是桌面环境（可手动指定），共用同一套主流程
+  - 桌面：可选精简（XFCE 替代 GNOME、清除 Snap、Edge + Remmina、VMware 分辨率自适应助手按需询问），
+    不精简则仅安装 Edge 浏览器
+  - 服务器：标准安全加固流程，也可选择执行精简
+  - 原 slim_ubuntu.sh 已并入 init_ubuntu.sh 的用途分支，不再单独维护
 
 适配系统版本ubuntu26.04和26.04LTS，官网为：https://releases.ubuntu.com/26.04/，镜像站为https://mirrors.cernet.edu.cn/os/ubuntu
