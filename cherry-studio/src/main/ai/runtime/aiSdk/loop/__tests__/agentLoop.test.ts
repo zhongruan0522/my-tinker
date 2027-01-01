@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
 
 import type * as AiCore from '@cherrystudio/ai-core'
-import { getSentryLogContext } from '@shared/utils/sentry'
+import { shouldReportFailure } from '@shared/utils/errorReporting'
 
 import { markTrustedLocalToolTerminalFailure } from '../localToolTerminalOutcome'
 import { createToolCallLimitStopCondition } from '../toolLoopTermination'
@@ -109,7 +109,7 @@ describe('Agent', () => {
             : agent.stream([], new AbortController().signal).getReader().read()
         await expect(result).rejects.toBe(error)
         const entries = mockMainLoggerService.error.mock.calls.map(([, entry]) => entry)
-        const reports = entries.map((entry) => getSentryLogContext({ ...entry, level: 'error' })).filter(Boolean)
+        const reports = entries.filter((entry) => entry.failure && shouldReportFailure(entry.failure))
         expect(reports).toHaveLength(reportable ? 1 : 0)
         expect(error).toHaveProperty('reportingHandled', true)
         expect(JSON.stringify(entries)).not.toContain('private prompt')

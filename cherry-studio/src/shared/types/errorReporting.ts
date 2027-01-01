@@ -5,8 +5,3 @@ export interface FailureFacts {
   outcome: 'retrying' | 'recovered' | 'failed' | 'cancelled'
   runtime?: 'ai-sdk'
 }
-
-export interface ErrorObservation {
-  error?: Error
-  entry: Record<string, unknown>
-}

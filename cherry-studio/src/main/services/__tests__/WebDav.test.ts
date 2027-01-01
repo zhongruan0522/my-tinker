@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getSentryLogContext } from '@shared/utils/sentry'
 
 import WebDav from '../WebDav'
 
@@ -82,7 +81,6 @@ describe('WebDav TLS verification', () => {
     const webdav = new WebDav({ webdavHost: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })
     await expect(webdav.getDirectoryContents()).rejects.toMatchObject({ status: 401, reportingHandled: true })
     const entry = mockMainLoggerService.error.mock.calls.at(-1)![1]
-    expect(getSentryLogContext(entry)).toBeUndefined()
     expect(entry.failure.reason).toBe('storage_remote_unavailable')
   })
 
@@ -155,6 +153,5 @@ describe('WebDAV upload error classification', () => {
     }
     const entry = mockMainLoggerService.error.mock.calls.at(-1)![1]
     expect(entry.failure).toMatchObject({ kind: 'expected', reason: 'storage_remote_unavailable' })
-    expect(getSentryLogContext(entry)).toBeUndefined()
   })
 })

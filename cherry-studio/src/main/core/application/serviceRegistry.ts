@@ -44,7 +44,6 @@ import { CommandService } from '@main/services/CommandService'
 import { ConversationNavigationService } from '@main/services/ConversationNavigationService'
 import { ConversationNotificationService } from '@main/services/ConversationNotificationService'
 import { DoctorService } from '@main/services/diagnostics'
-import { ErrorReportingService } from '@main/services/errorReporting'
 import {
   DirectoryTreeManager,
   FileManager,
@@ -118,7 +117,6 @@ export const services = {
   IpcApiService,
   SubWindowService,
   PreferenceService,
-  ErrorReportingService,
   TesseractRuntimeService,
   AnalyticsService,
   AppMenuService,

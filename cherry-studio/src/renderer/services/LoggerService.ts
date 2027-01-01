@@ -1,6 +1,5 @@
 /* eslint-disable no-restricted-syntax */
 import { IpcChannel } from '@shared/IpcChannel'
-import type { ErrorObservation } from '@shared/types/errorReporting'
 import type { LogContextData, LogLevel, LogSourceWithContext } from '@shared/types/logger'
 import { LEVEL, LEVEL_MAP } from '@shared/types/logger'
 
@@ -57,7 +56,6 @@ export class LoggerService {
   private derivedWindow: string = ''
   private module: string = ''
   private context: Record<string, any> = {}
-  private errorReporter?: (observation: ErrorObservation) => void
 
   constructor() {
     this.derivedWindow = resolveWindowSourceFromMeta(typeof document === 'undefined' ? undefined : document)
@@ -127,10 +125,6 @@ export class LoggerService {
     newLogger.context = { ...this.context, ...context }
 
     return newLogger
-  }
-
-  public setErrorReporter(reporter: (observation: ErrorObservation) => void): void {
-    this.errorReporter = reporter
   }
 
   /**
@@ -221,16 +215,6 @@ export class LoggerService {
             : item
         )
         void window.electron.ipcRenderer.invoke(IpcChannel.App_LogToMain, source, level, message, serializedData)
-        if (level === LEVEL.ERROR) {
-          try {
-            this.errorReporter?.({
-              error: data[0] instanceof Error ? data[0] : undefined,
-              entry: { ...serializedData[0], ...source, level, data: serializedData.slice(1) }
-            })
-          } catch (error) {
-            this.warn('Failed to report logged error', error instanceof Error ? error : { error })
-          }
-        }
       } else {
         //TODO support worker to send log to main process
       }

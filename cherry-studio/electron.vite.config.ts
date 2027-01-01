@@ -2,7 +2,6 @@ import { readFileSync } from 'fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'path'
 
-import { sentryVitePlugin } from '@sentry/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -19,7 +18,6 @@ import { chunkExportGuardPlugin } from './scripts/checkChunkExports'
 import { uiContractPlugin } from './scripts/uiContract/vitePlugin'
 import { APP_EDITIONS, type AppEdition } from './src/shared/types/appEdition'
 import { parseReleaseHistory, validateCurrentReleaseHistory } from './src/shared/utils/releaseNotes'
-import { getSentryBuildContext } from './src/shared/utils/sentry'
 
 const { buildSelectionPanel, sourcePath: selectionPanelSource } = createRequire(import.meta.url)(
   './native/selection-panel/build'
@@ -55,19 +53,6 @@ const visualizerPlugin = (type: 'renderer' | 'main') => {
 const isDev = process.env.NODE_ENV === 'development'
 const isProd = process.env.NODE_ENV === 'production'
 
-const SENTRY_UPLOAD_ENV_KEYS = ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT'] as const
-
-export function resolveSentryBuildSettings(env: NodeJS.ProcessEnv) {
-  const sourceMapUploadEnabled = env.NODE_ENV === 'production' && env.SENTRY_SOURCE_MAP_UPLOAD === 'true'
-  const missingUploadEnv = sourceMapUploadEnabled ? SENTRY_UPLOAD_ENV_KEYS.filter((key) => !env[key]?.trim()) : []
-
-  if (missingUploadEnv.length > 0) {
-    throw new Error(`Sentry production builds require: ${missingUploadEnv.join(', ')}`)
-  }
-
-  return { sourceMapUploadEnabled }
-}
-
 export function resolveRendererEdition(value: string | undefined): AppEdition {
   const edition = value?.trim().toLowerCase() || 'global'
   if (APP_EDITIONS.includes(edition as AppEdition)) return edition as AppEdition
@@ -75,27 +60,6 @@ export function resolveRendererEdition(value: string | undefined): AppEdition {
 }
 
 const rendererEdition = resolveRendererEdition(process.env.CHERRY_EDITION)
-const sentryBuildContext = getSentryBuildContext(pkg.name, pkg.version, rendererEdition)
-const { sourceMapUploadEnabled } = resolveSentryBuildSettings(process.env)
-const sentrySourceMap = sourceMapUploadEnabled ? ('hidden' as const) : isDev
-export const sentrySourceMapPlugins = (outputDirectory: 'main' | 'preload' | 'renderer' | 'utility-process') =>
-  sourceMapUploadEnabled
-    ? sentryVitePlugin({
-        authToken: process.env.SENTRY_AUTH_TOKEN,
-        org: process.env.SENTRY_ORG,
-        project: process.env.SENTRY_PROJECT,
-        telemetry: false,
-        release: {
-          name: sentryBuildContext.release,
-          create: false,
-          finalize: false,
-          setCommits: false
-        },
-        sourcemaps: {
-          filesToDeleteAfterUpload: `./out/${outputDirectory}/**/*.map`
-        }
-      })
-    : []
 
 // `dependencies` stay external and ship whole; everything else is bundled. Only R1–R4 packages
 // belong there: see "Main-Process Dependencies" in AGENTS.md.
@@ -149,7 +113,6 @@ export const mainResolveAlias = {
   '@cherrystudio/web-search/providers/jina': resolve('packages/web-search/src/providers/jina.ts'),
   '@cherrystudio/web-search/providers/firecrawl': resolve('packages/web-search/src/providers/firecrawl.ts'),
   '@cherrystudio/web-search/providers/crawl4ai': resolve('packages/web-search/src/providers/crawl4ai.ts'),
-  '@cherrystudio/web-search/providers/parallel': resolve('packages/web-search/src/providers/parallel.ts'),
   '@cherrystudio/web-search/providers/serply': resolve('packages/web-search/src/providers/serply.ts'),
   '@cherrystudio/web-search/providers/yuanbao': resolve('packages/web-search/src/providers/yuanbao.ts'),
   '@cherrystudio/web-search/providers/deepseek': resolve('packages/web-search/src/providers/deepseek.ts'),
@@ -187,8 +150,7 @@ export default defineConfig({
       },
       chunkExportGuardPlugin(),
       commandParserAssetsPlugin(),
-      ...visualizerPlugin('main'),
-      ...sentrySourceMapPlugins('main')
+      ...visualizerPlugin('main')
     ],
     resolve: {
       alias: [
@@ -219,14 +181,13 @@ export default defineConfig({
           warn(warning)
         }
       },
-      sourcemap: sentrySourceMap
+      sourcemap: isDev
     },
     optimizeDeps: {
       noDiscovery: isDev
     }
   },
   preload: {
-    plugins: [...sentrySourceMapPlugins('preload')],
     resolve: {
       alias: {
         '@shared': resolve('src/shared'),
@@ -237,7 +198,7 @@ export default defineConfig({
     build: {
       externalizeDeps: false,
       isolatedEntries: true,
-      sourcemap: sentrySourceMap,
+      sourcemap: isDev,
       rolldownOptions: {
         // Unlike renderer which auto-discovers entries from HTML files,
         // preload requires explicit entry point configuration for multiple scripts
@@ -273,8 +234,7 @@ export default defineConfig({
       tailwindcss(),
       react(),
       ...(isDev ? [CodeInspectorPlugin({ bundler: 'vite' })] : []), // 只在开发环境下启用 CodeInspectorPlugin
-      ...visualizerPlugin('renderer'),
-      ...sentrySourceMapPlugins('renderer')
+      ...visualizerPlugin('renderer')
     ],
     resolve: {
       alias: {
@@ -304,6 +264,7 @@ export default defineConfig({
         '@cherrystudio/web-search/providers/crawl4ai': resolve('packages/web-search/src/providers/crawl4ai.ts'),
         '@cherrystudio/web-search/providers/parallel': resolve('packages/web-search/src/providers/parallel.ts'),
         '@cherrystudio/web-search/providers/serply': resolve('packages/web-search/src/providers/serply.ts'),
+        '@cherrystudio/web-search/providers/yuanbao': resolve('packages/web-search/src/providers/yuanbao.ts'),
         '@cherrystudio/web-search/providers/deepseek': resolve('packages/web-search/src/providers/deepseek.ts'),
         '@cherrystudio/web-search/providers/desearch': resolve('packages/web-search/src/providers/desearch.ts'),
         '@cherrystudio/web-search/providers/searchapi': resolve('packages/web-search/src/providers/searchapi.ts'),
@@ -333,7 +294,7 @@ export default defineConfig({
       format: 'es'
     },
     build: {
-      sourcemap: sentrySourceMap,
+      sourcemap: isDev,
       target: 'esnext', // for build
       rolldownOptions: {
         input: {
