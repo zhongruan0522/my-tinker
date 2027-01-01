@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const crossSpawnMock = vi.hoisted(() => vi.fn())
 
 // The cross-spawn boundary owns Windows batch-shim invocation and argument quoting.
-vi.mock('cross-spawn', () => ({ default: crossSpawnMock }))
+vi.mock('cross-spawn', () => ({ spawn: crossSpawnMock }))
 
 vi.mock('@application', () => ({ application: { getPath: vi.fn() } }))
 

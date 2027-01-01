@@ -1,7 +1,7 @@
 import { type ChildProcess, execFile, spawn, type SpawnOptions } from 'child_process'
 import path from 'path'
 
-import crossSpawn from 'cross-spawn'
+import { spawn as crossSpawn } from 'cross-spawn'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
