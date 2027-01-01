@@ -63,7 +63,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-error-boundary": "^6.1.7",
-    "react-i18next": "^14.1.2",
+    "react-i18next": "^15.7.4",
     "rolldown-plugin-dts": "0.31.3",
     "rtf.js": "3.0.9",
     "tailwindcss": "^4.3.5",
